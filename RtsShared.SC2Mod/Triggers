@@ -13576,7 +13576,6 @@
         </Element>
         <Element Type="Category" Id="A00002E8">
             <Identifier>Functions</Identifier>
-            <Item Type="FunctionDef" Library="RPWR" Id="136E238F" />
             <Item Type="FunctionDef" Library="RPWR" Id="6507B5E5" />
         </Element>
         <Element Type="Category" Id="A00002EA">
@@ -13644,44 +13643,6 @@
             <Parameter Type="Param" Library="RPWR" Id="A0000043" />
             <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000005D" />
             <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000007D" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000007">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000386" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000005" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000006" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000000B">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000129" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000008" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000009" />
-            <Parameter Type="Param" Library="RPWR" Id="A000000A" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000000D">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000129" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000003" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000004" />
-            <Parameter Type="Param" Library="RPWR" Id="A000000C" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000012">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000386" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000010" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000011" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000016">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000129" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000013" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000014" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000015" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000018">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000129" />
-            <Parameter Type="Param" Library="RPWR" Id="A000000E" />
-            <Parameter Type="Param" Library="RPWR" Id="A000000F" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000017" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000001A">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000097" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000019" />
         </Element>
         <Element Type="FunctionCall" Id="A000001D">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="ABD41ECF" />
@@ -14282,10 +14243,6 @@
             <Parameter Type="Param" Library="RPWR" Id="A0000164" />
             <Parameter Type="Param" Library="RPWR" Id="A0000165" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="C60B9062" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000016B">
-            <FunctionDef Type="FunctionDef" Library="RPWR" Id="136E238F" />
-            <Parameter Type="Param" Library="RPWR" Id="A000016A" />
         </Element>
         <Element Type="FunctionCall" Id="A000016D">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000129" />
@@ -15017,15 +14974,6 @@
             <FunctionCall Type="FunctionCall" Library="RPWR" Id="A0000287" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="BF750C3C" />
         </Element>
-        <Element Type="FunctionDef" Id="136E238F">
-            <Identifier>YuriReactorGeneration</Identifier>
-            <FlagCall />
-            <ReturnType>
-                <Type Value="fixed" />
-            </ReturnType>
-            <Parameter Type="ParamDef" Library="RPWR" Id="702D9B39" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000001A" />
-        </Element>
         <Element Type="FunctionDef" Id="6507B5E5">
             <Identifier>IsPowerDrainUnit</Identifier>
             <FlagCall />
@@ -15076,81 +15024,6 @@
         </Element>
         <Element Type="Label" Id="A00002E4">
             <Identifier>Actions</Identifier>
-        </Element>
-        <Element Type="Param" Id="A0000003">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000208" />
-            <ValueType Type="fixed" />
-            <Value>0.125</Value>
-        </Element>
-        <Element Type="Param" Id="A0000004">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000209" />
-            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
-        </Element>
-        <Element Type="Param" Id="A0000005">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000765" />
-            <Parameter Type="ParamDef" Library="RPWR" Id="702D9B39" />
-        </Element>
-        <Element Type="Param" Id="A0000006">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000766" />
-            <ValueType Type="gamelink" />
-            <ValueGameType Type="Behavior" />
-            <Value>YuriBioReactorOccupancy</Value>
-        </Element>
-        <Element Type="Param" Id="A0000008">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000208" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A0000007" />
-        </Element>
-        <Element Type="Param" Id="A0000009">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000209" />
-            <Preset Type="PresetValue" Library="Ntve" Id="00000087" />
-        </Element>
-        <Element Type="Param" Id="A000000A">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000210" />
-            <ValueType Type="fixed" />
-            <Value>0.0833</Value>
-        </Element>
-        <Element Type="Param" Id="A000000C">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000210" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000000B" />
-        </Element>
-        <Element Type="Param" Id="A000000E">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000208" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000000D" />
-        </Element>
-        <Element Type="Param" Id="A000000F">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000209" />
-            <Preset Type="PresetValue" Library="Ntve" Id="00000086" />
-        </Element>
-        <Element Type="Param" Id="A0000010">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000765" />
-            <Parameter Type="ParamDef" Library="RPWR" Id="702D9B39" />
-        </Element>
-        <Element Type="Param" Id="A0000011">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000766" />
-            <ValueType Type="gamelink" />
-            <ValueGameType Type="Behavior" />
-            <Value>YuriBioReactorOffline</Value>
-        </Element>
-        <Element Type="Param" Id="A0000013">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000208" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A0000012" />
-        </Element>
-        <Element Type="Param" Id="A0000014">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000209" />
-            <Preset Type="PresetValue" Library="Ntve" Id="00000087" />
-        </Element>
-        <Element Type="Param" Id="A0000015">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000210" />
-            <ValueType Type="fixed" />
-            <Value>0.125</Value>
-        </Element>
-        <Element Type="Param" Id="A0000017">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000210" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A0000016" />
-        </Element>
-        <Element Type="Param" Id="A0000019">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000488" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A0000018" />
         </Element>
         <Element Type="Param" Id="A000001B">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="E163785B" />
@@ -16047,13 +15920,10 @@
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000209" />
             <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
         </Element>
-        <Element Type="Param" Id="A000016A">
-            <ParameterDef Type="ParamDef" Library="RPWR" Id="702D9B39" />
-            <Variable Type="Variable" Library="RPWR" Id="A00000B0" />
-        </Element>
         <Element Type="Param" Id="A000016C">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000210" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000016B" />
+            <ValueType Type="fixed" />
+            <Value>0.125</Value>
         </Element>
         <Element Type="Param" Id="A000016E">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
@@ -17126,12 +16996,6 @@
         </Element>
         <Element Type="ParamDef" Id="21DCFE8D">
             <Identifier>unit</Identifier>
-            <ParameterType>
-                <Type Value="unit" />
-            </ParameterType>
-        </Element>
-        <Element Type="ParamDef" Id="702D9B39">
-            <Identifier>reactor</Identifier>
             <ParameterType>
                 <Type Value="unit" />
             </ParameterType>

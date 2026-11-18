@@ -176,7 +176,7 @@ bool libRPWR_gt_EnergyCalculation_Func (bool testConds, bool runActions) {
                 } else if ((UnitHasBehavior(lv_u, "CNCEnergyDrain15") == true) && (libRPWR_gv_pASSIVE_ENERGY_CONSUMPTION_ENABLED == true)) {
                     lv_unitDrain = 0.1249;
                 } else if ((UnitHasBehavior(lv_u, "CNCPowerGeneration015") == true)) {
-                    lv_energyGeneration = (lv_energyGeneration + libRPWR_gf_YuriReactorGeneration(lv_u));
+                    lv_energyGeneration = (lv_energyGeneration + 0.125);
                 } else if ((UnitHasBehavior(lv_u, "CNCPowerGeneration030") == true)) {
                     lv_energyGeneration = (lv_energyGeneration + 0.25);
                 } else if ((UnitHasBehavior(lv_u, "CNCPowerGeneration045") == true)) {
@@ -281,12 +281,6 @@ void libRPWR_InitLib () {
 }
 
 
-
-fixed libRPWR_gf_YuriReactorGeneration (unit lp_reactor) {
-    // Automatic Variable Declarations
-    // Implementation
-    return ((0.125 + (UnitBehaviorCount(lp_reactor, "YuriBioReactorOccupancy") * 0.0833)) - (UnitBehaviorCount(lp_reactor, "YuriBioReactorOffline") * 0.125));
-}
 
 
 bool libRPWR_gf_IsPowerDrainUnit (unit lp_unit) {

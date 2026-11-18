@@ -15,7 +15,6 @@ trigger libRPWR_gt_PowerDummyInit;
 trigger libRPWR_gt_EnergyCalculation;
 void libRPWR_InitVariables ();
 
-fixed libRPWR_gf_YuriReactorGeneration (unit lp_reactor);
 
 bool libRPWR_gf_IsPowerDrainUnit (unit lp_unit);
 
