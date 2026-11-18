@@ -1,0 +1,10 @@
+﻿Abil/Name/CNCAirplaneRetreat=Powrót na lotnisko
+Abil/Name/CNCAirplaneTakeOff=Lotnisko-Samolot startuje
+Behavior/Name/CNCAirplaneDocked=Lotnisko-wylądował
+Behavior/Name/CNCAirplaneTakingOff=Lotnisko - startuje
+Button/Name/CNCAirplaneRetreat=Powrót na lotnisko
+Button/Tooltip/CNCAirplaneRetreat=Powrót na lotnisko w celu naprawy i przezbrojenia.
+Button/Name/CNCAirplaneTakeOff=Start
+Button/Name/CNCAirplaneTargetAirport=Wyląduj na Docelowym Lotnisku
+Button/Tooltip/CNCAirplaneTakeOff=Nakaż samolotowi opuszczenie lotniska
+Button/Tooltip/CNCAirplaneTargetAirport=Wyląduj na docelowym lotnisku w celu naprawy i uzupełnienia uzbrojenia

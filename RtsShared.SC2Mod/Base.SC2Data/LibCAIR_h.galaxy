@@ -1,0 +1,26 @@
+include "TriggerLibs/natives"
+
+//--------------------------------------------------------------------------------------------------
+// Library: CC - AirCraft
+//--------------------------------------------------------------------------------------------------
+// Function Declarations
+point libCAIR_gf_Circledunitsturntoacquisitionpoint (unit lp_attackingunit, point lp_locationoftheattackedunit, bool lp_whetherthetargetpointistotheleftoftheunit);
+void libCAIR_gf_Accuraterotation (fixed lp_angleX, fixed lp_angleY, fixed lp_angleZ, actor lp_actor);
+string libCAIR_gf_ZhunQueXuanZhuanFunc (fixed lp_angleX, fixed lp_angleY, fixed lp_angleZ);
+string libCAIR_gf_Combinedaccuraterotation (fixed lp_forward_X, fixed lp_forward_Y, fixed lp_forward_Z, fixed lp_up_X, fixed lp_up_Y, fixed lp_up_Z);
+bool libCAIR_gf_Theanglebetweentheunitandthetargetpointisabout (unit lp_unit, point lp_point);
+void libCAIR_gf_Actormessagerotation (unit lp_attackingunit, fixed lp_headtiltangle, fixed lp_sidewaistangle);
+fixed libCAIR_gf_Angledifferencebetweenunitandtargetpoint (unit lp_unit, point lp_point);
+void libCAIR_gf_Continuemovingtotargetpoint (unit lp_attackingunit, point lp_point, fixed lp_movingdistance);
+void libCAIR_gf_ContinuousOrientationAlgorithm (unit lp_attackingunit, point lp_point);
+void libCAIR_gf_Cruiseoncewhendestroyingatarget (unit lp_attackingunit, point lp_centerpoint);
+point libCAIR_gf_SurroundAttackAcquisitionPoint (unit lp_attackingunit, point lp_locationoftheattackedunit, fixed lp_radius);
+
+// Trigger Declarations
+trigger libCAIR_gt_OffenseCircling;
+trigger libCAIR_gt_PassiveCircling;
+trigger libCAIR_gt_AircraftLocked;
+trigger libCAIR_gt_AircraftLanding;
+trigger libCAIR_gt_AircraftLandingCancelled;
+trigger libCAIR_gt_AircraftTakingOff;
+

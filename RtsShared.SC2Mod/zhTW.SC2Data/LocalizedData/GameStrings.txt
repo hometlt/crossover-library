@@ -1,0 +1,10 @@
+﻿Abil/Name/CNCAirplaneRetreat=返回機場
+Abil/Name/CNCAirplaneTakeOff=機場-飛機起飛
+Behavior/Name/CNCAirplaneDocked=機場-已降落
+Behavior/Name/CNCAirplaneTakingOff=機場 - 起飛中
+Button/Name/CNCAirplaneRetreat=返回機場
+Button/Tooltip/CNCAirplaneRetreat=返回機場進行維修和重新武裝。
+Button/Name/CNCAirplaneTakeOff=起飛
+Button/Name/CNCAirplaneTargetAirport=降落於目標機場
+Button/Tooltip/CNCAirplaneTakeOff=命令飛機離開機場
+Button/Tooltip/CNCAirplaneTargetAirport=降落於目標機場進行修理和重新裝彈

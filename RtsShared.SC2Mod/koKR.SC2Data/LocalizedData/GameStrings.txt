@@ -1,0 +1,10 @@
+﻿Abil/Name/CNCAirplaneRetreat=공항으로 귀환
+Abil/Name/CNCAirplaneTakeOff=공항-항공기 이륙
+Behavior/Name/CNCAirplaneDocked=공항-착륙함
+Behavior/Name/CNCAirplaneTakingOff=공항-이륙 중
+Button/Name/CNCAirplaneRetreat=공항으로 귀환
+Button/Tooltip/CNCAirplaneRetreat=수리 및 재무장을 위해 공항으로 귀환합니다
+Button/Name/CNCAirplaneTakeOff=이륙
+Button/Name/CNCAirplaneTargetAirport=대상 비행장에 착륙
+Button/Tooltip/CNCAirplaneTakeOff=비행기가 비행장을 이륙하도록 명령합니다
+Button/Tooltip/CNCAirplaneTargetAirport=수리 및 재무장을 위해 대상 비행장에 착륙합니다

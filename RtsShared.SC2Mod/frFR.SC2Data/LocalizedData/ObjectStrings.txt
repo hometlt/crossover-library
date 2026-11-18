@@ -1,0 +1,3 @@
+﻿Abil/EditorPrefix/CNCAirplaneRetreat=1
+Behavior/Name/CNCAirplanePassiveCircling=The Pioneer armed combat aircraft keeps circling when stopped.
+User/Name/Airports=Airports

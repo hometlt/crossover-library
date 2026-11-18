@@ -1,0 +1,10 @@
+﻿Abil/Name/CNCAirplaneRetreat=Retornar ao aeroporto
+Abil/Name/CNCAirplaneTakeOff=Aeroporto-Avião decolando
+Behavior/Name/CNCAirplaneDocked=Aeroporto-aterrissado
+Behavior/Name/CNCAirplaneTakingOff=Aeroporto - decolando
+Button/Name/CNCAirplaneRetreat=Retornar ao aeroporto
+Button/Tooltip/CNCAirplaneRetreat=Retornar ao aeroporto para reparo e rearmamento.
+Button/Name/CNCAirplaneTakeOff=Decolar
+Button/Name/CNCAirplaneTargetAirport=Pousar no Aeroporto Alvo
+Button/Tooltip/CNCAirplaneTakeOff=Ordenar que o Avião saia do aeroporto
+Button/Tooltip/CNCAirplaneTargetAirport=Pousar no aeroporto alvo para reparo e rearmamento

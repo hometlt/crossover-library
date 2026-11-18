@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Includes>
+    <Catalog path="GameData/TemplateData.xml"/>
+    <Catalog path="GameData/Support/ScionPower.xml"/>
+    <Catalog path="GameData/Support/Air.xml"/>
+    <Catalog path="GameData/Support/AirportSlots.xml"/>
+</Includes>

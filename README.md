@@ -1,0 +1,23 @@
+# RtsShared — общая зависимость RTS-модов
+
+`RtsShared.SC2Mod` — мод-зависимость SC2 с общими механиками RTS-модов в `Mods/`.
+Подключается зависимостью `file:Mods/rts-shared/RtsShared.SC2Mod` (DocumentInfo и двоичный DocumentHeader).
+
+## Состав (этап 1, 18.11.2026)
+
+Авиация CNC, перенесена из `crossover-tiberium/mods/tib-data.SC2Mod` без смены id и значений:
+
+| Файл | Что |
+| --- | --- |
+| `GameData/Support/Air.xml` | Посадка, слоты аэродрома, взлёт, возврат, круги, ремонт/перезарядка на стоянке (`CNCAirplane*`, `CNCAirport*`) |
+| `GameData/Support/AirportSlots.xml` | Маркеры слотов, высоты, `CNCAirport@InitSlot`; `CUser Airports` — схема и тестовые экземпляры (экземпляры аэродромов фракций остаются в моде фракции) |
+| `GameData/TemplateData.xml` | Шаблон юнита `CNCAirplane` |
+| `GameData/ValidatorData.xml`, `RequirementNodeData.xml`, `Support/ScionPower.xml` | Общие шаблоны `TheCasterIsIdle`, `TheTargetIsIdle`, `CBU`, `NBU`, `##id##`, `CBU_##behavior##`, `CNC` |
+| `Base.SC2Data/LibCAIR.galaxy`, `Triggers` (библиотека `CAIR`) | Galaxy авиации. Удалена ловушка `Check 2` (бесконечный цикл при числе рас ≠ 15) и зависимость от `LibTIBW` |
+| `*.SC2Data/LocalizedData` | Строки, хоткеи и имена триггеров этих записей, 12 локалей |
+| `Base.SC2Assets/Assets/Icons/abilities/btn-cnc-ability-capture.dds` | Иконка посадки (копия из common-assets) |
+
+Мод фракции добавляет свои аэродромы экземплярами `CUser Airports` и свои `@CreateSlot`/`@InitSlot`.
+Карта, которой нужна Galaxy-часть авиации, подключает `LibCAIR` (`include "LibCAIR"`, `libCAIR_InitLib()`).
+
+Проверка: отчёт `crossover-tiberium/reports/RTS_SHARED_2026-11-18.md`.

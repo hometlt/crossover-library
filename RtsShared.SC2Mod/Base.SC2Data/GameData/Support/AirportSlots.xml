@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CEffectModifyUnit id="CNCAirport@SlotMU"><ImpactUnit Value="Caster"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing0"  ><FacingAdjustment value="0"  /></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing30" ><FacingAdjustment value="30" /></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing60" ><FacingAdjustment value="60" /></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing90" ><FacingAdjustment value="90" /></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing120"><FacingAdjustment value="120"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing150"><FacingAdjustment value="150"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing180"><FacingAdjustment value="180"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing210"><FacingAdjustment value="210"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing240"><FacingAdjustment value="240"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing270"><FacingAdjustment value="270"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing300"><FacingAdjustment value="300"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing330"><FacingAdjustment value="330"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing45" ><FacingAdjustment value="45"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing135"><FacingAdjustment value="135"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing225"><FacingAdjustment value="225"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing315"><FacingAdjustment value="315"/></CEffectModifyUnit>
+    <CEffectModifyUnit id="CNCSlotHeight31"><ImpactUnit Value="Target"/><Height value="3.1"/><HeightTime value="0"/></CEffectModifyUnit>
+    <CEffectModifyUnit id="CNCSlotHeight15"><ImpactUnit Value="Target"/><Height value="1.5"/><HeightTime value="0"/></CEffectModifyUnit>
+    <CEffectModifyUnit id="CNCSlotHeight01"><ImpactUnit Value="Target"/><Height value="0.1"/><HeightTime value="0"/></CEffectModifyUnit>
+    <CUnit id="CNCAirportSlotMarker">
+        <Facing value="0"/>
+        <FlagArray index="Unselectable" value="1"/>
+        <FlagArray index="Untargetable" value="1"/>
+        <FlagArray index="KillCredit" value="0"/>
+        <FlagArray index="NoScore" value="1"/>
+        <EditorFlags index="NoPlacement" value="1"/>
+        <Collide index="Ground" value="0"/>
+        <Collide index="Structure" value="0"/>
+        <Height value="0"/>
+        <!-- <BehaviorArray Link="CNCAirportSlotMarkerDuration"/> -->
+    </CUnit>
+    <CActorUnit id="CNCAirportSlotMarker" unitName="CNCAirportSlotMarker"/>
+    <CEffectSet id="CNCAirport@InitSlot" default="1">
+        <?token id="facing"?>
+        <?token id="height"?>
+        <EffectArray value="CNCSlotHeight##height##@AB"/>
+        <EffectArray value="CNCAirport@MarkerFacing##facing##"/>
+        <EffectArray value="CNCAirplaneTargetAirpadIO"/>
+    </CEffectSet>
+    <CUser id="Airports">
+        <Fields Id="Airport" Type="Unit" EditorColumn="1"/>
+        <Fields Id="Slots" Type="Int" EditorColumn="1"/>
+        <Fields>
+            <Id value="SlotsFacing"/>
+            <Type value="Fixed"/>
+            <Count value="8"/>
+            <EditorColumn value="4"/>
+        </Fields>
+        <Fields>
+            <Id value="SlotsOffsetX"/>
+            <Type value="Fixed"/>
+            <Count value="8"/>
+            <EditorColumn value="5"/>
+        </Fields>
+        <Fields>
+            <Id value="SlotsOffsetY"/>
+            <Type value="Fixed"/>
+            <Count value="8"/>
+            <EditorColumn value="6"/>
+        </Fields>
+        <Fields>
+            <Id value="SlotsHeight"/>
+            <Type value="Fixed"/>
+            <Count value="8"/>
+            <EditorColumn value="8"/>
+        </Fields>
+        <Fields>
+            <Id value="SlotUnit"/>
+            <Type value="Unit"/>
+            <Count value="8"/>
+            <EditorColumn value="8"/>
+        </Fields>
+        <Fields>
+            <Id value="Attachment"/>
+            <Type value="String"/>
+            <Count value="8"/>
+            <EditorColumn value="8"/>
+        </Fields>
+        <Instances Id="[Default]">
+            <Fixed Fixed="0.0998"><Field Id="SlotsHeight"/></Fixed>
+            <Fixed Fixed="0.0998"><Field Id="SlotsHeight" Index="1"/></Fixed>
+            <Fixed Fixed="0.0998"><Field Id="SlotsHeight" Index="2"/></Fixed>
+            <Fixed Fixed="0.0998"><Field Id="SlotsHeight" Index="3"/></Fixed>
+        </Instances>
+        <Instances Id="TestAirport">
+            <Unit Unit="TestAirport"><Field Id="Airport"/></Unit>
+            <Int Int="4"><Field Id="Slots"/></Int>
+            <Int Int="4"><Field Id="Slots"/></Int>
+            <Fixed Fixed="135"><Field Id="SlotsFacing"/></Fixed>
+            <Fixed Fixed="1.1"><Field Id="SlotsOffsetX"/></Fixed>
+            <Fixed Fixed="1.1"><Field Id="SlotsOffsetY"/></Fixed>
+
+            <Fixed Fixed="225"><Field Id="SlotsFacing" Index="1"/></Fixed>
+            <Fixed Fixed="-1.1"><Field Id="SlotsOffsetX" Index="1"/></Fixed>
+            <Fixed Fixed="1.1"><Field Id="SlotsOffsetY" Index="1"/></Fixed>
+
+            <Fixed Fixed="45"><Field Id="SlotsFacing" Index="2"/></Fixed>
+            <Fixed Fixed="1.1"><Field Id="SlotsOffsetX" Index="2"/></Fixed>
+            <Fixed Fixed="-1.1"><Field Id="SlotsOffsetY" Index="2"/></Fixed>
+
+            <Fixed Fixed="315"><Field Id="SlotsFacing" Index="3"/></Fixed>
+            <Fixed Fixed="-1.1"><Field Id="SlotsOffsetX" Index="3"/></Fixed>
+            <Fixed Fixed="-1.1"><Field Id="SlotsOffsetY" Index="3"/></Fixed>
+
+            <Fixed Fixed="1.4"><Field Id="SlotsHeight"/></Fixed>
+            <Fixed Fixed="1.4"><Field Id="SlotsHeight" Index="1"/></Fixed>
+            <Fixed Fixed="1.4"><Field Id="SlotsHeight" Index="2"/></Fixed>
+            <Fixed Fixed="1.4"><Field Id="SlotsHeight" Index="3"/></Fixed>
+
+            <Unit Unit="TestAirPad"><Field Id="SlotUnit"/></Unit>
+            <Unit Unit="TestAirPad"><Field Id="SlotUnit" Index="1"/></Unit>
+            <Unit Unit="TestAirPad"><Field Id="SlotUnit" Index="2"/></Unit>
+            <Unit Unit="TestAirPad"><Field Id="SlotUnit" Index="3"/></Unit>
+        </Instances>
+        <Instances Id="TestAirPad">
+            <Unit Unit="TestAirPad"><Field Id="Airport"/></Unit>
+            <Fixed Fixed="-0.65"><Field Id="SlotsOffsetY"/></Fixed>
+            <Fixed Fixed="180"><Field Id="SlotsFacing"/></Fixed>
+        </Instances>
+
+    </CUser>
+</Catalog>

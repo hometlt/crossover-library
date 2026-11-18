@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CValidatorUnitState id="TheCasterIsIdle"><WhichUnit Value="Caster"/><Enabled value="1"/><State value="Idle"/></CValidatorUnitState>
+    <CValidatorUnitState id="TheTargetIsIdle"><WhichUnit Value="Target"/><Enabled value="1"/><State value="Idle"/></CValidatorUnitState>
+</Catalog>

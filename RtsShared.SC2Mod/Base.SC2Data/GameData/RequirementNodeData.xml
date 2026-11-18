@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CRequirementCountBehavior id="CBU" default="1" >
+        <Flags index="TechTreeCheat" value="0"/>
+        <?token id="behavior" type="CBehaviorLink" value="##id##"?>
+        <Count Link="##behavior##" State="CompleteOnlyAtUnit"/>
+    </CRequirementCountBehavior>
+    <CRequirementNot id="NBU" default="1" >
+        <?token id="behavior" type="CBehaviorLink" value="##id##"?>
+        <OperandArray index="0" value="CBU_##behavior##"/>
+    </CRequirementNot>
+    <CRequirementCountBehavior parent="CBU" default="1" id="CBU_##behavior##"/>
+    <CRequirementAnd default="1" id="##id##"/>
+</Catalog>
