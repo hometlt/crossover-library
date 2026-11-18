@@ -60,12 +60,12 @@
     <CBehaviorBuff id="RtsPowerDrain">
         <EditorCategories value="AbilityorEffectType:Units"/>
         <InfoFlags index="Hidden" value="1"/>
-        <MaxStackCount value="100000"/>
+        <MaxStackCount value="65535"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="RtsPowerGeneration">
         <EditorCategories value="AbilityorEffectType:Units"/>
         <InfoFlags index="Hidden" value="1"/>
-        <MaxStackCount value="100000"/>
+        <MaxStackCount value="65535"/>
     </CBehaviorBuff>
     <CButton id="CNCPowerShutdown">
         <Icon value="Assets\Icons\abilities\btn-cnc-ability-powershutdown.dds"/>
