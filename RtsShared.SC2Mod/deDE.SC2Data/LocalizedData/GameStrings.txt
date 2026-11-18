@@ -16,3 +16,7 @@ Behavior/Name/GenetronPowerBalance100On=100 Energie
 Behavior/Name/GenetronPowerBalance150On=150 Energie
 Behavior/Name/CNCPowerShortage=Power Shortage
 Behavior/Tooltip/CNCPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
+Button/Name/CNCEngineerCapture=Sabotage
+Button/Name/CNCEngineerRestoreHusk=Schale wiederherstellen
+Button/Tooltip/CNCEngineerCapture=Erobere feindliche Struktur, repariere befreundete Struktur oder Mech-Wracks, einschließlich des Kolosses, Avatars und Annihilator-Dreifußes.
+Button/Tooltip/CNCEngineerRestoreHusk=Erfassen und reparieren Sie die Hülle, die von einer riesigen mechanischen Einheit hinterlassen wurde.

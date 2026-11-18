@@ -1,0 +1,75 @@
+// LibraryName: RTS - Engineers
+include "TriggerLibs/NativeLib"
+include "LibRENG_h"
+void libRENG_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+bool libRENG_gt_CaptureHuskCanceled_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    unit lv_target;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_unit = EventUnit();
+    lv_target = EventUnitTargetUnit();
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    UnitAbilityRemove(lv_unit, "CNCCaptureHusk");
+    return true;
+}
+
+void libRENG_gt_CaptureHuskCanceled_Init () {
+    libRENG_gt_CaptureHuskCanceled = TriggerCreate("libRENG_gt_CaptureHuskCanceled_Func");
+    TriggerAddEventUnitAbility(libRENG_gt_CaptureHuskCanceled, null, AbilityCommand("CNCCaptureHusk", 0), c_unitAbilStageCancel, false);
+}
+
+bool libRENG_gt_CaptureHuskInitiated_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    unit lv_target;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_unit = EventUnit();
+    lv_target = EventUnitTargetUnit();
+    // Conditions
+    if (testConds) {
+        if (!((UnitHasBehavior2(lv_target, "CNCHusk") == true))) {
+            return false;
+        }
+        if (!((ValidatorExecute("IsPilot", lv_unit, lv_unit) == 0))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    UnitAbilityAdd(lv_unit, "CNCCaptureHusk");
+    UnitIssueOrder(lv_unit, OrderTargetingUnit(AbilityCommand("CNCCaptureHusk", 0), lv_target), c_orderQueueReplace);
+    return true;
+}
+
+void libRENG_gt_CaptureHuskInitiated_Init () {
+    libRENG_gt_CaptureHuskInitiated = TriggerCreate("libRENG_gt_CaptureHuskInitiated_Func");
+    TriggerAddEventUnitAbility(libRENG_gt_CaptureHuskInitiated, null, AbilityCommand("move", 0), c_unitAbilStageExecute, false);
+}
+
+void libRENG_InitTriggers () {
+    libRENG_gt_CaptureHuskCanceled_Init();
+    libRENG_gt_CaptureHuskInitiated_Init();
+}
+
+bool libRENG_InitLib_completed = false;
+void libRENG_InitLib () {
+    if (libRENG_InitLib_completed) {
+        return;
+    }
+    libRENG_InitLib_completed = true;
+    libRENG_InitLibraries();
+    libRENG_InitTriggers();
+}
+
+

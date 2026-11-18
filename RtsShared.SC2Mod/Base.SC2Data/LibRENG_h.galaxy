@@ -1,0 +1,4 @@
+include "TriggerLibs/natives"
+trigger libRENG_gt_CaptureHuskCanceled;
+trigger libRENG_gt_CaptureHuskInitiated;
+

@@ -16,3 +16,7 @@ Behavior/Name/GenetronPowerBalance100On=100点能量
 Behavior/Name/GenetronPowerBalance150On=150点能量
 Behavior/Name/CNCPowerShortage=Power Shortage
 Behavior/Tooltip/CNCPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
+Button/Name/CNCEngineerCapture=破坏
+Button/Name/CNCEngineerRestoreHusk=修复并占领残骸
+Button/Tooltip/CNCEngineerCapture=占领敌方建筑，维修友方建筑或机甲残骸。包括巨兽、圣灵和歼灭者三足机甲。
+Button/Tooltip/CNCEngineerRestoreHusk=对遗留的巨型机械机甲残骸进行抢修与重新覆盖控制权。

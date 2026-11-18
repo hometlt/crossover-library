@@ -2,4 +2,14 @@
 <Catalog>
     <CValidatorUnitState id="TheCasterIsIdle"><WhichUnit Value="Caster"/><Enabled value="1"/><State value="Idle"/></CValidatorUnitState>
     <CValidatorUnitState id="TheTargetIsIdle"><WhichUnit Value="Target"/><Enabled value="1"/><State value="Idle"/></CValidatorUnitState>
+    <CValidatorUnitCompareBehaviorCount default="1" id="UBC">
+        <?token id="behavior" type="CBehaviorLink"?>
+        <Compare value="GE"/>
+        <Value value="1"/>
+        <Behavior value="##behavior##"/>
+        <WhichUnit Value="Caster"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitFilters id="IsEnemyOrNeutral">
+        <Filters value="-;Player,Ally,Neutral"/>
+    </CValidatorUnitFilters>
 </Catalog>

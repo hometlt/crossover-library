@@ -16,3 +16,7 @@ Behavior/Name/GenetronPowerBalance100On=100 전력
 Behavior/Name/GenetronPowerBalance150On=150 전력
 Behavior/Name/CNCPowerShortage=Power Shortage
 Behavior/Tooltip/CNCPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
+Button/Name/CNCEngineerCapture=파괴 공작
+Button/Name/CNCEngineerRestoreHusk=잔해 복원 (가동)
+Button/Tooltip/CNCEngineerCapture=적의 구조물을 점령하거나 아군 구조물을 수리합니다. 또한 저거너트, 아바타, 어나이얼레이터 트라이포드와 같은 기계 유닛의 잔해를 복구할 수 있습니다.
+Button/Tooltip/CNCEngineerRestoreHusk=거대 메카닉 유닛이 남겨 놓은 빈 껍데기를 되살려 노획 및 포획합니다.

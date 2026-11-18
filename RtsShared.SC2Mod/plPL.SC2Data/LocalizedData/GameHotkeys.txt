@@ -1,3 +1,5 @@
 ﻿Button/Hotkey/CNCAirplaneTargetAirport=C
 Button/Hotkey/CNCAirplaneRetreat=B
 Button/Hotkey/CNCAirplaneTakeOff=V
+Button/Hotkey/CNCEngineerCapture=D
+Button/Hotkey/CNCEngineerRestoreHusk=U

@@ -1,0 +1,17 @@
+include "TriggerLibs/natives"
+trigger libRHRV_gt_CarryVespene;
+trigger libRHRV_gt_HarvestVespeneRich;
+trigger libRHRV_gt_CarryVespeneRich;
+trigger libRHRV_gt_CarryMinerals;
+trigger libRHRV_gt_CarryHYMinerals;
+trigger libRHRV_gt_CarryTiberiumMinerals;
+trigger libRHRV_gt_CNCHarvestersDropoff;
+void libRHRV_gf_ResetUnitCarriedVespene (unit lp_unit);
+
+int libRHRV_gf_GetunitHarvestingStage (unit lp_unit);
+
+void libRHRV_gf_ResetUnitHarvestingState (unit lp_unit);
+
+void libRHRV_gf_ResetUnitCarriedMinerals (unit lp_unit);
+
+

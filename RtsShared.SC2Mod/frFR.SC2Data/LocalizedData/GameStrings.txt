@@ -16,3 +16,7 @@ Behavior/Name/GenetronPowerBalance100On=100 d'énergie
 Behavior/Name/GenetronPowerBalance150On=150 d'énergie
 Behavior/Name/CNCPowerShortage=Power Shortage
 Behavior/Tooltip/CNCPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
+Button/Name/CNCEngineerCapture=Sabotage
+Button/Name/CNCEngineerRestoreHusk=Restaurer la coque
+Button/Tooltip/CNCEngineerCapture=Capturer une structure ennemie, réparer une structure amie ou des épaves de mechas. y compris le Juggernaut, l'Avatar et le Trépied Annihilateur.
+Button/Tooltip/CNCEngineerRestoreHusk=Capturer et réparer la coque, laissée par une unité mécanique massive.

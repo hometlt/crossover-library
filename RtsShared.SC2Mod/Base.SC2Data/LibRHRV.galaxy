@@ -1,0 +1,373 @@
+// LibraryName: RTS - Harvesters
+include "TriggerLibs/NativeLib"
+include "LibRHRV_h"
+void libRHRV_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+bool libRHRV_gt_CarryVespene_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_unit = EventUnit();
+    // Conditions
+    if (testConds) {
+        if (!((UnitHasBehavior2(lv_unit, "CNCHarvester") == true))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRHRV_gf_ResetUnitCarriedMinerals(lv_unit);
+    UnitBehaviorAdd(lv_unit, "CarryVespene1", lv_unit, 1);
+    UnitBehaviorAdd(lv_unit, "CarryVespene2", lv_unit, 1);
+    UnitBehaviorAdd(lv_unit, "CarryVespene3", lv_unit, 1);
+    UnitBehaviorAdd(lv_unit, "CarryVespene4", lv_unit, 1);
+    UnitBehaviorRemove(lv_unit, "CarryHarvestableVespeneGeyserGas", 1);
+    UnitBehaviorRemove(lv_unit, "CarryHarvestableVespeneGeyserGasProtoss", 1);
+    UnitBehaviorRemove(lv_unit, "CarryHarvestableVespeneGeyserGasZerg", 1);
+    return true;
+}
+
+void libRHRV_gt_CarryVespene_Init () {
+    libRHRV_gt_CarryVespene = TriggerCreate("libRHRV_gt_CarryVespene_Func");
+    TriggerEnable(libRHRV_gt_CarryVespene, false);
+    TriggerAddEventUnitBehaviorChange(libRHRV_gt_CarryVespene, null, "CarryHarvestableVespeneGeyserGas", c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libRHRV_gt_CarryVespene, null, "CarryHarvestableVespeneGeyserGasProtoss", c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libRHRV_gt_CarryVespene, null, "CarryHarvestableVespeneGeyserGasZerg", c_unitBehaviorChangeCreate);
+}
+
+bool libRHRV_gt_HarvestVespeneRich_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    unit lv_vespene;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_unit = EventUnit();
+    lv_vespene = EventUnitTargetUnit();
+    // Conditions
+    if (testConds) {
+        if (!((UnitHasBehavior2(lv_unit, "CNCHarvester") == true))) {
+            return false;
+        }
+        if (!(((UnitHasBehavior2(lv_vespene, "HarvestableRichVespeneGeyserGas") == true) || (UnitHasBehavior2(lv_vespene, "HarvestableRichVespeneGeyserGasProtoss") == true) || (UnitHasBehavior2(lv_vespene, "HarvestableRichVespeneGeyserGasZerg") == true)))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    DataTableSetUnit(true, ("UDUNIT_" + IntToString(UnitGetTag(lv_unit)) + "_1"), lv_vespene);
+    return true;
+}
+
+void libRHRV_gt_HarvestVespeneRich_Init () {
+    libRHRV_gt_HarvestVespeneRich = TriggerCreate("libRHRV_gt_HarvestVespeneRich_Func");
+    TriggerEnable(libRHRV_gt_HarvestVespeneRich, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_HarvestVespeneRich, null, null, c_abilHarvestStageHarvest, false);
+}
+
+bool libRHRV_gt_CarryVespeneRich_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    unit lv_vespene;
+    fixed lv_addition;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_unit = EventUnit();
+    // Conditions
+    if (testConds) {
+        if (!((UnitHasBehavior2(lv_unit, "CNCHarvester") == true))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    lv_vespene = DataTableGetUnit(true, ("UDUNIT_" + IntToString(UnitGetTag(lv_unit)) + "_1"));
+    lv_addition = MinF(UnitGetPropertyFixed(lv_vespene, c_unitPropResources, c_unitPropCurrent), 20.0);
+    UnitSetPropertyFixed(lv_unit, c_unitPropCarriedVespene, (UnitGetPropertyFixed(lv_unit, c_unitPropCarriedVespene, c_unitPropCurrent) + lv_addition));
+    UnitSetPropertyFixed(lv_vespene, c_unitPropResources, (UnitGetPropertyFixed(lv_vespene, c_unitPropResources, c_unitPropCurrent) - lv_addition));
+    libRHRV_gf_ResetUnitCarriedMinerals(lv_unit);
+    UnitBehaviorAdd(lv_unit, "CarryTerrazine1", lv_unit, 1);
+    UnitBehaviorAdd(lv_unit, "CarryTerrazine2", lv_unit, 1);
+    UnitBehaviorAdd(lv_unit, "CarryTerrazine3", lv_unit, 1);
+    UnitBehaviorAdd(lv_unit, "CarryTerrazine4", lv_unit, 1);
+    UnitBehaviorRemove(lv_unit, "CarryHarvestableRichVespeneGeyserGas", 1);
+    UnitBehaviorRemove(lv_unit, "CarryHarvestableRichVespeneGeyserGasProtoss", 1);
+    UnitBehaviorRemove(lv_unit, "CarryHarvestableRichVespeneGeyserGasZerg", 1);
+    return true;
+}
+
+void libRHRV_gt_CarryVespeneRich_Init () {
+    libRHRV_gt_CarryVespeneRich = TriggerCreate("libRHRV_gt_CarryVespeneRich_Func");
+    TriggerEnable(libRHRV_gt_CarryVespeneRich, false);
+    TriggerAddEventUnitBehaviorChange(libRHRV_gt_CarryVespeneRich, null, "CarryHarvestableRichVespeneGeyserGas", c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libRHRV_gt_CarryVespeneRich, null, "CarryHarvestableRichVespeneGeyserGasProtoss", c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libRHRV_gt_CarryVespeneRich, null, "CarryHarvestableRichVespeneGeyserGasZerg", c_unitBehaviorChangeCreate);
+}
+
+bool libRHRV_gt_CarryMinerals_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    int lv_stage;
+    // Automatic Variable Declarations
+    int autoC66A8F65_val;
+    // Variable Initialization
+    lv_unit = EventUnit();
+    // Conditions
+    if (testConds) {
+        if (!((UnitHasBehavior2(lv_unit, "CNCHarvester") == true))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRHRV_gf_ResetUnitCarriedVespene(lv_unit);
+    lv_stage = libRHRV_gf_GetunitHarvestingStage(lv_unit);
+    autoC66A8F65_val = lv_stage;
+    if (autoC66A8F65_val == 0) {
+        UnitBehaviorAdd(lv_unit, "CarryMinerals1", lv_unit, 1);
+    } else if (autoC66A8F65_val == 1) {
+        UnitBehaviorAdd(lv_unit, "CarryMinerals2", lv_unit, 1);
+    } else if (autoC66A8F65_val == 2) {
+        UnitBehaviorAdd(lv_unit, "CarryMinerals3", lv_unit, 1);
+        UnitAbilityChangeLink(lv_unit, "CNCHarvest", ("CNCHarvest" + IntToString(UnitGetPropertyInt(lv_unit, c_unitPropCarriedMinerals, c_unitPropCurrent))));
+    } else if (autoC66A8F65_val == 3) {
+        UnitBehaviorAdd(lv_unit, "CarryMinerals4", lv_unit, 1);
+    } else {
+    }
+    UnitBehaviorRemove(lv_unit, "CarryMineralFieldMinerals", 1);
+    return true;
+}
+
+void libRHRV_gt_CarryMinerals_Init () {
+    libRHRV_gt_CarryMinerals = TriggerCreate("libRHRV_gt_CarryMinerals_Func");
+    TriggerEnable(libRHRV_gt_CarryMinerals, false);
+    TriggerAddEventUnitBehaviorChange(libRHRV_gt_CarryMinerals, null, "CarryMineralFieldMinerals", c_unitBehaviorChangeCreate);
+}
+
+bool libRHRV_gt_CarryHYMinerals_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    int lv_stage;
+    // Automatic Variable Declarations
+    int auto9739B9B5_val;
+    // Variable Initialization
+    lv_unit = EventUnit();
+    // Conditions
+    if (testConds) {
+        if (!((UnitHasBehavior2(lv_unit, "CNCHarvester") == true))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRHRV_gf_ResetUnitCarriedVespene(lv_unit);
+    lv_stage = libRHRV_gf_GetunitHarvestingStage(lv_unit);
+    auto9739B9B5_val = lv_stage;
+    if (auto9739B9B5_val == 0) {
+        UnitBehaviorAdd(lv_unit, "CarryHighYieldMinerals1", lv_unit, 1);
+    } else if (auto9739B9B5_val == 1) {
+        UnitBehaviorAdd(lv_unit, "CarryHighYieldMinerals2", lv_unit, 1);
+    } else if (auto9739B9B5_val == 2) {
+        UnitBehaviorAdd(lv_unit, "CarryHighYieldMinerals3", lv_unit, 1);
+        UnitAbilityChangeLink(lv_unit, "CNCHarvest", ("CNCHarvest" + IntToString(UnitGetPropertyInt(lv_unit, c_unitPropCarriedMinerals, c_unitPropCurrent))));
+    } else if (auto9739B9B5_val == 3) {
+        UnitBehaviorAdd(lv_unit, "CarryHighYieldMinerals4", lv_unit, 1);
+    } else {
+    }
+    UnitBehaviorRemove(lv_unit, "CarryHighYieldMineralFieldMinerals", 1);
+    return true;
+}
+
+void libRHRV_gt_CarryHYMinerals_Init () {
+    libRHRV_gt_CarryHYMinerals = TriggerCreate("libRHRV_gt_CarryHYMinerals_Func");
+    TriggerEnable(libRHRV_gt_CarryHYMinerals, false);
+    TriggerAddEventUnitBehaviorChange(libRHRV_gt_CarryHYMinerals, null, "CarryHighYieldMineralFieldMinerals", c_unitBehaviorChangeCreate);
+}
+
+bool libRHRV_gt_CarryTiberiumMinerals_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    int lv_stage;
+    // Automatic Variable Declarations
+    int auto215C0020_val;
+    // Variable Initialization
+    lv_unit = EventUnit();
+    // Conditions
+    if (testConds) {
+        if (!((UnitHasBehavior2(lv_unit, "CNCHarvester") == true))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRHRV_gf_ResetUnitCarriedVespene(lv_unit);
+    lv_stage = libRHRV_gf_GetunitHarvestingStage(lv_unit);
+    auto215C0020_val = lv_stage;
+    if (auto215C0020_val == 0) {
+        UnitBehaviorAdd(lv_unit, "CarryTiberium1", lv_unit, 1);
+    } else if (auto215C0020_val == 1) {
+        UnitBehaviorAdd(lv_unit, "CarryTiberium2", lv_unit, 1);
+    } else if (auto215C0020_val == 2) {
+        UnitBehaviorAdd(lv_unit, "CarryTiberium3", lv_unit, 1);
+        UnitAbilityChangeLink(lv_unit, "CNCHarvest", ("CNCHarvest" + IntToString(UnitGetPropertyInt(lv_unit, c_unitPropCarriedMinerals, c_unitPropCurrent))));
+    } else if (auto215C0020_val == 3) {
+        UnitBehaviorAdd(lv_unit, "CarryTiberium4", lv_unit, 1);
+    } else {
+    }
+    UnitBehaviorRemove(lv_unit, "CarryTiberiumFieldMinerals", 1);
+    return true;
+}
+
+void libRHRV_gt_CarryTiberiumMinerals_Init () {
+    libRHRV_gt_CarryTiberiumMinerals = TriggerCreate("libRHRV_gt_CarryTiberiumMinerals_Func");
+    TriggerEnable(libRHRV_gt_CarryTiberiumMinerals, false);
+    TriggerAddEventUnitBehaviorChange(libRHRV_gt_CarryTiberiumMinerals, null, "CarryTiberiumFieldMinerals", c_unitBehaviorChangeCreate);
+}
+
+bool libRHRV_gt_CNCHarvestersDropoff_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_unit = EventUnit();
+    // Conditions
+    if (testConds) {
+        if (!((UnitHasBehavior2(lv_unit, "CNCHarvester") == true))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRHRV_gf_ResetUnitCarriedMinerals(lv_unit);
+    libRHRV_gf_ResetUnitCarriedVespene(lv_unit);
+    libRHRV_gf_ResetUnitHarvestingState(lv_unit);
+    return true;
+}
+
+void libRHRV_gt_CNCHarvestersDropoff_Init () {
+    libRHRV_gt_CNCHarvestersDropoff = TriggerCreate("libRHRV_gt_CNCHarvestersDropoff_Func");
+    TriggerEnable(libRHRV_gt_CNCHarvestersDropoff, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_CNCHarvestersDropoff, null, AbilityCommand("CNCHarvest", 1), c_abilHarvestStageDropOff, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_CNCHarvestersDropoff, null, AbilityCommand("CNCHarvest15", 1), c_abilHarvestStageDropOff, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_CNCHarvestersDropoff, null, AbilityCommand("CNCHarvest17", 1), c_abilHarvestStageDropOff, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_CNCHarvestersDropoff, null, AbilityCommand("CNCHarvest19", 1), c_abilHarvestStageDropOff, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_CNCHarvestersDropoff, null, AbilityCommand("CNCHarvest21", 1), c_abilHarvestStageDropOff, false);
+}
+
+void libRHRV_InitTriggers () {
+    libRHRV_gt_CarryVespene_Init();
+    libRHRV_gt_HarvestVespeneRich_Init();
+    libRHRV_gt_CarryVespeneRich_Init();
+    libRHRV_gt_CarryMinerals_Init();
+    libRHRV_gt_CarryHYMinerals_Init();
+    libRHRV_gt_CarryTiberiumMinerals_Init();
+    libRHRV_gt_CNCHarvestersDropoff_Init();
+}
+
+bool libRHRV_InitLib_completed = false;
+void libRHRV_InitLib () {
+    if (libRHRV_InitLib_completed) {
+        return;
+    }
+    libRHRV_InitLib_completed = true;
+    libRHRV_InitLibraries();
+    libRHRV_InitTriggers();
+}
+
+
+
+void libRHRV_gf_ResetUnitCarriedVespene (unit lp_unit) {
+    // Variable Declarations
+    unit lv_unit;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_unit = lp_unit;
+    // Implementation
+    UnitBehaviorRemove(lv_unit, "CarryVespene1", 1);
+    UnitBehaviorRemove(lv_unit, "CarryVespene2", 1);
+    UnitBehaviorRemove(lv_unit, "CarryVespene3", 1);
+    UnitBehaviorRemove(lv_unit, "CarryVespene4", 1);
+    UnitBehaviorRemove(lv_unit, "CarryTerrazine1", 1);
+    UnitBehaviorRemove(lv_unit, "CarryTerrazine2", 1);
+    UnitBehaviorRemove(lv_unit, "CarryTerrazine3", 1);
+    UnitBehaviorRemove(lv_unit, "CarryTerrazine4", 1);
+}
+
+
+int libRHRV_gf_GetunitHarvestingStage (unit lp_unit) {
+    // Variable Declarations
+    int lv_stage;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    // Implementation
+    if (((UnitHasBehavior2(lp_unit, "CarryHighYieldMinerals1") == true) || (UnitHasBehavior2(lp_unit, "CarryMinerals1") == true) || (UnitHasBehavior2(lp_unit, "CarryTiberium1") == true) || (UnitHasBehavior2(lp_unit, "CarryVespene1") == true) || (UnitHasBehavior2(lp_unit, "CarryTerrazine1") == true))) {
+        lv_stage = (lv_stage + 1);
+    }
+    if (((UnitHasBehavior2(lp_unit, "CarryHighYieldMinerals2") == true) || (UnitHasBehavior2(lp_unit, "CarryMinerals2") == true) || (UnitHasBehavior2(lp_unit, "CarryTiberium2") == true) || (UnitHasBehavior2(lp_unit, "CarryVespene2") == true) || (UnitHasBehavior2(lp_unit, "CarryTerrazine2") == true))) {
+        lv_stage = (lv_stage + 1);
+    }
+    if (((UnitHasBehavior2(lp_unit, "CarryHighYieldMinerals3") == true) || (UnitHasBehavior2(lp_unit, "CarryMinerals3") == true) || (UnitHasBehavior2(lp_unit, "CarryTiberium3") == true) || (UnitHasBehavior2(lp_unit, "CarryVespene3") == true) || (UnitHasBehavior2(lp_unit, "CarryTerrazine3") == true))) {
+        lv_stage = (lv_stage + 1);
+    }
+    if (((UnitHasBehavior2(lp_unit, "CarryHighYieldMinerals4") == true) || (UnitHasBehavior2(lp_unit, "CarryMinerals4") == true) || (UnitHasBehavior2(lp_unit, "CarryTiberium4") == true) || (UnitHasBehavior2(lp_unit, "CarryVespene4") == true) || (UnitHasBehavior2(lp_unit, "CarryTerrazine4") == true))) {
+        lv_stage = (lv_stage + 1);
+    }
+    return lv_stage;
+}
+
+
+void libRHRV_gf_ResetUnitHarvestingState (unit lp_unit) {
+    // Variable Declarations
+    unit lv_unit;
+    // Automatic Variable Declarations
+    const int auto6B299F46_ae = 30;
+    int auto6B299F46_var;
+    // Variable Initialization
+    lv_unit = lp_unit;
+    // Implementation
+    auto6B299F46_var = 3;
+    for ( ; auto6B299F46_var <= auto6B299F46_ae; auto6B299F46_var += 1 ) {
+        if ((UnitAbilityExists(lv_unit, ("CNCHarvest" + IntToString(auto6B299F46_var))) == true)) {
+            UnitAbilityChangeLink(lv_unit, ("CNCHarvest" + IntToString(auto6B299F46_var)), "CNCHarvest");
+        }
+    }
+}
+
+
+void libRHRV_gf_ResetUnitCarriedMinerals (unit lp_unit) {
+    // Variable Declarations
+    unit lv_unit;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_unit = lp_unit;
+    // Implementation
+    UnitBehaviorRemove(lv_unit, "CarryHighYieldMinerals1", 1);
+    UnitBehaviorRemove(lv_unit, "CarryHighYieldMinerals2", 1);
+    UnitBehaviorRemove(lv_unit, "CarryHighYieldMinerals3", 1);
+    UnitBehaviorRemove(lv_unit, "CarryHighYieldMinerals4", 1);
+    UnitBehaviorRemove(lv_unit, "CarryMinerals1", 1);
+    UnitBehaviorRemove(lv_unit, "CarryMinerals2", 1);
+    UnitBehaviorRemove(lv_unit, "CarryMinerals3", 1);
+    UnitBehaviorRemove(lv_unit, "CarryMinerals4", 1);
+    UnitBehaviorRemove(lv_unit, "CarryTiberium1", 1);
+    UnitBehaviorRemove(lv_unit, "CarryTiberium2", 1);
+    UnitBehaviorRemove(lv_unit, "CarryTiberium3", 1);
+    UnitBehaviorRemove(lv_unit, "CarryTiberium4", 1);
+}
+

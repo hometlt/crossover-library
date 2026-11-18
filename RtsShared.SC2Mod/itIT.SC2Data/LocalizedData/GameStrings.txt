@@ -16,3 +16,7 @@ Behavior/Name/GenetronPowerBalance100On=100 di Energia
 Behavior/Name/GenetronPowerBalance150On=150 di Energia
 Behavior/Name/CNCPowerShortage=Power Shortage
 Behavior/Tooltip/CNCPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
+Button/Name/CNCEngineerCapture=Sabotaggio
+Button/Name/CNCEngineerRestoreHusk=Ripristina Guscio
+Button/Tooltip/CNCEngineerCapture=Cattura struttura nemica, ripara struttura amica o rovine di mech. inclusi il Juggernaut, l'Avatar e il Tripode Annientatore.
+Button/Tooltip/CNCEngineerRestoreHusk=Cattura e ripara il guscio, lasciato da un'unità meccanica massiccia.

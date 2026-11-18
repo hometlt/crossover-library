@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CButton id="CNCEngineerCapture" ><Icon value="Assets\Icons\abilities\btn-cnc-ability-capture.dds"/></CButton>
+    <CButton id="CNCEngineerRestoreHusk" ><Icon value="Assets\Icons\abilities\btn-cnc-ability-capture.dds"/></CButton>
+    <CAbilEffectTarget id="CNCEngineerRestoreHusk">
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <Range value="0.5"/>
+        <CastIntroTime value="0.125"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="CNCEngineerCapture"/>
+        <CmdButtonArray index="Cancel" DefaultButtonFace="Cancel"/>
+        <DefaultError value="RequiresRepairTarget"/>
+        <Effect index="0" value="CNCEngineerRestoreHusk"/>
+        <UninterruptibleArray index="Channel" value="1"/>
+        <CancelableArray index="Channel" value="1"/>
+        <Flags index="Smart" value="1"/>
+        <TargetFilters value="Ground,Visible;Structure,Missile,Stasis,Dead,Hidden,Invulnerable,MapBoss"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="CNCCaptureHusk">
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <Range value="0.5"/>
+        <CastIntroTime value="0.125"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="CNCEngineerCapture"/>
+        <CmdButtonArray index="Cancel" DefaultButtonFace="Cancel"/>
+        <DefaultError value="RequiresRepairTarget"/>
+        <Effect index="0" value="CNCCaptureHusk"/>
+        <UninterruptibleArray index="Channel" value="1"/>
+        <CancelableArray index="Channel" value="1"/>
+        <Flags index="Smart" value="1"/>
+        <TargetFilters value="Ground,Visible;Structure,Missile,Stasis,Dead,Hidden,Invulnerable,MapBoss"/>
+    </CAbilEffectTarget>
+    <CEffectSet id="CNCEngineerRestoreHusk">
+        <TargetLocationType value="Unknown"/>
+        <ValidatorArray value="IsCNCHusk"/>
+        <ValidatorArray value="CNCHuskNotReborning"/>
+        <EffectArray value="CNCEngineerCaptureHeal"/>
+        <EffectArray value="CNCCaptureHuskSet"/>
+    </CEffectSet>
+    <CEffectSet id="CNCCaptureHusk">
+        <ValidatorArray value="TargetLifeFull"/>
+        <EffectArray value="CNCCaptureHuskSet"/>
+    </CEffectSet>
+    <CEffectSet id="CNCCaptureHuskSet">
+        <ValidatorArray value="IsCNCHusk"/>
+        <ValidatorArray value="CNCHuskNotReborning"/>
+        <EffectArray value="CNCEngineerCaptureChangeOwner"/>
+        <EffectArray value="CNCEnterBuildingApply"/>
+        <EffectArray value="CNCApplyHuskRestoredAB"/>
+    </CEffectSet>
+    <CEffectApplyBehavior id="CNCApplyHuskRestoredAB">
+        <Behavior value="CNCHuskRestored"/>
+    </CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="CNCApplyHuskRestoredRB">
+        <BehaviorLink value="CNCHuskRestored"/>
+        <WhichUnit Value="Caster"/>
+    </CEffectRemoveBehavior>
+    <CBehaviorBuff id="CNCHuskRestored">
+        <Alignment value="Positive"/>
+        <RemoveValidatorArray value="IsCNCHusk"/>
+        <!-- <InfoFlags index="Hidden" value="1"/> -->
+    </CBehaviorBuff>
+    <CValidatorCombine id="CNCHuskNotReborning">
+        <CombineArray value="CNCHuskRestoredNotPresent"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="CNCHuskRestoredNotPresent">
+        <WhichUnit Value="Target"/>
+        <Behavior value="CNCHuskRestored"/>
+        <Value value="0"/>
+        <Compare value="Eq"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="IsCNCHusk" parent="UBC" behavior="CNCHusk">
+        <WhichUnit Value="Target"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CRequirement id="HasCNCHuskRestored">
+        <NodeArray index="Use" Link="CBU_CNCHuskRestored"/>
+    </CRequirement>
+    <CRequirementCountBehavior parent="CBU" id="CBU_CNCHuskRestored" behavior="CNCHuskRestored"/>
+    <CValidatorUnitCompareBehaviorCount id="HasCNCHuskRestoredBehavior" parent="UBC" behavior="CNCHuskRestored"/>
+    <CAbilEffectTarget id="CNCEngineerCapture">
+        <Effect index="0" value="CNCEngineerCaptureSwitch"/>
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <Range value="0.5"/>
+        <CastIntroTime value="0.125"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="CNCEngineerCapture"/>
+        <CmdButtonArray index="Cancel" DefaultButtonFace="Cancel"/>
+        <DefaultError value="RequiresRepairTarget"/>
+        <Effect index="0" value="CNCEngineerCaptureSwitch"/>
+        <UninterruptibleArray index="Channel" value="1"/>
+        <CancelableArray index="Channel" value="1"/>
+        <Flags index="Smart" value="1"/>
+        <!--        <SmartFilters value="-;Self,Player,Ally,Neutral,Enemy"/>-->
+        <TargetFilters value="Ground,Structure;Neutral,User1,Stasis,Invulnerable,MapBoss"/>
+    </CAbilEffectTarget>
+    <CEffectSwitch id="CNCEngineerCaptureSwitch">
+        <CaseArray Validator="IsCNCHusk" Effect="CNCCaptureHuskIO"/>
+        <CaseArray Validator="IsEnemyOrNeutral" Effect="CNCEngineerCaptureChannelInitialSet"/>
+        <CaseDefault value="CNCEngineerCapture"/>
+    </CEffectSwitch>
+    <CEffectIssueOrder id="CNCCaptureHuskIO">
+        <Abil value="CNCCaptureHusk"/>
+        <CmdFlags index="Alternate" value="1"/>
+        <CmdFlags index="SmartClick" value="1"/>
+        <CmdFlags index="IsOrder" value="1"/>
+        <WhichUnit Value="Caster"/>
+        <Target Value="TargetUnit"/>
+    </CEffectIssueOrder>
+    <CEffectSet id="CNCEngineerCapture">
+        <ValidatorArray value="CNCEngineerCaptureTargetFilters"/>
+        <EffectArray value="CNCEngineerCaptureHeal"/>
+        <EffectArray value="CNCEngineerCaptureChangeOwner"/>
+        <EffectArray value="CNCEnterBuildingApply"/>
+    </CEffectSet>
+    <CValidatorUnitFilters id="CNCEngineerCaptureTargetFilters">
+        <Filters value="Ground,Structure;Self,Air,Missile,Stasis,UnderConstruction,Dead,Hidden"/>
+        <ResultFailed value="RequiresRepairTarget"/>
+    </CValidatorUnitFilters>
+    <CEffectCreateHealer id="CNCEngineerCaptureHeal">
+        <LaunchUnit Value="Target"/>
+        <Flags index="Channeled" value="0"/>
+        <PeriodCount value="80"/>
+        <PeriodicPeriod value="0.125"/>
+        <RechargeVitalRate value="250"/>
+        <EditorCategories value="Race:UPL"/>
+    </CEffectCreateHealer>
+    <CEffectModifyUnit id="CNCEngineerCaptureChangeOwner">
+        <ValidatorArray value="TargetIsEnemyOrNeutral"/>
+        <ModifyFlags index="Owner" value="1"/>
+        <ModifyOwnerPlayer Value="Caster"/>
+        <ImpactUnit Value="Target"/>
+    </CEffectModifyUnit>
+    <CEffectSet id="CNCEngineerCaptureChannelInitialSet">
+        <EffectArray value="CNCEngineerCaptureChannelCreatePersistent"/>
+        <EffectArray value="CNCEngineerCaptureChannelCombat"/>
+    </CEffectSet>
+    <CEffectApplyBehavior id="CNCEngineerCaptureChannelCombat">
+        <EditorCategories value="Race:Terran"/>
+        <WhichUnit Value="Caster"/>
+    </CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="CNCEngineerCaptureChannelCombatRB">
+        <EditorCategories value="Race:Terran"/>
+        <WhichUnit Value="Caster"/>
+        <BehaviorLink value="CNCEngineerCaptureChannelCombat"/>
+    </CEffectRemoveBehavior>
+    <CEffectCreatePersistent id="CNCEngineerCaptureChannelCreatePersistent">
+        <EditorCategories value="Race:Terran"/>
+        <Flags index="Channeled" value="1"/>
+        <ExpireEffect value="CNCEngineerCapture"/>
+        <PeriodCount value="128"/>
+        <PeriodicValidator value="CNCEngineerCaptureChannelValidators"/>
+        <PeriodicPeriodArray value="0.0625"/>
+        <WhichLocation Value="TargetUnit"/>
+        <FinalEffect value="CNCEngineerCaptureChannelCombatRB"/>
+    </CEffectCreatePersistent>
+    <CBehaviorBuff id="CNCHusk">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="CNCEngineerCaptureChannelCombat">
+        <Alignment value="Positive"/>
+        <InfoIcon value="Assets\Textures\btn-ability-terran-snipe-color.dds"/>
+        <EditorCategories value="Race:Nod,AbilityorEffectType:Units"/>
+        <!--        <DamageResponse Chance="1" Handled="NodChannelSabotageCombatRB"/>-->
+        <!--        <FinalEffect value="NodChannelSabotageRefundSet"/>-->
+        <Modification>
+            <StateFlags index="RevealProgress" value="1"/>
+            <StateFlags index="SuppressPassenger" value="1"/>
+        </Modification>
+        <InfoFlags index="Hidden" value="1"/>
+        <DisplayDuration index="Self" value="1"/>
+        <DisplayDuration index="Ally" value="1"/>
+        <DisplayDuration index="Enemy" value="1"/>
+        <Duration value="8"/>
+    </CBehaviorBuff>
+    <CModel id="CNCEngineerCaptureEffect" parent="PersistentSpellFX">
+        <Model value="Assets\Effects\Terran\NanoRepairBeamImpact\NanoRepairBeamImpact.m3"/>
+        <ScaleMax value="1.300000,1.300000,1.300000"/>
+        <ScaleMin value="1.300000,1.300000,1.300000"/>
+        <EditorCategories value="Race:UPL"/>
+    </CModel>
+    <CActorModel id="CNCEngineerCaptureEffect" parent="ModelAnimationStyleContinuous">
+        <On Terms="Effect.CNCEngineerCaptureHeal.Start; At Target" Send="Create"/>
+        <On Terms="Effect.CNCEngineerCaptureHeal.Stop; At Target" Send="AnimBracketStop BSD"/>
+        <Host Subject="_Selectable"/>
+        <HostSiteOps Ops="SOpAttachOverhead"/>
+        <AutoScaleFactor value="0.500000"/>
+    </CActorModel>
+    <CActorSound id="CNCEngineerCaptureHeal" parent="SoundContinuous">
+        <On Terms="Effect.CNCEngineerCaptureHeal.Start; At Target" Send="Create"/>
+        <On Terms="Effect.CNCEngineerCaptureHeal.Stop; At Target" Send="Destroy"/>
+        <Host Subject="_Selectable"/>
+    </CActorSound>
+    <CValidatorCombine id="CNCEngineerCaptureChannelValidators">
+        <Type value="And"/>
+        <!--        <CombineArray value="CNCEngineerCaptureChannelBehaviorValidator"/>-->
+        <CombineArray value="CNCEngineerCaptureChannelCasterFilters"/>
+        <CombineArray value="CNCEngineerCaptureChannelTargetFilters"/>
+        <CombineArray value="CNCEngineerCaptureChannelRange"/>
+    </CValidatorCombine>
+    <CValidatorLocationCompareRange id="CNCEngineerCaptureChannelRange">
+        <WhichLocation Value="TargetUnit"/>
+        <Compare value="LE"/>
+        <Range value="1.5"/>
+    </CValidatorLocationCompareRange>
+    <CValidatorUnitFilters id="CNCEngineerCaptureChannelTargetFilters">
+        <Filters value="Ground,Structure,Visible;Player,Ally,Destructible,Stasis,Dead,Hidden,Invulnerable"/>
+    </CValidatorUnitFilters>
+    <CValidatorUnitFilters id="CNCEngineerCaptureChannelCasterFilters">
+        <WhichUnit Value="Caster"/>
+        <Filters value="-;Stasis,Dead,Hidden,Stunned"/>
+    </CValidatorUnitFilters>
+    <CEffectModifyUnit id="WreckageChangeOwner">
+        <ModifyFlags index="Owner" value="1"/>
+        <ModifyOwnerPlayer Value="Neutral"/>
+        <ImpactUnit Value="Source"/>
+    </CEffectModifyUnit>
+    <CBehaviorBuff id="WreckageLoseHP">
+        <InfoFlags index="Hidden" value="1"/>
+        <Period value="1"/>
+        <PeriodicEffect value="WreckageLoseHP"/>
+        <DisableValidatorArray value="CasterLifeNotFull"/>
+    </CBehaviorBuff>
+    <CEffectDamage id="WreckageLoseHP">
+        <ImpactLocation Value="CasterUnit"/>
+        <Amount value="1"/>
+        <Death value="Blast"/>
+    </CEffectDamage>
+    <CEffectApplyBehavior id="CNCEnterBuildingApply">
+        <WhichUnit Value="Caster"/>
+        <Behavior value="CNCEnterBuilding"/>
+    </CEffectApplyBehavior>
+    <CBehaviorBuff id="CNCEnterBuilding">
+        <InfoFlags index="Hidden" value="1"/>
+        <Duration value="0.5"/>
+        <MaxStackCount value="1"/>
+        <Modification>
+            <ModifyFlags index="DisableWeapons" value="1"/>
+            <StateFlags index="Invulnerable" value="1"/>
+            <StateFlags index="Uncommandable" value="1"/>
+            <StateFlags index="Unselectable" value="1"/>
+            <StateFlags index="Untargetable" value="1"/>
+            <StateFlags index="SuppressCollision" value="1"/>
+        </Modification>
+        <FinalEffect value="CNCEnterBuildingRemove"/>
+    </CBehaviorBuff>
+    <CEffectDamage id="CNCEnterBuildingRemove">
+        <ImpactLocation Value="TargetUnit"/>
+        <Flags index="Kill" value="1"/>
+        <Flags index="NoKillCredit" value="1"/>
+        <Death value="Remove"/>
+    </CEffectDamage>
+    <CActorSimple id="CNCEnterBuildingVisual">
+        <On Terms="Behavior.CNCEnterBuilding.On" Send="Create"/>
+        <On Terms="ActorCreation" Target="_Unit" Send="AnimPlay Enter Walk PlayForever"/>
+        <On Terms="ActorCreation" Target="_Unit" Send="SetOpacity 0.000000 0.450000 CNCEnterBuilding"/>
+        <On Terms="Behavior.CNCEnterBuilding.Off" Send="Destroy"/>
+    </CActorSimple>
+</Catalog>
