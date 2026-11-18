@@ -4,6 +4,7 @@ include "TriggerLibs/natives"
 // Library: CC - AirCraft
 //--------------------------------------------------------------------------------------------------
 // Function Declarations
+void libCAIR_gf_InitializeAircraft ();
 point libCAIR_gf_Circledunitsturntoacquisitionpoint (unit lp_attackingunit, point lp_locationoftheattackedunit, bool lp_whetherthetargetpointistotheleftoftheunit);
 void libCAIR_gf_Accuraterotation (fixed lp_angleX, fixed lp_angleY, fixed lp_angleZ, actor lp_actor);
 string libCAIR_gf_ZhunQueXuanZhuanFunc (fixed lp_angleX, fixed lp_angleY, fixed lp_angleZ);
@@ -23,4 +24,5 @@ trigger libCAIR_gt_AircraftLocked;
 trigger libCAIR_gt_AircraftLanding;
 trigger libCAIR_gt_AircraftLandingCancelled;
 trigger libCAIR_gt_AircraftTakingOff;
+trigger libCAIR_gt_AircraftServiceCleanup;
 

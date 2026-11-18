@@ -13,7 +13,7 @@
 | `GameData/Support/AirportSlots.xml` | Маркеры слотов, высоты, `CNCAirport@InitSlot`; `CUser Airports` — схема и тестовые экземпляры (экземпляры аэродромов фракций остаются в моде фракции) |
 | `GameData/TemplateData.xml` | Шаблон юнита `CNCAirplane` |
 | `GameData/ValidatorData.xml`, `RequirementNodeData.xml`, `Support/ScionPower.xml` | Общие шаблоны `TheCasterIsIdle`, `TheTargetIsIdle`, `CBU`, `NBU`, `##id##`, `CBU_##behavior##`, `CNC` |
-| `Base.SC2Data/LibCAIR.galaxy`, `Triggers` (библиотека `CAIR`) | Galaxy авиации. Удалена ловушка `Check 2` (бесконечный цикл при числе рас ≠ 15) и зависимость от `LibTIBW` |
+| `Base.SC2Data/LibCAIR.galaxy`, `Triggers` (библиотека `CAIR`) | Galaxy авиации. Удалена ловушка `Check 2` (бесконечный цикл при числе рас ≠ 15) и зависимость от `LibTIBW`. Из форка Grey Goo (SAIR) добавлены `InitializeAircraft` и `AircraftServiceCleanup` (освобождает слот погибшего самолёта) |
 | `*.SC2Data/LocalizedData` | Строки, хоткеи и имена триггеров этих записей, 12 локалей |
 | `Base.SC2Assets/Assets/Icons/abilities/btn-cnc-ability-capture.dds` | Иконка посадки (копия из common-assets) |
 

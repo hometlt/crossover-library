@@ -778,6 +778,9 @@
             <ValueType Type="bool" />
         </Element>
         <Element Type="Category" Id="7B842F82">
+            <Item Type="Trigger" Library="CAIR" Id="A0000006" />
+            <Item Type="FunctionDef" Library="CAIR" Id="70400492" />
+            <Item Type="FunctionDef" Library="CAIR" Id="A000062F" />
             <Item Type="Trigger" Library="CAIR" Id="D87DBF03" />
             <Item Type="Trigger" Library="CAIR" Id="1E997D5A" />
             <Item Type="Trigger" Library="CAIR" Id="CAB1794D" />
@@ -12831,6 +12834,710 @@
         <Element Type="Param" Id="16E227A5">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000488" />
             <Variable Type="Variable" Library="CAIR" Id="9AF05444" />
+        </Element>
+        <Element Type="FunctionDef" Id="70400492">
+            <Identifier>InitializeAircraft</Identifier>
+            <FlagAction />
+            <ReturnType>
+                <Type Value="void" />
+            </ReturnType>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000630" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000630">
+            <FunctionDef Type="FunctionDef" Library="CAIR" Id="A000062F" />
+        </Element>
+        <Element Type="FunctionDef" Id="A000062F">
+            <FlagAction />
+            <FlagOperator />
+            <ReturnType>
+                <Type Value="void" />
+            </ReturnType>
+            <ScriptCode>
+                libCAIR_InitLib();
+            </ScriptCode>
+        </Element>
+        <Element Type="Trigger" Id="A0000006">
+            <Identifier>AircraftServiceCleanup</Identifier>
+            <Event Type="FunctionCall" Library="CAIR" Id="A00006D3"/>
+            <Action Type="FunctionCall" Library="CAIR" Id="A00006B4"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000631"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000632"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000633"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000634"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000635"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000636"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000637"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000638"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006D3">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="6D565EB4"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006D1"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006D2"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006B4">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000063F"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000645"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000654"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000657"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A00006AF"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A00006B3"/>
+        </Element>
+        <Element Type="Variable" Id="A0000631">
+            <Identifier>typeIndex</Identifier>
+            <VariableType>
+                <Type Value="int"/>
+            </VariableType>
+            <Value Type="Param" Library="CAIR" Id="A0000639"/>
+        </Element>
+        <Element Type="Variable" Id="A0000632">
+            <Identifier>index</Identifier>
+            <VariableType>
+                <Type Value="int"/>
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000633">
+            <Identifier>slot</Identifier>
+            <VariableType>
+                <Type Value="int"/>
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000634">
+            <Identifier>airports</Identifier>
+            <VariableType>
+                <Type Value="unitgroup"/>
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000635">
+            <Identifier>airport</Identifier>
+            <VariableType>
+                <Type Value="unit"/>
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000636">
+            <Identifier>plane</Identifier>
+            <VariableType>
+                <Type Value="unit"/>
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000637">
+            <Identifier>instance</Identifier>
+            <VariableType>
+                <Type Value="string"/>
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000638">
+            <Identifier>suffix</Identifier>
+            <VariableType>
+                <Type Value="string"/>
+            </VariableType>
+        </Element>
+        <Element Type="Param" Id="A0000639">
+            <ValueType Type="int"/>
+            <Value>1</Value>
+        </Element>
+        <Element Type="FunctionCall" Id="A000063F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000063A"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000063B"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000063E"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="20298AEC"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000645">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000640"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000644"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000654">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000646"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000653"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000657">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000655"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000656"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006AF">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000065E"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000664"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000667"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A00006AA"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A00006AE"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006B3">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="A0F31305"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006B0"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006B1"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006B2"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="Param" Id="A00006B0">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="7B3B0884"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000631"/>
+        </Element>
+        <Element Type="Param" Id="A00006B1">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="5BFF7323"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085"/>
+        </Element>
+        <Element Type="Param" Id="A00006B2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6725C0EB"/>
+            <ValueType Type="int"/>
+            <Value>1</Value>
+        </Element>
+        <Element Type="FunctionCall" Id="A000065E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000658"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000659"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000065D"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="20298AEC"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000664">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000065F"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000663"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000667">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000665"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000666"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006AA">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000066B"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000670"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000067D"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A00006A5"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A00006A9"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006AE">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="A0F31305"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006AB"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006AC"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006AD"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="Param" Id="A00006AB">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="7B3B0884"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000632"/>
+        </Element>
+        <Element Type="Param" Id="A00006AC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="5BFF7323"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085"/>
+        </Element>
+        <Element Type="Param" Id="A00006AD">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6725C0EB"/>
+            <ValueType Type="int"/>
+            <Value>1</Value>
+        </Element>
+        <Element Type="FunctionCall" Id="A000066B">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000668"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000669"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000066A"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="20298AEC"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000670">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000066C"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000066F"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A000067D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000671"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000067C"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006A5">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000680"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000692"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A00006A4"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006A9">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="A0F31305"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006A6"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006A7"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006A8"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466"/>
+        </Element>
+        <Element Type="Param" Id="A00006A6">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="7B3B0884"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000633"/>
+        </Element>
+        <Element Type="Param" Id="A00006A7">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="5BFF7323"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085"/>
+        </Element>
+        <Element Type="Param" Id="A00006A8">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6725C0EB"/>
+            <ValueType Type="int"/>
+            <Value>1</Value>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000680">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B7A7F631"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000067F"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000692">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000068A"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000691"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006A4">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000069C"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A00006A3"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A000069C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000699"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000069A"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000069B"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006A3">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="09840835"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000069D"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006A1"/>
+            <Parameter Type="Param" Library="CAIR" Id="A00006A2"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004"/>
+        </Element>
+        <Element Type="Param" Id="A000069D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A6600060"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000635"/>
+        </Element>
+        <Element Type="Param" Id="A00006A1">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EB47C731"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A00006A0"/>
+        </Element>
+        <Element Type="Param" Id="A00006A2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A45406E1"/>
+            <ValueType Type="int"/>
+            <Value>1</Value>
+        </Element>
+        <Element Type="FunctionCall" Id="A00006A0">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000069E"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000069F"/>
+        </Element>
+        <Element Type="Param" Id="A000069E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212"/>
+            <ValueType Type="string"/>
+            <Value>CNCAirportLockedSlot</Value>
+        </Element>
+        <Element Type="Param" Id="A000069F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000638"/>
+        </Element>
+        <Element Type="Param" Id="A0000699">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000698"/>
+        </Element>
+        <Element Type="Param" Id="A000069A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="40567BEE"/>
+        </Element>
+        <Element Type="Param" Id="A000069B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F"/>
+            <ValueType Type="int"/>
+            <Value>0</Value>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000698">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000386"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000693"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000697"/>
+        </Element>
+        <Element Type="Param" Id="A0000693">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000765"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000635"/>
+        </Element>
+        <Element Type="Param" Id="A0000697">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000766"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000696"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000696">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000694"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000695"/>
+        </Element>
+        <Element Type="Param" Id="A0000694">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212"/>
+            <ValueType Type="string"/>
+            <Value>CNCAirportLockedSlot</Value>
+        </Element>
+        <Element Type="Param" Id="A0000695">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000638"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A000068A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000687"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000688"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000689"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000691">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="09840835"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000068B"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000068F"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000690"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004"/>
+        </Element>
+        <Element Type="Param" Id="A000068B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A6600060"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000635"/>
+        </Element>
+        <Element Type="Param" Id="A000068F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EB47C731"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000068E"/>
+        </Element>
+        <Element Type="Param" Id="A0000690">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A45406E1"/>
+            <ValueType Type="int"/>
+            <Value>1</Value>
+        </Element>
+        <Element Type="FunctionCall" Id="A000068E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000068C"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000068D"/>
+        </Element>
+        <Element Type="Param" Id="A000068C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212"/>
+            <ValueType Type="string"/>
+            <Value>CNCAirportDockedSlot</Value>
+        </Element>
+        <Element Type="Param" Id="A000068D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000638"/>
+        </Element>
+        <Element Type="Param" Id="A0000687">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000686"/>
+        </Element>
+        <Element Type="Param" Id="A0000688">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="40567BEE"/>
+        </Element>
+        <Element Type="Param" Id="A0000689">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F"/>
+            <ValueType Type="int"/>
+            <Value>0</Value>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000686">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000386"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000681"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000685"/>
+        </Element>
+        <Element Type="Param" Id="A0000681">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000765"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000635"/>
+        </Element>
+        <Element Type="Param" Id="A0000685">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000766"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000684"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000684">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000682"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000683"/>
+        </Element>
+        <Element Type="Param" Id="A0000682">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212"/>
+            <ValueType Type="string"/>
+            <Value>CNCAirportDockedSlot</Value>
+        </Element>
+        <Element Type="Param" Id="A0000683">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000638"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A000067F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000216"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000067E"/>
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="C97A0027"/>
+        </Element>
+        <Element Type="Param" Id="A000067E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000378"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000636"/>
+        </Element>
+        <Element Type="Param" Id="A0000671">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000636"/>
+        </Element>
+        <Element Type="Param" Id="A000067C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000067B"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A000067B">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000213"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000679"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000067A"/>
+        </Element>
+        <Element Type="Param" Id="A0000679">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000372"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000678"/>
+        </Element>
+        <Element Type="Param" Id="A000067A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000373"/>
+            <ValueType Type="int"/>
+            <Value>1</Value>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000678">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="6C135AD4"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000672"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000677"/>
+        </Element>
+        <Element Type="Param" Id="A0000672">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="2D3929E9"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000635"/>
+        </Element>
+        <Element Type="Param" Id="A0000677">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="D0C3C869"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000676"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000676">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000673"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000674"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000675"/>
+        </Element>
+        <Element Type="Param" Id="A0000673">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205"/>
+            <ValueType Type="string"/>
+            <Value>CNCAirportDockedTrackerSlot</Value>
+        </Element>
+        <Element Type="Param" Id="A0000674">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085"/>
+        </Element>
+        <Element Type="Param" Id="A0000675">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000638"/>
+        </Element>
+        <Element Type="Param" Id="A000066C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000638"/>
+        </Element>
+        <Element Type="Param" Id="A000066F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000066E"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A000066E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000066D"/>
+        </Element>
+        <Element Type="Param" Id="A000066D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000633"/>
+        </Element>
+        <Element Type="Param" Id="A0000668">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000633"/>
+        </Element>
+        <Element Type="Param" Id="A0000669">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="E123C832"/>
+        </Element>
+        <Element Type="Param" Id="A000066A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F"/>
+            <ValueType Type="int"/>
+            <Value>4</Value>
+        </Element>
+        <Element Type="Param" Id="A0000665">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000633"/>
+        </Element>
+        <Element Type="Param" Id="A0000666">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220"/>
+            <ValueType Type="int"/>
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A000065F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000635"/>
+        </Element>
+        <Element Type="Param" Id="A0000663">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000662"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000662">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000213"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000660"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000661"/>
+        </Element>
+        <Element Type="Param" Id="A0000660">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000372"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000634"/>
+        </Element>
+        <Element Type="Param" Id="A0000661">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000373"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000632"/>
+        </Element>
+        <Element Type="Param" Id="A0000658">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000632"/>
+        </Element>
+        <Element Type="Param" Id="A0000659">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="E123C832"/>
+        </Element>
+        <Element Type="Param" Id="A000065D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000065C"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A000065C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="83B4BF45"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000065A"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000065B"/>
+        </Element>
+        <Element Type="Param" Id="A000065A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="62D9DA63"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000634"/>
+        </Element>
+        <Element Type="Param" Id="A000065B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A5B3C88"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="0E62911C"/>
+        </Element>
+        <Element Type="Param" Id="A0000655">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000632"/>
+        </Element>
+        <Element Type="Param" Id="A0000656">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220"/>
+            <ValueType Type="int"/>
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000646">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000634"/>
+        </Element>
+        <Element Type="Param" Id="A0000653">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000652"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000652">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000359"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000064C"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000064D"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000064F"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000650"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000651"/>
+        </Element>
+        <Element Type="Param" Id="A000064C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000691"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000064B"/>
+        </Element>
+        <Element Type="Param" Id="A000064D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000692"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="2999701E"/>
+        </Element>
+        <Element Type="Param" Id="A000064F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000693"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000064E"/>
+        </Element>
+        <Element Type="Param" Id="A0000650">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000695"/>
+            <Value>null</Value>
+        </Element>
+        <Element Type="Param" Id="A0000651">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000694"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="1468BD55"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A000064E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000356"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A000064B">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C30C7198"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000647"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000648"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000649"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000064A"/>
+        </Element>
+        <Element Type="Param" Id="A0000647">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="394139DA"/>
+            <ValueType Type="gamelink"/>
+            <ValueGameType Type="User"/>
+            <Value>Airports</Value>
+        </Element>
+        <Element Type="Param" Id="A0000648">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="772BBEE0"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000637"/>
+        </Element>
+        <Element Type="Param" Id="A0000649">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="1C087565"/>
+            <ValueType Type="string"/>
+            <Value>Airport</Value>
+        </Element>
+        <Element Type="Param" Id="A000064A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="49F643BC"/>
+            <ValueType Type="int"/>
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000640">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000637"/>
+        </Element>
+        <Element Type="Param" Id="A0000644">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A0000643"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A0000643">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="0805CD83"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000641"/>
+            <Parameter Type="Param" Library="CAIR" Id="A0000642"/>
+        </Element>
+        <Element Type="Param" Id="A0000641">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="7D8F2AA7"/>
+            <ValueType Type="gamelink"/>
+            <ValueGameType Type="User"/>
+            <Value>Airports</Value>
+        </Element>
+        <Element Type="Param" Id="A0000642">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="68F69FB9"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000631"/>
+        </Element>
+        <Element Type="Param" Id="A000063A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4"/>
+            <Variable Type="Variable" Library="CAIR" Id="A0000631"/>
+        </Element>
+        <Element Type="Param" Id="A000063B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="E123C832"/>
+        </Element>
+        <Element Type="Param" Id="A000063E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F"/>
+            <FunctionCall Type="FunctionCall" Library="CAIR" Id="A000063D"/>
+        </Element>
+        <Element Type="FunctionCall" Id="A000063D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="2026602E"/>
+            <Parameter Type="Param" Library="CAIR" Id="A000063C"/>
+        </Element>
+        <Element Type="Param" Id="A000063C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="7499A40E"/>
+            <ValueType Type="gamelink"/>
+            <ValueGameType Type="User"/>
+            <Value>Airports</Value>
+        </Element>
+        <Element Type="Param" Id="A00006D1">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4AB413B8"/>
+            <ValueType Type="fixed"/>
+            <Value>0.5</Value>
+        </Element>
+        <Element Type="Param" Id="A00006D2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="3E8E573F"/>
+            <Preset Type="PresetValue" Library="Ntve" Id="00000013"/>
         </Element>
     </Library>
 </TriggerData>

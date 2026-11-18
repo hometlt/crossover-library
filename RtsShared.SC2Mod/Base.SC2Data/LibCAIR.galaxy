@@ -790,6 +790,58 @@ void libCAIR_gt_AircraftTakingOff_Init () {
     TriggerAddEventPlayerEffectUsed(libCAIR_gt_AircraftTakingOff, c_playerAny, "CNCAirplaneTakeOffMaster");
 }
 
+//--------------------------------------------------------------------------------------------------
+// Trigger: AircraftServiceCleanup
+//--------------------------------------------------------------------------------------------------
+bool libCAIR_gt_AircraftServiceCleanup_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    int lv_typeIndex;
+    int lv_index;
+    int lv_slot;
+    unitgroup lv_airports;
+    unit lv_airport;
+    unit lv_plane;
+    string lv_instance;
+    string lv_suffix;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_typeIndex = 1;
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    while ((lv_typeIndex <= UserDataInstanceCount("Airports"))) {
+        lv_instance = UserDataInstance("Airports", lv_typeIndex);
+        lv_airports = UnitGroup(UserDataGetUnit("Airports", lv_instance, "Airport", 1), c_playerAny, RegionEntireMap(), null, 0);
+        lv_index = 1;
+        while ((lv_index <= UnitGroupCount(lv_airports, c_unitCountAlive))) {
+            lv_airport = UnitGroupUnit(lv_airports, lv_index);
+            lv_slot = 1;
+            while ((lv_slot <= 4)) {
+                lv_suffix = IntToString(lv_slot);
+                lv_plane = UnitGroupUnit(UnitGetTrackedUnitGroup(lv_airport, ("CNCAirportDockedTrackerSlot" + lv_suffix)), 1);
+                if ((!((UnitIsAlive(lv_plane))))) {
+                    if ((UnitBehaviorCount(lv_airport, ("CNCAirportDockedSlot" + lv_suffix)) > 0)) {
+                        UnitBehaviorRemove(lv_airport, ("CNCAirportDockedSlot" + lv_suffix), 1);
+                    }
+                    if ((UnitBehaviorCount(lv_airport, ("CNCAirportLockedSlot" + lv_suffix)) > 0)) {
+                        UnitBehaviorRemove(lv_airport, ("CNCAirportLockedSlot" + lv_suffix), 1);
+                    }
+                }
+                lv_slot += 1;
+            }
+            lv_index += 1;
+        }
+        lv_typeIndex += 1;
+    }
+    return true;
+}
+
+void libCAIR_gt_AircraftServiceCleanup_Init () {
+    libCAIR_gt_AircraftServiceCleanup = TriggerCreate("libCAIR_gt_AircraftServiceCleanup_Func");
+    TriggerAddEventTimePeriodic(libCAIR_gt_AircraftServiceCleanup, 0.5, c_timeGame);
+}
+
 void libCAIR_InitTriggers () {
     libCAIR_gt_OffenseCircling_Init();
     libCAIR_gt_PassiveCircling_Init();
@@ -797,6 +849,7 @@ void libCAIR_InitTriggers () {
     libCAIR_gt_AircraftLanding_Init();
     libCAIR_gt_AircraftLandingCancelled_Init();
     libCAIR_gt_AircraftTakingOff_Init();
+    libCAIR_gt_AircraftServiceCleanup_Init();
 }
 
 //--------------------------------------------------------------------------------------------------
@@ -816,3 +869,9 @@ void libCAIR_InitLib () {
 }
 
 
+
+void libCAIR_gf_InitializeAircraft () {
+    // Automatic Variable Declarations
+    // Implementation
+    libCAIR_InitLib();
+}
