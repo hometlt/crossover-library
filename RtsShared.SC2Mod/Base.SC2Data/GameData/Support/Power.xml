@@ -67,4 +67,112 @@
         <InfoFlags index="Hidden" value="1"/>
         <MaxStackCount value="100000"/>
     </CBehaviorBuff>
+    <CButton id="CNCPowerShutdown">
+        <Icon value="Assets\Icons\abilities\btn-cnc-ability-powershutdown.dds"/>
+        <TintRacially value="1"/>
+    </CButton>
+    <CEffectSwitch id="CNCPowerShutdownSwitch">
+        <CaseArray Validator="IsNotCNCPowerShutdown" Effect="CNCPowerShutdownAB"/>
+        <CaseArray Validator="IsCNCPowerShutdown" Effect="CNCPowerShutdownRB"/>
+    </CEffectSwitch>
+    <CEffectApplyBehavior id="CNCPowerShutdownAB">
+        <Behavior value="CNCPowerShutdown"/>
+        <ValidatorArray value="CNCPowerShutdownTargetFilters"/>
+    </CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="CNCPowerShutdownRB">
+        <ValidatorArray value="NotCNCPowerShutdownCooldown"/>
+        <BehaviorLink value="CNCPowerShutdown"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CBehaviorBuff id="CNCPowerShutdown">
+        <InfoIcon value="Assets\icons\ui\icon-power-nobg.dds"/>
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <TimeScaleSource Value="Global"/>
+        <Modification>
+            <RateMultiplierArray index="Charge" value="0.001"/>
+            <RateMultiplierArray index="Cooldown" value="0.001"/>
+            <RateMultiplierArray index="Morph" value="0.001"/>
+            <RateMultiplierArray index="Progress" value="0.001"/>
+            <RateMultiplierArray index="Queueable" value="0.001"/>
+            <RateMultiplierArray index="Spawn" value="0.001"/>
+            <RateMultiplierArray index="Creep" value="0.001"/>
+            
+            <BehaviorCategoryDurationFactor index="User10" value="999"/>
+
+            <!-- <StateFlags index="Stun" value="1"/> -->
+            <StateFlags index="SuppressAttack" value="1"/>
+            <StateFlags index="SuppressDetection" value="1"/>
+            <StateFlags index="SuppressFoodMade" value="1"/>
+            <StateFlags index="SuppressRadar" value="1"/>
+            <StateFlags index="SuppressTech" value="1"/>
+
+            <AbilCategoriesDisable index="CanBeDisabled" value="1"/>
+            <!-- <AbilClassDisableArray index="CAbilTrain" value="1"/> -->
+            <!-- <AbilClassDisableArray index="CAbilWarpTrain" value="1"/> -->
+            <AbilClassDisableArray index="CAbilBuild" value="1"/>
+            <!-- <AbilClassDisableArray index="CAbilResearch" value="1"/> -->
+            <!-- <AbilClassDisableArray index="CAbilSpecialize" value="1"/> -->
+            <!-- <AbilClassDisableArray index="CAbilEffectTarget" value="1"/> -->
+            <!-- <AbilClassDisableArray index="CAbilEffectInstant" value="1"/> -->
+            <AbilClassDisableArray index="CAbilAttack" value="1"/>
+
+            <BehaviorCategoriesDisable index="Aura" value="1"/>
+            <BehaviorCategoriesDisable index="Cloak" value="1"/>
+            <!-- <BehaviorCategoriesDisable index="User10" value="1"/> -->
+            <BehaviorClassDisableArray index="CBehaviorPowerSource" value="1"/>
+            <BehaviorClassDisableArray index="CBehaviorResource" value="1"/>
+            
+            <BehaviorLinkDisableArray value="SensorTowerRadar"/>
+            <BehaviorLinkDisableArray value="CNCEnergyDrain5"/>
+            <BehaviorLinkDisableArray value="CNCEnergyDrain10"/>
+            <BehaviorLinkDisableArray value="CNCEnergyDrain15"/>
+            
+            <ModifyFlags index="DisableWeapons" value="1"/>
+            <!-- <BehaviorLinkDisableArray value="NodVoiceOfKaneAura"/>
+            <BehaviorLinkDisableArray value="NodDisruptionTowerCloakField"/> -->
+        </Modification>
+        <Alignment value="Negative"/>
+        <InitialEffect value="CNCPowerShutdownInitialSet"/>
+    </CBehaviorBuff>
+    <CEffectSet id="CNCPowerShutdownInitialSet">
+        <!-- <EffectArray value="CNCPowerShutdownCooldownAB"/> -->
+    </CEffectSet>
+    <CBehaviorBuff id="CNCPowerShutdownCooldown">
+        <InfoIcon value="Assets\icons\ui\icon-power-nobg.dds"/>
+        <DisplayDuration index="Self" value="1"/>
+        <DisplayDuration index="Ally" value="1"/>
+        <Duration value="30"/>
+        <Alignment value="Negative"/>
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+    </CBehaviorBuff>
+    <CAbilEffectTarget id="CNCPowerShutdown">
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <TargetFilters value="Structure;Ally,Neutral,Enemy,Missile,Stasis,Dead,Hidden"/>
+        <Range value="500"/>
+        <Arc value="360"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="CNCPowerShutdown"/>
+        <Effect index="0" value="CNCPowerShutdownSwitch"/>
+        <AINotifyEffect value="ChronoBoost"/>
+    </CAbilEffectTarget>
+    <CValidatorCombine id="CNCPowerShutdownTargetFilters">
+        <CombineArray value="CNCPowerShutdownViableTargets"/>
+        <CombineArray value="NotDeadOrConstruction"/>
+        <CombineArray value="NotCNCPowerShutdownCooldown"/>
+        <ResultFailed value="CantTargetThatUnit"/>
+        <Type value="And"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="NotCNCPowerShutdownCooldown">
+        <Behavior value="CNCPowerShutdownCooldown"/>
+        <Value value="0"/>
+        <ResultFailed value="Error,Error/CooldownActive"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="IsNotCNCPowerShutdown">
+        <ResultFailed value="Error,Error/AlreadyShutdown"/>
+        <Behavior value="CNCPowerShutdown"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="IsCNCPowerShutdown">
+        <ResultFailed value="Error,Error/AlreadyShutdown"/>
+        <Behavior value="CNCPowerShutdown"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
 </Catalog>

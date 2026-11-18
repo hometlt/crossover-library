@@ -1,0 +1,194 @@
+// LibraryName: RTS - Construction
+include "TriggerLibs/NativeLib"
+include "LibRCON_h"
+void libRCON_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+bool libRCON_gt_ConstructionDiscard_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_cyunit;
+    unit lv_cyunitSelected;
+    string lv_type;
+    string lv_behaviorConstructed;
+    string lv_behaviorConstruction;
+    string lv_validator;
+    string lv_queueValidator;
+    string lv_queue;
+    int lv_p;
+    string lv_abilcmdString;
+    fixed lv_remainTime;
+    fixed lv_remainTime2;
+    string lv_constructionAbilityUserInstance;
+    string lv_placeAbility;
+    // Automatic Variable Declarations
+    abilcmd auto75490453_val;
+    string autoD4ED0E67_userType;
+    int autoD4ED0E67_i;
+    int auto27D70D31_ae;
+    int auto27D70D31_var;
+    // Variable Initialization
+    lv_cyunit = EventUnit();
+    lv_queue = "";
+    lv_p = UnitGetOwner(lv_cyunit);
+    lv_abilcmdString = "";
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    auto75490453_val = EventUnitAbility();
+    if (auto75490453_val == AbilityCommand("CNCConstructionDiscardPrimary", 0)) {
+        lv_queue = "Primary";
+    } else if (auto75490453_val == AbilityCommand("CNCConstructionDiscardSupport", 0)) {
+        lv_queue = "Support";
+    } else {
+    }
+    lv_queueValidator = ("CNCConstruction" + lv_queue + "NotOccupied");
+    autoD4ED0E67_userType = "ConstructionData";
+    autoD4ED0E67_i = 1;
+    for ( ; autoD4ED0E67_i <= UserDataInstanceCount(autoD4ED0E67_userType); autoD4ED0E67_i += 1 ) {
+        lv_constructionAbilityUserInstance = UserDataInstance(autoD4ED0E67_userType, autoD4ED0E67_i);
+        lv_placeAbility = UserDataGetGameLink("ConstructionData", lv_constructionAbilityUserInstance, "abilityPlace", 1);
+        if ((UnitAbilityExists(lv_cyunit, lv_placeAbility) == true)) {
+            break;
+        }
+    }
+    auto27D70D31_ae = CatalogFieldValueCount(c_gameCatalogAbil, lv_placeAbility, "InfoArray", c_playerAny);
+    auto27D70D31_var = 0;
+    for ( ; auto27D70D31_var <= auto27D70D31_ae; auto27D70D31_var += 1 ) {
+        lv_type = CatalogFieldValueGet(c_gameCatalogAbil, lv_placeAbility, ("InfoArray[" + IntToString(auto27D70D31_var) + "].Unit"), c_playerAny);
+        lv_abilcmdString = ("Build" + IntToString((auto27D70D31_var + 1)));
+        if ((lv_type != null)) {
+            lv_validator = (lv_type + "@Build");
+            lv_validator = CatalogFieldValueGet(c_gameCatalogValidator, lv_validator, ("CombineArray[" + IntToString(0) + "]"), c_playerAny);
+            if ((lv_validator == lv_queueValidator)) {
+                lv_behaviorConstructed = (lv_type + "@ConstructionCompleted");
+                lv_behaviorConstruction = (lv_type + "@ConstructionInProgress");
+                if (((UnitHasBehavior2(lv_cyunit, lv_behaviorConstructed) == true) || (UnitHasBehavior2(lv_cyunit, lv_behaviorConstruction) == true))) {
+                    if ((UnitGetChargeRegen(lv_cyunit, lv_abilcmdString) > 0.0)) {
+                        UnitAddChargeRegenRemaining(lv_cyunit, lv_abilcmdString, (UnitGetChargeRegen(lv_cyunit, lv_abilcmdString) * -1.0));
+                    }
+                    PlayerModifyPropertyInt(lv_p, c_playerPropMinerals, c_playerPropOperSetTo, (PlayerGetPropertyInt(lv_p, c_playerPropMinerals) + CatalogFieldValueGetAsInt(c_gameCatalogUnit, lv_type, ("CostResource[" + IntToString(0) + "]"), c_playerAny)));
+                    PlayerModifyPropertyInt(lv_p, c_playerPropVespene, c_playerPropOperSetTo, (PlayerGetPropertyInt(lv_p, c_playerPropVespene) + CatalogFieldValueGetAsInt(c_gameCatalogUnit, lv_type, ("CostResource[" + IntToString(1) + "]"), c_playerAny)));
+                    UnitBehaviorRemove(lv_cyunit, lv_behaviorConstructed, 1);
+                    UnitBehaviorRemove(lv_cyunit, lv_behaviorConstruction, 1);
+                    UnitBehaviorRemove(lv_cyunit, ("CNC" + lv_queue + "QueueOccupied"), 1);
+                }
+            }
+        }
+    }
+    return true;
+}
+
+void libRCON_gt_ConstructionDiscard_Init () {
+    libRCON_gt_ConstructionDiscard = TriggerCreate("libRCON_gt_ConstructionDiscard_Func");
+    TriggerEnable(libRCON_gt_ConstructionDiscard, false);
+    TriggerAddEventUnitAbility(libRCON_gt_ConstructionDiscard, null, AbilityCommand("CNCConstructionDiscardPrimary", 0), c_unitAbilStageExecute, false);
+    TriggerAddEventUnitAbility(libRCON_gt_ConstructionDiscard, null, AbilityCommand("CNCConstructionDiscardSupport", 0), c_unitAbilStageExecute, false);
+}
+
+bool libRCON_gt_ConstructionStartSwitch_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_cyunit;
+    unit lv_building;
+    string lv_buildingType;
+    string lv_validator;
+    string lv_queue;
+    string lv_constructionAbilityUserInstance;
+    string lv_ability;
+    string lv_placeGroupAbility;
+    string lv_placeGroupAbilityTemp;
+    string lv_trainAbility;
+    string lv_abilcmdString;
+    string lv_type;
+    // Automatic Variable Declarations
+    string auto55671261_userType;
+    int auto55671261_i;
+    int auto89705AAB_ae;
+    int auto89705AAB_var;
+    int autoD0B95207_ae;
+    int autoD0B95207_var;
+    // Variable Initialization
+    lv_cyunit = EventUnit();
+    lv_building = EventUnitCreatedUnit();
+    lv_buildingType = UnitGetType(lv_building);
+    lv_queue = "";
+    lv_ability = EventUnitCreatedAbil();
+    lv_abilcmdString = "";
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    auto55671261_userType = "ConstructionData";
+    auto55671261_i = 1;
+    for ( ; auto55671261_i <= UserDataInstanceCount(auto55671261_userType); auto55671261_i += 1 ) {
+        lv_constructionAbilityUserInstance = UserDataInstance(auto55671261_userType, auto55671261_i);
+        lv_placeGroupAbilityTemp = UserDataGetGameLink("ConstructionData", lv_constructionAbilityUserInstance, "abilityTrain", 1);
+        if ((lv_ability == lv_placeGroupAbilityTemp)) {
+            lv_trainAbility = lv_placeGroupAbilityTemp;
+            break;
+        }
+        lv_placeGroupAbilityTemp = UserDataGetGameLink("ConstructionData", lv_constructionAbilityUserInstance, "abilityPlaceGroup", 1);
+        if ((lv_ability == lv_placeGroupAbilityTemp)) {
+            lv_placeGroupAbility = lv_placeGroupAbilityTemp;
+            break;
+        }
+    }
+    if ((lv_placeGroupAbility == null) && (lv_trainAbility == null)) {
+        return true;
+    }
+    UnitBehaviorRemove(lv_cyunit, (UnitGetType(lv_building) + "@ConstructionCompleted"), 1);
+    lv_validator = (lv_buildingType + "@Build");
+    if ((CatalogFieldValueGet(c_gameCatalogValidator, lv_validator, ("CombineArray[" + IntToString(0) + "]"), c_playerAny) == "CNCConstructionPrimaryNotOccupied")) {
+        lv_queue = "Primary";
+    } else {
+        lv_queue = "Support";
+    }
+    UnitBehaviorRemove(lv_cyunit, ("CNC" + lv_queue + "QueueOccupied"), 1);
+    if ((lv_placeGroupAbility != null)) {
+        auto89705AAB_ae = CatalogFieldValueCount(c_gameCatalogAbil, lv_placeGroupAbility, "InfoArray", c_playerAny);
+        auto89705AAB_var = 0;
+        for ( ; auto89705AAB_var <= auto89705AAB_ae; auto89705AAB_var += 1 ) {
+            lv_type = CatalogFieldValueGet(c_gameCatalogAbil, lv_placeGroupAbility, ("InfoArray[" + IntToString(auto89705AAB_var) + "].Unit"), c_playerAny);
+            if ((lv_type == lv_buildingType)) {
+                lv_abilcmdString = ("Build" + IntToString((auto89705AAB_var + 1)));
+                UnitAddChargeRegenRemaining(lv_cyunit, lv_abilcmdString, (UnitGetChargeRegen(lv_cyunit, lv_abilcmdString) * -1.0));
+            }
+        }
+    }
+    if ((lv_trainAbility != null)) {
+        autoD0B95207_ae = CatalogFieldValueCount(c_gameCatalogAbil, lv_trainAbility, "InfoArray", c_playerAny);
+        autoD0B95207_var = 0;
+        for ( ; autoD0B95207_var <= autoD0B95207_ae; autoD0B95207_var += 1 ) {
+            lv_type = CatalogFieldValueGet(c_gameCatalogAbil, lv_trainAbility, ("InfoArray[" + IntToString(autoD0B95207_var) + "].Unit[" + IntToString(0) + "]"), c_playerAny);
+            if ((lv_type == lv_buildingType)) {
+                lv_abilcmdString = ("Train" + IntToString((autoD0B95207_var + 1)));
+                UnitAddChargeRegenRemaining(lv_cyunit, lv_abilcmdString, (UnitGetChargeRegen(lv_cyunit, lv_abilcmdString) * -1.0));
+            }
+        }
+    }
+    return true;
+}
+
+void libRCON_gt_ConstructionStartSwitch_Init () {
+    libRCON_gt_ConstructionStartSwitch = TriggerCreate("libRCON_gt_ConstructionStartSwitch_Func");
+    TriggerEnable(libRCON_gt_ConstructionStartSwitch, false);
+    TriggerAddEventUnitCreated(libRCON_gt_ConstructionStartSwitch, null, null, null);
+}
+
+void libRCON_InitTriggers () {
+    libRCON_gt_ConstructionDiscard_Init();
+    libRCON_gt_ConstructionStartSwitch_Init();
+}
+
+bool libRCON_InitLib_completed = false;
+void libRCON_InitLib () {
+    if (libRCON_InitLib_completed) {
+        return;
+    }
+    libRCON_InitLib_completed = true;
+    libRCON_InitLibraries();
+    libRCON_InitTriggers();
+}
+
+

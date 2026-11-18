@@ -1,3 +1,13 @@
 ﻿Abil/EditorPrefix/CNCAirplaneRetreat=1
 Behavior/Name/CNCAirplanePassiveCircling=The Pioneer armed combat aircraft keeps circling when stopped.
 User/Name/Airports=Airports
+Abil/EditorSuffix/CNCDeployable=
+Actor/Name/CNCDeployZone=CNCDeployZone
+Actor/Name/CNCDeployZoneVisual=Deploy zone visual effects
+Actor/Name/CNCPower=CNCPower
+Actor/Name/SYSTEM_ActorConfig=SYSTEM_ActorConfig
+Behavior/EditorPrefix/CNCConstructionRadius=CNC -
+Behavior/EditorPrefix/CNCDeployable=CNC -
+Behavior/Name/CNCConstructionRadius=CNC construction range
+Model/Name/CNCDeployZone=CNCDeployZone
+Model/Name/CNCDeployZoneVisual=Deploy visual effects

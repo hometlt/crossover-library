@@ -41,3 +41,22 @@
   состояние: `libRPWR_gv_powerBalance[p]`, `libRPWR_gv_energyGeneration[p]`, `libRPWR_gv_energyDrain*[p]`, накопитель `libRPWR_gv_sCION_POWERDUMMIES[p]`.
 
 Озвучка «мало энергии» и панель энергии (подсказка) остаются в `LibTIBW`: они слушают события пула.
+
+## Этап 3: инженеры, харвестеры, строительство C&C (18.11.2026)
+
+Перенесены из `tib-data` без смены id и значений, каждая механика — своя библиотека:
+
+| Библиотека | Данные | Что делает Galaxy |
+| --- | --- | --- |
+| `RENG` (инженеры) | `Support/Engineers.xml`: захват зданий `CNCEngineerCapture`, восстановление остовов `CNCEngineerRestoreHusk`, `CNCHusk`, вход в здание | Захват остова движением (`Capture Husk Initiated/Canceled`; пилоты — по валидатору `IsPilot` мода фракции) |
+| `RHRV` (харвестеры) | `Support/Harvesters.xml`: `CNCHarvest*`, груз из 4 ячеек `CarryMinerals/HighYieldMinerals/Tiberium/Vespene/Terrazine 1–4`, макрос `CNCMineral` на актёрах полей | Подсчёт груза по видам ресурса, сдача в очиститель (`Carry*`, `CNC Harvesters Dropoff`, функции `Reset*`/`GetunitHarvestingStage`) |
+| `RCON` (строительство) | `Support/Construction.xml`: очереди Primary/Support, радиус строительства, размещение `CNCPlace`, `CNCBuild`, отключение здания `CNCPowerShutdown*`, шаблон `CNCStructure`, схема `CUser ConstructionData` | Освобождение очереди при размещении (`Construction Start Switch`), отмена заказа (`Construction Discard`) |
+
+Остаётся в моде фракции: экземпляры `ConstructionData` (способности стройплощадок домов), `IsCNCConstructionUnit`,
+ускорение Nod `NodProductionBoost` и его ссылки (патчи `CNCPowerShutdown`, `CNCPowerShutdownInitialSet`),
+строки `GDIMARVHarvestingField` в `CNCMineral`, объявления диктора, подсказки новых построек, продажа.
+
+Подключение: `libRENG_InitLib(); libRHRV_InitLib(); libRCON_InitLib();` при инициализации карты (мод, вызывающий их из своей
+библиотеки, объявляет `void lib<L>_InitLib ();` сам: заголовки редактора `InitLib` не объявляют). Триггеры харвестеров созданы
+выключенными — мод включает их, когда начинается партия (`TriggerEnable(libRHRV_gt_CarryMinerals, true)` и т. д.).
+Актёры стоковых минеральных полей получают макрос `CNCMineral` во всех модах, зависящих от RtsShared.

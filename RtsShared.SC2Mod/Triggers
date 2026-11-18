@@ -21982,4 +21982,2512 @@
             <Value Type="Param" Library="RHRV" Id="A00002AB" />
         </Element>
     </Library>
+    <Library Id="RCON">
+        <Root>
+            <Item Type="Category" Library="RCON" Id="A0000207" />
+            <Item Type="Label" Library="RCON" Id="A00001F8" />
+            <Item Type="Label" Library="RCON" Id="A00001F9" />
+            <Item Type="Label" Library="RCON" Id="A00001FA" />
+            <Item Type="Label" Library="RCON" Id="A00001FB" />
+            <Item Type="Label" Library="RCON" Id="A00001FC" />
+            <Item Type="Label" Library="RCON" Id="A00001FD" />
+            <Item Type="Label" Library="RCON" Id="A00001FE" />
+            <Item Type="Label" Library="RCON" Id="A00001FF" />
+            <Item Type="Label" Library="RCON" Id="A0000200" />
+            <Item Type="Label" Library="RCON" Id="A0000201" />
+        </Root>
+        <Element Type="Category" Id="A0000207">
+            <Identifier>Triggers</Identifier>
+            <Item Type="Trigger" Library="RCON" Id="A0000000" />
+            <Item Type="Trigger" Library="RCON" Id="A0000001" />
+        </Element>
+        <Element Type="FunctionCall" Id="27D70D31">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="9DE705AA" />
+            <Parameter Type="Param" Library="RCON" Id="A0000048" />
+            <Parameter Type="Param" Library="RCON" Id="A000004E" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000005D" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000006A" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000F5" />
+        </Element>
+        <Element Type="FunctionCall" Id="55671261">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D1C15067" />
+            <Parameter Type="Param" Library="RCON" Id="A0000113" />
+            <Parameter Type="Param" Library="RCON" Id="A0000114" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000011C" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000125" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000012D" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000136" />
+        </Element>
+        <Element Type="FunctionCall" Id="75490453">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="91C49196" />
+            <Parameter Type="Param" Library="RCON" Id="A000001D" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000025" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000002D" />
+        </Element>
+        <Element Type="FunctionCall" Id="89705AAB">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="9DE705AA" />
+            <Parameter Type="Param" Library="RCON" Id="A0000174" />
+            <Parameter Type="Param" Library="RCON" Id="A000017A" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000189" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001A6" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000015">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000092" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000019">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000081" />
+            <Parameter Type="Param" Library="RCON" Id="A0000018" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000001C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000314" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000020">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B413B15B" />
+            <Parameter Type="Param" Library="RCON" Id="A000001E" />
+            <Parameter Type="Param" Library="RCON" Id="A000001F" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000024">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A0000022" />
+            <Parameter Type="Param" Library="RCON" Id="A0000023" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="363CE97C" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000025">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="3A1227AB" />
+            <Parameter Type="Param" Library="RCON" Id="A0000021" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000024" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="AD43BC93" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000028">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B413B15B" />
+            <Parameter Type="Param" Library="RCON" Id="A0000026" />
+            <Parameter Type="Param" Library="RCON" Id="A0000027" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000002C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A000002A" />
+            <Parameter Type="Param" Library="RCON" Id="A000002B" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="363CE97C" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000002D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="3A1227AB" />
+            <Parameter Type="Param" Library="RCON" Id="A0000029" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000002C" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="AD43BC93" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000032">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000130" />
+            <Parameter Type="Param" Library="RCON" Id="A000002F" />
+            <Parameter Type="Param" Library="RCON" Id="A0000030" />
+            <Parameter Type="Param" Library="RCON" Id="A0000031" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000034">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A000002E" />
+            <Parameter Type="Param" Library="RCON" Id="A0000033" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000003C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D8DCE241" />
+            <Parameter Type="Param" Library="RCON" Id="A0000038" />
+            <Parameter Type="Param" Library="RCON" Id="A0000039" />
+            <Parameter Type="Param" Library="RCON" Id="A000003A" />
+            <Parameter Type="Param" Library="RCON" Id="A000003B" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000003E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A0000037" />
+            <Parameter Type="Param" Library="RCON" Id="A000003D" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="4BF529DC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000041">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000153" />
+            <Parameter Type="Param" Library="RCON" Id="A000003F" />
+            <Parameter Type="Param" Library="RCON" Id="A0000040" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000045">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A0000042" />
+            <Parameter Type="Param" Library="RCON" Id="A0000043" />
+            <Parameter Type="Param" Library="RCON" Id="A0000044" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000046">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="7B4A4D9D" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000047">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000045" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000046" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="4BF529DC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000004D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="4E004004" />
+            <Parameter Type="Param" Library="RCON" Id="A0000049" />
+            <Parameter Type="Param" Library="RCON" Id="A000004A" />
+            <Parameter Type="Param" Library="RCON" Id="A000004B" />
+            <Parameter Type="Param" Library="RCON" Id="A000004C" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000053">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D02F7ACF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000055">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A0000054" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000058">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000130" />
+            <Parameter Type="Param" Library="RCON" Id="A0000052" />
+            <Parameter Type="Param" Library="RCON" Id="A0000056" />
+            <Parameter Type="Param" Library="RCON" Id="A0000057" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000005B">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000383" />
+            <Parameter Type="Param" Library="RCON" Id="A0000050" />
+            <Parameter Type="Param" Library="RCON" Id="A0000051" />
+            <Parameter Type="Param" Library="RCON" Id="A0000059" />
+            <Parameter Type="Param" Library="RCON" Id="A000005A" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000005D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A000004F" />
+            <Parameter Type="Param" Library="RCON" Id="A000005C" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="7C4B9D16" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000060">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D02F7ACF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000064">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+            <Parameter Type="Param" Library="RCON" Id="A0000061" />
+            <Parameter Type="Param" Library="RCON" Id="A0000062" />
+            <Parameter Type="Param" Library="RCON" Id="A0000063" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000066">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A0000065" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000068">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131" />
+            <Parameter Type="Param" Library="RCON" Id="A000005F" />
+            <Parameter Type="Param" Library="RCON" Id="A0000067" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000006A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A000005E" />
+            <Parameter Type="Param" Library="RCON" Id="A0000069" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="7C4B9D16" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000006E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A000006B" />
+            <Parameter Type="Param" Library="RCON" Id="A000006C" />
+            <Parameter Type="Param" Library="RCON" Id="A000006D" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000072">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131" />
+            <Parameter Type="Param" Library="RCON" Id="A0000070" />
+            <Parameter Type="Param" Library="RCON" Id="A0000071" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000074">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A000006F" />
+            <Parameter Type="Param" Library="RCON" Id="A0000073" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000007A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A0000079" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000007D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000130" />
+            <Parameter Type="Param" Library="RCON" Id="A0000078" />
+            <Parameter Type="Param" Library="RCON" Id="A000007B" />
+            <Parameter Type="Param" Library="RCON" Id="A000007C" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000080">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000383" />
+            <Parameter Type="Param" Library="RCON" Id="A0000076" />
+            <Parameter Type="Param" Library="RCON" Id="A0000077" />
+            <Parameter Type="Param" Library="RCON" Id="A000007E" />
+            <Parameter Type="Param" Library="RCON" Id="A000007F" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000082">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A0000075" />
+            <Parameter Type="Param" Library="RCON" Id="A0000081" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000086">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A0000083" />
+            <Parameter Type="Param" Library="RCON" Id="A0000084" />
+            <Parameter Type="Param" Library="RCON" Id="A0000085" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000008A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131" />
+            <Parameter Type="Param" Library="RCON" Id="A0000088" />
+            <Parameter Type="Param" Library="RCON" Id="A0000089" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000008C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A0000087" />
+            <Parameter Type="Param" Library="RCON" Id="A000008B" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000090">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131" />
+            <Parameter Type="Param" Library="RCON" Id="A000008E" />
+            <Parameter Type="Param" Library="RCON" Id="A000008F" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000092">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A000008D" />
+            <Parameter Type="Param" Library="RCON" Id="A0000091" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000095">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="142FF15A" />
+            <Parameter Type="Param" Library="RCON" Id="A0000093" />
+            <Parameter Type="Param" Library="RCON" Id="A0000094" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000099">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A0000096" />
+            <Parameter Type="Param" Library="RCON" Id="A0000097" />
+            <Parameter Type="Param" Library="RCON" Id="A0000098" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000001" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000009C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="142FF15A" />
+            <Parameter Type="Param" Library="RCON" Id="A000009A" />
+            <Parameter Type="Param" Library="RCON" Id="A000009B" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000A0">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A000009D" />
+            <Parameter Type="Param" Library="RCON" Id="A000009E" />
+            <Parameter Type="Param" Library="RCON" Id="A000009F" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000001" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000A1">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000133" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000099" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000A0" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000A4">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C03FF78B" />
+            <Parameter Type="Param" Library="RCON" Id="A00000A2" />
+            <Parameter Type="Param" Library="RCON" Id="A00000A3" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000A8">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A00000A5" />
+            <Parameter Type="Param" Library="RCON" Id="A00000A6" />
+            <Parameter Type="Param" Library="RCON" Id="A00000A7" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000AD">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C03FF78B" />
+            <Parameter Type="Param" Library="RCON" Id="A00000AB" />
+            <Parameter Type="Param" Library="RCON" Id="A00000AC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000B1">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000129" />
+            <Parameter Type="Param" Library="RCON" Id="A00000AE" />
+            <Parameter Type="Param" Library="RCON" Id="A00000AF" />
+            <Parameter Type="Param" Library="RCON" Id="A00000B0" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000B3">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="417209E7" />
+            <Parameter Type="Param" Library="RCON" Id="A00000A9" />
+            <Parameter Type="Param" Library="RCON" Id="A00000AA" />
+            <Parameter Type="Param" Library="RCON" Id="A00000B2" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000B4">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000A8" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000B3" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000BA">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000051" />
+            <Parameter Type="Param" Library="RCON" Id="A00000B8" />
+            <Parameter Type="Param" Library="RCON" Id="A00000B9" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000C1">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A00000C0" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000C4">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000130" />
+            <Parameter Type="Param" Library="RCON" Id="A00000BF" />
+            <Parameter Type="Param" Library="RCON" Id="A00000C2" />
+            <Parameter Type="Param" Library="RCON" Id="A00000C3" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000C7">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="70AF8BB2" />
+            <Parameter Type="Param" Library="RCON" Id="A00000BD" />
+            <Parameter Type="Param" Library="RCON" Id="A00000BE" />
+            <Parameter Type="Param" Library="RCON" Id="A00000C5" />
+            <Parameter Type="Param" Library="RCON" Id="A00000C6" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000C9">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+            <Parameter Type="Param" Library="RCON" Id="A00000BB" />
+            <Parameter Type="Param" Library="RCON" Id="A00000BC" />
+            <Parameter Type="Param" Library="RCON" Id="A00000C8" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000CB">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="943DF2F7" />
+            <Parameter Type="Param" Library="RCON" Id="A00000B5" />
+            <Parameter Type="Param" Library="RCON" Id="A00000B6" />
+            <Parameter Type="Param" Library="RCON" Id="A00000B7" />
+            <Parameter Type="Param" Library="RCON" Id="A00000CA" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000D1">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000051" />
+            <Parameter Type="Param" Library="RCON" Id="A00000CF" />
+            <Parameter Type="Param" Library="RCON" Id="A00000D0" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000D8">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A00000D7" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000DB">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000130" />
+            <Parameter Type="Param" Library="RCON" Id="A00000D6" />
+            <Parameter Type="Param" Library="RCON" Id="A00000D9" />
+            <Parameter Type="Param" Library="RCON" Id="A00000DA" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000DE">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="70AF8BB2" />
+            <Parameter Type="Param" Library="RCON" Id="A00000D4" />
+            <Parameter Type="Param" Library="RCON" Id="A00000D5" />
+            <Parameter Type="Param" Library="RCON" Id="A00000DC" />
+            <Parameter Type="Param" Library="RCON" Id="A00000DD" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000E0">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+            <Parameter Type="Param" Library="RCON" Id="A00000D2" />
+            <Parameter Type="Param" Library="RCON" Id="A00000D3" />
+            <Parameter Type="Param" Library="RCON" Id="A00000DF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000E2">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="943DF2F7" />
+            <Parameter Type="Param" Library="RCON" Id="A00000CC" />
+            <Parameter Type="Param" Library="RCON" Id="A00000CD" />
+            <Parameter Type="Param" Library="RCON" Id="A00000CE" />
+            <Parameter Type="Param" Library="RCON" Id="A00000E1" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000E6">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="09840835" />
+            <Parameter Type="Param" Library="RCON" Id="A00000E3" />
+            <Parameter Type="Param" Library="RCON" Id="A00000E4" />
+            <Parameter Type="Param" Library="RCON" Id="A00000E5" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000EA">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="09840835" />
+            <Parameter Type="Param" Library="RCON" Id="A00000E7" />
+            <Parameter Type="Param" Library="RCON" Id="A00000E8" />
+            <Parameter Type="Param" Library="RCON" Id="A00000E9" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000EF">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000130" />
+            <Parameter Type="Param" Library="RCON" Id="A00000EC" />
+            <Parameter Type="Param" Library="RCON" Id="A00000ED" />
+            <Parameter Type="Param" Library="RCON" Id="A00000EE" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000F2">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="09840835" />
+            <Parameter Type="Param" Library="RCON" Id="A00000EB" />
+            <Parameter Type="Param" Library="RCON" Id="A00000F0" />
+            <Parameter Type="Param" Library="RCON" Id="A00000F1" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000F3">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000A1" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000B4" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000CB" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000E2" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000E6" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000EA" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000F2" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000F4">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000086" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000008C" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000092" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000F3" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000F5">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000006E" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000074" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000082" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000F4" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="7C4B9D16" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000108">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000092" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000010A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="11EB5EB1" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000010D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000079" />
+            <Parameter Type="Param" Library="RCON" Id="A000010C" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000110">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="5FB839EE" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000011A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D8DCE241" />
+            <Parameter Type="Param" Library="RCON" Id="A0000116" />
+            <Parameter Type="Param" Library="RCON" Id="A0000117" />
+            <Parameter Type="Param" Library="RCON" Id="A0000118" />
+            <Parameter Type="Param" Library="RCON" Id="A0000119" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000011C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A0000115" />
+            <Parameter Type="Param" Library="RCON" Id="A000011B" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="4BF529DC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000120">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A000011D" />
+            <Parameter Type="Param" Library="RCON" Id="A000011E" />
+            <Parameter Type="Param" Library="RCON" Id="A000011F" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000123">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A0000121" />
+            <Parameter Type="Param" Library="RCON" Id="A0000122" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000124">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="7B4A4D9D" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000125">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000120" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000123" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000124" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="4BF529DC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000012B">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D8DCE241" />
+            <Parameter Type="Param" Library="RCON" Id="A0000127" />
+            <Parameter Type="Param" Library="RCON" Id="A0000128" />
+            <Parameter Type="Param" Library="RCON" Id="A0000129" />
+            <Parameter Type="Param" Library="RCON" Id="A000012A" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000012D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A0000126" />
+            <Parameter Type="Param" Library="RCON" Id="A000012C" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="4BF529DC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000131">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A000012E" />
+            <Parameter Type="Param" Library="RCON" Id="A000012F" />
+            <Parameter Type="Param" Library="RCON" Id="A0000130" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000134">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A0000132" />
+            <Parameter Type="Param" Library="RCON" Id="A0000133" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000135">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="7B4A4D9D" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000136">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000131" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000134" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000135" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="4BF529DC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000013A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A0000137" />
+            <Parameter Type="Param" Library="RCON" Id="A0000138" />
+            <Parameter Type="Param" Library="RCON" Id="A0000139" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000013E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A000013B" />
+            <Parameter Type="Param" Library="RCON" Id="A000013C" />
+            <Parameter Type="Param" Library="RCON" Id="A000013D" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000013F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000139" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000140">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000013A" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000013E" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000013F" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000143">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000079" />
+            <Parameter Type="Param" Library="RCON" Id="A0000142" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000147">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+            <Parameter Type="Param" Library="RCON" Id="A0000144" />
+            <Parameter Type="Param" Library="RCON" Id="A0000145" />
+            <Parameter Type="Param" Library="RCON" Id="A0000146" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000014A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="09840835" />
+            <Parameter Type="Param" Library="RCON" Id="A0000141" />
+            <Parameter Type="Param" Library="RCON" Id="A0000148" />
+            <Parameter Type="Param" Library="RCON" Id="A0000149" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000014E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131" />
+            <Parameter Type="Param" Library="RCON" Id="A000014C" />
+            <Parameter Type="Param" Library="RCON" Id="A000014D" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000150">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A000014B" />
+            <Parameter Type="Param" Library="RCON" Id="A000014F" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000155">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A0000154" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000158">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000130" />
+            <Parameter Type="Param" Library="RCON" Id="A0000153" />
+            <Parameter Type="Param" Library="RCON" Id="A0000156" />
+            <Parameter Type="Param" Library="RCON" Id="A0000157" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000015B">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000383" />
+            <Parameter Type="Param" Library="RCON" Id="A0000151" />
+            <Parameter Type="Param" Library="RCON" Id="A0000152" />
+            <Parameter Type="Param" Library="RCON" Id="A0000159" />
+            <Parameter Type="Param" Library="RCON" Id="A000015A" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000015F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A000015C" />
+            <Parameter Type="Param" Library="RCON" Id="A000015D" />
+            <Parameter Type="Param" Library="RCON" Id="A000015E" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000162">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A0000160" />
+            <Parameter Type="Param" Library="RCON" Id="A0000161" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000165">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A0000163" />
+            <Parameter Type="Param" Library="RCON" Id="A0000164" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000005" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000166">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000015F" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000162" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000165" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000016C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000126" />
+            <Parameter Type="Param" Library="RCON" Id="A0000168" />
+            <Parameter Type="Param" Library="RCON" Id="A0000169" />
+            <Parameter Type="Param" Library="RCON" Id="A000016A" />
+            <Parameter Type="Param" Library="RCON" Id="A000016B" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000016F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="09840835" />
+            <Parameter Type="Param" Library="RCON" Id="A0000167" />
+            <Parameter Type="Param" Library="RCON" Id="A000016D" />
+            <Parameter Type="Param" Library="RCON" Id="A000016E" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000173">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A0000170" />
+            <Parameter Type="Param" Library="RCON" Id="A0000171" />
+            <Parameter Type="Param" Library="RCON" Id="A0000172" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000179">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="4E004004" />
+            <Parameter Type="Param" Library="RCON" Id="A0000175" />
+            <Parameter Type="Param" Library="RCON" Id="A0000176" />
+            <Parameter Type="Param" Library="RCON" Id="A0000177" />
+            <Parameter Type="Param" Library="RCON" Id="A0000178" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000017F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D02F7ACF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000181">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A0000180" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000184">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000130" />
+            <Parameter Type="Param" Library="RCON" Id="A000017E" />
+            <Parameter Type="Param" Library="RCON" Id="A0000182" />
+            <Parameter Type="Param" Library="RCON" Id="A0000183" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000187">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000383" />
+            <Parameter Type="Param" Library="RCON" Id="A000017C" />
+            <Parameter Type="Param" Library="RCON" Id="A000017D" />
+            <Parameter Type="Param" Library="RCON" Id="A0000185" />
+            <Parameter Type="Param" Library="RCON" Id="A0000186" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000189">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A000017B" />
+            <Parameter Type="Param" Library="RCON" Id="A0000188" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="7C4B9D16" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000018D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A000018A" />
+            <Parameter Type="Param" Library="RCON" Id="A000018B" />
+            <Parameter Type="Param" Library="RCON" Id="A000018C" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000190">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D02F7ACF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000194">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+            <Parameter Type="Param" Library="RCON" Id="A0000191" />
+            <Parameter Type="Param" Library="RCON" Id="A0000192" />
+            <Parameter Type="Param" Library="RCON" Id="A0000193" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000196">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A0000195" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000198">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131" />
+            <Parameter Type="Param" Library="RCON" Id="A000018F" />
+            <Parameter Type="Param" Library="RCON" Id="A0000197" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000019A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A000018E" />
+            <Parameter Type="Param" Library="RCON" Id="A0000199" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000019F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C03FF78B" />
+            <Parameter Type="Param" Library="RCON" Id="A000019D" />
+            <Parameter Type="Param" Library="RCON" Id="A000019E" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001A3">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000129" />
+            <Parameter Type="Param" Library="RCON" Id="A00001A0" />
+            <Parameter Type="Param" Library="RCON" Id="A00001A1" />
+            <Parameter Type="Param" Library="RCON" Id="A00001A2" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001A5">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="417209E7" />
+            <Parameter Type="Param" Library="RCON" Id="A000019B" />
+            <Parameter Type="Param" Library="RCON" Id="A000019C" />
+            <Parameter Type="Param" Library="RCON" Id="A00001A4" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001A6">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000018D" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000019A" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001A5" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="7C4B9D16" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001A7">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000173" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="89705AAB" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001AB">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A00001A8" />
+            <Parameter Type="Param" Library="RCON" Id="A00001A9" />
+            <Parameter Type="Param" Library="RCON" Id="A00001AA" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001B1">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="4E004004" />
+            <Parameter Type="Param" Library="RCON" Id="A00001AD" />
+            <Parameter Type="Param" Library="RCON" Id="A00001AE" />
+            <Parameter Type="Param" Library="RCON" Id="A00001AF" />
+            <Parameter Type="Param" Library="RCON" Id="A00001B0" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001B7">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D02F7ACF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001B9">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A00001B8" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001BD">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A00001BC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001C0">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000130" />
+            <Parameter Type="Param" Library="RCON" Id="A00001B6" />
+            <Parameter Type="Param" Library="RCON" Id="A00001BA" />
+            <Parameter Type="Param" Library="RCON" Id="A00001BB" />
+            <Parameter Type="Param" Library="RCON" Id="A00001BE" />
+            <Parameter Type="Param" Library="RCON" Id="A00001BF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001C3">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000383" />
+            <Parameter Type="Param" Library="RCON" Id="A00001B4" />
+            <Parameter Type="Param" Library="RCON" Id="A00001B5" />
+            <Parameter Type="Param" Library="RCON" Id="A00001C1" />
+            <Parameter Type="Param" Library="RCON" Id="A00001C2" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001C5">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A00001B3" />
+            <Parameter Type="Param" Library="RCON" Id="A00001C4" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="7C4B9D16" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001C9">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RCON" Id="A00001C6" />
+            <Parameter Type="Param" Library="RCON" Id="A00001C7" />
+            <Parameter Type="Param" Library="RCON" Id="A00001C8" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001CC">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D02F7ACF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001D0">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+            <Parameter Type="Param" Library="RCON" Id="A00001CD" />
+            <Parameter Type="Param" Library="RCON" Id="A00001CE" />
+            <Parameter Type="Param" Library="RCON" Id="A00001CF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001D2">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000002" />
+            <Parameter Type="Param" Library="RCON" Id="A00001D1" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001D4">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000131" />
+            <Parameter Type="Param" Library="RCON" Id="A00001CB" />
+            <Parameter Type="Param" Library="RCON" Id="A00001D3" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001D6">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RCON" Id="A00001CA" />
+            <Parameter Type="Param" Library="RCON" Id="A00001D5" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001DB">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C03FF78B" />
+            <Parameter Type="Param" Library="RCON" Id="A00001D9" />
+            <Parameter Type="Param" Library="RCON" Id="A00001DA" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001DF">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000129" />
+            <Parameter Type="Param" Library="RCON" Id="A00001DC" />
+            <Parameter Type="Param" Library="RCON" Id="A00001DD" />
+            <Parameter Type="Param" Library="RCON" Id="A00001DE" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001E1">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="417209E7" />
+            <Parameter Type="Param" Library="RCON" Id="A00001D7" />
+            <Parameter Type="Param" Library="RCON" Id="A00001D8" />
+            <Parameter Type="Param" Library="RCON" Id="A00001E0" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001E2">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001C9" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001D6" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001E1" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="7C4B9D16" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001E3">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001AB" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="D0B95207" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001E7">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B413B15B" />
+            <Parameter Type="Param" Library="RCON" Id="A00001E5" />
+            <Parameter Type="Param" Library="RCON" Id="A00001E6" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001EB">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D00F9D6F" />
+            <Parameter Type="Param" Library="RCON" Id="A00001E4" />
+            <Parameter Type="Param" Library="RCON" Id="A00001E8" />
+            <Parameter Type="Param" Library="RCON" Id="A00001E9" />
+            <Parameter Type="Param" Library="RCON" Id="A00001EA" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001EF">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B413B15B" />
+            <Parameter Type="Param" Library="RCON" Id="A00001ED" />
+            <Parameter Type="Param" Library="RCON" Id="A00001EE" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001F3">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D00F9D6F" />
+            <Parameter Type="Param" Library="RCON" Id="A00001EC" />
+            <Parameter Type="Param" Library="RCON" Id="A00001F0" />
+            <Parameter Type="Param" Library="RCON" Id="A00001F1" />
+            <Parameter Type="Param" Library="RCON" Id="A00001F2" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00001F7">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="18377668" />
+            <Parameter Type="Param" Library="RCON" Id="A00001F4" />
+            <Parameter Type="Param" Library="RCON" Id="A00001F5" />
+            <Parameter Type="Param" Library="RCON" Id="A00001F6" />
+        </Element>
+        <Element Type="FunctionCall" Id="D0B95207">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="9DE705AA" />
+            <Parameter Type="Param" Library="RCON" Id="A00001AC" />
+            <Parameter Type="Param" Library="RCON" Id="A00001B2" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001C5" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001E2" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="D4ED0E67">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D1C15067" />
+            <Parameter Type="Param" Library="RCON" Id="A0000035" />
+            <Parameter Type="Param" Library="RCON" Id="A0000036" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000003E" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000047" />
+        </Element>
+        <Element Type="Label" Id="A00001F8">
+            <Identifier>Trigger: Construction Discard</Identifier>
+        </Element>
+        <Element Type="Label" Id="A00001F9">
+            <Identifier>Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A00001FA">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A00001FB">
+            <Identifier>Variable Initialization</Identifier>
+        </Element>
+        <Element Type="Label" Id="A00001FC">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Label" Id="A00001FD">
+            <Identifier>Trigger: Construction Start Switch</Identifier>
+        </Element>
+        <Element Type="Label" Id="A00001FE">
+            <Identifier>Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A00001FF">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000200">
+            <Identifier>Variable Initialization</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000201">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Param" Id="A0000016">
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000015" />
+        </Element>
+        <Element Type="Param" Id="A0000017">
+            <ValueType Type="string" />
+            <Value></Value>
+        </Element>
+        <Element Type="Param" Id="A0000018">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000140" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A000001A">
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000019" />
+        </Element>
+        <Element Type="Param" Id="A000001B">
+            <ValueType Type="string" />
+            <Value></Value>
+        </Element>
+        <Element Type="Param" Id="A000001D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="B4ACF12A" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000001C" />
+        </Element>
+        <Element Type="Param" Id="A000001E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="91C384F6" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Abil" />
+            <Value>CNCConstructionDiscardPrimary</Value>
+        </Element>
+        <Element Type="Param" Id="A000001F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="80D08A87" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A0000021">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="9A8F1093" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000020" />
+        </Element>
+        <Element Type="Param" Id="A0000022">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000009" />
+        </Element>
+        <Element Type="Param" Id="A0000023">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <ValueType Type="string" />
+            <Value>Primary</Value>
+        </Element>
+        <Element Type="Param" Id="A0000026">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="91C384F6" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Abil" />
+            <Value>CNCConstructionDiscardSupport</Value>
+        </Element>
+        <Element Type="Param" Id="A0000027">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="80D08A87" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A0000029">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="9A8F1093" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000028" />
+        </Element>
+        <Element Type="Param" Id="A000002A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000009" />
+        </Element>
+        <Element Type="Param" Id="A000002B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <ValueType Type="string" />
+            <Value>Support</Value>
+        </Element>
+        <Element Type="Param" Id="A000002E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000008" />
+        </Element>
+        <Element Type="Param" Id="A000002F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>CNCConstruction</Value>
+        </Element>
+        <Element Type="Param" Id="A0000030">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <Variable Type="Variable" Library="RCON" Id="A0000009" />
+        </Element>
+        <Element Type="Param" Id="A0000031">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>NotOccupied</Value>
+        </Element>
+        <Element Type="Param" Id="A0000033">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000032" />
+        </Element>
+        <Element Type="Param" Id="A0000035">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="53929702" />
+            <Variable Type="Variable" Library="RCON" Id="A000000E" />
+        </Element>
+        <Element Type="Param" Id="A0000036">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="1B9CA2EE" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>ConstructionData</Value>
+        </Element>
+        <Element Type="Param" Id="A0000037">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A000000F" />
+        </Element>
+        <Element Type="Param" Id="A0000038">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="CDE53498" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>ConstructionData</Value>
+        </Element>
+        <Element Type="Param" Id="A0000039">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="94E0250F" />
+            <Variable Type="Variable" Library="RCON" Id="A000000E" />
+        </Element>
+        <Element Type="Param" Id="A000003A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="F91B226F" />
+            <ValueType Type="string" />
+            <Value>abilityPlace</Value>
+        </Element>
+        <Element Type="Param" Id="A000003B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="68AA6D6F" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A000003D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000003C" />
+        </Element>
+        <Element Type="Param" Id="A000003F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000244" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A0000040">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000245" />
+            <Variable Type="Variable" Library="RCON" Id="A000000F" />
+        </Element>
+        <Element Type="Param" Id="A0000042">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000041" />
+        </Element>
+        <Element Type="Param" Id="A0000043">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A0000044">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <ValueType Type="bool" />
+            <Value>true</Value>
+        </Element>
+        <Element Type="Param" Id="A0000048">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="E8C2EA0E" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A0000049">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="0031ED18" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000510" />
+        </Element>
+        <Element Type="Param" Id="A000004A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="99B05266" />
+            <Variable Type="Variable" Library="RCON" Id="A000000F" />
+        </Element>
+        <Element Type="Param" Id="A000004B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="FC11E017" />
+            <ValueType Type="string" />
+            <Value>InfoArray</Value>
+        </Element>
+        <Element Type="Param" Id="A000004C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="893D368F" />
+            <Preset Type="PresetValue" Library="Ntve" Id="49D0FC3B" />
+        </Element>
+        <Element Type="Param" Id="A000004E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="28E710F2" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000004D" />
+        </Element>
+        <Element Type="Param" Id="A000004F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000004" />
+        </Element>
+        <Element Type="Param" Id="A0000050">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000747" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000510" />
+        </Element>
+        <Element Type="Param" Id="A0000051">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000748" />
+            <Variable Type="Variable" Library="RCON" Id="A000000F" />
+        </Element>
+        <Element Type="Param" Id="A0000052">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>InfoArray[</Value>
+        </Element>
+        <Element Type="Param" Id="A0000054">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000053" />
+        </Element>
+        <Element Type="Param" Id="A0000056">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000055" />
+        </Element>
+        <Element Type="Param" Id="A0000057">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>].Unit</Value>
+        </Element>
+        <Element Type="Param" Id="A0000059">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000749" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000058" />
+        </Element>
+        <Element Type="Param" Id="A000005A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000750" />
+            <Preset Type="PresetValue" Library="Ntve" Id="49D0FC3B" />
+        </Element>
+        <Element Type="Param" Id="A000005C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000005B" />
+        </Element>
+        <Element Type="Param" Id="A000005E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A000005F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212" />
+            <ValueType Type="string" />
+            <Value>Build</Value>
+        </Element>
+        <Element Type="Param" Id="A0000061">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000060" />
+        </Element>
+        <Element Type="Param" Id="A0000062">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
+        </Element>
+        <Element Type="Param" Id="A0000063">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000065">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000064" />
+        </Element>
+        <Element Type="Param" Id="A0000067">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000066" />
+        </Element>
+        <Element Type="Param" Id="A0000069">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000068" />
+        </Element>
+        <Element Type="Param" Id="A000006B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RCON" Id="A0000004" />
+        </Element>
+        <Element Type="Param" Id="A000006C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="500677B2" />
+        </Element>
+        <Element Type="Param" Id="A000006D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Value>null</Value>
+        </Element>
+        <Element Type="Param" Id="A000006F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000007" />
+        </Element>
+        <Element Type="Param" Id="A0000070">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212" />
+            <Variable Type="Variable" Library="RCON" Id="A0000004" />
+        </Element>
+        <Element Type="Param" Id="A0000071">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213" />
+            <ValueType Type="string" />
+            <Value>@Build</Value>
+        </Element>
+        <Element Type="Param" Id="A0000073">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000072" />
+        </Element>
+        <Element Type="Param" Id="A0000075">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000007" />
+        </Element>
+        <Element Type="Param" Id="A0000076">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000747" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000535" />
+        </Element>
+        <Element Type="Param" Id="A0000077">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000748" />
+            <Variable Type="Variable" Library="RCON" Id="A0000007" />
+        </Element>
+        <Element Type="Param" Id="A0000078">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>CombineArray[</Value>
+        </Element>
+        <Element Type="Param" Id="A0000079">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A000007B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000007A" />
+        </Element>
+        <Element Type="Param" Id="A000007C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>]</Value>
+        </Element>
+        <Element Type="Param" Id="A000007E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000749" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000007D" />
+        </Element>
+        <Element Type="Param" Id="A000007F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000750" />
+            <Preset Type="PresetValue" Library="Ntve" Id="49D0FC3B" />
+        </Element>
+        <Element Type="Param" Id="A0000081">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000080" />
+        </Element>
+        <Element Type="Param" Id="A0000083">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RCON" Id="A0000007" />
+        </Element>
+        <Element Type="Param" Id="A0000084">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A0000085">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Variable Type="Variable" Library="RCON" Id="A0000008" />
+        </Element>
+        <Element Type="Param" Id="A0000087">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000005" />
+        </Element>
+        <Element Type="Param" Id="A0000088">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212" />
+            <Variable Type="Variable" Library="RCON" Id="A0000004" />
+        </Element>
+        <Element Type="Param" Id="A0000089">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213" />
+            <ValueType Type="string" />
+            <Value>@ConstructionCompleted</Value>
+        </Element>
+        <Element Type="Param" Id="A000008B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000008A" />
+        </Element>
+        <Element Type="Param" Id="A000008D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000006" />
+        </Element>
+        <Element Type="Param" Id="A000008E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212" />
+            <Variable Type="Variable" Library="RCON" Id="A0000004" />
+        </Element>
+        <Element Type="Param" Id="A000008F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213" />
+            <ValueType Type="string" />
+            <Value>@ConstructionInProgress</Value>
+        </Element>
+        <Element Type="Param" Id="A0000091">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000090" />
+        </Element>
+        <Element Type="Param" Id="A0000093">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="033DFD05" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A0000094">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="B29EDD13" />
+            <Variable Type="Variable" Library="RCON" Id="A0000005" />
+        </Element>
+        <Element Type="Param" Id="A0000096">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000095" />
+        </Element>
+        <Element Type="Param" Id="A0000097">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A0000098">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <ValueType Type="bool" />
+            <Value>true</Value>
+        </Element>
+        <Element Type="Param" Id="A000009A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="033DFD05" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A000009B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="B29EDD13" />
+            <Variable Type="Variable" Library="RCON" Id="A0000006" />
+        </Element>
+        <Element Type="Param" Id="A000009D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000009C" />
+        </Element>
+        <Element Type="Param" Id="A000009E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A000009F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <ValueType Type="bool" />
+            <Value>true</Value>
+        </Element>
+        <Element Type="Param" Id="A00000A2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="2EAEADF3" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A00000A3">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="979D49FB" />
+            <Variable Type="Variable" Library="RCON" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A00000A5">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000A4" />
+        </Element>
+        <Element Type="Param" Id="A00000A6">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="40567BEE" />
+        </Element>
+        <Element Type="Param" Id="A00000A7">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <ValueType Type="fixed" />
+            <Value>0.0</Value>
+        </Element>
+        <Element Type="Param" Id="A00000A9">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="655D6797" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A00000AA">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="0D033063" />
+            <Variable Type="Variable" Library="RCON" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A00000AB">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="2EAEADF3" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A00000AC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="979D49FB" />
+            <Variable Type="Variable" Library="RCON" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A00000AE">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000208" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000AD" />
+        </Element>
+        <Element Type="Param" Id="A00000AF">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000209" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000087" />
+        </Element>
+        <Element Type="Param" Id="A00000B0">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000210" />
+            <ValueType Type="fixed" />
+            <Value>-1.0</Value>
+        </Element>
+        <Element Type="Param" Id="A00000B2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="89EB7783" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000B1" />
+        </Element>
+        <Element Type="Param" Id="A00000B5">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="75FC31CB" />
+            <Variable Type="Variable" Library="RCON" Id="A000000A" />
+        </Element>
+        <Element Type="Param" Id="A00000B6">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4AA9487D" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000016" />
+        </Element>
+        <Element Type="Param" Id="A00000B7">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="C93A9DCB" />
+            <Preset Type="PresetValue" Library="Ntve" Id="D6715A64" />
+        </Element>
+        <Element Type="Param" Id="A00000B8">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000090" />
+            <Variable Type="Variable" Library="RCON" Id="A000000A" />
+        </Element>
+        <Element Type="Param" Id="A00000B9">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000091" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000016" />
+        </Element>
+        <Element Type="Param" Id="A00000BB">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000BA" />
+        </Element>
+        <Element Type="Param" Id="A00000BC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
+        </Element>
+        <Element Type="Param" Id="A00000BD">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EBBE6FE0" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000533" />
+        </Element>
+        <Element Type="Param" Id="A00000BE">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="0B726DCE" />
+            <Variable Type="Variable" Library="RCON" Id="A0000004" />
+        </Element>
+        <Element Type="Param" Id="A00000BF">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>CostResource[</Value>
+        </Element>
+        <Element Type="Param" Id="A00000C0">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A00000C2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000C1" />
+        </Element>
+        <Element Type="Param" Id="A00000C3">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>]</Value>
+        </Element>
+        <Element Type="Param" Id="A00000C5">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="940E72C2" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000C4" />
+        </Element>
+        <Element Type="Param" Id="A00000C6">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="356612FA" />
+            <Preset Type="PresetValue" Library="Ntve" Id="49D0FC3B" />
+        </Element>
+        <Element Type="Param" Id="A00000C8">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000C7" />
+        </Element>
+        <Element Type="Param" Id="A00000CA">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EEF303AC" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000C9" />
+        </Element>
+        <Element Type="Param" Id="A00000CC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="75FC31CB" />
+            <Variable Type="Variable" Library="RCON" Id="A000000A" />
+        </Element>
+        <Element Type="Param" Id="A00000CD">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4AA9487D" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000017" />
+        </Element>
+        <Element Type="Param" Id="A00000CE">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="C93A9DCB" />
+            <Preset Type="PresetValue" Library="Ntve" Id="D6715A64" />
+        </Element>
+        <Element Type="Param" Id="A00000CF">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000090" />
+            <Variable Type="Variable" Library="RCON" Id="A000000A" />
+        </Element>
+        <Element Type="Param" Id="A00000D0">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000091" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000017" />
+        </Element>
+        <Element Type="Param" Id="A00000D2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000D1" />
+        </Element>
+        <Element Type="Param" Id="A00000D3">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
+        </Element>
+        <Element Type="Param" Id="A00000D4">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EBBE6FE0" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000533" />
+        </Element>
+        <Element Type="Param" Id="A00000D5">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="0B726DCE" />
+            <Variable Type="Variable" Library="RCON" Id="A0000004" />
+        </Element>
+        <Element Type="Param" Id="A00000D6">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>CostResource[</Value>
+        </Element>
+        <Element Type="Param" Id="A00000D7">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A00000D9">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000D8" />
+        </Element>
+        <Element Type="Param" Id="A00000DA">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>]</Value>
+        </Element>
+        <Element Type="Param" Id="A00000DC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="940E72C2" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000DB" />
+        </Element>
+        <Element Type="Param" Id="A00000DD">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="356612FA" />
+            <Preset Type="PresetValue" Library="Ntve" Id="49D0FC3B" />
+        </Element>
+        <Element Type="Param" Id="A00000DF">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000DE" />
+        </Element>
+        <Element Type="Param" Id="A00000E1">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EEF303AC" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000E0" />
+        </Element>
+        <Element Type="Param" Id="A00000E3">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A6600060" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A00000E4">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EB47C731" />
+            <Variable Type="Variable" Library="RCON" Id="A0000005" />
+        </Element>
+        <Element Type="Param" Id="A00000E5">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A45406E1" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A00000E7">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A6600060" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A00000E8">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EB47C731" />
+            <Variable Type="Variable" Library="RCON" Id="A0000006" />
+        </Element>
+        <Element Type="Param" Id="A00000E9">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A45406E1" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A00000EB">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A6600060" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A00000EC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>CNC</Value>
+        </Element>
+        <Element Type="Param" Id="A00000ED">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <Variable Type="Variable" Library="RCON" Id="A0000009" />
+        </Element>
+        <Element Type="Param" Id="A00000EE">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>QueueOccupied</Value>
+        </Element>
+        <Element Type="Param" Id="A00000F0">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EB47C731" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00000EF" />
+        </Element>
+        <Element Type="Param" Id="A00000F1">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A45406E1" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000109">
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000108" />
+        </Element>
+        <Element Type="Param" Id="A000010B">
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000010A" />
+        </Element>
+        <Element Type="Param" Id="A000010C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000138" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F7" />
+        </Element>
+        <Element Type="Param" Id="A000010E">
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000010D" />
+        </Element>
+        <Element Type="Param" Id="A000010F">
+            <ValueType Type="string" />
+            <Value></Value>
+        </Element>
+        <Element Type="Param" Id="A0000111">
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000110" />
+        </Element>
+        <Element Type="Param" Id="A0000112">
+            <ValueType Type="string" />
+            <Value></Value>
+        </Element>
+        <Element Type="Param" Id="A0000113">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="53929702" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FB" />
+        </Element>
+        <Element Type="Param" Id="A0000114">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="1B9CA2EE" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>ConstructionData</Value>
+        </Element>
+        <Element Type="Param" Id="A0000115">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FE" />
+        </Element>
+        <Element Type="Param" Id="A0000116">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="CDE53498" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>ConstructionData</Value>
+        </Element>
+        <Element Type="Param" Id="A0000117">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="94E0250F" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FB" />
+        </Element>
+        <Element Type="Param" Id="A0000118">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="F91B226F" />
+            <ValueType Type="string" />
+            <Value>abilityTrain</Value>
+        </Element>
+        <Element Type="Param" Id="A0000119">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="68AA6D6F" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A000011B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000011A" />
+        </Element>
+        <Element Type="Param" Id="A000011D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FC" />
+        </Element>
+        <Element Type="Param" Id="A000011E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A000011F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FE" />
+        </Element>
+        <Element Type="Param" Id="A0000121">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FF" />
+        </Element>
+        <Element Type="Param" Id="A0000122">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FE" />
+        </Element>
+        <Element Type="Param" Id="A0000126">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FE" />
+        </Element>
+        <Element Type="Param" Id="A0000127">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="CDE53498" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>ConstructionData</Value>
+        </Element>
+        <Element Type="Param" Id="A0000128">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="94E0250F" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FB" />
+        </Element>
+        <Element Type="Param" Id="A0000129">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="F91B226F" />
+            <ValueType Type="string" />
+            <Value>abilityPlaceGroup</Value>
+        </Element>
+        <Element Type="Param" Id="A000012A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="68AA6D6F" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A000012C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000012B" />
+        </Element>
+        <Element Type="Param" Id="A000012E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FC" />
+        </Element>
+        <Element Type="Param" Id="A000012F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A0000130">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FE" />
+        </Element>
+        <Element Type="Param" Id="A0000132">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FD" />
+        </Element>
+        <Element Type="Param" Id="A0000133">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FE" />
+        </Element>
+        <Element Type="Param" Id="A0000137">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FD" />
+        </Element>
+        <Element Type="Param" Id="A0000138">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A0000139">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Value>null</Value>
+        </Element>
+        <Element Type="Param" Id="A000013B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FF" />
+        </Element>
+        <Element Type="Param" Id="A000013C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A000013D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Value>null</Value>
+        </Element>
+        <Element Type="Param" Id="A0000141">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A6600060" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F6" />
+        </Element>
+        <Element Type="Param" Id="A0000142">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000138" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F7" />
+        </Element>
+        <Element Type="Param" Id="A0000144">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000143" />
+        </Element>
+        <Element Type="Param" Id="A0000145">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
+        </Element>
+        <Element Type="Param" Id="A0000146">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
+            <ValueType Type="string" />
+            <Value>@ConstructionCompleted</Value>
+        </Element>
+        <Element Type="Param" Id="A0000148">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EB47C731" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000147" />
+        </Element>
+        <Element Type="Param" Id="A0000149">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A45406E1" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A000014B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F9" />
+        </Element>
+        <Element Type="Param" Id="A000014C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F8" />
+        </Element>
+        <Element Type="Param" Id="A000014D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213" />
+            <ValueType Type="string" />
+            <Value>@Build</Value>
+        </Element>
+        <Element Type="Param" Id="A000014F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000014E" />
+        </Element>
+        <Element Type="Param" Id="A0000151">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000747" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000535" />
+        </Element>
+        <Element Type="Param" Id="A0000152">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000748" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F9" />
+        </Element>
+        <Element Type="Param" Id="A0000153">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>CombineArray[</Value>
+        </Element>
+        <Element Type="Param" Id="A0000154">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A0000156">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000155" />
+        </Element>
+        <Element Type="Param" Id="A0000157">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>]</Value>
+        </Element>
+        <Element Type="Param" Id="A0000159">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000749" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000158" />
+        </Element>
+        <Element Type="Param" Id="A000015A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000750" />
+            <Preset Type="PresetValue" Library="Ntve" Id="49D0FC3B" />
+        </Element>
+        <Element Type="Param" Id="A000015C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000015B" />
+        </Element>
+        <Element Type="Param" Id="A000015D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A000015E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <ValueType Type="string" />
+            <Value>CNCConstructionPrimaryNotOccupied</Value>
+        </Element>
+        <Element Type="Param" Id="A0000160">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FA" />
+        </Element>
+        <Element Type="Param" Id="A0000161">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <ValueType Type="string" />
+            <Value>Primary</Value>
+        </Element>
+        <Element Type="Param" Id="A0000163">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FA" />
+        </Element>
+        <Element Type="Param" Id="A0000164">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <ValueType Type="string" />
+            <Value>Support</Value>
+        </Element>
+        <Element Type="Param" Id="A0000167">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A6600060" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F6" />
+        </Element>
+        <Element Type="Param" Id="A0000168">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000201" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
+        </Element>
+        <Element Type="Param" Id="A0000169">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000202" />
+            <ValueType Type="string" />
+            <Value>CNC</Value>
+        </Element>
+        <Element Type="Param" Id="A000016A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000202" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FA" />
+        </Element>
+        <Element Type="Param" Id="A000016B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000202" />
+            <ValueType Type="string" />
+            <Value>QueueOccupied</Value>
+        </Element>
+        <Element Type="Param" Id="A000016D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EB47C731" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000016C" />
+        </Element>
+        <Element Type="Param" Id="A000016E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A45406E1" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000170">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FD" />
+        </Element>
+        <Element Type="Param" Id="A0000171">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="500677B2" />
+        </Element>
+        <Element Type="Param" Id="A0000172">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Value>null</Value>
+        </Element>
+        <Element Type="Param" Id="A0000174">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="E8C2EA0E" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A0000175">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="0031ED18" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000510" />
+        </Element>
+        <Element Type="Param" Id="A0000176">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="99B05266" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FD" />
+        </Element>
+        <Element Type="Param" Id="A0000177">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="FC11E017" />
+            <ValueType Type="string" />
+            <Value>InfoArray</Value>
+        </Element>
+        <Element Type="Param" Id="A0000178">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="893D368F" />
+            <Preset Type="PresetValue" Library="Ntve" Id="49D0FC3B" />
+        </Element>
+        <Element Type="Param" Id="A000017A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="28E710F2" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000179" />
+        </Element>
+        <Element Type="Param" Id="A000017B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000101" />
+        </Element>
+        <Element Type="Param" Id="A000017C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000747" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000510" />
+        </Element>
+        <Element Type="Param" Id="A000017D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000748" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FD" />
+        </Element>
+        <Element Type="Param" Id="A000017E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>InfoArray[</Value>
+        </Element>
+        <Element Type="Param" Id="A0000180">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000017F" />
+        </Element>
+        <Element Type="Param" Id="A0000182">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000181" />
+        </Element>
+        <Element Type="Param" Id="A0000183">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>].Unit</Value>
+        </Element>
+        <Element Type="Param" Id="A0000185">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000749" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000184" />
+        </Element>
+        <Element Type="Param" Id="A0000186">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000750" />
+            <Preset Type="PresetValue" Library="Ntve" Id="49D0FC3B" />
+        </Element>
+        <Element Type="Param" Id="A0000188">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000187" />
+        </Element>
+        <Element Type="Param" Id="A000018A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RCON" Id="A0000101" />
+        </Element>
+        <Element Type="Param" Id="A000018B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A000018C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F8" />
+        </Element>
+        <Element Type="Param" Id="A000018E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000100" />
+        </Element>
+        <Element Type="Param" Id="A000018F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212" />
+            <ValueType Type="string" />
+            <Value>Build</Value>
+        </Element>
+        <Element Type="Param" Id="A0000191">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000190" />
+        </Element>
+        <Element Type="Param" Id="A0000192">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
+        </Element>
+        <Element Type="Param" Id="A0000193">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000195">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000194" />
+        </Element>
+        <Element Type="Param" Id="A0000197">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000196" />
+        </Element>
+        <Element Type="Param" Id="A0000199">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A0000198" />
+        </Element>
+        <Element Type="Param" Id="A000019B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="655D6797" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F6" />
+        </Element>
+        <Element Type="Param" Id="A000019C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="0D033063" />
+            <Variable Type="Variable" Library="RCON" Id="A0000100" />
+        </Element>
+        <Element Type="Param" Id="A000019D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="2EAEADF3" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F6" />
+        </Element>
+        <Element Type="Param" Id="A000019E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="979D49FB" />
+            <Variable Type="Variable" Library="RCON" Id="A0000100" />
+        </Element>
+        <Element Type="Param" Id="A00001A0">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000208" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A000019F" />
+        </Element>
+        <Element Type="Param" Id="A00001A1">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000209" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000087" />
+        </Element>
+        <Element Type="Param" Id="A00001A2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000210" />
+            <ValueType Type="fixed" />
+            <Value>-1.0</Value>
+        </Element>
+        <Element Type="Param" Id="A00001A4">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="89EB7783" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001A3" />
+        </Element>
+        <Element Type="Param" Id="A00001A8">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FF" />
+        </Element>
+        <Element Type="Param" Id="A00001A9">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="500677B2" />
+        </Element>
+        <Element Type="Param" Id="A00001AA">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Value>null</Value>
+        </Element>
+        <Element Type="Param" Id="A00001AC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="E8C2EA0E" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A00001AD">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="0031ED18" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000510" />
+        </Element>
+        <Element Type="Param" Id="A00001AE">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="99B05266" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FF" />
+        </Element>
+        <Element Type="Param" Id="A00001AF">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="FC11E017" />
+            <ValueType Type="string" />
+            <Value>InfoArray</Value>
+        </Element>
+        <Element Type="Param" Id="A00001B0">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="893D368F" />
+            <Preset Type="PresetValue" Library="Ntve" Id="49D0FC3B" />
+        </Element>
+        <Element Type="Param" Id="A00001B2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="28E710F2" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001B1" />
+        </Element>
+        <Element Type="Param" Id="A00001B3">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000101" />
+        </Element>
+        <Element Type="Param" Id="A00001B4">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000747" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000510" />
+        </Element>
+        <Element Type="Param" Id="A00001B5">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000748" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FF" />
+        </Element>
+        <Element Type="Param" Id="A00001B6">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>InfoArray[</Value>
+        </Element>
+        <Element Type="Param" Id="A00001B8">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001B7" />
+        </Element>
+        <Element Type="Param" Id="A00001BA">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001B9" />
+        </Element>
+        <Element Type="Param" Id="A00001BB">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>].Unit[</Value>
+        </Element>
+        <Element Type="Param" Id="A00001BC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A00001BE">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001BD" />
+        </Element>
+        <Element Type="Param" Id="A00001BF">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000211" />
+            <ValueType Type="string" />
+            <Value>]</Value>
+        </Element>
+        <Element Type="Param" Id="A00001C1">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000749" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001C0" />
+        </Element>
+        <Element Type="Param" Id="A00001C2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000750" />
+            <Preset Type="PresetValue" Library="Ntve" Id="49D0FC3B" />
+        </Element>
+        <Element Type="Param" Id="A00001C4">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001C3" />
+        </Element>
+        <Element Type="Param" Id="A00001C6">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RCON" Id="A0000101" />
+        </Element>
+        <Element Type="Param" Id="A00001C7">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A00001C8">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F8" />
+        </Element>
+        <Element Type="Param" Id="A00001CA">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RCON" Id="A0000100" />
+        </Element>
+        <Element Type="Param" Id="A00001CB">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000212" />
+            <ValueType Type="string" />
+            <Value>Train</Value>
+        </Element>
+        <Element Type="Param" Id="A00001CD">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001CC" />
+        </Element>
+        <Element Type="Param" Id="A00001CE">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
+        </Element>
+        <Element Type="Param" Id="A00001CF">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A00001D1">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000002" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001D0" />
+        </Element>
+        <Element Type="Param" Id="A00001D3">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000213" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001D2" />
+        </Element>
+        <Element Type="Param" Id="A00001D5">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001D4" />
+        </Element>
+        <Element Type="Param" Id="A00001D7">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="655D6797" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F6" />
+        </Element>
+        <Element Type="Param" Id="A00001D8">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="0D033063" />
+            <Variable Type="Variable" Library="RCON" Id="A0000100" />
+        </Element>
+        <Element Type="Param" Id="A00001D9">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="2EAEADF3" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F6" />
+        </Element>
+        <Element Type="Param" Id="A00001DA">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="979D49FB" />
+            <Variable Type="Variable" Library="RCON" Id="A0000100" />
+        </Element>
+        <Element Type="Param" Id="A00001DC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000208" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001DB" />
+        </Element>
+        <Element Type="Param" Id="A00001DD">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000209" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000087" />
+        </Element>
+        <Element Type="Param" Id="A00001DE">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000210" />
+            <ValueType Type="fixed" />
+            <Value>-1.0</Value>
+        </Element>
+        <Element Type="Param" Id="A00001E0">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="89EB7783" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001DF" />
+        </Element>
+        <Element Type="Param" Id="A00001E4">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EE631277" />
+            <Preset Type="PresetValue" Library="Ntve" Id="C84C7A78" />
+        </Element>
+        <Element Type="Param" Id="A00001E5">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="91C384F6" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Abil" />
+            <Value>CNCConstructionDiscardPrimary</Value>
+        </Element>
+        <Element Type="Param" Id="A00001E6">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="80D08A87" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A00001E8">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="3F2584C8" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001E7" />
+        </Element>
+        <Element Type="Param" Id="A00001E9">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="BB4C37B6" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000259" />
+        </Element>
+        <Element Type="Param" Id="A00001EA">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ACC52290" />
+            <Preset Type="PresetValue" Library="Ntve" Id="03977D39" />
+        </Element>
+        <Element Type="Param" Id="A00001EC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EE631277" />
+            <Preset Type="PresetValue" Library="Ntve" Id="C84C7A78" />
+        </Element>
+        <Element Type="Param" Id="A00001ED">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="91C384F6" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Abil" />
+            <Value>CNCConstructionDiscardSupport</Value>
+        </Element>
+        <Element Type="Param" Id="A00001EE">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="80D08A87" />
+            <ValueType Type="int" />
+            <Value>0</Value>
+        </Element>
+        <Element Type="Param" Id="A00001F0">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="3F2584C8" />
+            <FunctionCall Type="FunctionCall" Library="RCON" Id="A00001EF" />
+        </Element>
+        <Element Type="Param" Id="A00001F1">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="BB4C37B6" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000259" />
+        </Element>
+        <Element Type="Param" Id="A00001F2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ACC52290" />
+            <Preset Type="PresetValue" Library="Ntve" Id="03977D39" />
+        </Element>
+        <Element Type="Param" Id="A00001F4">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="B38CA56F" />
+            <Preset Type="PresetValue" Library="Ntve" Id="C84C7A78" />
+        </Element>
+        <Element Type="Param" Id="A00001F5">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="B6D9C7C9" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000231" />
+        </Element>
+        <Element Type="Param" Id="A00001F6">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4E42D7EB" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000231" />
+        </Element>
+        <Element Type="Trigger" Id="A0000000">
+            <Identifier>ConstructionDiscard</Identifier>
+            <InitOff />
+            <Event Type="FunctionCall" Library="RCON" Id="A00001EB" />
+            <Event Type="FunctionCall" Library="RCON" Id="A00001F3" />
+            <Action Type="FunctionCall" Library="RCON" Id="75490453" />
+            <Action Type="FunctionCall" Library="RCON" Id="A0000034" />
+            <Action Type="FunctionCall" Library="RCON" Id="D4ED0E67" />
+            <Action Type="FunctionCall" Library="RCON" Id="27D70D31" />
+            <Variable Type="Variable" Library="RCON" Id="A0000002" />
+            <Variable Type="Variable" Library="RCON" Id="A0000003" />
+            <Variable Type="Variable" Library="RCON" Id="A0000004" />
+            <Variable Type="Variable" Library="RCON" Id="A0000005" />
+            <Variable Type="Variable" Library="RCON" Id="A0000006" />
+            <Variable Type="Variable" Library="RCON" Id="A0000007" />
+            <Variable Type="Variable" Library="RCON" Id="A0000008" />
+            <Variable Type="Variable" Library="RCON" Id="A0000009" />
+            <Variable Type="Variable" Library="RCON" Id="A000000A" />
+            <Variable Type="Variable" Library="RCON" Id="A000000B" />
+            <Variable Type="Variable" Library="RCON" Id="A000000C" />
+            <Variable Type="Variable" Library="RCON" Id="A000000D" />
+            <Variable Type="Variable" Library="RCON" Id="A000000E" />
+            <Variable Type="Variable" Library="RCON" Id="A000000F" />
+        </Element>
+        <Element Type="Trigger" Id="A0000001">
+            <Identifier>ConstructionStartSwitch</Identifier>
+            <InitOff />
+            <Event Type="FunctionCall" Library="RCON" Id="A00001F7" />
+            <Action Type="FunctionCall" Library="RCON" Id="55671261" />
+            <Action Type="FunctionCall" Library="RCON" Id="A0000140" />
+            <Action Type="FunctionCall" Library="RCON" Id="A000014A" />
+            <Action Type="FunctionCall" Library="RCON" Id="A0000150" />
+            <Action Type="FunctionCall" Library="RCON" Id="A0000166" />
+            <Action Type="FunctionCall" Library="RCON" Id="A000016F" />
+            <Action Type="FunctionCall" Library="RCON" Id="A00001A7" />
+            <Action Type="FunctionCall" Library="RCON" Id="A00001E3" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F6" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F7" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F8" />
+            <Variable Type="Variable" Library="RCON" Id="A00000F9" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FA" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FB" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FC" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FD" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FE" />
+            <Variable Type="Variable" Library="RCON" Id="A00000FF" />
+            <Variable Type="Variable" Library="RCON" Id="A0000100" />
+            <Variable Type="Variable" Library="RCON" Id="A0000101" />
+        </Element>
+        <Element Type="Variable" Id="A0000002">
+            <Identifier>cyunit</Identifier>
+            <VariableType>
+                <Type Value="unit" />
+            </VariableType>
+            <Value Type="Param" Library="RCON" Id="A0000016" />
+        </Element>
+        <Element Type="Variable" Id="A0000003">
+            <Identifier>cyunitSelected</Identifier>
+            <VariableType>
+                <Type Value="unit" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000004">
+            <Identifier>type</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000005">
+            <Identifier>behaviorConstructed</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000006">
+            <Identifier>behaviorConstruction</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000007">
+            <Identifier>validator</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000008">
+            <Identifier>queueValidator</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000009">
+            <Identifier>queue</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+            <Value Type="Param" Library="RCON" Id="A0000017" />
+        </Element>
+        <Element Type="Variable" Id="A000000A">
+            <Identifier>p</Identifier>
+            <VariableType>
+                <Type Value="int" />
+            </VariableType>
+            <Value Type="Param" Library="RCON" Id="A000001A" />
+        </Element>
+        <Element Type="Variable" Id="A000000B">
+            <Identifier>abilcmdString</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+            <Value Type="Param" Library="RCON" Id="A000001B" />
+        </Element>
+        <Element Type="Variable" Id="A000000C">
+            <Identifier>remainTime</Identifier>
+            <VariableType>
+                <Type Value="fixed" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A000000D">
+            <Identifier>remainTime2</Identifier>
+            <VariableType>
+                <Type Value="fixed" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A000000E">
+            <Identifier>constructionAbilityUserInstance</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A000000F">
+            <Identifier>placeAbility</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A00000F6">
+            <Identifier>cyunit</Identifier>
+            <VariableType>
+                <Type Value="unit" />
+            </VariableType>
+            <Value Type="Param" Library="RCON" Id="A0000109" />
+        </Element>
+        <Element Type="Variable" Id="A00000F7">
+            <Identifier>building</Identifier>
+            <VariableType>
+                <Type Value="unit" />
+            </VariableType>
+            <Value Type="Param" Library="RCON" Id="A000010B" />
+        </Element>
+        <Element Type="Variable" Id="A00000F8">
+            <Identifier>buildingType</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+            <Value Type="Param" Library="RCON" Id="A000010E" />
+        </Element>
+        <Element Type="Variable" Id="A00000F9">
+            <Identifier>validator</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A00000FA">
+            <Identifier>queue</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+            <Value Type="Param" Library="RCON" Id="A000010F" />
+        </Element>
+        <Element Type="Variable" Id="A00000FB">
+            <Identifier>constructionAbilityUserInstance</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A00000FC">
+            <Identifier>ability</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+            <Value Type="Param" Library="RCON" Id="A0000111" />
+        </Element>
+        <Element Type="Variable" Id="A00000FD">
+            <Identifier>placeGroupAbility</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A00000FE">
+            <Identifier>placeGroupAbilityTemp</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A00000FF">
+            <Identifier>trainAbility</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+        <Element Type="Variable" Id="A0000100">
+            <Identifier>abilcmdString</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+            <Value Type="Param" Library="RCON" Id="A0000112" />
+        </Element>
+        <Element Type="Variable" Id="A0000101">
+            <Identifier>type</Identifier>
+            <VariableType>
+                <Type Value="string" />
+            </VariableType>
+        </Element>
+    </Library>
 </TriggerData>

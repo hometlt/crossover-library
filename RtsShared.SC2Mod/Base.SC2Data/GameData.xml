@@ -7,4 +7,5 @@
     <Catalog path="GameData/Support/AirportSlots.xml"/>
     <Catalog path="GameData/Support/Engineers.xml"/>
     <Catalog path="GameData/Support/Harvesters.xml"/>
+    <Catalog path="GameData/Support/Construction.xml"/>
 </Includes>

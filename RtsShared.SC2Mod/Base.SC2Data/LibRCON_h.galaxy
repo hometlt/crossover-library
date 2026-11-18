@@ -1,0 +1,4 @@
+include "TriggerLibs/natives"
+trigger libRCON_gt_ConstructionDiscard;
+trigger libRCON_gt_ConstructionStartSwitch;
+

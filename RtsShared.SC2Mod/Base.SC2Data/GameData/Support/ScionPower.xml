@@ -137,4 +137,16 @@
     <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain5"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="CNCEnergyDrain5"/></CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain10"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="CNCEnergyDrain10"/></CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain15"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="CNCEnergyDrain15"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain5@TargetHas"><Value value="1"/><Behavior value="CNCEnergyDrain5"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain10@TargetHas"><Value value="1"/><Behavior value="CNCEnergyDrain10"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain15@TargetHas"><Value value="1"/><Behavior value="CNCEnergyDrain15"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorCombine id="CNCEnergyDrain@TargetHas">
+        <CombineArray value="CNCEnergyDrain5@TargetHas"/>
+        <CombineArray value="CNCEnergyDrain10@TargetHas"/>
+        <CombineArray value="CNCEnergyDrain15@TargetHas"/>
+        <Type value="Or"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="CNCPowerShutdownViableTargets">
+        <CombineArray value="CNCEnergyDrain@TargetHas"/>
+    </CValidatorCombine>
 </Catalog>
