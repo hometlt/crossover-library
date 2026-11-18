@@ -11,4 +11,9 @@
     </CRequirementNot>
     <CRequirementCountBehavior parent="CBU" default="1" id="CBU_##behavior##"/>
     <CRequirementAnd default="1" id="##id##"/>
+    <CRequirementCountBehavior id="CB" default="1" >
+        <Flags index="TechTreeCheat" value="0"/>
+        <?token id="behavior" type="CBehaviorLink" value="##id##"?>
+        <Count Link="##behavior##" State="CompleteOnly"/>
+    </CRequirementCountBehavior>
 </Catalog>

@@ -1,4 +1,140 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
     <CRequirement id="CNC" default="1"/>
+    <CBehaviorBuff default="1"  id="GenetronPowerBalanceOn">
+        <?token id="power"?>
+        <RemoveValidatorArray value="EnergyGTE##power##"/>
+        <FinalEffect value="GenetronPowerBalance##power##OnDelay"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff parent="GenetronPowerBalanceOn" id="GenetronPowerBalance005On" power="005"/>
+    <CBehaviorBuff parent="GenetronPowerBalanceOn" id="GenetronPowerBalance015On" power="015"/>
+    <CBehaviorBuff parent="GenetronPowerBalanceOn" id="GenetronPowerBalance020On" power="020"/>
+    <CBehaviorBuff parent="GenetronPowerBalanceOn" id="GenetronPowerBalance025On" power="025"/>
+    <CBehaviorBuff parent="GenetronPowerBalanceOn" id="GenetronPowerBalance050On" power="050"/>
+    <CBehaviorBuff parent="GenetronPowerBalanceOn" id="GenetronPowerBalance075On" power="075"/>
+    <CBehaviorBuff parent="GenetronPowerBalanceOn" id="GenetronPowerBalance100On" power="100"/>
+    <CBehaviorBuff parent="GenetronPowerBalanceOn" id="GenetronPowerBalance150On" power="150"/>
+    <CEffectApplyBehavior default="1" id="GenetronPowerBalanceOn">
+        <?token id="power"?>
+        <ValidatorArray index="0" value="EnergyGTE##power##"/>
+    </CEffectApplyBehavior>
+    <CEffectApplyBehavior parent="GenetronPowerBalanceOn" id="GenetronPowerBalance005On" power="005"/>
+    <CEffectApplyBehavior parent="GenetronPowerBalanceOn" id="GenetronPowerBalance015On" power="015"/>
+    <CEffectApplyBehavior parent="GenetronPowerBalanceOn" id="GenetronPowerBalance020On" power="020"/>
+    <CEffectApplyBehavior parent="GenetronPowerBalanceOn" id="GenetronPowerBalance025On" power="025"/>
+    <CEffectApplyBehavior parent="GenetronPowerBalanceOn" id="GenetronPowerBalance050On" power="050"/>
+    <CEffectApplyBehavior parent="GenetronPowerBalanceOn" id="GenetronPowerBalance075On" power="075"/>
+    <CEffectApplyBehavior parent="GenetronPowerBalanceOn" id="GenetronPowerBalance100On" power="100"/>
+    <CEffectApplyBehavior parent="GenetronPowerBalanceOn" id="GenetronPowerBalance150On" power="150"/>
+    <CUnit default="1" id="Dummy"/>
+    <CUnit id="GenetronPowerSupplyDummy" parent="Dummy">
+        <FlagArray index="Turnable" value="0"/>
+        <FlagArray index="Movable" value="0"/>
+        <FlagArray index="NoDraw" value="1"/>
+        <FlagArray index="KillCredit" value="0"/>
+        <FlagArray index="Invulnerable" value="1"/>
+        <FlagArray index="NoScore" value="1"/>
+        <FlagArray index="Unstoppable" value="1"/>
+        <FlagArray index="CameraFollow" value="0"/>
+        <EditorFlags index="BlockStructures" value="0"/>
+        <Mover value="Fly"/>
+        <BehaviorArray Link="DummyUnit"/>
+        <BehaviorArray Link="GenetronPowerBalance005On"/>
+        <BehaviorArray Link="GenetronPowerBalance015On"/>
+        <BehaviorArray Link="GenetronPowerBalance020On"/>
+        <BehaviorArray Link="GenetronPowerBalance025On"/>
+        <BehaviorArray Link="GenetronPowerBalance050On"/>
+        <BehaviorArray Link="GenetronPowerBalance075On"/>
+        <BehaviorArray Link="GenetronPowerBalance100On"/>
+        <BehaviorArray Link="GenetronPowerBalance150On"/>
+        <EditorCategories value="ObjectType:Other,ObjectFamily:Melee"/>
+        <LeaderAlias value=""/>
+        <HotkeyAlias value=""/>
+    </CUnit>
+    <CActorUnit id="GenetronPowerSupplyDummy" parent="GenericUnitStandard" unitName="GenetronPowerSupplyDummy">
+        <Aliases index="1" removed="1"/>
+        <AcceptedHostedPropTransfers index="CastShadows" value="0"/>
+        <Model value="Sphere"/>
+        <UnitFlags index="ShowBlobShadow" value="0"/>
+    </CActorUnit>
+    <CAccumulatorUserData id="CNCUD" default="1"/>
+    <CBehaviorBuff id="CNCBuff" default="1"/>
+    <CBehaviorBuff id="DummyUnit" parent="CNCBuff">
+        <InfoFlags index="Hidden" value="1"/>
+        <Modification>
+            <StateFlags index="Invulnerable" value="1"/>
+        </Modification>
+    </CBehaviorBuff>
+    <CBehaviorUnitTracker id="GenetronPowerSupplyTracker">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorUnitTracker>
+    <CEffectApplyBehavior id="CNCAB" default="1"/>
+    <CEffectUserData id="CNCUD" default="1"/>
+    <CEffectApplyBehavior parent="CNCAB" id="DummyUnit"/>
+    <CEffectUserData parent="CNCUD" id="DataDefaultSet1">
+        <Operation value="Set"/>
+    </CEffectUserData>
+    <CEffectUserData parent="CNCUD" id="DataDefaultSet0">
+        <Amount value="0"/>
+        <Operation value="Set"/>
+    </CEffectUserData>
+    <CBehaviorBuff id="CNCPowerGeneration" default="1">
+        <?token id="level"?>
+        <InfoFlags index="Hidden" value="1"/>
+        <InfoIcon value="Assets\Textures\btn-tips-computerterminals.dds"/>
+        <DisableValidatorArray value="NotUnderConstruction"/>
+        <DisableValidatorArray value="StructureNotLockedDown"/>
+        <DisableValidatorArray value="CasterIsNotHidden"/>
+        <DisableValidatorArray value="CasterDataDefaultIs0"/>
+        <Period value="0.5"/>
+        <!--        <InitialEffect value="CNCPowerETU##level##"/>-->
+        <!--        <PeriodicEffect value="CNCPowerETU##level##"/>-->
+    </CBehaviorBuff>
+    <CBehaviorBuff parent="CNCPowerGeneration" id="CNCPowerGeneration045" level="045"/>
+    <CBehaviorBuff parent="CNCPowerGeneration" id="CNCPowerGeneration030" level="030"/>
+    <CBehaviorBuff parent="CNCPowerGeneration"  id="CNCPowerGeneration015" level="015"/>
+    <CBehaviorBuff parent="CNCPowerGeneration"  id="CNCPowerGeneration005" level="005"/>
+    <CBehaviorBuff default="1" id="CNCEnergyDrain">
+        <InfoFlags index="Hidden" value="1"/>
+        <!--        <InitialEffect value="CNCEnergyDrainSet"/>-->
+        <!-- <DisableValidatorArray value="GenetronPowerSupplyGE05"/> -->
+        <!--        <Period value="0.125"/>-->
+        <!--        <PeriodicEffect value="CNCEnergyDrainPowerEnum"/>-->
+    </CBehaviorBuff>
+    <CBehaviorBuff id="CNCEnergyDrain5" parent="CNCEnergyDrain"/>
+    <CBehaviorBuff id="CNCEnergyDrain10" parent="CNCEnergyDrain"/>
+    <CBehaviorBuff id="CNCEnergyDrain15" parent="CNCEnergyDrain"/>
+    <CEffectEnumTrackedUnits id="CNCEnergyDrainPowerEnum">
+        <ValidatorArray value="CasterDataDefaultIs0"/>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <Effect value="CNCEnergyDrainPowerEnumPowerRateSwitch"/>
+    </CEffectEnumTrackedUnits>
+    <CEffectSwitch id="CNCEnergyDrainPowerEnumPowerRateSwitch">
+        <CaseArray Validator="CNCEnergyDrain5" Effect="CNCEnergyDrainPowerEnumPowerRate5"/>
+        <CaseArray Validator="CNCEnergyDrain10" Effect="CNCEnergyDrainPowerEnumPowerRate10"/>
+        <CaseArray Validator="CNCEnergyDrain15" Effect="CNCEnergyDrainPowerEnumPowerRate15"/>
+    </CEffectSwitch>
+    <CEffectCreateHealer  id="CNCEnergyDrainPowerEnumPowerRate">
+        <LaunchUnit Value="Target"/>
+        <Flags index="Channeled" value="0"/>
+        <Flags index="ContinueWhenFull" value="1"/>
+        <DrainVital value="Energy"/>
+        <DrainVitalCostFactor value="1"/>
+        <!--        <RechargeVitalRate value="0.2382"/>-->
+        <!--        <RechargeVitalRate value="2.1445"/>-->
+        <InitialEffect value="DataDefaultSet1"/>
+        <FinalEffect value="DataDefaultSet0"/>
+    </CEffectCreateHealer>
+    <CEffectCreateHealer id="CNCEnergyDrainPowerEnumPowerRate5" parent="CNCEnergyDrainPowerEnumPowerRate">
+        <RechargeVitalRate value="0.2382"/>
+    </CEffectCreateHealer>
+    <CEffectCreateHealer id="CNCEnergyDrainPowerEnumPowerRate10" parent="CNCEnergyDrainPowerEnumPowerRate">
+        <RechargeVitalRate value="0.4765"/>
+    </CEffectCreateHealer>
+    <CEffectCreateHealer id="CNCEnergyDrainPowerEnumPowerRate15" parent="CNCEnergyDrainPowerEnumPowerRate">
+        <RechargeVitalRate value="0.7148"/>
+    </CEffectCreateHealer>
+    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain5"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="CNCEnergyDrain5"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain10"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="CNCEnergyDrain10"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain15"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="CNCEnergyDrain15"/></CValidatorUnitCompareBehaviorCount>
 </Catalog>

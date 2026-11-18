@@ -21,3 +21,23 @@
 Карта, которой нужна Galaxy-часть авиации, подключает `LibCAIR` (`include "LibCAIR"`, `libCAIR_InitLib()`).
 
 Проверка: отчёт `crossover-tiberium/reports/RTS_SHARED_2026-11-18.md`.
+
+## Этап 2: общий пул энергии (18.11.2026)
+
+Пул энергии Tiberium перенесён из `tib-data` (решение пользователя: «пул, как Tiberium»). Id и значения 39 записей
+не менялись. `CNCPowerShortage` разделён: общая часть здесь, отключения способностей Nod остаются патчем в `tib-data`.
+
+| Файл | Что |
+| --- | --- |
+| `GameData/Support/Power.xml`, `Support/ScionPower.xml`, `RequirementNodeData.xml` | `CNCPowerGeneration*`, `CNCEnergyDrain*`, `CNCDefense`, накопитель `GenetronPowerSupplyDummy`, `CNCPowerShortage`, `CB` и их эффекты/валидаторы; новые стеки `RtsPowerDrain`, `RtsPowerGeneration` |
+| `Base.SC2Data/LibRPWR.galaxy`, `Triggers` (библиотека `RPWR`) | Учёт пула: каждые 0,25 с баланс += выработка − расход (+0,0125 при положительном балансе без ускорения Nod); при балансе < 0 — `CNCPowerShortage` на накопителе и на потребителях |
+
+Как подключить мод (не CNC):
+
+- потребителю добавить `RtsPowerDrain`, производителю `RtsPowerGeneration`; один стек = 1/240 энергии за 0,25 с
+  (подсказка Tiberium показывает ×240: электростанция GDI = 30 стеков, казарма GDI = 20);
+- запустить пул: `libRPWR_InitLib(); TriggerExecute(libRPWR_gt_EnergyCalculation, true, false);` (повторный запуск игнорируется);
+- события: `RtsPower_PoolReady`, `RtsPower_LowPower`, `RtsPower_PowerRestored` (`TriggerSendEvent`), игрок — `libRPWR_gv_eventPlayer`;
+  состояние: `libRPWR_gv_powerBalance[p]`, `libRPWR_gv_energyGeneration[p]`, `libRPWR_gv_energyDrain*[p]`, накопитель `libRPWR_gv_sCION_POWERDUMMIES[p]`.
+
+Озвучка «мало энергии» и панель энергии (подсказка) остаются в `LibTIBW`: они слушают события пула.

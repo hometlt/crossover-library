@@ -1,0 +1,22 @@
+include "TriggerLibs/natives"
+bool libRPWR_gv_pASSIVE_ENERGY_CONSUMPTION_ENABLED;
+bool libRPWR_gv_lOW_POWER_DEBUFF;
+unit[17] libRPWR_gv_sCION_POWERDUMMIES;
+unitgroup[16] libRPWR_gv_powerUsers;
+fixed[16] libRPWR_gv_powerBalance;
+fixed[16] libRPWR_gv_energyGeneration;
+fixed[16] libRPWR_gv_energyDrainPrimary;
+fixed[16] libRPWR_gv_energyDrainDefense;
+fixed[16] libRPWR_gv_energyDrainBoost;
+int libRPWR_gv_eventPlayer;
+bool libRPWR_gv_poolStarted;
+trigger libRPWR_gt_PowerUsersManagement;
+trigger libRPWR_gt_PowerDummyInit;
+trigger libRPWR_gt_EnergyCalculation;
+void libRPWR_InitVariables ();
+
+fixed libRPWR_gf_YuriReactorGeneration (unit lp_reactor);
+
+bool libRPWR_gf_IsPowerDrainUnit (unit lp_unit);
+
+

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CBehaviorBuff id="CNCDefense">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CValidatorUnitCompareBehaviorCount id="HasPowerShortage">
+        <Value value="1"/>
+        <Behavior value="CNCPowerShortage"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorCompareTrackedUnitsCount id="GenetronPowerSupplyHasPowerShortage">
+        <ResultFailed value="NotEnoughEnergy"/>
+        <Compare value="GT"/>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <TrackedUnitValidatorArray value="HasPowerShortage"/>
+        <TrackedUnitFilters value="-;Dead"/>
+    </CValidatorCompareTrackedUnitsCount>
+    <CValidatorPlayerRequirement id="PlayerHasPowerShortage">
+        <Find value="1"/>
+        <Value value="PlayerHasPowerShortage"/>
+    </CValidatorPlayerRequirement>
+    <CRequirement id="PlayerHasPowerShortage">
+        <NodeArray index="Use" Link="CNCPowerShortage"/>
+    </CRequirement>
+    <CRequirementCountBehavior id="CNCPowerShortage" parent="CB" />
+    <CBehaviorBuff id="CNCPowerShortage">
+        <Alignment value="Negative"/>
+        <InfoIcon value="Assets\Textures\btn-ability-protoss-chronoboost.dds"/>
+        <EditorCategories value="AbilityorEffectType:Units,Race:Protoss"/>
+        <BuffFlags index="DisableWhileUnderConstruction" value="1"/>
+        <TimeScaleSource Value="Global"/>
+        <!--        <BehaviorCategories index="Fast" value="1"/>-->
+        <!--        <InfoFlags index="Hidden" value="0"/>-->
+        <!--        <DisableValidatorArray value="GenetronPowerSupplyGE05"/>-->
+        <!--        <DisableValidatorArray value="PlayerHasNoPowerPlant"/>-->
+        <!--        <DisableValidatorArray value="PlayerHasPowerShortage"/>-->
+        <!--        <DisableValidatorArray value="GenetronPowerSupplyHasPowerShortage"/>-->
+                
+        <Modification >
+            <RateMultiplierArray index="Charge" value="0.5"/>
+            <RateMultiplierArray index="Cooldown" value="0.5"/>
+            <RateMultiplierArray index="Morph" value="0.5"/>
+            <RateMultiplierArray index="Progress" value="0.5"/>
+            <RateMultiplierArray index="Queueable" value="0.5"/>
+            <RateMultiplierArray index="Spawn" value="0.5"/>
+            <RateMultiplierArray index="Creep" value="0.5"/>
+            
+            <BehaviorCategoryDurationFactor index="User10" value="1"/>
+
+
+            <StateFlags index="SuppressAttack" value="1"/>
+            <StateFlags index="SuppressRadar" value="1"/>
+
+            <AbilCategoriesDisable index="CanBeDisabled" value="1"/>
+            <AbilClassDisableArray index="CAbilAttack" value="1"/>
+
+            <ModifyFlags index="DisableWeapons" value="1"/>
+
+        </Modification>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RtsPowerDrain">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <InfoFlags index="Hidden" value="1"/>
+        <MaxStackCount value="100000"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RtsPowerGeneration">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <InfoFlags index="Hidden" value="1"/>
+        <MaxStackCount value="100000"/>
+    </CBehaviorBuff>
+</Catalog>

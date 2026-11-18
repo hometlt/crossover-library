@@ -1,0 +1,297 @@
+// LibraryName: RTS - Power Pool
+include "TriggerLibs/NativeLib"
+include "LibRPWR_h"
+void libRPWR_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+bool libRPWR_InitVariables_completed = false;
+void libRPWR_InitVariables () {
+    int init_i;
+    if (libRPWR_InitVariables_completed) {
+        return;
+    }
+    libRPWR_InitVariables_completed = true;
+    libRPWR_gv_pASSIVE_ENERGY_CONSUMPTION_ENABLED = true;
+    libRPWR_gv_lOW_POWER_DEBUFF = true;
+    for ( init_i = 0; init_i <= 15; init_i += 1 ) {
+        libRPWR_gv_powerUsers[init_i] = UnitGroupEmpty();
+    }
+}
+
+bool libRPWR_gt_PowerUsersManagement_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_u;
+    int lv_p;
+    // Automatic Variable Declarations
+    int auto6D83FF96_val;
+    // Variable Initialization
+    lv_u = EventUnit();
+    lv_p = UnitGetOwner(lv_u);
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    auto6D83FF96_val = EventUnitBehaviorChange();
+    if (auto6D83FF96_val == c_unitBehaviorChangeActivate) {
+        UnitGroupAdd(libRPWR_gv_powerUsers[lv_p], lv_u);
+        if ((libRPWR_gf_IsPowerDrainUnit(lv_u) == true) && (UnitHasBehavior2(libRPWR_gv_sCION_POWERDUMMIES[lv_p], "CNCPowerShortage") == true)) {
+            UnitBehaviorAdd(lv_u, "CNCPowerShortage", lv_u, 1);
+        }
+    } else if (auto6D83FF96_val == c_unitBehaviorChangeDeactivate) {
+        if (((libRPWR_gf_IsPowerDrainUnit(lv_u) == true) || (UnitHasBehavior(lv_u, "NodProductionBoost") == true) || (UnitBehaviorCount(lv_u, "RtsPowerGeneration") > 0))) {
+        } else {
+            UnitGroupRemove(libRPWR_gv_powerUsers[lv_p], lv_u);
+            UnitBehaviorRemove(lv_u, "CNCPowerShortage", 1);
+        }
+    } else {
+    }
+    return true;
+}
+
+void libRPWR_gt_PowerUsersManagement_Init () {
+    libRPWR_gt_PowerUsersManagement = TriggerCreate("libRPWR_gt_PowerUsersManagement_Func");
+    TriggerEnable(libRPWR_gt_PowerUsersManagement, false);
+    TriggerAddEventUnitBehaviorChange(libRPWR_gt_PowerUsersManagement, null, "CNCEnergyDrain5", c_unitBehaviorChangeAny);
+    TriggerAddEventUnitBehaviorChange(libRPWR_gt_PowerUsersManagement, null, "CNCEnergyDrain10", c_unitBehaviorChangeAny);
+    TriggerAddEventUnitBehaviorChange(libRPWR_gt_PowerUsersManagement, null, "CNCEnergyDrain15", c_unitBehaviorChangeAny);
+    TriggerAddEventUnitBehaviorChange(libRPWR_gt_PowerUsersManagement, null, "CNCPowerGeneration015", c_unitBehaviorChangeAny);
+    TriggerAddEventUnitBehaviorChange(libRPWR_gt_PowerUsersManagement, null, "CNCPowerGeneration030", c_unitBehaviorChangeAny);
+    TriggerAddEventUnitBehaviorChange(libRPWR_gt_PowerUsersManagement, null, "CNCPowerGeneration045", c_unitBehaviorChangeAny);
+    TriggerAddEventUnitBehaviorChange(libRPWR_gt_PowerUsersManagement, null, "NodProductionBoost", c_unitBehaviorChangeAny);
+    TriggerAddEventUnitBehaviorChange(libRPWR_gt_PowerUsersManagement, null, "RtsPowerDrain", c_unitBehaviorChangeAny);
+    TriggerAddEventUnitBehaviorChange(libRPWR_gt_PowerUsersManagement, null, "RtsPowerGeneration", c_unitBehaviorChangeAny);
+}
+
+bool libRPWR_gt_PowerDummyInit_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    playergroup auto4FE6C4DD_g;
+    int auto4FE6C4DD_var;
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    auto4FE6C4DD_g = PlayerGroupAll();
+    auto4FE6C4DD_var = -1;
+    while (true) {
+        auto4FE6C4DD_var = PlayerGroupNextPlayer(auto4FE6C4DD_g, auto4FE6C4DD_var);
+        if (auto4FE6C4DD_var < 0) {
+            break;
+        }
+        if ((TechTreeUnitCount(auto4FE6C4DD_var, "GenetronPowerSupplyDummy", c_techCountCompleteOnly) == 0)) {
+            libNtve_gf_CreateUnitsWithDefaultFacing(1, "GenetronPowerSupplyDummy", 0, auto4FE6C4DD_var, Point(0.0, 0.0));
+            libRPWR_gv_sCION_POWERDUMMIES[auto4FE6C4DD_var] = UnitLastCreated();
+        } else {
+            libRPWR_gv_sCION_POWERDUMMIES[auto4FE6C4DD_var] = UnitGroupUnit(UnitGroup("GenetronPowerSupplyDummy", auto4FE6C4DD_var, RegionEntireMap(), UnitFilterStr("-;Missile,Dead,Hidden"), 0), 1);
+        }
+    }
+    TriggerSendEvent("RtsPower_PoolReady");
+    return true;
+}
+
+void libRPWR_gt_PowerDummyInit_Init () {
+    libRPWR_gt_PowerDummyInit = TriggerCreate("libRPWR_gt_PowerDummyInit_Func");
+}
+
+bool libRPWR_gt_EnergyCalculation_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    playergroup lv_players;
+    unit lv_powerDummy;
+    unit lv_u;
+    fixed lv_balanceUpdate;
+    fixed lv_oldBalance;
+    fixed lv_newBalance;
+    fixed lv_energyDrain;
+    fixed lv_energyDrainPrimary;
+    fixed lv_energyDrainDefense;
+    fixed lv_energyDrainBoost;
+    fixed lv_energyDrainBoostCurrent;
+    fixed lv_unitDrain;
+    fixed lv_energyGeneration;
+    int lv_p;
+    // Automatic Variable Declarations
+    playergroup auto03848070_g;
+    unitgroup auto3976E74D_g;
+    int auto3976E74D_u;
+    unitgroup autoA6DA6C2F_g;
+    int autoA6DA6C2F_u;
+    unitgroup auto1E07ABB8_g;
+    int auto1E07ABB8_u;
+    // Variable Initialization
+    lv_players = PlayerGroupAll();
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    if ((libRPWR_gv_poolStarted == true)) {
+        return true;
+    }
+    libRPWR_gv_poolStarted = true;
+    TriggerExecute(libRPWR_gt_PowerDummyInit, true, false);
+    TriggerEnable(libRPWR_gt_PowerUsersManagement, true);
+    Wait(1.0, c_timeGame);
+    while (true) {
+        Wait(0.25, c_timeGame);
+        auto03848070_g = lv_players;
+        lv_p = -1;
+        while (true) {
+            lv_p = PlayerGroupNextPlayer(auto03848070_g, lv_p);
+            if (lv_p < 0) {
+                break;
+            }
+            lv_powerDummy = libRPWR_gv_sCION_POWERDUMMIES[lv_p];
+            if ((UnitGroupCount(libRPWR_gv_powerUsers[lv_p], c_unitCountAlive) == 0)) {
+                if ((UnitHasBehavior2(lv_powerDummy, "CNCPowerShortage") == true)) {
+                    UnitBehaviorRemove(lv_powerDummy, "CNCPowerShortage", 1);
+                    continue;
+                }
+                continue;
+            }
+            lv_balanceUpdate = 0.0;
+            lv_energyDrain = 0.0;
+            lv_energyDrainDefense = 0.0;
+            lv_energyDrainPrimary = 0.0;
+            lv_energyDrainBoost = 0.0;
+            lv_energyGeneration = 0.0;
+            lv_oldBalance = UnitGetPropertyFixed(lv_powerDummy, c_unitPropEnergy, c_unitPropCurrent);
+            auto3976E74D_g = libRPWR_gv_powerUsers[lv_p];
+            auto3976E74D_u = UnitGroupCount(auto3976E74D_g, c_unitCountAll);
+            for ( ;; auto3976E74D_u -= 1 ) {
+                lv_u = UnitGroupUnitFromEnd(auto3976E74D_g, auto3976E74D_u);
+                if (lv_u == null) {
+                    break;
+                }
+                if ((UnitIsAlive(lv_u) == false)) {
+                    UnitGroupRemove(libRPWR_gv_powerUsers[lv_p], lv_u);
+                }
+                if ((UnitGetOwner(lv_u) != lv_p)) {
+                    UnitGroupRemove(libRPWR_gv_powerUsers[lv_p], lv_u);
+                    UnitGroupAdd(libRPWR_gv_powerUsers[UnitGetOwner(lv_u)], lv_u);
+                }
+                lv_unitDrain = 0.0;
+                if ((UnitHasBehavior(lv_u, "CNCEnergyDrain5") == true) && (libRPWR_gv_pASSIVE_ENERGY_CONSUMPTION_ENABLED == true)) {
+                    lv_unitDrain = 0.0416;
+                } else if ((UnitHasBehavior(lv_u, "CNCEnergyDrain10") == true) && (libRPWR_gv_pASSIVE_ENERGY_CONSUMPTION_ENABLED == true)) {
+                    lv_unitDrain = 0.0833;
+                } else if ((UnitHasBehavior(lv_u, "CNCEnergyDrain15") == true) && (libRPWR_gv_pASSIVE_ENERGY_CONSUMPTION_ENABLED == true)) {
+                    lv_unitDrain = 0.1249;
+                } else if ((UnitHasBehavior(lv_u, "CNCPowerGeneration015") == true)) {
+                    lv_energyGeneration = (lv_energyGeneration + libRPWR_gf_YuriReactorGeneration(lv_u));
+                } else if ((UnitHasBehavior(lv_u, "CNCPowerGeneration030") == true)) {
+                    lv_energyGeneration = (lv_energyGeneration + 0.25);
+                } else if ((UnitHasBehavior(lv_u, "CNCPowerGeneration045") == true)) {
+                    lv_energyGeneration = (lv_energyGeneration + 0.375);
+                }
+                if ((libRPWR_gv_pASSIVE_ENERGY_CONSUMPTION_ENABLED == true) && (UnitBehaviorCount(lv_u, "RtsPowerDrain") > 0)) {
+                    lv_unitDrain = (lv_unitDrain + (IntToFixed(UnitBehaviorCount(lv_u, "RtsPowerDrain")) / 240.0));
+                }
+                if ((UnitBehaviorCount(lv_u, "RtsPowerGeneration") > 0)) {
+                    lv_energyGeneration = (lv_energyGeneration + (IntToFixed(UnitBehaviorCount(lv_u, "RtsPowerGeneration")) / 240.0));
+                }
+                if ((lv_unitDrain > 0.0)) {
+                    if ((UnitHasBehavior(lv_u, "CNCDefense") == true)) {
+                        lv_energyDrainDefense = (lv_energyDrainDefense + lv_unitDrain);
+                    } else {
+                        lv_energyDrainPrimary = (lv_energyDrainPrimary + lv_unitDrain);
+                    }
+                }
+                if ((UnitHasBehavior2(lv_u, "NodProductionBoost") == true)) {
+                    if ((UnitHasBehavior(lv_u, "CNCEnergyDrain5") == true)) {
+                        lv_energyDrainBoostCurrent = 0.0416;
+                    } else if ((UnitHasBehavior(lv_u, "CNCEnergyDrain10") == true)) {
+                        lv_energyDrainBoostCurrent = 0.0833;
+                    } else if ((UnitHasBehavior(lv_u, "CNCEnergyDrain15") == true)) {
+                        lv_energyDrainBoostCurrent = 0.1249;
+                    } else if ((true == true)) {
+                        lv_energyDrainBoostCurrent = 0.0416;
+                    }
+                    lv_energyDrainBoost = (lv_energyDrainBoost + lv_energyDrainBoostCurrent);
+                }
+            }
+            lv_energyDrain = (lv_energyDrainPrimary + lv_energyDrainDefense);
+            lv_energyDrain = (lv_energyDrain + lv_energyDrainBoost);
+            lv_balanceUpdate = (lv_energyGeneration - lv_energyDrain);
+            lv_newBalance = (lv_oldBalance + lv_balanceUpdate);
+            libRPWR_gv_powerBalance[lv_p] = lv_balanceUpdate;
+            libRPWR_gv_energyGeneration[lv_p] = lv_energyGeneration;
+            libRPWR_gv_energyDrainPrimary[lv_p] = lv_energyDrainPrimary;
+            libRPWR_gv_energyDrainDefense[lv_p] = lv_energyDrainDefense;
+            libRPWR_gv_energyDrainBoost[lv_p] = lv_energyDrainBoost;
+            if ((lv_energyGeneration > 0.0) && (lv_balanceUpdate >= 0.0) && (lv_energyDrainBoost == 0.0)) {
+                lv_newBalance = (lv_newBalance + 0.0125);
+            }
+            UnitSetPropertyFixed(lv_powerDummy, c_unitPropEnergy, lv_newBalance);
+            if ((libRPWR_gv_lOW_POWER_DEBUFF == true)) {
+                if ((lv_newBalance < 0.0) && (UnitHasBehavior2(lv_powerDummy, "CNCPowerShortage") == false)) {
+                    UnitBehaviorAdd(lv_powerDummy, "CNCPowerShortage", lv_powerDummy, 1);
+                    libRPWR_gv_eventPlayer = lv_p;
+                    TriggerSendEvent("RtsPower_LowPower");
+                    autoA6DA6C2F_g = libRPWR_gv_powerUsers[lv_p];
+                    autoA6DA6C2F_u = UnitGroupCount(autoA6DA6C2F_g, c_unitCountAll);
+                    for ( ;; autoA6DA6C2F_u -= 1 ) {
+                        lv_u = UnitGroupUnitFromEnd(autoA6DA6C2F_g, autoA6DA6C2F_u);
+                        if (lv_u == null) {
+                            break;
+                        }
+                        if ((libRPWR_gf_IsPowerDrainUnit(lv_u) == true)) {
+                            UnitBehaviorAdd(lv_u, "CNCPowerShortage", lv_u, 1);
+                        }
+                    }
+                } else if ((lv_newBalance >= 0.0) && (UnitHasBehavior2(lv_powerDummy, "CNCPowerShortage") == true)) {
+                    UnitBehaviorRemove(lv_powerDummy, "CNCPowerShortage", 1);
+                    libRPWR_gv_eventPlayer = lv_p;
+                    TriggerSendEvent("RtsPower_PowerRestored");
+                    auto1E07ABB8_g = libRPWR_gv_powerUsers[lv_p];
+                    auto1E07ABB8_u = UnitGroupCount(auto1E07ABB8_g, c_unitCountAll);
+                    for ( ;; auto1E07ABB8_u -= 1 ) {
+                        lv_u = UnitGroupUnitFromEnd(auto1E07ABB8_g, auto1E07ABB8_u);
+                        if (lv_u == null) {
+                            break;
+                        }
+                        if ((libRPWR_gf_IsPowerDrainUnit(lv_u) == true)) {
+                            UnitBehaviorRemove(lv_u, "CNCPowerShortage", 1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return true;
+}
+
+void libRPWR_gt_EnergyCalculation_Init () {
+    libRPWR_gt_EnergyCalculation = TriggerCreate("libRPWR_gt_EnergyCalculation_Func");
+}
+
+void libRPWR_InitTriggers () {
+    libRPWR_gt_PowerUsersManagement_Init();
+    libRPWR_gt_PowerDummyInit_Init();
+    libRPWR_gt_EnergyCalculation_Init();
+}
+
+bool libRPWR_InitLib_completed = false;
+void libRPWR_InitLib () {
+    if (libRPWR_InitLib_completed) {
+        return;
+    }
+    libRPWR_InitLib_completed = true;
+    libRPWR_InitLibraries();
+    libRPWR_InitVariables();
+    libRPWR_InitTriggers();
+}
+
+
+
+fixed libRPWR_gf_YuriReactorGeneration (unit lp_reactor) {
+    // Automatic Variable Declarations
+    // Implementation
+    return ((0.125 + (UnitBehaviorCount(lp_reactor, "YuriBioReactorOccupancy") * 0.0833)) - (UnitBehaviorCount(lp_reactor, "YuriBioReactorOffline") * 0.125));
+}
+
+
+bool libRPWR_gf_IsPowerDrainUnit (unit lp_unit) {
+    // Automatic Variable Declarations
+    // Implementation
+    return ((UnitHasBehavior(lp_unit, "CNCEnergyDrain5") == true) || (UnitHasBehavior(lp_unit, "CNCEnergyDrain10") == true) || (UnitHasBehavior(lp_unit, "CNCEnergyDrain15") == true) || (UnitBehaviorCount(lp_unit, "RtsPowerDrain") > 0));
+}
+

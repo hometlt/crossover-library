@@ -2,6 +2,7 @@
 <Includes>
     <Catalog path="GameData/TemplateData.xml"/>
     <Catalog path="GameData/Support/ScionPower.xml"/>
+    <Catalog path="GameData/Support/Power.xml"/>
     <Catalog path="GameData/Support/Air.xml"/>
     <Catalog path="GameData/Support/AirportSlots.xml"/>
 </Includes>
