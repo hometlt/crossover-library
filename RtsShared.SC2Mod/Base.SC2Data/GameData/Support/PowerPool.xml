@@ -1,0 +1,413 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <!-- RTS power pool kept by data (no Galaxy needed):
+         * every power unit (CNCEnergyDrain*, CNCPowerGeneration*, RtsPowerDrain/RtsPowerGeneration stacks, RtsPowerCapacity*)
+           gets RtsPowerUser; it finds the player's GenetronPowerSupplyDummy (or creates it) and tracks it in GenetronPowerSupplyTracker;
+         * each enabled drain/generation behavior moves the reserve (dummy energy) every 0.25 s by the LibRPWR rates;
+         * RtsPowerCapacity### buildings raise the reserve maximum while they stand (refreshed 0.5 s stacks on the dummy);
+         * GenetronPowerSupplyGE### (abilities of tracked units) and HasGenetronPowerBalance### (requirements) read the reserve.
+         The C&C power shortage (buildings switched off) stays in LibRPWR and needs libRPWR_InitLib. -->
+
+    <!-- linking a power unit to the player's reserve -->
+    <CBehaviorBuff id="RtsPowerUser">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <InfoFlags index="Hidden" value="1"/>
+        <Period value="0.25"/>
+        <InitialEffect value="RtsPowerUserLink"/>
+        <PeriodicEffect value="RtsPowerStacksTick"/>
+        <RemoveValidatorArray value="RtsPowerOwnerNotChanged"/>
+        <FinalEffect value="RtsPowerUserRelink"/>
+    </CBehaviorBuff>
+    <CEffectApplyBehavior id="RtsPowerUserAB">
+        <ValidatorArray value="RtsPowerCasterNotUser"/>
+        <WhichUnit Value="Caster"/>
+        <Behavior value="RtsPowerUser"/>
+    </CEffectApplyBehavior>
+    <CEffectApplyBehavior id="RtsPowerUserReapplyAB">
+        <ValidatorArray value="CasterNotDead"/>
+        <WhichUnit Value="Caster"/>
+        <Behavior value="RtsPowerUser"/>
+    </CEffectApplyBehavior>
+    <CEffectSet id="RtsPowerUserLink">
+        <EffectArray value="RtsPowerTrackerAB"/>
+        <EffectArray value="RtsPowerFindSwitch"/>
+    </CEffectSet>
+    <CEffectApplyBehavior id="RtsPowerTrackerAB">
+        <ValidatorArray value="RtsPowerCasterNoTracker"/>
+        <WhichUnit Value="Caster"/>
+        <Behavior value="GenetronPowerSupplyTracker"/>
+    </CEffectApplyBehavior>
+    <CEffectSwitch id="RtsPowerFindSwitch">
+        <ValidatorArray value="RtsPowerTrackerEmpty"/>
+        <CaseArray Validator="GenetronHasNoPowerSupply" Effect="RtsPowerDummyCU"/>
+        <CaseDefault value="RtsPowerDummySearch"/>
+    </CEffectSwitch>
+    <CEffectCreateUnit id="RtsPowerDummyCU">
+        <WhichLocation Value="CasterPoint"/>
+        <CreateFlags index="Placement" value="0"/>
+        <SpawnUnit value="GenetronPowerSupplyDummy"/>
+        <SpawnEffect value="RtsPowerDummyATU"/>
+    </CEffectCreateUnit>
+    <CEffectEnumArea id="RtsPowerDummySearch">
+        <SearchFilters value="Invulnerable;Ally,Neutral,Enemy,Missile,Stasis,Dead,Hidden"/>
+        <AreaArray Radius="500" Effect="RtsPowerDummyATU"/>
+    </CEffectEnumArea>
+    <CEffectAddTrackedUnit id="RtsPowerDummyATU">
+        <ValidatorArray value="IsGenetronPowerSupplyDummy"/>
+        <ValidatorArray value="RtsPowerTrackerEmpty"/>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <TrackedUnit Value="Target"/>
+    </CEffectAddTrackedUnit>
+    <!-- owner changed (mind control, capture): drop the old reserve, link the new owner's one -->
+    <CEffectCreatePersistent id="RtsPowerUserRelink">
+        <WhichLocation Value="CasterUnit"/>
+        <Flags index="OrphanParams" value="1"/>
+        <InitialEffect value="RtsPowerUnlinkETU"/>
+        <FinalEffect value="RtsPowerUserReapplyAB"/>
+    </CEffectCreatePersistent>
+    <CEffectEnumTrackedUnits id="RtsPowerUnlinkETU">
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <Effect value="RtsPowerUnlinkRTU"/>
+    </CEffectEnumTrackedUnits>
+    <CEffectRemoveTrackedUnit id="RtsPowerUnlinkRTU">
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <TrackedUnit Value="Target"/>
+    </CEffectRemoveTrackedUnit>
+
+    <!-- reserve flow, LibRPWR rates per 0.25 s -->
+    <CEffectEnumTrackedUnits id="RtsPowerTick" default="1">
+        <?token id="tick"?>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <TrackedUnitFilters value="-;Dead"/>
+        <Effect value="RtsPower##tick##MU"/>
+    </CEffectEnumTrackedUnits>
+    <CEffectModifyUnit id="RtsPowerTickMU" default="1">
+    </CEffectModifyUnit>
+    <CEffectEnumTrackedUnits id="RtsPowerDrain5Tick" parent="RtsPowerTick" tick="Drain5"/>
+    <CEffectEnumTrackedUnits id="RtsPowerDrain10Tick" parent="RtsPowerTick" tick="Drain10"/>
+    <CEffectEnumTrackedUnits id="RtsPowerDrain15Tick" parent="RtsPowerTick" tick="Drain15"/>
+    <CEffectEnumTrackedUnits id="RtsPowerGeneration015Tick" parent="RtsPowerTick" tick="Generation015"/>
+    <CEffectEnumTrackedUnits id="RtsPowerGeneration030Tick" parent="RtsPowerTick" tick="Generation030"/>
+    <CEffectEnumTrackedUnits id="RtsPowerGeneration045Tick" parent="RtsPowerTick" tick="Generation045"/>
+    <CEffectModifyUnit id="RtsPowerDrain5MU" parent="RtsPowerTickMU"><VitalArray index="Energy"><Change value="-0.0416"/></VitalArray></CEffectModifyUnit>
+    <CEffectModifyUnit id="RtsPowerDrain10MU" parent="RtsPowerTickMU"><VitalArray index="Energy"><Change value="-0.0833"/></VitalArray></CEffectModifyUnit>
+    <CEffectModifyUnit id="RtsPowerDrain15MU" parent="RtsPowerTickMU"><VitalArray index="Energy"><Change value="-0.1249"/></VitalArray></CEffectModifyUnit>
+    <CEffectModifyUnit id="RtsPowerGeneration015MU" parent="RtsPowerTickMU"><VitalArray index="Energy"><Change value="0.125"/></VitalArray></CEffectModifyUnit>
+    <CEffectModifyUnit id="RtsPowerGeneration030MU" parent="RtsPowerTickMU"><VitalArray index="Energy"><Change value="0.25"/></VitalArray></CEffectModifyUnit>
+    <CEffectModifyUnit id="RtsPowerGeneration045MU" parent="RtsPowerTickMU"><VitalArray index="Energy"><Change value="0.375"/></VitalArray></CEffectModifyUnit>
+    <!-- a production boost drains as much again as the unit's own drain (5 when it has none) -->
+    <CEffectSwitch id="RtsPowerBoostTick">
+        <CaseArray Validator="CNCEnergyDrain10" Effect="RtsPowerDrain10Tick"/>
+        <CaseArray Validator="CNCEnergyDrain15" Effect="RtsPowerDrain15Tick"/>
+        <CaseDefault value="RtsPowerDrain5Tick"/>
+    </CEffectSwitch>
+    <!-- RtsPowerDrain/RtsPowerGeneration: one stack = 1/240 per 0.25 s -->
+    <CEffectEnumTrackedUnits id="RtsPowerStacksTick">
+        <ValidatorArray value="RtsPowerHasStacks"/>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <TrackedUnitFilters value="-;Dead"/>
+        <Effect value="RtsPowerStacksMU"/>
+    </CEffectEnumTrackedUnits>
+    <CEffectModifyUnit id="RtsPowerStacksMU">
+        <VitalArray index="Energy">
+            <Change value="0">
+                <AccumulatorArray value="RtsPowerStacksNet"/>
+            </Change>
+        </VitalArray>
+    </CEffectModifyUnit>
+    <CAccumulatorBehavior id="RtsPowerGenerationStacks">
+        <Behavior value="RtsPowerGeneration"/>
+    </CAccumulatorBehavior>
+    <CAccumulatorBehavior id="RtsPowerDrainStacks">
+        <Behavior value="RtsPowerDrain"/>
+    </CAccumulatorBehavior>
+    <CAccumulatorArithmetic id="RtsPowerStacksDifference">
+        <Parameters value="0">
+            <AccumulatorArray value="RtsPowerGenerationStacks"/>
+        </Parameters>
+        <Parameters value="0">
+            <AccumulatorArray value="RtsPowerDrainStacks"/>
+        </Parameters>
+        <Operation value="Subtract"/>
+    </CAccumulatorArithmetic>
+    <CAccumulatorArithmetic id="RtsPowerStacksNet">
+        <Parameters value="0">
+            <AccumulatorArray value="RtsPowerStacksDifference"/>
+        </Parameters>
+        <Parameters value="240"/>
+        <Operation value="Divide"/>
+    </CAccumulatorArithmetic>
+    <!-- +0.0125 per 0.25 s while the player has a generator and no shortage (LibRPWR adds it only at a non-negative balance) -->
+    <CBehaviorBuff id="RtsPowerReserveBonus">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <InfoFlags index="Hidden" value="1"/>
+        <Period value="0.25"/>
+        <PeriodicEffect value="RtsPowerReserveBonusMU"/>
+    </CBehaviorBuff>
+    <CEffectModifyUnit id="RtsPowerReserveBonusMU">
+        <ValidatorArray value="RtsPowerHasGeneration"/>
+        <ValidatorArray value="RtsPowerCasterNoShortage"/>
+        <ImpactUnit Value="Caster"/>
+        <VitalArray index="Energy">
+            <Change value="0.0125"/>
+        </VitalArray>
+    </CEffectModifyUnit>
+
+    <!-- reserve capacity: +### maximum energy while the building stands and works -->
+    <CBehaviorBuff id="RtsPowerCapacity" default="1">
+        <?token id="amount"?>
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <InfoFlags index="Hidden" value="1"/>
+        <BuffFlags index="DisableWhileUnderConstruction" value="1"/>
+        <DisableValidatorArray value="StructureNotLockedDown"/>
+        <Period value="0.25"/>
+        <InitialEffect value="RtsPowerUserAB"/>
+        <PeriodicEffect value="RtsPowerCapacity##amount##ETU"/>
+    </CBehaviorBuff>
+    <CEffectEnumTrackedUnits id="RtsPowerCapacityETU" default="1">
+        <?token id="amount"?>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <TrackedUnitFilters value="-;Dead"/>
+        <Effect value="RtsPowerCapacity##amount##AB"/>
+    </CEffectEnumTrackedUnits>
+    <CEffectApplyBehavior id="RtsPowerCapacityAB" default="1">
+        <?token id="amount"?>
+        <Behavior value="RtsPowerCapacity##amount##Pool"/>
+    </CEffectApplyBehavior>
+    <CBehaviorBuff id="RtsPowerCapacityPool" default="1">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <InfoFlags index="Hidden" value="1"/>
+        <Duration value="0.5"/>
+        <MaxStackCount value="1000"/>
+        <MaxStackCountPerCaster value="1"/>
+        <Modification>
+            <VitalMaxIncreaseAffectsCurrentArray index="Energy" value="0"/>
+        </Modification>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RtsPowerCapacity025" parent="RtsPowerCapacity" amount="025"/>
+    <CBehaviorBuff id="RtsPowerCapacity050" parent="RtsPowerCapacity" amount="050"/>
+    <CBehaviorBuff id="RtsPowerCapacity100" parent="RtsPowerCapacity" amount="100"/>
+    <CBehaviorBuff id="RtsPowerCapacity200" parent="RtsPowerCapacity" amount="200"/>
+    <CBehaviorBuff id="RtsPowerCapacity400" parent="RtsPowerCapacity" amount="400"/>
+    <CEffectEnumTrackedUnits id="RtsPowerCapacity025ETU" parent="RtsPowerCapacityETU" amount="025"/>
+    <CEffectEnumTrackedUnits id="RtsPowerCapacity050ETU" parent="RtsPowerCapacityETU" amount="050"/>
+    <CEffectEnumTrackedUnits id="RtsPowerCapacity100ETU" parent="RtsPowerCapacityETU" amount="100"/>
+    <CEffectEnumTrackedUnits id="RtsPowerCapacity200ETU" parent="RtsPowerCapacityETU" amount="200"/>
+    <CEffectEnumTrackedUnits id="RtsPowerCapacity400ETU" parent="RtsPowerCapacityETU" amount="400"/>
+    <CEffectApplyBehavior id="RtsPowerCapacity025AB" parent="RtsPowerCapacityAB" amount="025"/>
+    <CEffectApplyBehavior id="RtsPowerCapacity050AB" parent="RtsPowerCapacityAB" amount="050"/>
+    <CEffectApplyBehavior id="RtsPowerCapacity100AB" parent="RtsPowerCapacityAB" amount="100"/>
+    <CEffectApplyBehavior id="RtsPowerCapacity200AB" parent="RtsPowerCapacityAB" amount="200"/>
+    <CEffectApplyBehavior id="RtsPowerCapacity400AB" parent="RtsPowerCapacityAB" amount="400"/>
+    <CBehaviorBuff id="RtsPowerCapacity025Pool" parent="RtsPowerCapacityPool"><Modification><VitalMaxArray index="Energy" value="25"/></Modification></CBehaviorBuff>
+    <CBehaviorBuff id="RtsPowerCapacity050Pool" parent="RtsPowerCapacityPool"><Modification><VitalMaxArray index="Energy" value="50"/></Modification></CBehaviorBuff>
+    <CBehaviorBuff id="RtsPowerCapacity100Pool" parent="RtsPowerCapacityPool"><Modification><VitalMaxArray index="Energy" value="100"/></Modification></CBehaviorBuff>
+    <CBehaviorBuff id="RtsPowerCapacity200Pool" parent="RtsPowerCapacityPool"><Modification><VitalMaxArray index="Energy" value="200"/></Modification></CBehaviorBuff>
+    <CBehaviorBuff id="RtsPowerCapacity400Pool" parent="RtsPowerCapacityPool"><Modification><VitalMaxArray index="Energy" value="400"/></Modification></CBehaviorBuff>
+
+    <!-- validators of the pool -->
+    <CValidatorUnitCompareBehaviorCount id="RtsPowerCasterNotUser">
+        <WhichUnit Value="Caster"/>
+        <Behavior value="RtsPowerUser"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RtsPowerCasterNoTracker">
+        <WhichUnit Value="Caster"/>
+        <Behavior value="GenetronPowerSupplyTracker"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RtsPowerCasterNoShortage">
+        <WhichUnit Value="Caster"/>
+        <Behavior value="CNCPowerShortage"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorCompareTrackedUnitsCount id="RtsPowerTrackerEmpty">
+        <Compare value="EQ"/>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <TrackedUnitFilters value="-;Dead"/>
+    </CValidatorCompareTrackedUnitsCount>
+    <CValidatorUnitCompareBehaviorCount id="RtsPowerCasterHasDrainStacks">
+        <WhichUnit Value="Caster"/>
+        <Compare value="GT"/>
+        <Behavior value="RtsPowerDrain"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RtsPowerCasterHasGenerationStacks">
+        <WhichUnit Value="Caster"/>
+        <Compare value="GT"/>
+        <Behavior value="RtsPowerGeneration"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorCombine id="RtsPowerHasStacks">
+        <Type value="Or"/>
+        <CombineArray value="RtsPowerCasterHasDrainStacks"/>
+        <CombineArray value="RtsPowerCasterHasGenerationStacks"/>
+    </CValidatorCombine>
+    <CValidatorPlayerRequirement id="RtsPowerHasGeneration">
+        <Find value="1"/>
+        <Value value="RtsPowerHasGeneration"/>
+    </CValidatorPlayerRequirement>
+    <CRequirement id="RtsPowerHasGeneration">
+        <NodeArray index="Use" Link="RtsPowerAnyGeneration"/>
+    </CRequirement>
+    <CRequirementOr id="RtsPowerAnyGeneration">
+        <OperandArray value="CountBehaviorCNCPowerGeneration015CompleteOnly"/>
+        <OperandArray value="CountBehaviorCNCPowerGeneration030CompleteOnly"/>
+        <OperandArray value="CountBehaviorCNCPowerGeneration045CompleteOnly"/>
+        <OperandArray value="CountBehaviorRtsPowerGenerationCompleteOnly"/>
+    </CRequirementOr>
+    <CRequirementCountBehavior id="CountBehaviorCNCPowerGeneration015CompleteOnly" parent="CB" behavior="CNCPowerGeneration015"/>
+    <CRequirementCountBehavior id="CountBehaviorCNCPowerGeneration030CompleteOnly" parent="CB" behavior="CNCPowerGeneration030"/>
+    <CRequirementCountBehavior id="CountBehaviorCNCPowerGeneration045CompleteOnly" parent="CB" behavior="CNCPowerGeneration045"/>
+    <CRequirementCountBehavior id="CountBehaviorRtsPowerGenerationCompleteOnly" parent="CB" behavior="RtsPowerGeneration"/>
+    <CValidatorCombine id="RtsPowerOwnerNotChanged">
+        <Type value="And"/>
+        <CombineArray value="GenetronUnitOwnerNotChanged1"/>
+        <CombineArray value="GenetronUnitOwnerNotChanged2"/>
+    </CValidatorCombine>
+    <CValidatorPlayerCompareType id="GenetronUnitOwnerNotChanged1">
+        <WhichPlayer Value="Creator"/>
+        <OtherPlayer Value="Caster"/>
+    </CValidatorPlayerCompareType>
+    <CValidatorPlayerAlliance id="GenetronUnitOwnerNotChanged2">
+        <WhichPlayer Value="Creator"/>
+        <OtherPlayer Value="Caster"/>
+    </CValidatorPlayerAlliance>
+    <CValidatorCombine id="GenetronUnitOwnerNotChanged">
+        <Type value="And"/>
+        <CombineArray value="GenetronUnitOwnerNotChanged1"/>
+        <CombineArray value="GenetronUnitOwnerNotChanged2"/>
+    </CValidatorCombine>
+    <CValidatorUnitType id="IsGenetronPowerSupplyDummy">
+        <Value value="GenetronPowerSupplyDummy"/>
+    </CValidatorUnitType>
+    <CValidatorPlayerRequirement id="GenetronHasNoPowerSupply">
+        <Find value="1"/>
+        <Value value="GenetronHasNoPowerSupply"/>
+    </CValidatorPlayerRequirement>
+    <CRequirement id="GenetronHasNoPowerSupply">
+        <NodeArray index="Use" Link="NotCountUnitGenetronPowerSupplyDummyQueuedOrBetter"/>
+    </CRequirement>
+    <CRequirementCountUnit id="CountUnitGenetronPowerSupplyDummyQueuedOrBetter">
+        <Flags index="TechTreeCheat" value="0"/>
+        <Count Link="GenetronPowerSupplyDummy" State="QueuedOrBetter"/>
+    </CRequirementCountUnit>
+    <CRequirementNot id="NotCountUnitGenetronPowerSupplyDummyQueuedOrBetter">
+        <OperandArray index="0" value="CountUnitGenetronPowerSupplyDummyQueuedOrBetter"/>
+    </CRequirementNot>
+
+    <!-- reserve thresholds: energy of a unit, the tracked reserve, and player requirements -->
+    <CValidatorUnitCompareVital default="1" id="EnergyLT">
+        <Compare value="LT"/>
+        <Vital value="Energy"/>
+    </CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyLT" id="EnergyLT001"><Value value="001"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyLT" id="EnergyLT005"><Value value="005"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyLT" id="EnergyLT015"><Value value="015"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyLT" id="EnergyLT020"><Value value="020"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyLT" id="EnergyLT025"><Value value="025"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyLT" id="EnergyLT050"><Value value="050"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyLT" id="EnergyLT075"><Value value="075"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyLT" id="EnergyLT100"><Value value="100"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyLT" id="EnergyLT150"><Value value="150"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital default="1" id="EnergyGTE">
+        <ResultFailed value="NotEnoughEnergy"/>
+        <Compare value="GE"/>
+        <Vital value="Energy"/>
+    </CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyGTE" id="EnergyGTE001"><Value value="1"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyGTE" id="EnergyGTE005"><Value value="5"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyGTE" id="EnergyGTE015"><Value value="15"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyGTE" id="EnergyGTE020"><Value value="20"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyGTE" id="EnergyGTE025"><Value value="25"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyGTE" id="EnergyGTE050"><Value value="50"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyGTE" id="EnergyGTE075"><Value value="75"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyGTE" id="EnergyGTE100"><Value value="100"/></CValidatorUnitCompareVital>
+    <CValidatorUnitCompareVital parent="EnergyGTE" id="EnergyGTE150"><Value value="150"/></CValidatorUnitCompareVital>
+    <CValidatorCompareTrackedUnitsCount default="1" id="GenetronPowerSupplyGE">
+        <?token id="power"?>
+        <ResultFailed value="NotEnoughEnergy"/>
+        <Compare value="GT"/>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <TrackedUnitValidatorArray value="EnergyGTE##power##"/>
+        <TrackedUnitFilters value="-;Dead"/>
+    </CValidatorCompareTrackedUnitsCount>
+    <CValidatorCompareTrackedUnitsCount parent="GenetronPowerSupplyGE" id="GenetronPowerSupplyGE001" power="001"/>
+    <CValidatorCompareTrackedUnitsCount parent="GenetronPowerSupplyGE" id="GenetronPowerSupplyGE005" power="005"/>
+    <CValidatorCompareTrackedUnitsCount parent="GenetronPowerSupplyGE" id="GenetronPowerSupplyGE015" power="015"/>
+    <CValidatorCompareTrackedUnitsCount parent="GenetronPowerSupplyGE" id="GenetronPowerSupplyGE020" power="020"/>
+    <CValidatorCompareTrackedUnitsCount parent="GenetronPowerSupplyGE" id="GenetronPowerSupplyGE025" power="025"/>
+    <CValidatorCompareTrackedUnitsCount parent="GenetronPowerSupplyGE" id="GenetronPowerSupplyGE050" power="050"/>
+    <CValidatorCompareTrackedUnitsCount parent="GenetronPowerSupplyGE" id="GenetronPowerSupplyGE075" power="075"/>
+    <CValidatorCompareTrackedUnitsCount parent="GenetronPowerSupplyGE" id="GenetronPowerSupplyGE100" power="100"/>
+    <CValidatorCompareTrackedUnitsCount parent="GenetronPowerSupplyGE" id="GenetronPowerSupplyGE150" power="150"/>
+    <CValidatorCompareTrackedUnitsCount default="1" id="GenetronPowerSupplyLT">
+        <?token id="power"?>
+        <Compare value="GT"/>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <TrackedUnitValidatorArray value="EnergyLT##power##"/>
+        <TrackedUnitFilters value="-;Dead"/>
+    </CValidatorCompareTrackedUnitsCount>
+    <CValidatorCompareTrackedUnitsCount parent="GenetronPowerSupplyLT" id="GenetronPowerSupplyLT25" power="025"/>
+    <!-- GenetronPowerBalance###On on the dummy comes back once the reserve reaches ### again -->
+    <CEffectCreatePersistent default="1" id="GenetronPowerBalanceOnDelay">
+        <?token id="power"?>
+        <Flags index="EffectSuccess" value="1"/>
+        <Flags index="PersistUntilDestroyed" value="1"/>
+        <PeriodicValidator value="SourceNotDead"/>
+        <PeriodicEffectArray value="GenetronPowerBalance##power##On"/>
+        <WhichLocation Value="TargetUnit"/>
+        <PeriodicPeriodArray value="0.0625"/>
+    </CEffectCreatePersistent>
+    <CEffectCreatePersistent parent="GenetronPowerBalanceOnDelay" id="GenetronPowerBalance005OnDelay" power="005"/>
+    <CEffectCreatePersistent parent="GenetronPowerBalanceOnDelay" id="GenetronPowerBalance015OnDelay" power="015"/>
+    <CEffectCreatePersistent parent="GenetronPowerBalanceOnDelay" id="GenetronPowerBalance020OnDelay" power="020"/>
+    <CEffectCreatePersistent parent="GenetronPowerBalanceOnDelay" id="GenetronPowerBalance025OnDelay" power="025"/>
+    <CEffectCreatePersistent parent="GenetronPowerBalanceOnDelay" id="GenetronPowerBalance050OnDelay" power="050"/>
+    <CEffectCreatePersistent parent="GenetronPowerBalanceOnDelay" id="GenetronPowerBalance075OnDelay" power="075"/>
+    <CEffectCreatePersistent parent="GenetronPowerBalanceOnDelay" id="GenetronPowerBalance100OnDelay" power="100"/>
+    <CEffectCreatePersistent parent="GenetronPowerBalanceOnDelay" id="GenetronPowerBalance150OnDelay" power="150"/>
+    <CRequirement default="1" id="GenetronPowerBalance">
+        <?token id="power"?>
+        <NodeArray index="Use" Link="CountBehaviorGenetronPowerBalance##power##OnCompleteOnly"/>
+    </CRequirement>
+    <CRequirement parent="GenetronPowerBalance" id="GenetronPowerBalance0005" power="005"/>
+    <CRequirement parent="GenetronPowerBalance" id="GenetronPowerBalance0015" power="015"/>
+    <CRequirement parent="GenetronPowerBalance" id="GenetronPowerBalance0020" power="020"/>
+    <CRequirement parent="GenetronPowerBalance" id="GenetronPowerBalance0025" power="025"/>
+    <CRequirement parent="GenetronPowerBalance" id="GenetronPowerBalance0050" power="050"/>
+    <CRequirement parent="GenetronPowerBalance" id="GenetronPowerBalance0075" power="075"/>
+    <CRequirement parent="GenetronPowerBalance" id="GenetronPowerBalance0100" power="100"/>
+    <CRequirement parent="GenetronPowerBalance" id="GenetronPowerBalance0150" power="150"/>
+    <CRequirementCountBehavior default="1" id="CountBehaviorGenetronPowerBalanceOnCompleteOnly">
+        <?token id="power"?>
+        <Flags index="TechTreeCheat" value="0"/>
+        <Count Link="GenetronPowerBalance##power##On" State="CompleteOnly"/>
+    </CRequirementCountBehavior>
+    <CRequirementCountBehavior parent="CountBehaviorGenetronPowerBalanceOnCompleteOnly" id="CountBehaviorGenetronPowerBalance##power##OnCompleteOnly" default="1"/>
+    <CRequirementCountBehavior parent="CountBehaviorGenetronPowerBalanceOnCompleteOnly" id="CountBehaviorGenetronPowerBalance005OnCompleteOnly" power="005"/>
+    <CRequirementCountBehavior parent="CountBehaviorGenetronPowerBalanceOnCompleteOnly" id="CountBehaviorGenetronPowerBalance015OnCompleteOnly" power="015"/>
+    <CRequirementCountBehavior parent="CountBehaviorGenetronPowerBalanceOnCompleteOnly" id="CountBehaviorGenetronPowerBalance020OnCompleteOnly" power="020"/>
+    <CRequirementCountBehavior parent="CountBehaviorGenetronPowerBalanceOnCompleteOnly" id="CountBehaviorGenetronPowerBalance025OnCompleteOnly" power="025"/>
+    <CRequirementCountBehavior parent="CountBehaviorGenetronPowerBalanceOnCompleteOnly" id="CountBehaviorGenetronPowerBalance050OnCompleteOnly" power="050"/>
+    <CRequirementCountBehavior parent="CountBehaviorGenetronPowerBalanceOnCompleteOnly" id="CountBehaviorGenetronPowerBalance075OnCompleteOnly" power="075"/>
+    <CRequirementCountBehavior parent="CountBehaviorGenetronPowerBalanceOnCompleteOnly" id="CountBehaviorGenetronPowerBalance100OnCompleteOnly" power="100"/>
+    <CRequirementCountBehavior parent="CountBehaviorGenetronPowerBalanceOnCompleteOnly" id="CountBehaviorGenetronPowerBalance150OnCompleteOnly" power="150"/>
+    <CRequirementCountBehavior parent="CB" id="CB_GenetronPowerBalance015On" behavior="GenetronPowerBalance015On"/>
+    <CRequirementCountBehavior parent="CB" id="CB_GenetronPowerBalance020On" behavior="GenetronPowerBalance020On"/>
+    <CRequirementCountBehavior parent="CB" id="CB_GenetronPowerBalance025On" behavior="GenetronPowerBalance025On"/>
+    <CRequirementCountBehavior parent="CB" id="CB_GenetronPowerBalance050On" behavior="GenetronPowerBalance050On"/>
+    <CRequirementCountBehavior parent="CB" id="CB_GenetronPowerBalance075On" behavior="GenetronPowerBalance075On"/>
+    <CRequirementCountBehavior parent="CB" id="CB_GenetronPowerBalance100On" behavior="GenetronPowerBalance100On"/>
+    <CRequirementCountBehavior parent="CB" id="CB_GenetronPowerBalance150On" behavior="GenetronPowerBalance150On"/>
+    <CRequirement id="HasGenetronPowerBalance015"><NodeArray index="Use" Link="CB_GenetronPowerBalance015On"/></CRequirement>
+    <CRequirement id="HasGenetronPowerBalance020"><NodeArray index="Use" Link="CB_GenetronPowerBalance020On"/></CRequirement>
+    <CRequirement id="HasGenetronPowerBalance025"><NodeArray index="Use" Link="CB_GenetronPowerBalance025On"/></CRequirement>
+    <CRequirement id="HasGenetronPowerBalance050"><NodeArray index="Use" Link="CB_GenetronPowerBalance050On"/></CRequirement>
+    <CRequirement id="HasGenetronPowerBalance075"><NodeArray index="Use" Link="CB_GenetronPowerBalance075On"/></CRequirement>
+    <CRequirement id="HasGenetronPowerBalance100"><NodeArray index="Use" Link="CB_GenetronPowerBalance100On"/></CRequirement>
+    <CRequirement id="HasGenetronPowerBalance150"><NodeArray index="Use" Link="CB_GenetronPowerBalance150On"/></CRequirement>
+    <CValidatorPlayerRequirement id="HasGenetronPowerBalance005"><Find value="1"/><Value value="GenetronPowerBalance0005"/></CValidatorPlayerRequirement>
+    <CValidatorPlayerRequirement id="HasGenetronPowerBalance015"><Find value="1"/><Value value="HasGenetronPowerBalance015"/></CValidatorPlayerRequirement>
+    <CValidatorPlayerRequirement id="HasGenetronPowerBalance020"><Find value="1"/><Value value="HasGenetronPowerBalance020"/></CValidatorPlayerRequirement>
+    <CValidatorPlayerRequirement id="HasGenetronPowerBalance025"><Find value="1"/><Value value="HasGenetronPowerBalance025"/></CValidatorPlayerRequirement>
+    <CValidatorPlayerRequirement id="HasGenetronPowerBalance050"><Find value="1"/><Value value="HasGenetronPowerBalance050"/></CValidatorPlayerRequirement>
+    <CValidatorPlayerRequirement id="HasGenetronPowerBalance075"><Find value="1"/><Value value="HasGenetronPowerBalance075"/></CValidatorPlayerRequirement>
+    <CValidatorPlayerRequirement id="HasGenetronPowerBalance100"><Find value="1"/><Value value="HasGenetronPowerBalance100"/></CValidatorPlayerRequirement>
+    <CValidatorPlayerRequirement id="HasGenetronPowerBalance150"><Find value="1"/><Value value="HasGenetronPowerBalance150"/></CValidatorPlayerRequirement>
+</Catalog>

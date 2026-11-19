@@ -13607,8 +13607,6 @@
             <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000023F" />
             <FunctionCall Type="FunctionCall" Library="RPWR" Id="A0000243" />
             <FunctionCall Type="FunctionCall" Library="RPWR" Id="A0000247" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000025B" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000025F" />
             <FunctionCall Type="FunctionCall" Library="RPWR" Id="A00002AD" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="4945FAA8" />
         </Element>
@@ -14692,54 +14690,6 @@
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
             <Parameter Type="Param" Library="RPWR" Id="A0000245" />
             <Parameter Type="Param" Library="RPWR" Id="A0000246" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="DF50D5F0" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000024B">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000248" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000249" />
-            <Parameter Type="Param" Library="RPWR" Id="A000024A" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000024F">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RPWR" Id="A000024C" />
-            <Parameter Type="Param" Library="RPWR" Id="A000024D" />
-            <Parameter Type="Param" Library="RPWR" Id="A000024E" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000253">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000250" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000251" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000252" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000258">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000129" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000255" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000256" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000257" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000025A">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000254" />
-            <Parameter Type="Param" Library="RPWR" Id="A0000259" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000025B">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000024B" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000024F" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A0000253" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A000025A" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="DF50D5F0" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000025F">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000087" />
-            <Parameter Type="Param" Library="RPWR" Id="A000025C" />
-            <Parameter Type="Param" Library="RPWR" Id="A000025D" />
-            <Parameter Type="Param" Library="RPWR" Id="A000025E" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="DF50D5F0" />
         </Element>
         <Element Type="FunctionCall" Id="A0000263">
@@ -16547,78 +16497,6 @@
         <Element Type="Param" Id="A0000246">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
             <Variable Type="Variable" Library="RPWR" Id="A00000B7" />
-        </Element>
-        <Element Type="Param" Id="A0000248">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <Variable Type="Variable" Library="RPWR" Id="A00000BA" />
-        </Element>
-        <Element Type="Param" Id="A0000249">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
-            <Preset Type="PresetValue" Library="Ntve" Id="40567BEE" />
-        </Element>
-        <Element Type="Param" Id="A000024A">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
-            <ValueType Type="fixed" />
-            <Value>0.0</Value>
-        </Element>
-        <Element Type="Param" Id="A000024C">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <Variable Type="Variable" Library="RPWR" Id="A00000B1" />
-        </Element>
-        <Element Type="Param" Id="A000024D">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
-            <Preset Type="PresetValue" Library="Ntve" Id="B128CB9A" />
-        </Element>
-        <Element Type="Param" Id="A000024E">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
-            <ValueType Type="fixed" />
-            <Value>0.0</Value>
-        </Element>
-        <Element Type="Param" Id="A0000250">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <Variable Type="Variable" Library="RPWR" Id="A00000B7" />
-        </Element>
-        <Element Type="Param" Id="A0000251">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
-            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
-        </Element>
-        <Element Type="Param" Id="A0000252">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
-            <ValueType Type="fixed" />
-            <Value>0.0</Value>
-        </Element>
-        <Element Type="Param" Id="A0000254">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
-            <Variable Type="Variable" Library="RPWR" Id="A00000B3" />
-        </Element>
-        <Element Type="Param" Id="A0000255">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000208" />
-            <Variable Type="Variable" Library="RPWR" Id="A00000B3" />
-        </Element>
-        <Element Type="Param" Id="A0000256">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000209" />
-            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
-        </Element>
-        <Element Type="Param" Id="A0000257">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000210" />
-            <ValueType Type="fixed" />
-            <Value>0.0125</Value>
-        </Element>
-        <Element Type="Param" Id="A0000259">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
-            <FunctionCall Type="FunctionCall" Library="RPWR" Id="A0000258" />
-        </Element>
-        <Element Type="Param" Id="A000025C">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000151" />
-            <Variable Type="Variable" Library="RPWR" Id="A00000AF" />
-        </Element>
-        <Element Type="Param" Id="A000025D">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000152" />
-            <Preset Type="PresetValue" Library="Ntve" Id="69602577" />
-        </Element>
-        <Element Type="Param" Id="A000025E">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000153" />
-            <Variable Type="Variable" Library="RPWR" Id="A00000B3" />
         </Element>
         <Element Type="Param" Id="A0000260">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />

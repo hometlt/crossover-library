@@ -59,11 +59,13 @@
     </CBehaviorBuff>
     <CBehaviorBuff id="RtsPowerDrain">
         <EditorCategories value="AbilityorEffectType:Units"/>
+        <InitialEffect value="RtsPowerUserAB"/>
         <InfoFlags index="Hidden" value="1"/>
         <MaxStackCount value="65535"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="RtsPowerGeneration">
         <EditorCategories value="AbilityorEffectType:Units"/>
+        <InitialEffect value="RtsPowerUserAB"/>
         <InfoFlags index="Hidden" value="1"/>
         <MaxStackCount value="65535"/>
     </CBehaviorBuff>

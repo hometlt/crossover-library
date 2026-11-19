@@ -217,10 +217,6 @@ bool libRPWR_gt_EnergyCalculation_Func (bool testConds, bool runActions) {
             libRPWR_gv_energyDrainPrimary[lv_p] = lv_energyDrainPrimary;
             libRPWR_gv_energyDrainDefense[lv_p] = lv_energyDrainDefense;
             libRPWR_gv_energyDrainBoost[lv_p] = lv_energyDrainBoost;
-            if ((lv_energyGeneration > 0.0) && (lv_balanceUpdate >= 0.0) && (lv_energyDrainBoost == 0.0)) {
-                lv_newBalance = (lv_newBalance + 0.0125);
-            }
-            UnitSetPropertyFixed(lv_powerDummy, c_unitPropEnergy, lv_newBalance);
             if ((libRPWR_gv_lOW_POWER_DEBUFF == true)) {
                 if ((lv_newBalance < 0.0) && (UnitHasBehavior2(lv_powerDummy, "CNCPowerShortage") == false)) {
                     UnitBehaviorAdd(lv_powerDummy, "CNCPowerShortage", lv_powerDummy, 1);

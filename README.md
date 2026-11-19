@@ -30,13 +30,13 @@
 | Файл | Что |
 | --- | --- |
 | `GameData/Support/Power.xml`, `Support/ScionPower.xml`, `RequirementNodeData.xml` | `CNCPowerGeneration*`, `CNCEnergyDrain*`, `CNCDefense`, накопитель `GenetronPowerSupplyDummy`, `CNCPowerShortage`, `CB` и их эффекты/валидаторы; новые стеки `RtsPowerDrain`, `RtsPowerGeneration` |
-| `Base.SC2Data/LibRPWR.galaxy`, `Triggers` (библиотека `RPWR`) | Учёт пула: каждые 0,25 с баланс += выработка − расход (+0,0125 при положительном балансе без ускорения Nod); при балансе < 0 — `CNCPowerShortage` на накопителе и на потребителях |
+| `Base.SC2Data/LibRPWR.galaxy`, `Triggers` (библиотека `RPWR`) | Нехватка: каждые 0,25 с баланс = выработка − расход; при запас + баланс < 0 — `CNCPowerShortage` на накопителе и на потребителях (запас ведут данные, см. ниже) |
 
 Как подключить мод (не CNC):
 
 - потребителю добавить `RtsPowerDrain`, производителю `RtsPowerGeneration`; один стек = 1/240 энергии за 0,25 с
   (подсказка Tiberium показывает ×240: электростанция GDI = 30 стеков, казарма GDI = 20);
-- запустить пул: `libRPWR_InitLib(); TriggerExecute(libRPWR_gt_EnergyCalculation, true, false);` (повторный запуск игнорируется);
+- для нехватки C&C запустить цикл: `libRPWR_InitLib(); TriggerExecute(libRPWR_gt_EnergyCalculation, true, false);` (повторный запуск игнорируется); запас работает и без него;
 - события: `RtsPower_PoolReady`, `RtsPower_LowPower`, `RtsPower_PowerRestored` (`TriggerSendEvent`), игрок — `libRPWR_gv_eventPlayer`;
   состояние: `libRPWR_gv_powerBalance[p]`, `libRPWR_gv_energyGeneration[p]`, `libRPWR_gv_energyDrain*[p]`, накопитель `libRPWR_gv_sCION_POWERDUMMIES[p]`.
 
@@ -47,6 +47,29 @@
 (6 стеков на единицу энергии Generals), Emperor: `modkit-extensions-ea/emperor/tools/power-pool-rts.mjs`
 (0,3 стека на единицу Emperor, ветряк 100 = электростанция GDI). Если карта не подключает `LibRPWR`, его подключает
 библиотека мода (`include "LibRPWR"`, не `_h`: заголовок даёт объявления без определений, и скрипт карты не собирается).
+
+## Пул энергии на данных (19.11.2026)
+
+Запас (энергия накопителя `GenetronPowerSupplyDummy`) ведут данные `GameData/Support/PowerPool.xml`, без триггеров:
+
+- любой юнит с `CNCEnergyDrain*`, `CNCPowerGeneration*`, стеками `RtsPowerDrain`/`RtsPowerGeneration` или `RtsPowerCapacity###`
+  получает `RtsPowerUser`: он находит накопитель игрока (поиск в радиусе 500) или создаёт его и кладёт в трекер
+  `GenetronPowerSupplyTracker`; при смене владельца юнит переходит на накопитель нового владельца;
+- раз в 0,25 игровой секунды каждое включённое поведение меняет запас по ставкам LibRPWR: расход 5/10/15 —
+  −0,0416/−0,0833/−0,1249, выработка 015/030/045 — +0,125/+0,25/+0,375, стеки — (выработка − расход)/240;
+  отключённое поведение (стройка, `CNCPowerShutdown`) не тикает; ускорение производства — поведение с `RtsPowerBoostTick`;
+- +0,0125 за тик, если у игрока есть выработка и нет нехватки (`RtsPowerReserveBonus` на накопителе; в отличие от
+  прежнего цикла бонус идёт и при отрицательном балансе, пока запас не кончился);
+- ёмкость: `RtsPowerCapacity025/050/100/200/400` на здании даёт накопителю +### к максимуму, пока здание стоит и
+  достроено (стек на 0,5 с, обновляется каждые 0,25 с; гибель или отключение снимает его);
+- проверки: `GenetronPowerSupplyGE###`/`LT###` для способностей юнитов-пользователей, `HasGenetronPowerBalance###`
+  (требования и валидаторы игрока), `EnergyGTE###`/`EnergyLT###` — всё перенесено из tib-data.
+
+`LibRPWR` больше не пишет энергию накопителя. Он нужен только там, где нужна нехватка C&C: считает баланс
+(переменные, события, ИИ) и ставит `CNCPowerShortage`, когда запас + баланс тика < 0.
+Проверено в игре (песочница Tiberium): прирост одной станции 0,55/игровую секунду, две станции дают максимум 200,
+шесть потребителей опустошают запас и включают нехватку, гибель станции снимает 100 ёмкости; 13 суперорудий запускаются.
+Скрипты проверок: `C:/MKTEMP/shared-rts-core/pool-{rate,suite,kill}.mjs`.
 
 ## Этап 3: инженеры, харвестеры, строительство C&C (18.11.2026)
 

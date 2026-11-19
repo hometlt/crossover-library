@@ -39,6 +39,7 @@
         <EditorFlags index="BlockStructures" value="0"/>
         <Mover value="Fly"/>
         <BehaviorArray Link="DummyUnit"/>
+        <BehaviorArray Link="RtsPowerReserveBonus"/>
         <BehaviorArray Link="GenetronPowerBalance005On"/>
         <BehaviorArray Link="GenetronPowerBalance015On"/>
         <BehaviorArray Link="GenetronPowerBalance020On"/>
@@ -86,24 +87,24 @@
         <DisableValidatorArray value="StructureNotLockedDown"/>
         <DisableValidatorArray value="CasterIsNotHidden"/>
         <DisableValidatorArray value="CasterDataDefaultIs0"/>
-        <Period value="0.5"/>
-        <!--        <InitialEffect value="CNCPowerETU##level##"/>-->
-        <!--        <PeriodicEffect value="CNCPowerETU##level##"/>-->
+        <Period value="0.25"/>
+        <InitialEffect value="RtsPowerUserAB"/>
     </CBehaviorBuff>
-    <CBehaviorBuff parent="CNCPowerGeneration" id="CNCPowerGeneration045" level="045"/>
-    <CBehaviorBuff parent="CNCPowerGeneration" id="CNCPowerGeneration030" level="030"/>
-    <CBehaviorBuff parent="CNCPowerGeneration"  id="CNCPowerGeneration015" level="015"/>
+    <CBehaviorBuff parent="CNCPowerGeneration" id="CNCPowerGeneration045" level="045"><PeriodicEffect value="RtsPowerGeneration045Tick"/></CBehaviorBuff>
+    <CBehaviorBuff parent="CNCPowerGeneration" id="CNCPowerGeneration030" level="030"><PeriodicEffect value="RtsPowerGeneration030Tick"/></CBehaviorBuff>
+    <CBehaviorBuff parent="CNCPowerGeneration"  id="CNCPowerGeneration015" level="015"><PeriodicEffect value="RtsPowerGeneration015Tick"/></CBehaviorBuff>
     <CBehaviorBuff parent="CNCPowerGeneration"  id="CNCPowerGeneration005" level="005"/>
     <CBehaviorBuff default="1" id="CNCEnergyDrain">
         <InfoFlags index="Hidden" value="1"/>
-        <!--        <InitialEffect value="CNCEnergyDrainSet"/>-->
+        <InitialEffect value="RtsPowerUserAB"/>
+        <Period value="0.25"/>
         <!-- <DisableValidatorArray value="GenetronPowerSupplyGE05"/> -->
         <!--        <Period value="0.125"/>-->
         <!--        <PeriodicEffect value="CNCEnergyDrainPowerEnum"/>-->
     </CBehaviorBuff>
-    <CBehaviorBuff id="CNCEnergyDrain5" parent="CNCEnergyDrain"/>
-    <CBehaviorBuff id="CNCEnergyDrain10" parent="CNCEnergyDrain"/>
-    <CBehaviorBuff id="CNCEnergyDrain15" parent="CNCEnergyDrain"/>
+    <CBehaviorBuff id="CNCEnergyDrain5" parent="CNCEnergyDrain"><PeriodicEffect value="RtsPowerDrain5Tick"/></CBehaviorBuff>
+    <CBehaviorBuff id="CNCEnergyDrain10" parent="CNCEnergyDrain"><PeriodicEffect value="RtsPowerDrain10Tick"/></CBehaviorBuff>
+    <CBehaviorBuff id="CNCEnergyDrain15" parent="CNCEnergyDrain"><PeriodicEffect value="RtsPowerDrain15Tick"/></CBehaviorBuff>
     <CEffectEnumTrackedUnits id="CNCEnergyDrainPowerEnum">
         <ValidatorArray value="CasterDataDefaultIs0"/>
         <BehaviorLink value="GenetronPowerSupplyTracker"/>
