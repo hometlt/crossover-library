@@ -229,24 +229,12 @@
             <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
             <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
             <Anchor side="Right" relative="$parent/PlayerRaceImage" pos="Min" offset="0"/>
-            <Width val="440"/>
-
-            <Frame type="Label" name="Summary">
-                <Anchor side="Top" relative="$parent" pos="Min" offset="4"/>
-                <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
-                <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
-                <Width val="210"/>
-                <Visible val="{$parent/PowerBar/@Visible}"/>
-                <Style val="ResourcePanel"/>
-                <Tooltip val="@UI/RtsPower/Legend"/>
-                <TooltipAnchorPosition val="TopToBottom | RightToLeft"/>
-                <AcceptsMouseTooltip val="True"/>
-            </Frame>
+            <Width val="230"/>
 
             <Frame type="Image" name="PowerIcon">
                 <Anchor side="Bottom" relative="$parent" pos="Mid" offset="0"/>
                 <Anchor side="Top" relative="$parent" pos="Mid" offset="0"/>
-                <Anchor side="Left" relative="$parent/Summary" pos="Max" offset="4"/>
+                <Anchor side="Left" relative="$parent" pos="Min" offset="0"/>
                 <Visible val="{$parent/PowerBar/@Visible}"/>
                 <Height val="32"/>
                 <Width val="32"/>
@@ -565,30 +553,56 @@
         <Frame type="ResourceFrame" name="ResourcePanel/ResourceFrame" template="RtsPowerPanel/ResourceFrame"/>
         <Frame type="ResourceFrame" name="ResourcePanel/ResourceFrameSecond" template="RtsPowerPanel/ResourceFrame"/>
 
+        <Frame type="Label" name="RtsPowerSummary">
+            <Anchor side="Top" relative="$parent/ResourcePanel" pos="Max" offset="0"/>
+            <Anchor side="Right" relative="$parent/ResourcePanel" pos="Max" offset="-20"/>
+            <Width val="420"/>
+            <Height val="28"/>
+            <Style val="ModCenterSize16Bold"/>
+            <Visible val="{$parent/ResourcePanel/ResourceFrame/RtsPowerStatus/PowerBar/@Visible}"/>
+            <Tooltip val="@UI/RtsPower/Legend"/>
+            <TooltipAnchorPosition val="TopToBottom | RightToLeft"/>
+            <AcceptsMouseTooltip val="True"/>
+        </Frame>
+        <Frame type="Label" name="RtsPowerSummarySecond">
+            <Anchor side="Top" relative="$parent/RtsPowerSummary" pos="Max" offset="0"/>
+            <Anchor side="Right" relative="$parent/ResourcePanel" pos="Max" offset="-20"/>
+            <Width val="420"/>
+            <Height val="28"/>
+            <Style val="ModCenterSize16Bold"/>
+            <Visible val="False"/>
+            <Tooltip val="@UI/RtsPower/Legend"/>
+            <TooltipAnchorPosition val="TopToBottom | RightToLeft"/>
+            <AcceptsMouseTooltip val="True"/>
+        </Frame>
+
         <StateGroup name="RtsPowerObserverCheck">
             <DefaultState val="NotObserver"/>
             <State name="IsObserverSingle">
                 <When type="Property" frame="ObserverPanelMovingContainer/ObserverPanel" Visible="True"/>
                 <When type="Property" frame="ResourcePanel/ResourceFrameSecond" Visible="False"/>
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus" UnitTag="{$RtsPowerSelectionPlayerId/PowerTag/@Text}"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus/Summary" Text="{$RtsPowerSelectionPlayerId/Summary/@Text}"/>
+                <Action type="SetProperty" frame="RtsPowerSummary" Text="{$RtsPowerSelectionPlayerId/Summary/@Text}"/>
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus/PowerIcon" Texture="{$RtsPowerSelectionPlayerId/Icon/@Text}"/>
+                <Action type="SetProperty" frame="RtsPowerSummarySecond" Visible="False"/>
             </State>
             <State name="IsObserverVersus">
                 <When type="Property" frame="ObserverPanelMovingContainer/ObserverPanel" Visible="True"/>
                 <When type="Property" frame="ResourcePanel/ResourceFrameSecond" Visible="True"/>
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus" UnitTag="{$RtsPowerActivePlayer1Id/PowerTag/@Text}"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus/Summary" Text="{$RtsPowerActivePlayer1Id/Summary/@Text}"/>
+                <Action type="SetProperty" frame="RtsPowerSummary" Text="{$RtsPowerActivePlayer1Id/Summary/@Text}"/>
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus/PowerIcon" Texture="{$RtsPowerActivePlayer1Id/Icon/@Text}"/>
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrameSecond/RtsPowerStatus" UnitTag="{$RtsPowerActivePlayer2Id/PowerTag/@Text}"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrameSecond/RtsPowerStatus/Summary" Text="{$RtsPowerActivePlayer2Id/Summary/@Text}"/>
+                <Action type="SetProperty" frame="RtsPowerSummarySecond" Text="{$RtsPowerActivePlayer2Id/Summary/@Text}"/>
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrameSecond/RtsPowerStatus/PowerIcon" Texture="{$RtsPowerActivePlayer2Id/Icon/@Text}"/>
+                <Action type="SetProperty" frame="RtsPowerSummarySecond" Visible="True"/>
             </State>
             <State name="NotObserver">
                 <When type="Property" frame="ObserverPanelMovingContainer/ObserverPanel" Visible="False"/>
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus" UnitTag="{$RtsPowerLocalPlayerId/PowerTag/@Text}"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus/Summary" Text="{$RtsPowerLocalPlayerId/Summary/@Text}"/>
+                <Action type="SetProperty" frame="RtsPowerSummary" Text="{$RtsPowerLocalPlayerId/Summary/@Text}"/>
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus/PowerIcon" Texture="{$RtsPowerLocalPlayerId/Icon/@Text}"/>
+                <Action type="SetProperty" frame="RtsPowerSummarySecond" Visible="False"/>
             </State>
         </StateGroup>
     </Frame>
