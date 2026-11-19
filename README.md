@@ -144,13 +144,16 @@
 
 | CUser | Экземпляр | Поля |
 | --- | --- | --- |
-| `RtsAnnouncer` | id расы (`PlayerRace`); раса без экземпляра берёт `[Default]` | звуки (`GameLink Sound`): `Repairing`, `StructureSold`, `SuperweaponDetected`, `SuperweaponLaunched`; пустое поле — без звука |
+| `RtsAnnouncer` | id расы (`PlayerRace`); раса без экземпляра берёт экземпляр `Default`, без него — `[Default]` (зависимый мод не может заполнить `[Default]` RtsShared: проверено в игре 19.11.2026) | звуки (`GameLink Sound`): `Repairing`, `StructureSold`, `SuperweaponDetected`, `SuperweaponLaunched`, `LowPower`, `PowerRestored`, `ConstructionStarted`, `ConstructionCompleted`, `ConstructionCanceled`; пустое поле — без звука |
 | `RtsSuperweapons` | любое имя | `Structure` (юнит), `LaunchAbility` (`GameLink Abil`), `LaunchEffect` (`GameLink Effect`) |
 
 Когда звучит: `Repairing` — здание игрока получает бафф `CNCRepair`; `StructureSold` — бафф `CNCSalvaged`;
 `SuperweaponDetected` — достроено здание из `Structure`, слышат все остальные игроки; `SuperweaponLaunched` — исполнена
 `LaunchAbility` или сработал `LaunchEffect`, слышат все игроки (каждый своим голосом). Шаблон `RASuperweaponAlert`
 (`CAlert`: пинг на миникарте, звук запуска для всех) — родитель для оповещений супероружия мода.
+`LowPower` / `PowerRestored` — события `RtsPower_LowPower` / `RtsPower_PowerRestored` библиотеки `RPWR` (игрок — `libRPWR_gv_eventPlayer`);
+`ConstructionStarted` / `ConstructionCompleted` / `ConstructionCanceled` — эффекты стройки C&C `CNCConstructionInProgressIE` /
+`CNCConstructionCompletedIE` / `CNCConstructionDiscardPrimary` и `CNCConstructionDiscardSupport` (`Support/Construction.xml`), слышит игрок эффекта.
 
 Пример для мода:
 

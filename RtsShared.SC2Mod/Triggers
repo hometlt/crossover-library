@@ -25162,245 +25162,261 @@
     </Library>
     <Library Id="RANN">
         <Root>
-            <Item Type="Category" Library="RANN" Id="A0000102" />
-            <Item Type="Category" Library="RANN" Id="A0000103" />
-            <Item Type="Category" Library="RANN" Id="A0000104" />
-            <Item Type="Label" Library="RANN" Id="A00000D9" />
-            <Item Type="Label" Library="RANN" Id="A00000DA" />
-            <Item Type="Label" Library="RANN" Id="A00000DB" />
-            <Item Type="Label" Library="RANN" Id="A00000DC" />
-            <Item Type="Label" Library="RANN" Id="A00000DD" />
-            <Item Type="Label" Library="RANN" Id="A00000DE" />
-            <Item Type="Label" Library="RANN" Id="A00000DF" />
-            <Item Type="Label" Library="RANN" Id="A00000E0" />
-            <Item Type="Label" Library="RANN" Id="A00000E1" />
-            <Item Type="Label" Library="RANN" Id="A00000E2" />
-            <Item Type="Label" Library="RANN" Id="A00000E3" />
-            <Item Type="Label" Library="RANN" Id="A00000E4" />
-            <Item Type="Label" Library="RANN" Id="A00000E5" />
-            <Item Type="Label" Library="RANN" Id="A00000E6" />
-            <Item Type="Label" Library="RANN" Id="A00000E7" />
-            <Item Type="Label" Library="RANN" Id="A00000E8" />
-            <Item Type="Label" Library="RANN" Id="A00000E9" />
-            <Item Type="Label" Library="RANN" Id="A00000EA" />
-            <Item Type="Label" Library="RANN" Id="A00000EB" />
-            <Item Type="Label" Library="RANN" Id="A00000EC" />
-            <Item Type="Label" Library="RANN" Id="A00000ED" />
-            <Item Type="Label" Library="RANN" Id="A00000EE" />
-            <Item Type="Label" Library="RANN" Id="A00000EF" />
-            <Item Type="Label" Library="RANN" Id="A00000F0" />
-            <Item Type="Label" Library="RANN" Id="A00000F1" />
-            <Item Type="Label" Library="RANN" Id="A00000F2" />
-            <Item Type="Label" Library="RANN" Id="A00000F3" />
-            <Item Type="Label" Library="RANN" Id="A00000F4" />
-            <Item Type="Label" Library="RANN" Id="A00000F5" />
-            <Item Type="Label" Library="RANN" Id="A00000F6" />
-            <Item Type="Label" Library="RANN" Id="A00000F7" />
-            <Item Type="Label" Library="RANN" Id="A00000F8" />
-            <Item Type="Label" Library="RANN" Id="A00000F9" />
-            <Item Type="Label" Library="RANN" Id="A00000FA" />
-            <Item Type="Label" Library="RANN" Id="A00000FB" />
-            <Item Type="Label" Library="RANN" Id="A00000FC" />
-            <Item Type="Label" Library="RANN" Id="A00000FD" />
-            <Item Type="Label" Library="RANN" Id="A00000FE" />
+            <Item Type="Category" Library="RANN" Id="A0000153" />
+            <Item Type="Category" Library="RANN" Id="A0000154" />
+            <Item Type="Category" Library="RANN" Id="A0000155" />
+            <Item Type="Label" Library="RANN" Id="A000011B" />
+            <Item Type="Label" Library="RANN" Id="A000011C" />
+            <Item Type="Label" Library="RANN" Id="A000011D" />
+            <Item Type="Label" Library="RANN" Id="A000011E" />
+            <Item Type="Label" Library="RANN" Id="A000011F" />
+            <Item Type="Label" Library="RANN" Id="A0000120" />
+            <Item Type="Label" Library="RANN" Id="A0000121" />
+            <Item Type="Label" Library="RANN" Id="A0000122" />
+            <Item Type="Label" Library="RANN" Id="A0000123" />
+            <Item Type="Label" Library="RANN" Id="A0000124" />
+            <Item Type="Label" Library="RANN" Id="A0000125" />
+            <Item Type="Label" Library="RANN" Id="A0000126" />
+            <Item Type="Label" Library="RANN" Id="A0000127" />
+            <Item Type="Label" Library="RANN" Id="A0000128" />
+            <Item Type="Label" Library="RANN" Id="A0000129" />
+            <Item Type="Label" Library="RANN" Id="A000012A" />
+            <Item Type="Label" Library="RANN" Id="A000012B" />
+            <Item Type="Label" Library="RANN" Id="A000012C" />
+            <Item Type="Label" Library="RANN" Id="A000012D" />
+            <Item Type="Label" Library="RANN" Id="A000012E" />
+            <Item Type="Label" Library="RANN" Id="A000012F" />
+            <Item Type="Label" Library="RANN" Id="A0000130" />
+            <Item Type="Label" Library="RANN" Id="A0000131" />
+            <Item Type="Label" Library="RANN" Id="A0000132" />
+            <Item Type="Label" Library="RANN" Id="A0000133" />
+            <Item Type="Label" Library="RANN" Id="A0000134" />
+            <Item Type="Label" Library="RANN" Id="A0000135" />
+            <Item Type="Label" Library="RANN" Id="A0000136" />
+            <Item Type="Label" Library="RANN" Id="A0000137" />
+            <Item Type="Label" Library="RANN" Id="A0000138" />
+            <Item Type="Label" Library="RANN" Id="A0000139" />
+            <Item Type="Label" Library="RANN" Id="A000013A" />
+            <Item Type="Label" Library="RANN" Id="A000013B" />
+            <Item Type="Label" Library="RANN" Id="A000013C" />
+            <Item Type="Label" Library="RANN" Id="A000013D" />
+            <Item Type="Label" Library="RANN" Id="A000013E" />
+            <Item Type="Label" Library="RANN" Id="A000013F" />
+            <Item Type="Label" Library="RANN" Id="A0000140" />
+            <Item Type="Label" Library="RANN" Id="A0000141" />
+            <Item Type="Label" Library="RANN" Id="A0000142" />
+            <Item Type="Label" Library="RANN" Id="A0000143" />
+            <Item Type="Label" Library="RANN" Id="A0000144" />
+            <Item Type="Label" Library="RANN" Id="A0000145" />
+            <Item Type="Label" Library="RANN" Id="A0000146" />
+            <Item Type="Label" Library="RANN" Id="A0000147" />
+            <Item Type="Label" Library="RANN" Id="A0000148" />
+            <Item Type="Label" Library="RANN" Id="A0000149" />
+            <Item Type="Label" Library="RANN" Id="A000014A" />
+            <Item Type="Label" Library="RANN" Id="A000014B" />
+            <Item Type="Label" Library="RANN" Id="A000014C" />
+            <Item Type="Label" Library="RANN" Id="A000014D" />
+            <Item Type="Label" Library="RANN" Id="A000014E" />
+            <Item Type="Label" Library="RANN" Id="A000014F" />
         </Root>
-        <Element Type="Category" Id="A0000102">
+        <Element Type="Category" Id="A0000153">
             <Identifier>Functions</Identifier>
             <Item Type="FunctionDef" Library="RANN" Id="073862C0" />
             <Item Type="FunctionDef" Library="RANN" Id="3A66A399" />
         </Element>
-        <Element Type="Category" Id="A0000103">
+        <Element Type="Category" Id="A0000154">
             <Identifier>Actions</Identifier>
             <Item Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
             <Item Type="FunctionDef" Library="RANN" Id="3563307C" />
             <Item Type="FunctionDef" Library="RANN" Id="62732BDB" />
         </Element>
-        <Element Type="Category" Id="A0000104">
+        <Element Type="Category" Id="A0000155">
             <Identifier>Triggers</Identifier>
             <Item Type="Trigger" Library="RANN" Id="A0000000" />
             <Item Type="Trigger" Library="RANN" Id="A0000001" />
             <Item Type="Trigger" Library="RANN" Id="A0000002" />
             <Item Type="Trigger" Library="RANN" Id="A0000003" />
             <Item Type="Trigger" Library="RANN" Id="A0000004" />
+            <Item Type="Trigger" Library="RANN" Id="A0000005" />
+            <Item Type="Trigger" Library="RANN" Id="A0000006" />
+            <Item Type="Trigger" Library="RANN" Id="A0000007" />
+            <Item Type="Trigger" Library="RANN" Id="A0000008" />
+            <Item Type="Trigger" Library="RANN" Id="A0000009" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000008">
+        <Element Type="FunctionCall" Id="A000000D">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000155" />
-            <Parameter Type="Param" Library="RANN" Id="A0000007" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000000E">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="2026602E" />
-            <Parameter Type="Param" Library="RANN" Id="A000000D" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000010">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RANN" Id="A000000B" />
             <Parameter Type="Param" Library="RANN" Id="A000000C" />
-            <Parameter Type="Param" Library="RANN" Id="A000000F" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="20298AEC" />
         </Element>
         <Element Type="FunctionCall" Id="A0000013">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="0805CD83" />
-            <Parameter Type="Param" Library="RANN" Id="A0000011" />
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="2026602E" />
             <Parameter Type="Param" Library="RANN" Id="A0000012" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000017">
+        <Element Type="FunctionCall" Id="A0000015">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RANN" Id="A0000010" />
+            <Parameter Type="Param" Library="RANN" Id="A0000011" />
             <Parameter Type="Param" Library="RANN" Id="A0000014" />
-            <Parameter Type="Param" Library="RANN" Id="A0000015" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="20298AEC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000018">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="0805CD83" />
             <Parameter Type="Param" Library="RANN" Id="A0000016" />
+            <Parameter Type="Param" Library="RANN" Id="A0000017" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000001C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RANN" Id="A0000019" />
+            <Parameter Type="Param" Library="RANN" Id="A000001A" />
+            <Parameter Type="Param" Library="RANN" Id="A000001B" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000019">
+        <Element Type="FunctionCall" Id="A000001E">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000097" />
-            <Parameter Type="Param" Library="RANN" Id="A0000018" />
+            <Parameter Type="Param" Library="RANN" Id="A000001D" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000001A">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000017" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000019" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
         </Element>
         <Element Type="FunctionCall" Id="A000001F">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
-            <Parameter Type="Param" Library="RANN" Id="A000001C" />
-            <Parameter Type="Param" Library="RANN" Id="A000001D" />
-            <Parameter Type="Param" Library="RANN" Id="A000001E" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000021">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
-            <Parameter Type="Param" Library="RANN" Id="A000001B" />
-            <Parameter Type="Param" Library="RANN" Id="A0000020" />
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000001C" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000001E" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000022">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000010" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000001A" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000021" />
         </Element>
         <Element Type="FunctionCall" Id="A0000024">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000097" />
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+            <Parameter Type="Param" Library="RANN" Id="A0000021" />
+            <Parameter Type="Param" Library="RANN" Id="A0000022" />
             <Parameter Type="Param" Library="RANN" Id="A0000023" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000028">
-            <FunctionDef Type="FunctionDef" Library="RANN" Id="073862C0" />
-            <Parameter Type="Param" Library="RANN" Id="A0000027" />
+        <Element Type="FunctionCall" Id="A0000026">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RANN" Id="A0000020" />
+            <Parameter Type="Param" Library="RANN" Id="A0000025" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
         </Element>
-        <Element Type="FunctionCall" Id="A000002C">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D8DCE241" />
-            <Parameter Type="Param" Library="RANN" Id="A0000026" />
+        <Element Type="FunctionCall" Id="A0000027">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000015" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000001F" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000026" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000002A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RANN" Id="A0000028" />
             <Parameter Type="Param" Library="RANN" Id="A0000029" />
-            <Parameter Type="Param" Library="RANN" Id="A000002A" />
-            <Parameter Type="Param" Library="RANN" Id="A000002B" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000031">
+        <Element Type="FunctionCall" Id="A000002E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="2026602E" />
+            <Parameter Type="Param" Library="RANN" Id="A000002D" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000030">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RANN" Id="A000002E" />
+            <Parameter Type="Param" Library="RANN" Id="A000002B" />
+            <Parameter Type="Param" Library="RANN" Id="A000002C" />
             <Parameter Type="Param" Library="RANN" Id="A000002F" />
-            <Parameter Type="Param" Library="RANN" Id="A0000030" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="20298AEC" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000034">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D5671C0B" />
+        <Element Type="FunctionCall" Id="A0000033">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="0805CD83" />
+            <Parameter Type="Param" Library="RANN" Id="A0000031" />
             <Parameter Type="Param" Library="RANN" Id="A0000032" />
-            <Parameter Type="Param" Library="RANN" Id="A0000033" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000038">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000057" />
-            <Parameter Type="Param" Library="RANN" Id="A0000037" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000003C">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="651D9322" />
+        <Element Type="FunctionCall" Id="A0000037">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RANN" Id="A0000034" />
             <Parameter Type="Param" Library="RANN" Id="A0000035" />
             <Parameter Type="Param" Library="RANN" Id="A0000036" />
-            <Parameter Type="Param" Library="RANN" Id="A0000039" />
-            <Parameter Type="Param" Library="RANN" Id="A000003A" />
-            <Parameter Type="Param" Library="RANN" Id="A000003B" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000003D">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000031" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000003C" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000043">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RANN" Id="A0000040" />
-            <Parameter Type="Param" Library="RANN" Id="A0000041" />
-            <Parameter Type="Param" Library="RANN" Id="A0000042" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="20298AEC" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000047">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RANN" Id="A0000044" />
-            <Parameter Type="Param" Library="RANN" Id="A0000045" />
-            <Parameter Type="Param" Library="RANN" Id="A0000046" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000049">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="F1E1DAE1" />
-            <Parameter Type="Param" Library="RANN" Id="A0000048" />
+        <Element Type="FunctionCall" Id="A0000039">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000097" />
+            <Parameter Type="Param" Library="RANN" Id="A0000038" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
         </Element>
-        <Element Type="FunctionCall" Id="A000004D">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+        <Element Type="FunctionCall" Id="A000003A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000037" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000039" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000003F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+            <Parameter Type="Param" Library="RANN" Id="A000003C" />
+            <Parameter Type="Param" Library="RANN" Id="A000003D" />
+            <Parameter Type="Param" Library="RANN" Id="A000003E" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000041">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RANN" Id="A000003B" />
+            <Parameter Type="Param" Library="RANN" Id="A0000040" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000042">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000030" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000003A" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000041" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000044">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000097" />
+            <Parameter Type="Param" Library="RANN" Id="A0000043" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000048">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="073862C0" />
+            <Parameter Type="Param" Library="RANN" Id="A0000047" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000004C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D8DCE241" />
+            <Parameter Type="Param" Library="RANN" Id="A0000046" />
+            <Parameter Type="Param" Library="RANN" Id="A0000049" />
             <Parameter Type="Param" Library="RANN" Id="A000004A" />
             <Parameter Type="Param" Library="RANN" Id="A000004B" />
-            <Parameter Type="Param" Library="RANN" Id="A000004C" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000050">
-            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
-            <Parameter Type="Param" Library="RANN" Id="A000004E" />
-            <Parameter Type="Param" Library="RANN" Id="A000004F" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
         </Element>
         <Element Type="FunctionCall" Id="A0000051">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000047" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000004D" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000050" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RANN" Id="A000004E" />
+            <Parameter Type="Param" Library="RANN" Id="A000004F" />
+            <Parameter Type="Param" Library="RANN" Id="A0000050" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000056">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+        <Element Type="FunctionCall" Id="A0000054">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D5671C0B" />
+            <Parameter Type="Param" Library="RANN" Id="A0000052" />
             <Parameter Type="Param" Library="RANN" Id="A0000053" />
-            <Parameter Type="Param" Library="RANN" Id="A0000054" />
-            <Parameter Type="Param" Library="RANN" Id="A0000055" />
         </Element>
         <Element Type="FunctionCall" Id="A0000058">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
-            <Parameter Type="Param" Library="RANN" Id="A0000052" />
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000057" />
             <Parameter Type="Param" Library="RANN" Id="A0000057" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000059">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000043" />
+        <Element Type="FunctionCall" Id="A000005C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="651D9322" />
+            <Parameter Type="Param" Library="RANN" Id="A0000055" />
+            <Parameter Type="Param" Library="RANN" Id="A0000056" />
+            <Parameter Type="Param" Library="RANN" Id="A0000059" />
+            <Parameter Type="Param" Library="RANN" Id="A000005A" />
+            <Parameter Type="Param" Library="RANN" Id="A000005B" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000005D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
             <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000051" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000058" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000005C" />
         </Element>
-        <Element Type="FunctionCall" Id="A000005F">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="2026602E" />
-            <Parameter Type="Param" Library="RANN" Id="A000005E" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000061">
+        <Element Type="FunctionCall" Id="A0000063">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RANN" Id="A000005C" />
-            <Parameter Type="Param" Library="RANN" Id="A000005D" />
             <Parameter Type="Param" Library="RANN" Id="A0000060" />
+            <Parameter Type="Param" Library="RANN" Id="A0000061" />
+            <Parameter Type="Param" Library="RANN" Id="A0000062" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="20298AEC" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000065">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="0805CD83" />
-            <Parameter Type="Param" Library="RANN" Id="A0000063" />
+        <Element Type="FunctionCall" Id="A0000067">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
             <Parameter Type="Param" Library="RANN" Id="A0000064" />
+            <Parameter Type="Param" Library="RANN" Id="A0000065" />
+            <Parameter Type="Param" Library="RANN" Id="A0000066" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
         </Element>
         <Element Type="FunctionCall" Id="A0000069">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C30C7198" />
-            <Parameter Type="Param" Library="RANN" Id="A0000062" />
-            <Parameter Type="Param" Library="RANN" Id="A0000066" />
-            <Parameter Type="Param" Library="RANN" Id="A0000067" />
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="F1E1DAE1" />
             <Parameter Type="Param" Library="RANN" Id="A0000068" />
         </Element>
         <Element Type="FunctionCall" Id="A000006D">
@@ -25411,221 +25427,344 @@
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
         </Element>
         <Element Type="FunctionCall" Id="A0000070">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="0805CD83" />
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
             <Parameter Type="Param" Library="RANN" Id="A000006E" />
             <Parameter Type="Param" Library="RANN" Id="A000006F" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000072">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000097" />
-            <Parameter Type="Param" Library="RANN" Id="A0000071" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000073">
+        <Element Type="FunctionCall" Id="A0000071">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000067" />
             <FunctionCall Type="FunctionCall" Library="RANN" Id="A000006D" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000072" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000070" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000076">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+            <Parameter Type="Param" Library="RANN" Id="A0000073" />
+            <Parameter Type="Param" Library="RANN" Id="A0000074" />
+            <Parameter Type="Param" Library="RANN" Id="A0000075" />
         </Element>
         <Element Type="FunctionCall" Id="A0000078">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
-            <Parameter Type="Param" Library="RANN" Id="A0000075" />
-            <Parameter Type="Param" Library="RANN" Id="A0000076" />
-            <Parameter Type="Param" Library="RANN" Id="A0000077" />
-        </Element>
-        <Element Type="FunctionCall" Id="A000007A">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
-            <Parameter Type="Param" Library="RANN" Id="A0000074" />
-            <Parameter Type="Param" Library="RANN" Id="A0000079" />
+            <Parameter Type="Param" Library="RANN" Id="A0000072" />
+            <Parameter Type="Param" Library="RANN" Id="A0000077" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
         </Element>
-        <Element Type="FunctionCall" Id="A000007B">
+        <Element Type="FunctionCall" Id="A0000079">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000061" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000073" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000007A" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000063" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000071" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000078" />
         </Element>
-        <Element Type="FunctionCall" Id="A000007D">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000097" />
-            <Parameter Type="Param" Library="RANN" Id="A000007C" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000085">
+        <Element Type="FunctionCall" Id="A000007F">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="2026602E" />
-            <Parameter Type="Param" Library="RANN" Id="A0000084" />
+            <Parameter Type="Param" Library="RANN" Id="A000007E" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000087">
+        <Element Type="FunctionCall" Id="A0000081">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RANN" Id="A0000082" />
-            <Parameter Type="Param" Library="RANN" Id="A0000083" />
-            <Parameter Type="Param" Library="RANN" Id="A0000086" />
+            <Parameter Type="Param" Library="RANN" Id="A000007C" />
+            <Parameter Type="Param" Library="RANN" Id="A000007D" />
+            <Parameter Type="Param" Library="RANN" Id="A0000080" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="20298AEC" />
         </Element>
-        <Element Type="FunctionCall" Id="A000008B">
+        <Element Type="FunctionCall" Id="A0000085">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="0805CD83" />
-            <Parameter Type="Param" Library="RANN" Id="A0000089" />
-            <Parameter Type="Param" Library="RANN" Id="A000008A" />
+            <Parameter Type="Param" Library="RANN" Id="A0000083" />
+            <Parameter Type="Param" Library="RANN" Id="A0000084" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000089">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C30C7198" />
+            <Parameter Type="Param" Library="RANN" Id="A0000082" />
+            <Parameter Type="Param" Library="RANN" Id="A0000086" />
+            <Parameter Type="Param" Library="RANN" Id="A0000087" />
+            <Parameter Type="Param" Library="RANN" Id="A0000088" />
         </Element>
         <Element Type="FunctionCall" Id="A000008D">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
-            <Parameter Type="Param" Library="RANN" Id="A0000088" />
-            <Parameter Type="Param" Library="RANN" Id="A000008C" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000092">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D8DCE241" />
-            <Parameter Type="Param" Library="RANN" Id="A000008E" />
-            <Parameter Type="Param" Library="RANN" Id="A000008F" />
-            <Parameter Type="Param" Library="RANN" Id="A0000090" />
-            <Parameter Type="Param" Library="RANN" Id="A0000091" />
-        </Element>
-        <Element Type="FunctionCall" Id="A0000096">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RANN" Id="A0000093" />
-            <Parameter Type="Param" Library="RANN" Id="A0000094" />
-            <Parameter Type="Param" Library="RANN" Id="A0000095" />
+            <Parameter Type="Param" Library="RANN" Id="A000008A" />
+            <Parameter Type="Param" Library="RANN" Id="A000008B" />
+            <Parameter Type="Param" Library="RANN" Id="A000008C" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
         </Element>
-        <Element Type="FunctionCall" Id="A0000097">
+        <Element Type="FunctionCall" Id="A0000090">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="0805CD83" />
+            <Parameter Type="Param" Library="RANN" Id="A000008E" />
+            <Parameter Type="Param" Library="RANN" Id="A000008F" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000092">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000097" />
+            <Parameter Type="Param" Library="RANN" Id="A0000091" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000093">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000008D" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000092" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000098">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
+            <Parameter Type="Param" Library="RANN" Id="A0000095" />
+            <Parameter Type="Param" Library="RANN" Id="A0000096" />
+            <Parameter Type="Param" Library="RANN" Id="A0000097" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000009A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RANN" Id="A0000094" />
+            <Parameter Type="Param" Library="RANN" Id="A0000099" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000009B">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000081" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000093" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000009A" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000009D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000097" />
+            <Parameter Type="Param" Library="RANN" Id="A000009C" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000A5">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="2026602E" />
+            <Parameter Type="Param" Library="RANN" Id="A00000A4" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000A7">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RANN" Id="A00000A2" />
+            <Parameter Type="Param" Library="RANN" Id="A00000A3" />
+            <Parameter Type="Param" Library="RANN" Id="A00000A6" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="20298AEC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000AB">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="0805CD83" />
+            <Parameter Type="Param" Library="RANN" Id="A00000A9" />
+            <Parameter Type="Param" Library="RANN" Id="A00000AA" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000AD">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RANN" Id="A00000A8" />
+            <Parameter Type="Param" Library="RANN" Id="A00000AC" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000B2">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="D8DCE241" />
+            <Parameter Type="Param" Library="RANN" Id="A00000AE" />
+            <Parameter Type="Param" Library="RANN" Id="A00000AF" />
+            <Parameter Type="Param" Library="RANN" Id="A00000B0" />
+            <Parameter Type="Param" Library="RANN" Id="A00000B1" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000B6">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RANN" Id="A00000B3" />
+            <Parameter Type="Param" Library="RANN" Id="A00000B4" />
+            <Parameter Type="Param" Library="RANN" Id="A00000B5" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000B7">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000123" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
             <ScriptCode>
                     TriggerAddEventUnitAbility(libRANN_gt_SuperweaponLaunched, null, AbilityCommand(UserDataGetGameLink("RtsSuperweapons", lv_instance, "LaunchAbility", 1), 0), c_unitAbilStageExecute, false);
             </ScriptCode>
         </Element>
-        <Element Type="FunctionCall" Id="A0000098">
+        <Element Type="FunctionCall" Id="A00000B8">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000096" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000097" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000B6" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000B7" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
         </Element>
-        <Element Type="FunctionCall" Id="A000009D">
+        <Element Type="FunctionCall" Id="A00000BD">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="D8DCE241" />
-            <Parameter Type="Param" Library="RANN" Id="A0000099" />
-            <Parameter Type="Param" Library="RANN" Id="A000009A" />
-            <Parameter Type="Param" Library="RANN" Id="A000009B" />
-            <Parameter Type="Param" Library="RANN" Id="A000009C" />
+            <Parameter Type="Param" Library="RANN" Id="A00000B9" />
+            <Parameter Type="Param" Library="RANN" Id="A00000BA" />
+            <Parameter Type="Param" Library="RANN" Id="A00000BB" />
+            <Parameter Type="Param" Library="RANN" Id="A00000BC" />
         </Element>
-        <Element Type="FunctionCall" Id="A00000A1">
+        <Element Type="FunctionCall" Id="A00000C1">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RANN" Id="A000009E" />
-            <Parameter Type="Param" Library="RANN" Id="A000009F" />
-            <Parameter Type="Param" Library="RANN" Id="A00000A0" />
+            <Parameter Type="Param" Library="RANN" Id="A00000BE" />
+            <Parameter Type="Param" Library="RANN" Id="A00000BF" />
+            <Parameter Type="Param" Library="RANN" Id="A00000C0" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
         </Element>
-        <Element Type="FunctionCall" Id="A00000A2">
+        <Element Type="FunctionCall" Id="A00000C2">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000123" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
             <ScriptCode>
                     TriggerAddEventPlayerEffectUsed(libRANN_gt_SuperweaponLaunched, c_playerAny, UserDataGetGameLink("RtsSuperweapons", lv_instance, "LaunchEffect", 1));
             </ScriptCode>
         </Element>
-        <Element Type="FunctionCall" Id="A00000A3">
+        <Element Type="FunctionCall" Id="A00000C3">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000A1" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000A2" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000C1" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000C2" />
             <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
         </Element>
-        <Element Type="FunctionCall" Id="A00000A8">
+        <Element Type="FunctionCall" Id="A00000C8">
             <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000128" />
-            <Parameter Type="Param" Library="RANN" Id="A00000A5" />
-            <Parameter Type="Param" Library="RANN" Id="A00000A6" />
-            <Parameter Type="Param" Library="RANN" Id="A00000A7" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000AA">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
-            <Parameter Type="Param" Library="RANN" Id="A00000A4" />
-            <Parameter Type="Param" Library="RANN" Id="A00000A9" />
-            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000AB">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000087" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000008D" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000098" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000A3" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000AA" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000AD">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000092" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000AF">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000081" />
-            <Parameter Type="Param" Library="RANN" Id="A00000AE" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000B1">
-            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
-            <Parameter Type="Param" Library="RANN" Id="A00000AC" />
-            <Parameter Type="Param" Library="RANN" Id="A00000B0" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000B3">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000092" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000B5">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000081" />
-            <Parameter Type="Param" Library="RANN" Id="A00000B4" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000B7">
-            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
-            <Parameter Type="Param" Library="RANN" Id="A00000B2" />
-            <Parameter Type="Param" Library="RANN" Id="A00000B6" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000B8">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000419" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000BA">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000079" />
-            <Parameter Type="Param" Library="RANN" Id="A00000B9" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000BC">
-            <FunctionDef Type="FunctionDef" Library="RANN" Id="3A66A399" />
-            <Parameter Type="Param" Library="RANN" Id="A00000BB" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000C0">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
-            <Parameter Type="Param" Library="RANN" Id="A00000BD" />
-            <Parameter Type="Param" Library="RANN" Id="A00000BE" />
-            <Parameter Type="Param" Library="RANN" Id="A00000BF" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000C2">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000419" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000C4">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000081" />
-            <Parameter Type="Param" Library="RANN" Id="A00000C3" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000C6">
-            <FunctionDef Type="FunctionDef" Library="RANN" Id="3563307C" />
-            <Parameter Type="Param" Library="RANN" Id="A00000C1" />
             <Parameter Type="Param" Library="RANN" Id="A00000C5" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000C9">
-            <FunctionDef Type="FunctionDef" Library="RANN" Id="3563307C" />
+            <Parameter Type="Param" Library="RANN" Id="A00000C6" />
             <Parameter Type="Param" Library="RANN" Id="A00000C7" />
-            <Parameter Type="Param" Library="RANN" Id="A00000C8" />
         </Element>
         <Element Type="FunctionCall" Id="A00000CA">
-            <FunctionDef Type="FunctionDef" Library="RANN" Id="62732BDB" />
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000136" />
+            <Parameter Type="Param" Library="RANN" Id="A00000C4" />
+            <Parameter Type="Param" Library="RANN" Id="A00000C9" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="A1B37466" />
         </Element>
-        <Element Type="FunctionCall" Id="A00000CE">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="3C0566C4" />
-            <Parameter Type="Param" Library="RANN" Id="A00000CB" />
+        <Element Type="FunctionCall" Id="A00000CB">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="71596144" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000A7" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000AD" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000B8" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000C3" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000CA" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000CD">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000092" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000CF">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000081" />
+            <Parameter Type="Param" Library="RANN" Id="A00000CE" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000D1">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
             <Parameter Type="Param" Library="RANN" Id="A00000CC" />
-            <Parameter Type="Param" Library="RANN" Id="A00000CD" />
-        </Element>
-        <Element Type="FunctionCall" Id="A00000D2">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="3C0566C4" />
-            <Parameter Type="Param" Library="RANN" Id="A00000CF" />
             <Parameter Type="Param" Library="RANN" Id="A00000D0" />
-            <Parameter Type="Param" Library="RANN" Id="A00000D1" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000D3">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000092" />
         </Element>
         <Element Type="FunctionCall" Id="A00000D5">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B0FA20B6" />
-            <Parameter Type="Param" Library="RANN" Id="A00000D3" />
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000081" />
             <Parameter Type="Param" Library="RANN" Id="A00000D4" />
         </Element>
-        <Element Type="FunctionCall" Id="A00000D8">
-            <FunctionDef Type="FunctionDef" Library="Ntve" Id="BF7A3439" />
+        <Element Type="FunctionCall" Id="A00000D7">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
+            <Parameter Type="Param" Library="RANN" Id="A00000D2" />
             <Parameter Type="Param" Library="RANN" Id="A00000D6" />
-            <Parameter Type="Param" Library="RANN" Id="A00000D7" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000D8">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000419" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000DA">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000079" />
+            <Parameter Type="Param" Library="RANN" Id="A00000D9" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000DC">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="3A66A399" />
+            <Parameter Type="Param" Library="RANN" Id="A00000DB" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000E0">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <Parameter Type="Param" Library="RANN" Id="A00000DD" />
+            <Parameter Type="Param" Library="RANN" Id="A00000DE" />
+            <Parameter Type="Param" Library="RANN" Id="A00000DF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000E2">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000419" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000E4">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000081" />
+            <Parameter Type="Param" Library="RANN" Id="A00000E3" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000E6">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="3563307C" />
+            <Parameter Type="Param" Library="RANN" Id="A00000E1" />
+            <Parameter Type="Param" Library="RANN" Id="A00000E5" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000E9">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="3563307C" />
+            <Parameter Type="Param" Library="RANN" Id="A00000E7" />
+            <Parameter Type="Param" Library="RANN" Id="A00000E8" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000EA">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="62732BDB" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000ED">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
+            <Parameter Type="Param" Library="RANN" Id="A00000EB" />
+            <Parameter Type="Param" Library="RANN" Id="A00000EC" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000F0">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
+            <Parameter Type="Param" Library="RANN" Id="A00000EE" />
+            <Parameter Type="Param" Library="RANN" Id="A00000EF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000F2">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000053" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000F4">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
+            <Parameter Type="Param" Library="RANN" Id="A00000F1" />
+            <Parameter Type="Param" Library="RANN" Id="A00000F3" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000F6">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000053" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000F8">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
+            <Parameter Type="Param" Library="RANN" Id="A00000F5" />
+            <Parameter Type="Param" Library="RANN" Id="A00000F7" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000FA">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000053" />
+        </Element>
+        <Element Type="FunctionCall" Id="A00000FC">
+            <FunctionDef Type="FunctionDef" Library="RANN" Id="1D0A51ED" />
+            <Parameter Type="Param" Library="RANN" Id="A00000F9" />
+            <Parameter Type="Param" Library="RANN" Id="A00000FB" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000100">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="3C0566C4" />
+            <Parameter Type="Param" Library="RANN" Id="A00000FD" />
+            <Parameter Type="Param" Library="RANN" Id="A00000FE" />
+            <Parameter Type="Param" Library="RANN" Id="A00000FF" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000104">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="3C0566C4" />
+            <Parameter Type="Param" Library="RANN" Id="A0000101" />
+            <Parameter Type="Param" Library="RANN" Id="A0000102" />
+            <Parameter Type="Param" Library="RANN" Id="A0000103" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000107">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B0FA20B6" />
+            <Parameter Type="Param" Library="RANN" Id="A0000105" />
+            <Parameter Type="Param" Library="RANN" Id="A0000106" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000010A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="BF7A3439" />
+            <Parameter Type="Param" Library="RANN" Id="A0000108" />
+            <Parameter Type="Param" Library="RANN" Id="A0000109" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000010C">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B1A02C2E" />
+            <Parameter Type="Param" Library="RANN" Id="A000010B" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000010E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B1A02C2E" />
+            <Parameter Type="Param" Library="RANN" Id="A000010D" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000111">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="9FFA06A7" />
+            <Parameter Type="Param" Library="RANN" Id="A000010F" />
+            <Parameter Type="Param" Library="RANN" Id="A0000110" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000114">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="9FFA06A7" />
+            <Parameter Type="Param" Library="RANN" Id="A0000112" />
+            <Parameter Type="Param" Library="RANN" Id="A0000113" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000117">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="9FFA06A7" />
+            <Parameter Type="Param" Library="RANN" Id="A0000115" />
+            <Parameter Type="Param" Library="RANN" Id="A0000116" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000011A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="9FFA06A7" />
+            <Parameter Type="Param" Library="RANN" Id="A0000118" />
+            <Parameter Type="Param" Library="RANN" Id="A0000119" />
         </Element>
         <Element Type="FunctionDef" Id="073862C0">
             <Identifier>AnnouncerOf</Identifier>
@@ -25634,10 +25773,12 @@
                 <Type Value="string" />
             </ReturnType>
             <Parameter Type="ParamDef" Library="RANN" Id="761A16A9" />
-            <Variable Type="Variable" Library="RANN" Id="A0000005" />
-            <Variable Type="Variable" Library="RANN" Id="A0000006" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000022" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000024" />
+            <Variable Type="Variable" Library="RANN" Id="A000000A" />
+            <Variable Type="Variable" Library="RANN" Id="A000000B" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000027" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000002A" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000042" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000044" />
         </Element>
         <Element Type="FunctionDef" Id="1D0A51ED">
             <Identifier>Announce</Identifier>
@@ -25647,8 +25788,8 @@
             </ReturnType>
             <Parameter Type="ParamDef" Library="RANN" Id="08EAFBE5" />
             <Parameter Type="ParamDef" Library="RANN" Id="601CBFC3" />
-            <Variable Type="Variable" Library="RANN" Id="A0000025" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000003D" />
+            <Variable Type="Variable" Library="RANN" Id="A0000045" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000005D" />
         </Element>
         <Element Type="FunctionDef" Id="3563307C">
             <Identifier>AnnounceAll</Identifier>
@@ -25658,8 +25799,8 @@
             </ReturnType>
             <Parameter Type="ParamDef" Library="RANN" Id="54191544" />
             <Parameter Type="ParamDef" Library="RANN" Id="1CA07CD4" />
-            <Variable Type="Variable" Library="RANN" Id="A000003E" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000059" />
+            <Variable Type="Variable" Library="RANN" Id="A000005E" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000079" />
         </Element>
         <Element Type="FunctionDef" Id="3A66A399">
             <Identifier>SuperweaponOfStructure</Identifier>
@@ -25668,9 +25809,9 @@
                 <Type Value="string" />
             </ReturnType>
             <Parameter Type="ParamDef" Library="RANN" Id="5335EA4D" />
-            <Variable Type="Variable" Library="RANN" Id="A000005A" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000007B" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000007D" />
+            <Variable Type="Variable" Library="RANN" Id="A000007A" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000009B" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000009D" />
         </Element>
         <Element Type="FunctionDef" Id="62732BDB">
             <Identifier>RegisterSuperweapons</Identifier>
@@ -25678,403 +25819,431 @@
             <ReturnType>
                 <Type Value="void" />
             </ReturnType>
-            <Variable Type="Variable" Library="RANN" Id="A000007E" />
-            <Variable Type="Variable" Library="RANN" Id="A000007F" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000AB" />
+            <Variable Type="Variable" Library="RANN" Id="A000009E" />
+            <Variable Type="Variable" Library="RANN" Id="A000009F" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000CB" />
         </Element>
-        <Element Type="Label" Id="A00000D9">
+        <Element Type="Label" Id="A000011B">
             <Identifier>Functions</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000DA">
+        <Element Type="Label" Id="A000011C">
             <Identifier>Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000DB">
+        <Element Type="Label" Id="A000011D">
             <Identifier>Automatic Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000DC">
+        <Element Type="Label" Id="A000011E">
             <Identifier>Variable Initialization</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000DD">
+        <Element Type="Label" Id="A000011F">
             <Identifier>Implementation</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000DE">
+        <Element Type="Label" Id="A0000120">
             <Identifier>Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000DF">
+        <Element Type="Label" Id="A0000121">
             <Identifier>Automatic Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000E0">
+        <Element Type="Label" Id="A0000122">
             <Identifier>Variable Initialization</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000E1">
+        <Element Type="Label" Id="A0000123">
             <Identifier>Implementation</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000E2">
+        <Element Type="Label" Id="A0000124">
             <Identifier>Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000E3">
+        <Element Type="Label" Id="A0000125">
             <Identifier>Automatic Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000E4">
+        <Element Type="Label" Id="A0000126">
             <Identifier>Variable Initialization</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000E5">
+        <Element Type="Label" Id="A0000127">
             <Identifier>Implementation</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000E6">
+        <Element Type="Label" Id="A0000128">
             <Identifier>Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000E7">
+        <Element Type="Label" Id="A0000129">
             <Identifier>Automatic Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000E8">
+        <Element Type="Label" Id="A000012A">
             <Identifier>Variable Initialization</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000E9">
+        <Element Type="Label" Id="A000012B">
             <Identifier>Implementation</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000EA">
+        <Element Type="Label" Id="A000012C">
             <Identifier>Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000EB">
+        <Element Type="Label" Id="A000012D">
             <Identifier>Automatic Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000EC">
+        <Element Type="Label" Id="A000012E">
             <Identifier>Variable Initialization</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000ED">
+        <Element Type="Label" Id="A000012F">
             <Identifier>Implementation</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000EE">
+        <Element Type="Label" Id="A0000130">
             <Identifier>Triggers</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000EF">
+        <Element Type="Label" Id="A0000131">
             <Identifier>Trigger: Repairing</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000F0">
+        <Element Type="Label" Id="A0000132">
             <Identifier>Automatic Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000F1">
+        <Element Type="Label" Id="A0000133">
             <Identifier>Actions</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000F2">
+        <Element Type="Label" Id="A0000134">
             <Identifier>Trigger: Structure Sold</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000F3">
+        <Element Type="Label" Id="A0000135">
             <Identifier>Automatic Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000F4">
+        <Element Type="Label" Id="A0000136">
             <Identifier>Actions</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000F5">
+        <Element Type="Label" Id="A0000137">
             <Identifier>Trigger: Superweapon Detected</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000F6">
+        <Element Type="Label" Id="A0000138">
             <Identifier>Automatic Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000F7">
+        <Element Type="Label" Id="A0000139">
             <Identifier>Conditions</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000F8">
+        <Element Type="Label" Id="A000013A">
             <Identifier>Actions</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000F9">
+        <Element Type="Label" Id="A000013B">
             <Identifier>Trigger: Superweapon Launched</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000FA">
+        <Element Type="Label" Id="A000013C">
             <Identifier>Automatic Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000FB">
+        <Element Type="Label" Id="A000013D">
             <Identifier>Actions</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000FC">
+        <Element Type="Label" Id="A000013E">
             <Identifier>Trigger: Register Superweapons</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000FD">
+        <Element Type="Label" Id="A000013F">
             <Identifier>Automatic Variable Declarations</Identifier>
         </Element>
-        <Element Type="Label" Id="A00000FE">
+        <Element Type="Label" Id="A0000140">
             <Identifier>Actions</Identifier>
         </Element>
-        <Element Type="Param" Id="A0000007">
+        <Element Type="Label" Id="A0000141">
+            <Identifier>Trigger: Low Power</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000142">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000143">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000144">
+            <Identifier>Trigger: Power Restored</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000145">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000146">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000147">
+            <Identifier>Trigger: Construction Started</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000148">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000149">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000014A">
+            <Identifier>Trigger: Construction Completed</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000014B">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000014C">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000014D">
+            <Identifier>Trigger: Construction Canceled</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000014E">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000014F">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Param" Id="A000000C">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000248" />
             <Parameter Type="ParamDef" Library="RANN" Id="761A16A9" />
         </Element>
-        <Element Type="Param" Id="A0000009">
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000008" />
+        <Element Type="Param" Id="A000000E">
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000000D" />
         </Element>
-        <Element Type="Param" Id="A000000A">
+        <Element Type="Param" Id="A000000F">
             <ValueType Type="int" />
             <Value>1</Value>
         </Element>
-        <Element Type="Param" Id="A000000B">
+        <Element Type="Param" Id="A0000010">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <Variable Type="Variable" Library="RANN" Id="A0000006" />
+            <Variable Type="Variable" Library="RANN" Id="A000000B" />
         </Element>
-        <Element Type="Param" Id="A000000C">
+        <Element Type="Param" Id="A0000011">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
             <Preset Type="PresetValue" Library="Ntve" Id="E123C832" />
         </Element>
-        <Element Type="Param" Id="A000000D">
+        <Element Type="Param" Id="A0000012">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="7499A40E" />
             <ValueType Type="gamelink" />
             <ValueGameType Type="User" />
             <Value>RtsAnnouncer</Value>
         </Element>
-        <Element Type="Param" Id="A000000F">
+        <Element Type="Param" Id="A0000014">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000000E" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000013" />
         </Element>
-        <Element Type="Param" Id="A0000011">
+        <Element Type="Param" Id="A0000016">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="7D8F2AA7" />
             <ValueType Type="gamelink" />
             <ValueGameType Type="User" />
             <Value>RtsAnnouncer</Value>
         </Element>
-        <Element Type="Param" Id="A0000012">
+        <Element Type="Param" Id="A0000017">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="68F69FB9" />
-            <Variable Type="Variable" Library="RANN" Id="A0000006" />
+            <Variable Type="Variable" Library="RANN" Id="A000000B" />
         </Element>
-        <Element Type="Param" Id="A0000014">
+        <Element Type="Param" Id="A0000019">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000013" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000018" />
         </Element>
-        <Element Type="Param" Id="A0000015">
+        <Element Type="Param" Id="A000001A">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
             <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
         </Element>
-        <Element Type="Param" Id="A0000016">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
-            <Variable Type="Variable" Library="RANN" Id="A0000005" />
-        </Element>
-        <Element Type="Param" Id="A0000018">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000488" />
-            <Variable Type="Variable" Library="RANN" Id="A0000005" />
-        </Element>
         <Element Type="Param" Id="A000001B">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
-            <Variable Type="Variable" Library="RANN" Id="A0000006" />
-        </Element>
-        <Element Type="Param" Id="A000001C">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
-            <Variable Type="Variable" Library="RANN" Id="A0000006" />
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Variable Type="Variable" Library="RANN" Id="A000000A" />
         </Element>
         <Element Type="Param" Id="A000001D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000488" />
+            <Variable Type="Variable" Library="RANN" Id="A000000A" />
+        </Element>
+        <Element Type="Param" Id="A0000020">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RANN" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A0000021">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
+            <Variable Type="Variable" Library="RANN" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A0000022">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
             <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
         </Element>
-        <Element Type="Param" Id="A000001E">
+        <Element Type="Param" Id="A0000023">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
             <ValueType Type="int" />
             <Value>1</Value>
         </Element>
-        <Element Type="Param" Id="A0000020">
+        <Element Type="Param" Id="A0000025">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000001F" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000024" />
         </Element>
-        <Element Type="Param" Id="A0000023">
+        <Element Type="Param" Id="A0000028">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RANN" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A0000029">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A000002B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RANN" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A000002C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="E123C832" />
+        </Element>
+        <Element Type="Param" Id="A000002D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="7499A40E" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>RtsAnnouncer</Value>
+        </Element>
+        <Element Type="Param" Id="A000002F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000002E" />
+        </Element>
+        <Element Type="Param" Id="A0000031">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="7D8F2AA7" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>RtsAnnouncer</Value>
+        </Element>
+        <Element Type="Param" Id="A0000032">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="68F69FB9" />
+            <Variable Type="Variable" Library="RANN" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A0000034">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000033" />
+        </Element>
+        <Element Type="Param" Id="A0000035">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="A0000036">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <ValueType Type="string" />
+            <Value>Default</Value>
+        </Element>
+        <Element Type="Param" Id="A0000038">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000488" />
+            <ValueType Type="string" />
+            <Value>Default</Value>
+        </Element>
+        <Element Type="Param" Id="A000003B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RANN" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A000003C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
+            <Variable Type="Variable" Library="RANN" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A000003D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
+        </Element>
+        <Element Type="Param" Id="A000003E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000040">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000003F" />
+        </Element>
+        <Element Type="Param" Id="A0000043">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000488" />
             <ValueType Type="string" />
             <Value>[Default]</Value>
         </Element>
-        <Element Type="Param" Id="A0000026">
+        <Element Type="Param" Id="A0000046">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="CDE53498" />
             <ValueType Type="gamelink" />
             <ValueGameType Type="User" />
             <Value>RtsAnnouncer</Value>
         </Element>
-        <Element Type="Param" Id="A0000027">
+        <Element Type="Param" Id="A0000047">
             <ParameterDef Type="ParamDef" Library="RANN" Id="761A16A9" />
             <Parameter Type="ParamDef" Library="RANN" Id="601CBFC3" />
         </Element>
-        <Element Type="Param" Id="A0000029">
+        <Element Type="Param" Id="A0000049">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="94E0250F" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000028" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000048" />
         </Element>
-        <Element Type="Param" Id="A000002A">
+        <Element Type="Param" Id="A000004A">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="F91B226F" />
             <Parameter Type="ParamDef" Library="RANN" Id="08EAFBE5" />
         </Element>
-        <Element Type="Param" Id="A000002B">
+        <Element Type="Param" Id="A000004B">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="68AA6D6F" />
             <ValueType Type="int" />
             <Value>1</Value>
         </Element>
-        <Element Type="Param" Id="A000002D">
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000002C" />
+        <Element Type="Param" Id="A000004D">
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000004C" />
         </Element>
-        <Element Type="Param" Id="A000002E">
+        <Element Type="Param" Id="A000004E">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <Variable Type="Variable" Library="RANN" Id="A0000025" />
+            <Variable Type="Variable" Library="RANN" Id="A0000045" />
         </Element>
-        <Element Type="Param" Id="A000002F">
+        <Element Type="Param" Id="A000004F">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
             <Preset Type="PresetValue" Library="Ntve" Id="500677B2" />
         </Element>
-        <Element Type="Param" Id="A0000030">
+        <Element Type="Param" Id="A0000050">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
             <ValueType Type="string" />
             <Value></Value>
         </Element>
-        <Element Type="Param" Id="A0000032">
+        <Element Type="Param" Id="A0000052">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="34B5852C" />
-            <Variable Type="Variable" Library="RANN" Id="A0000025" />
+            <Variable Type="Variable" Library="RANN" Id="A0000045" />
         </Element>
-        <Element Type="Param" Id="A0000033">
+        <Element Type="Param" Id="A0000053">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="B02DB5E4" />
             <Preset Type="PresetValue" Library="Ntve" Id="00000110" />
         </Element>
-        <Element Type="Param" Id="A0000035">
+        <Element Type="Param" Id="A0000055">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="B7793BD2" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000034" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000054" />
         </Element>
-        <Element Type="Param" Id="A0000036">
+        <Element Type="Param" Id="A0000056">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="4FD0F5E6" />
             <Preset Type="PresetValue" Library="Ntve" Id="8229CCB3" />
         </Element>
-        <Element Type="Param" Id="A0000037">
+        <Element Type="Param" Id="A0000057">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000094" />
             <Parameter Type="ParamDef" Library="RANN" Id="601CBFC3" />
         </Element>
-        <Element Type="Param" Id="A0000039">
+        <Element Type="Param" Id="A0000059">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="420B8251" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000038" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000058" />
         </Element>
-        <Element Type="Param" Id="A000003A">
+        <Element Type="Param" Id="A000005A">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="83444B10" />
             <ValueType Type="fixed" />
             <Value>100.0</Value>
         </Element>
-        <Element Type="Param" Id="A000003B">
+        <Element Type="Param" Id="A000005B">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="1D1E66BC" />
             <ValueType Type="fixed" />
             <Value>0.0</Value>
         </Element>
-        <Element Type="Param" Id="A000003F">
+        <Element Type="Param" Id="A000005F">
             <ValueType Type="int" />
             <Value>1</Value>
         </Element>
-        <Element Type="Param" Id="A0000040">
+        <Element Type="Param" Id="A0000060">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <Variable Type="Variable" Library="RANN" Id="A000003E" />
+            <Variable Type="Variable" Library="RANN" Id="A000005E" />
         </Element>
-        <Element Type="Param" Id="A0000041">
+        <Element Type="Param" Id="A0000061">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
             <Preset Type="PresetValue" Library="Ntve" Id="E123C832" />
         </Element>
-        <Element Type="Param" Id="A0000042">
+        <Element Type="Param" Id="A0000062">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
             <ValueType Type="int" />
             <Value>15</Value>
         </Element>
-        <Element Type="Param" Id="A0000044">
+        <Element Type="Param" Id="A0000064">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <Variable Type="Variable" Library="RANN" Id="A000003E" />
+            <Variable Type="Variable" Library="RANN" Id="A000005E" />
         </Element>
-        <Element Type="Param" Id="A0000045">
+        <Element Type="Param" Id="A0000065">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
             <Preset Type="PresetValue" Library="Ntve" Id="500677B2" />
         </Element>
-        <Element Type="Param" Id="A0000046">
+        <Element Type="Param" Id="A0000066">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
             <Parameter Type="ParamDef" Library="RANN" Id="1CA07CD4" />
         </Element>
-        <Element Type="Param" Id="A0000048">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="323029B8" />
-            <Variable Type="Variable" Library="RANN" Id="A000003E" />
-        </Element>
-        <Element Type="Param" Id="A000004A">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000049" />
-        </Element>
-        <Element Type="Param" Id="A000004B">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
-            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
-        </Element>
-        <Element Type="Param" Id="A000004C">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
-            <Preset Type="PresetValue" Library="Ntve" Id="BDB5734E" />
-        </Element>
-        <Element Type="Param" Id="A000004E">
-            <ParameterDef Type="ParamDef" Library="RANN" Id="08EAFBE5" />
-            <Parameter Type="ParamDef" Library="RANN" Id="54191544" />
-        </Element>
-        <Element Type="Param" Id="A000004F">
-            <ParameterDef Type="ParamDef" Library="RANN" Id="601CBFC3" />
-            <Variable Type="Variable" Library="RANN" Id="A000003E" />
-        </Element>
-        <Element Type="Param" Id="A0000052">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
-            <Variable Type="Variable" Library="RANN" Id="A000003E" />
-        </Element>
-        <Element Type="Param" Id="A0000053">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
-            <Variable Type="Variable" Library="RANN" Id="A000003E" />
-        </Element>
-        <Element Type="Param" Id="A0000054">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
-            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
-        </Element>
-        <Element Type="Param" Id="A0000055">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
-            <ValueType Type="int" />
-            <Value>1</Value>
-        </Element>
-        <Element Type="Param" Id="A0000057">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000056" />
-        </Element>
-        <Element Type="Param" Id="A000005B">
-            <ValueType Type="int" />
-            <Value>1</Value>
-        </Element>
-        <Element Type="Param" Id="A000005C">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <Variable Type="Variable" Library="RANN" Id="A000005A" />
-        </Element>
-        <Element Type="Param" Id="A000005D">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
-            <Preset Type="PresetValue" Library="Ntve" Id="E123C832" />
-        </Element>
-        <Element Type="Param" Id="A000005E">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="7499A40E" />
-            <ValueType Type="gamelink" />
-            <ValueGameType Type="User" />
-            <Value>RtsSuperweapons</Value>
-        </Element>
-        <Element Type="Param" Id="A0000060">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000005F" />
-        </Element>
-        <Element Type="Param" Id="A0000062">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="394139DA" />
-            <ValueType Type="gamelink" />
-            <ValueGameType Type="User" />
-            <Value>RtsSuperweapons</Value>
-        </Element>
-        <Element Type="Param" Id="A0000063">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="7D8F2AA7" />
-            <ValueType Type="gamelink" />
-            <ValueGameType Type="User" />
-            <Value>RtsSuperweapons</Value>
-        </Element>
-        <Element Type="Param" Id="A0000064">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="68F69FB9" />
-            <Variable Type="Variable" Library="RANN" Id="A000005A" />
-        </Element>
-        <Element Type="Param" Id="A0000066">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="772BBEE0" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000065" />
-        </Element>
-        <Element Type="Param" Id="A0000067">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="1C087565" />
-            <ValueType Type="string" />
-            <Value>Structure</Value>
-        </Element>
         <Element Type="Param" Id="A0000068">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="49F643BC" />
-            <ValueType Type="int" />
-            <Value>1</Value>
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="323029B8" />
+            <Variable Type="Variable" Library="RANN" Id="A000005E" />
         </Element>
         <Element Type="Param" Id="A000006A">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
@@ -26086,293 +26255,481 @@
         </Element>
         <Element Type="Param" Id="A000006C">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
-            <Parameter Type="ParamDef" Library="RANN" Id="5335EA4D" />
+            <Preset Type="PresetValue" Library="Ntve" Id="BDB5734E" />
         </Element>
         <Element Type="Param" Id="A000006E">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="7D8F2AA7" />
-            <ValueType Type="gamelink" />
-            <ValueGameType Type="User" />
-            <Value>RtsSuperweapons</Value>
+            <ParameterDef Type="ParamDef" Library="RANN" Id="08EAFBE5" />
+            <Parameter Type="ParamDef" Library="RANN" Id="54191544" />
         </Element>
         <Element Type="Param" Id="A000006F">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="68F69FB9" />
-            <Variable Type="Variable" Library="RANN" Id="A000005A" />
+            <ParameterDef Type="ParamDef" Library="RANN" Id="601CBFC3" />
+            <Variable Type="Variable" Library="RANN" Id="A000005E" />
         </Element>
-        <Element Type="Param" Id="A0000071">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000488" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000070" />
+        <Element Type="Param" Id="A0000072">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RANN" Id="A000005E" />
+        </Element>
+        <Element Type="Param" Id="A0000073">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
+            <Variable Type="Variable" Library="RANN" Id="A000005E" />
         </Element>
         <Element Type="Param" Id="A0000074">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
-            <Variable Type="Variable" Library="RANN" Id="A000005A" />
-        </Element>
-        <Element Type="Param" Id="A0000075">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
-            <Variable Type="Variable" Library="RANN" Id="A000005A" />
-        </Element>
-        <Element Type="Param" Id="A0000076">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
             <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
         </Element>
-        <Element Type="Param" Id="A0000077">
+        <Element Type="Param" Id="A0000075">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
             <ValueType Type="int" />
             <Value>1</Value>
         </Element>
-        <Element Type="Param" Id="A0000079">
+        <Element Type="Param" Id="A0000077">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000078" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000076" />
         </Element>
-        <Element Type="Param" Id="A000007C">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000488" />
-            <ValueType Type="string" />
-            <Value></Value>
-        </Element>
-        <Element Type="Param" Id="A0000080">
+        <Element Type="Param" Id="A000007B">
             <ValueType Type="int" />
             <Value>1</Value>
         </Element>
-        <Element Type="Param" Id="A0000081">
-            <ValueType Type="string" />
-            <Value></Value>
-        </Element>
-        <Element Type="Param" Id="A0000082">
+        <Element Type="Param" Id="A000007C">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <Variable Type="Variable" Library="RANN" Id="A000007E" />
+            <Variable Type="Variable" Library="RANN" Id="A000007A" />
         </Element>
-        <Element Type="Param" Id="A0000083">
+        <Element Type="Param" Id="A000007D">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
             <Preset Type="PresetValue" Library="Ntve" Id="E123C832" />
         </Element>
-        <Element Type="Param" Id="A0000084">
+        <Element Type="Param" Id="A000007E">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="7499A40E" />
             <ValueType Type="gamelink" />
             <ValueGameType Type="User" />
             <Value>RtsSuperweapons</Value>
         </Element>
-        <Element Type="Param" Id="A0000086">
+        <Element Type="Param" Id="A0000080">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000085" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000007F" />
         </Element>
-        <Element Type="Param" Id="A0000088">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
-            <Variable Type="Variable" Library="RANN" Id="A000007F" />
+        <Element Type="Param" Id="A0000082">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="394139DA" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>RtsSuperweapons</Value>
         </Element>
-        <Element Type="Param" Id="A0000089">
+        <Element Type="Param" Id="A0000083">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="7D8F2AA7" />
             <ValueType Type="gamelink" />
             <ValueGameType Type="User" />
             <Value>RtsSuperweapons</Value>
         </Element>
-        <Element Type="Param" Id="A000008A">
+        <Element Type="Param" Id="A0000084">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="68F69FB9" />
-            <Variable Type="Variable" Library="RANN" Id="A000007E" />
+            <Variable Type="Variable" Library="RANN" Id="A000007A" />
+        </Element>
+        <Element Type="Param" Id="A0000086">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="772BBEE0" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000085" />
+        </Element>
+        <Element Type="Param" Id="A0000087">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="1C087565" />
+            <ValueType Type="string" />
+            <Value>Structure</Value>
+        </Element>
+        <Element Type="Param" Id="A0000088">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="49F643BC" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A000008A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000089" />
+        </Element>
+        <Element Type="Param" Id="A000008B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
         </Element>
         <Element Type="Param" Id="A000008C">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000008B" />
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Parameter Type="ParamDef" Library="RANN" Id="5335EA4D" />
         </Element>
         <Element Type="Param" Id="A000008E">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="CDE53498" />
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="7D8F2AA7" />
             <ValueType Type="gamelink" />
             <ValueGameType Type="User" />
             <Value>RtsSuperweapons</Value>
         </Element>
         <Element Type="Param" Id="A000008F">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="94E0250F" />
-            <Variable Type="Variable" Library="RANN" Id="A000007F" />
-        </Element>
-        <Element Type="Param" Id="A0000090">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="F91B226F" />
-            <ValueType Type="string" />
-            <Value>LaunchAbility</Value>
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="68F69FB9" />
+            <Variable Type="Variable" Library="RANN" Id="A000007A" />
         </Element>
         <Element Type="Param" Id="A0000091">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="68AA6D6F" />
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000488" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000090" />
+        </Element>
+        <Element Type="Param" Id="A0000094">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RANN" Id="A000007A" />
+        </Element>
+        <Element Type="Param" Id="A0000095">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
+            <Variable Type="Variable" Library="RANN" Id="A000007A" />
+        </Element>
+        <Element Type="Param" Id="A0000096">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
+        </Element>
+        <Element Type="Param" Id="A0000097">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
             <ValueType Type="int" />
             <Value>1</Value>
         </Element>
-        <Element Type="Param" Id="A0000093">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000092" />
+        <Element Type="Param" Id="A0000099">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A0000098" />
         </Element>
-        <Element Type="Param" Id="A0000094">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
-            <Preset Type="PresetValue" Library="Ntve" Id="500677B2" />
-        </Element>
-        <Element Type="Param" Id="A0000095">
-            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+        <Element Type="Param" Id="A000009C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000488" />
             <ValueType Type="string" />
             <Value></Value>
         </Element>
-        <Element Type="Param" Id="A0000099">
+        <Element Type="Param" Id="A00000A0">
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A00000A1">
+            <ValueType Type="string" />
+            <Value></Value>
+        </Element>
+        <Element Type="Param" Id="A00000A2">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <Variable Type="Variable" Library="RANN" Id="A000009E" />
+        </Element>
+        <Element Type="Param" Id="A00000A3">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="E123C832" />
+        </Element>
+        <Element Type="Param" Id="A00000A4">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="7499A40E" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>RtsSuperweapons</Value>
+        </Element>
+        <Element Type="Param" Id="A00000A6">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000A5" />
+        </Element>
+        <Element Type="Param" Id="A00000A8">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
+            <Variable Type="Variable" Library="RANN" Id="A000009F" />
+        </Element>
+        <Element Type="Param" Id="A00000A9">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="7D8F2AA7" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>RtsSuperweapons</Value>
+        </Element>
+        <Element Type="Param" Id="A00000AA">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="68F69FB9" />
+            <Variable Type="Variable" Library="RANN" Id="A000009E" />
+        </Element>
+        <Element Type="Param" Id="A00000AC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000AB" />
+        </Element>
+        <Element Type="Param" Id="A00000AE">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="CDE53498" />
             <ValueType Type="gamelink" />
             <ValueGameType Type="User" />
             <Value>RtsSuperweapons</Value>
         </Element>
-        <Element Type="Param" Id="A000009A">
+        <Element Type="Param" Id="A00000AF">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="94E0250F" />
-            <Variable Type="Variable" Library="RANN" Id="A000007F" />
+            <Variable Type="Variable" Library="RANN" Id="A000009F" />
         </Element>
-        <Element Type="Param" Id="A000009B">
+        <Element Type="Param" Id="A00000B0">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="F91B226F" />
             <ValueType Type="string" />
-            <Value>LaunchEffect</Value>
+            <Value>LaunchAbility</Value>
         </Element>
-        <Element Type="Param" Id="A000009C">
+        <Element Type="Param" Id="A00000B1">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="68AA6D6F" />
             <ValueType Type="int" />
             <Value>1</Value>
         </Element>
-        <Element Type="Param" Id="A000009E">
+        <Element Type="Param" Id="A00000B3">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A000009D" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000B2" />
         </Element>
-        <Element Type="Param" Id="A000009F">
+        <Element Type="Param" Id="A00000B4">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
             <Preset Type="PresetValue" Library="Ntve" Id="500677B2" />
         </Element>
-        <Element Type="Param" Id="A00000A0">
+        <Element Type="Param" Id="A00000B5">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
             <ValueType Type="string" />
             <Value></Value>
         </Element>
-        <Element Type="Param" Id="A00000A4">
+        <Element Type="Param" Id="A00000B9">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="CDE53498" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="User" />
+            <Value>RtsSuperweapons</Value>
+        </Element>
+        <Element Type="Param" Id="A00000BA">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="94E0250F" />
+            <Variable Type="Variable" Library="RANN" Id="A000009F" />
+        </Element>
+        <Element Type="Param" Id="A00000BB">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="F91B226F" />
+            <ValueType Type="string" />
+            <Value>LaunchEffect</Value>
+        </Element>
+        <Element Type="Param" Id="A00000BC">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="68AA6D6F" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A00000BE">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000BD" />
+        </Element>
+        <Element Type="Param" Id="A00000BF">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="500677B2" />
+        </Element>
+        <Element Type="Param" Id="A00000C0">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <ValueType Type="string" />
+            <Value></Value>
+        </Element>
+        <Element Type="Param" Id="A00000C4">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000219" />
-            <Variable Type="Variable" Library="RANN" Id="A000007E" />
+            <Variable Type="Variable" Library="RANN" Id="A000009E" />
         </Element>
-        <Element Type="Param" Id="A00000A5">
+        <Element Type="Param" Id="A00000C5">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000205" />
-            <Variable Type="Variable" Library="RANN" Id="A000007E" />
+            <Variable Type="Variable" Library="RANN" Id="A000009E" />
         </Element>
-        <Element Type="Param" Id="A00000A6">
+        <Element Type="Param" Id="A00000C6">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000206" />
             <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
         </Element>
-        <Element Type="Param" Id="A00000A7">
+        <Element Type="Param" Id="A00000C7">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000207" />
             <ValueType Type="int" />
             <Value>1</Value>
         </Element>
-        <Element Type="Param" Id="A00000A9">
+        <Element Type="Param" Id="A00000C9">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000220" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000A8" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000C8" />
         </Element>
-        <Element Type="Param" Id="A00000AC">
+        <Element Type="Param" Id="A00000CC">
             <ParameterDef Type="ParamDef" Library="RANN" Id="08EAFBE5" />
             <ValueType Type="string" />
             <Value>Repairing</Value>
         </Element>
-        <Element Type="Param" Id="A00000AE">
+        <Element Type="Param" Id="A00000CE">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000140" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000AD" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000CD" />
         </Element>
-        <Element Type="Param" Id="A00000B0">
+        <Element Type="Param" Id="A00000D0">
             <ParameterDef Type="ParamDef" Library="RANN" Id="601CBFC3" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000AF" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000CF" />
         </Element>
-        <Element Type="Param" Id="A00000B2">
+        <Element Type="Param" Id="A00000D2">
             <ParameterDef Type="ParamDef" Library="RANN" Id="08EAFBE5" />
             <ValueType Type="string" />
             <Value>StructureSold</Value>
         </Element>
-        <Element Type="Param" Id="A00000B4">
+        <Element Type="Param" Id="A00000D4">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000140" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000B3" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000D3" />
         </Element>
-        <Element Type="Param" Id="A00000B6">
+        <Element Type="Param" Id="A00000D6">
             <ParameterDef Type="ParamDef" Library="RANN" Id="601CBFC3" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000B5" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000D5" />
         </Element>
-        <Element Type="Param" Id="A00000B9">
+        <Element Type="Param" Id="A00000D9">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000138" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000B8" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000D8" />
         </Element>
-        <Element Type="Param" Id="A00000BB">
+        <Element Type="Param" Id="A00000DB">
             <ParameterDef Type="ParamDef" Library="RANN" Id="5335EA4D" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000BA" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000DA" />
         </Element>
-        <Element Type="Param" Id="A00000BD">
+        <Element Type="Param" Id="A00000DD">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000BC" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000DC" />
         </Element>
-        <Element Type="Param" Id="A00000BE">
+        <Element Type="Param" Id="A00000DE">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
             <Preset Type="PresetValue" Library="Ntve" Id="500677B2" />
         </Element>
-        <Element Type="Param" Id="A00000BF">
+        <Element Type="Param" Id="A00000DF">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
             <ValueType Type="string" />
             <Value></Value>
         </Element>
-        <Element Type="Param" Id="A00000C1">
+        <Element Type="Param" Id="A00000E1">
             <ParameterDef Type="ParamDef" Library="RANN" Id="54191544" />
             <ValueType Type="string" />
             <Value>SuperweaponDetected</Value>
         </Element>
-        <Element Type="Param" Id="A00000C3">
+        <Element Type="Param" Id="A00000E3">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="00000140" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000C2" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000E2" />
         </Element>
-        <Element Type="Param" Id="A00000C5">
+        <Element Type="Param" Id="A00000E5">
             <ParameterDef Type="ParamDef" Library="RANN" Id="1CA07CD4" />
-            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000C4" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000E4" />
         </Element>
-        <Element Type="Param" Id="A00000C7">
+        <Element Type="Param" Id="A00000E7">
             <ParameterDef Type="ParamDef" Library="RANN" Id="54191544" />
             <ValueType Type="string" />
             <Value>SuperweaponLaunched</Value>
         </Element>
-        <Element Type="Param" Id="A00000C8">
+        <Element Type="Param" Id="A00000E8">
             <ParameterDef Type="ParamDef" Library="RANN" Id="1CA07CD4" />
             <ValueType Type="int" />
             <Value>0</Value>
         </Element>
-        <Element Type="Param" Id="A00000CB">
+        <Element Type="Param" Id="A00000EB">
+            <ParameterDef Type="ParamDef" Library="RANN" Id="08EAFBE5" />
+            <ValueType Type="string" />
+            <Value>LowPower</Value>
+        </Element>
+        <Element Type="Param" Id="A00000EC">
+            <ParameterDef Type="ParamDef" Library="RANN" Id="601CBFC3" />
+            <Variable Type="Variable" Library="RPWR" Id="0AE1618F" />
+        </Element>
+        <Element Type="Param" Id="A00000EE">
+            <ParameterDef Type="ParamDef" Library="RANN" Id="08EAFBE5" />
+            <ValueType Type="string" />
+            <Value>PowerRestored</Value>
+        </Element>
+        <Element Type="Param" Id="A00000EF">
+            <ParameterDef Type="ParamDef" Library="RANN" Id="601CBFC3" />
+            <Variable Type="Variable" Library="RPWR" Id="0AE1618F" />
+        </Element>
+        <Element Type="Param" Id="A00000F1">
+            <ParameterDef Type="ParamDef" Library="RANN" Id="08EAFBE5" />
+            <ValueType Type="string" />
+            <Value>ConstructionStarted</Value>
+        </Element>
+        <Element Type="Param" Id="A00000F3">
+            <ParameterDef Type="ParamDef" Library="RANN" Id="601CBFC3" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000F2" />
+        </Element>
+        <Element Type="Param" Id="A00000F5">
+            <ParameterDef Type="ParamDef" Library="RANN" Id="08EAFBE5" />
+            <ValueType Type="string" />
+            <Value>ConstructionCompleted</Value>
+        </Element>
+        <Element Type="Param" Id="A00000F7">
+            <ParameterDef Type="ParamDef" Library="RANN" Id="601CBFC3" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000F6" />
+        </Element>
+        <Element Type="Param" Id="A00000F9">
+            <ParameterDef Type="ParamDef" Library="RANN" Id="08EAFBE5" />
+            <ValueType Type="string" />
+            <Value>ConstructionCanceled</Value>
+        </Element>
+        <Element Type="Param" Id="A00000FB">
+            <ParameterDef Type="ParamDef" Library="RANN" Id="601CBFC3" />
+            <FunctionCall Type="FunctionCall" Library="RANN" Id="A00000FA" />
+        </Element>
+        <Element Type="Param" Id="A00000FD">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="F3A8B0DC" />
             <Preset Type="PresetValue" Library="Ntve" Id="C84C7A78" />
         </Element>
-        <Element Type="Param" Id="A00000CC">
+        <Element Type="Param" Id="A00000FE">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="1CDCC284" />
             <ValueType Type="gamelink" />
             <ValueGameType Type="Behavior" />
             <Value>CNCRepair</Value>
         </Element>
-        <Element Type="Param" Id="A00000CD">
+        <Element Type="Param" Id="A00000FF">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="3029CA3C" />
             <Preset Type="PresetValue" Library="Ntve" Id="0059E8B3" />
         </Element>
-        <Element Type="Param" Id="A00000CF">
+        <Element Type="Param" Id="A0000101">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="F3A8B0DC" />
             <Preset Type="PresetValue" Library="Ntve" Id="C84C7A78" />
         </Element>
-        <Element Type="Param" Id="A00000D0">
+        <Element Type="Param" Id="A0000102">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="1CDCC284" />
             <ValueType Type="gamelink" />
             <ValueGameType Type="Behavior" />
             <Value>CNCSalvaged</Value>
         </Element>
-        <Element Type="Param" Id="A00000D1">
+        <Element Type="Param" Id="A0000103">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="3029CA3C" />
             <Preset Type="PresetValue" Library="Ntve" Id="0059E8B3" />
         </Element>
-        <Element Type="Param" Id="A00000D3">
+        <Element Type="Param" Id="A0000105">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="9B14445A" />
             <Preset Type="PresetValue" Library="Ntve" Id="C84C7A78" />
         </Element>
-        <Element Type="Param" Id="A00000D4">
+        <Element Type="Param" Id="A0000106">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="5E741589" />
             <Preset Type="PresetValue" Library="Ntve" Id="00000060" />
         </Element>
-        <Element Type="Param" Id="A00000D6">
+        <Element Type="Param" Id="A0000108">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="D5175014" />
             <ValueType Type="fixed" />
             <Value>0.0</Value>
         </Element>
-        <Element Type="Param" Id="A00000D7">
+        <Element Type="Param" Id="A0000109">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="BCEBDC95" />
             <Preset Type="PresetValue" Library="Ntve" Id="00000013" />
+        </Element>
+        <Element Type="Param" Id="A000010B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="177B3837" />
+            <ValueType Type="string" />
+            <Value>RtsPower_LowPower</Value>
+        </Element>
+        <Element Type="Param" Id="A000010D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="177B3837" />
+            <ValueType Type="string" />
+            <Value>RtsPower_PowerRestored</Value>
+        </Element>
+        <Element Type="Param" Id="A000010F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="44A8E2B6" />
+            <Preset Type="PresetValue" Library="Ntve" Id="2999701E" />
+        </Element>
+        <Element Type="Param" Id="A0000110">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6FB1C942" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Effect" />
+            <Value>CNCConstructionInProgressIE</Value>
+        </Element>
+        <Element Type="Param" Id="A0000112">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="44A8E2B6" />
+            <Preset Type="PresetValue" Library="Ntve" Id="2999701E" />
+        </Element>
+        <Element Type="Param" Id="A0000113">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6FB1C942" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Effect" />
+            <Value>CNCConstructionCompletedIE</Value>
+        </Element>
+        <Element Type="Param" Id="A0000115">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="44A8E2B6" />
+            <Preset Type="PresetValue" Library="Ntve" Id="2999701E" />
+        </Element>
+        <Element Type="Param" Id="A0000116">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6FB1C942" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Effect" />
+            <Value>CNCConstructionDiscardPrimary</Value>
+        </Element>
+        <Element Type="Param" Id="A0000118">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="44A8E2B6" />
+            <Preset Type="PresetValue" Library="Ntve" Id="2999701E" />
+        </Element>
+        <Element Type="Param" Id="A0000119">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6FB1C942" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Effect" />
+            <Value>CNCConstructionDiscardSupport</Value>
         </Element>
         <Element Type="ParamDef" Id="08EAFBE5">
             <Identifier>field</Identifier>
@@ -26412,77 +26769,103 @@
         </Element>
         <Element Type="Trigger" Id="A0000000">
             <Identifier>Repairing</Identifier>
-            <Event Type="FunctionCall" Library="RANN" Id="A00000CE" />
-            <Action Type="FunctionCall" Library="RANN" Id="A00000B1" />
+            <Event Type="FunctionCall" Library="RANN" Id="A0000100" />
+            <Action Type="FunctionCall" Library="RANN" Id="A00000D1" />
         </Element>
         <Element Type="Trigger" Id="A0000001">
             <Identifier>StructureSold</Identifier>
-            <Event Type="FunctionCall" Library="RANN" Id="A00000D2" />
-            <Action Type="FunctionCall" Library="RANN" Id="A00000B7" />
+            <Event Type="FunctionCall" Library="RANN" Id="A0000104" />
+            <Action Type="FunctionCall" Library="RANN" Id="A00000D7" />
         </Element>
         <Element Type="Trigger" Id="A0000002">
             <Identifier>SuperweaponDetected</Identifier>
-            <Event Type="FunctionCall" Library="RANN" Id="A00000D5" />
-            <Condition Type="FunctionCall" Library="RANN" Id="A00000C0" />
-            <Action Type="FunctionCall" Library="RANN" Id="A00000C6" />
+            <Event Type="FunctionCall" Library="RANN" Id="A0000107" />
+            <Condition Type="FunctionCall" Library="RANN" Id="A00000E0" />
+            <Action Type="FunctionCall" Library="RANN" Id="A00000E6" />
         </Element>
         <Element Type="Trigger" Id="A0000003">
             <Identifier>SuperweaponLaunched</Identifier>
-            <Action Type="FunctionCall" Library="RANN" Id="A00000C9" />
+            <Action Type="FunctionCall" Library="RANN" Id="A00000E9" />
         </Element>
         <Element Type="Trigger" Id="A0000004">
             <Identifier>RegisterSuperweapons</Identifier>
-            <Event Type="FunctionCall" Library="RANN" Id="A00000D8" />
-            <Action Type="FunctionCall" Library="RANN" Id="A00000CA" />
+            <Event Type="FunctionCall" Library="RANN" Id="A000010A" />
+            <Action Type="FunctionCall" Library="RANN" Id="A00000EA" />
         </Element>
-        <Element Type="Variable" Id="A0000005">
+        <Element Type="Trigger" Id="A0000005">
+            <Identifier>LowPower</Identifier>
+            <Event Type="FunctionCall" Library="RANN" Id="A000010C" />
+            <Action Type="FunctionCall" Library="RANN" Id="A00000ED" />
+        </Element>
+        <Element Type="Trigger" Id="A0000006">
+            <Identifier>PowerRestored</Identifier>
+            <Event Type="FunctionCall" Library="RANN" Id="A000010E" />
+            <Action Type="FunctionCall" Library="RANN" Id="A00000F0" />
+        </Element>
+        <Element Type="Trigger" Id="A0000007">
+            <Identifier>ConstructionStarted</Identifier>
+            <Event Type="FunctionCall" Library="RANN" Id="A0000111" />
+            <Action Type="FunctionCall" Library="RANN" Id="A00000F4" />
+        </Element>
+        <Element Type="Trigger" Id="A0000008">
+            <Identifier>ConstructionCompleted</Identifier>
+            <Event Type="FunctionCall" Library="RANN" Id="A0000114" />
+            <Action Type="FunctionCall" Library="RANN" Id="A00000F8" />
+        </Element>
+        <Element Type="Trigger" Id="A0000009">
+            <Identifier>ConstructionCanceled</Identifier>
+            <Event Type="FunctionCall" Library="RANN" Id="A0000117" />
+            <Event Type="FunctionCall" Library="RANN" Id="A000011A" />
+            <Action Type="FunctionCall" Library="RANN" Id="A00000FC" />
+        </Element>
+        <Element Type="Variable" Id="A000000A">
             <Identifier>race</Identifier>
             <VariableType>
                 <Type Value="string" />
             </VariableType>
-            <Value Type="Param" Library="RANN" Id="A0000009" />
+            <Value Type="Param" Library="RANN" Id="A000000E" />
         </Element>
-        <Element Type="Variable" Id="A0000006">
+        <Element Type="Variable" Id="A000000B">
             <Identifier>i</Identifier>
             <VariableType>
                 <Type Value="int" />
             </VariableType>
-            <Value Type="Param" Library="RANN" Id="A000000A" />
+            <Value Type="Param" Library="RANN" Id="A000000F" />
         </Element>
-        <Element Type="Variable" Id="A0000025">
+        <Element Type="Variable" Id="A0000045">
             <Identifier>sound</Identifier>
             <VariableType>
                 <Type Value="string" />
             </VariableType>
-            <Value Type="Param" Library="RANN" Id="A000002D" />
+            <Value Type="Param" Library="RANN" Id="A000004D" />
         </Element>
-        <Element Type="Variable" Id="A000003E">
+        <Element Type="Variable" Id="A000005E">
             <Identifier>p</Identifier>
             <VariableType>
                 <Type Value="int" />
             </VariableType>
-            <Value Type="Param" Library="RANN" Id="A000003F" />
+            <Value Type="Param" Library="RANN" Id="A000005F" />
         </Element>
-        <Element Type="Variable" Id="A000005A">
+        <Element Type="Variable" Id="A000007A">
             <Identifier>i</Identifier>
             <VariableType>
                 <Type Value="int" />
             </VariableType>
-            <Value Type="Param" Library="RANN" Id="A000005B" />
+            <Value Type="Param" Library="RANN" Id="A000007B" />
         </Element>
-        <Element Type="Variable" Id="A000007E">
+        <Element Type="Variable" Id="A000009E">
             <Identifier>i</Identifier>
             <VariableType>
                 <Type Value="int" />
             </VariableType>
-            <Value Type="Param" Library="RANN" Id="A0000080" />
+            <Value Type="Param" Library="RANN" Id="A00000A0" />
         </Element>
-        <Element Type="Variable" Id="A000007F">
+        <Element Type="Variable" Id="A000009F">
             <Identifier>instance</Identifier>
             <VariableType>
                 <Type Value="string" />
             </VariableType>
-            <Value Type="Param" Library="RANN" Id="A0000081" />
+            <Value Type="Param" Library="RANN" Id="A00000A1" />
         </Element>
     </Library>
     <Library Id="RPUI">

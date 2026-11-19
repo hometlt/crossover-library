@@ -4,6 +4,11 @@ trigger libRANN_gt_StructureSold;
 trigger libRANN_gt_SuperweaponDetected;
 trigger libRANN_gt_SuperweaponLaunched;
 trigger libRANN_gt_RegisterSuperweapons;
+trigger libRANN_gt_LowPower;
+trigger libRANN_gt_PowerRestored;
+trigger libRANN_gt_ConstructionStarted;
+trigger libRANN_gt_ConstructionCompleted;
+trigger libRANN_gt_ConstructionCanceled;
 string libRANN_gf_AnnouncerOf (int lp_player);
 
 void libRANN_gf_Announce (string lp_field, int lp_player);

@@ -1,8 +1,10 @@
 // LibraryName: RTS - Announcer
 include "TriggerLibs/NativeLib"
+include "LibRPWR"
 include "LibRANN_h"
 void libRANN_InitLibraries () {
     libNtve_InitVariables();
+    libRPWR_InitVariables();
 }
 
 bool libRANN_gt_Repairing_Func (bool testConds, bool runActions) {
@@ -85,12 +87,93 @@ void libRANN_gt_RegisterSuperweapons_Init () {
     TriggerAddEventTimeElapsed(libRANN_gt_RegisterSuperweapons, 0.0, c_timeGame);
 }
 
+bool libRANN_gt_LowPower_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("LowPower", libRPWR_gv_eventPlayer);
+    return true;
+}
+
+void libRANN_gt_LowPower_Init () {
+    libRANN_gt_LowPower = TriggerCreate("libRANN_gt_LowPower_Func");
+    TriggerAddEventGeneric(libRANN_gt_LowPower, "RtsPower_LowPower");
+}
+
+bool libRANN_gt_PowerRestored_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("PowerRestored", libRPWR_gv_eventPlayer);
+    return true;
+}
+
+void libRANN_gt_PowerRestored_Init () {
+    libRANN_gt_PowerRestored = TriggerCreate("libRANN_gt_PowerRestored_Func");
+    TriggerAddEventGeneric(libRANN_gt_PowerRestored, "RtsPower_PowerRestored");
+}
+
+bool libRANN_gt_ConstructionStarted_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("ConstructionStarted", EventPlayer());
+    return true;
+}
+
+void libRANN_gt_ConstructionStarted_Init () {
+    libRANN_gt_ConstructionStarted = TriggerCreate("libRANN_gt_ConstructionStarted_Func");
+    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionStarted, c_playerAny, "CNCConstructionInProgressIE");
+}
+
+bool libRANN_gt_ConstructionCompleted_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("ConstructionCompleted", EventPlayer());
+    return true;
+}
+
+void libRANN_gt_ConstructionCompleted_Init () {
+    libRANN_gt_ConstructionCompleted = TriggerCreate("libRANN_gt_ConstructionCompleted_Func");
+    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionCompleted, c_playerAny, "CNCConstructionCompletedIE");
+}
+
+bool libRANN_gt_ConstructionCanceled_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("ConstructionCanceled", EventPlayer());
+    return true;
+}
+
+void libRANN_gt_ConstructionCanceled_Init () {
+    libRANN_gt_ConstructionCanceled = TriggerCreate("libRANN_gt_ConstructionCanceled_Func");
+    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionCanceled, c_playerAny, "CNCConstructionDiscardPrimary");
+    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionCanceled, c_playerAny, "CNCConstructionDiscardSupport");
+}
+
 void libRANN_InitTriggers () {
     libRANN_gt_Repairing_Init();
     libRANN_gt_StructureSold_Init();
     libRANN_gt_SuperweaponDetected_Init();
     libRANN_gt_SuperweaponLaunched_Init();
     libRANN_gt_RegisterSuperweapons_Init();
+    libRANN_gt_LowPower_Init();
+    libRANN_gt_PowerRestored_Init();
+    libRANN_gt_ConstructionStarted_Init();
+    libRANN_gt_ConstructionCompleted_Init();
+    libRANN_gt_ConstructionCanceled_Init();
 }
 
 bool libRANN_InitLib_completed = false;
@@ -117,6 +200,13 @@ string libRANN_gf_AnnouncerOf (int lp_player) {
     while ((lv_i <= UserDataInstanceCount("RtsAnnouncer"))) {
         if ((UserDataInstance("RtsAnnouncer", lv_i) == lv_race)) {
             return lv_race;
+        }
+        lv_i = (lv_i + 1);
+    }
+    lv_i = 1;
+    while ((lv_i <= UserDataInstanceCount("RtsAnnouncer"))) {
+        if ((UserDataInstance("RtsAnnouncer", lv_i) == "Default")) {
+            return "Default";
         }
         lv_i = (lv_i + 1);
     }

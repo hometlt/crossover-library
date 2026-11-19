@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <!-- Announcer voice per race (LibRANN). Instance id = race id (PlayerRace); a race without an instance uses [Default].
+    <!-- Announcer voice per race (LibRANN): repair, sale, superweapons, power low/restored (RtsPower generic events),
+         construction started/completed/canceled (RtsShared construction effects). Instance id = race id (PlayerRace); a race without an instance uses the instance "Default" (not [Default]: a dependent mod cannot fill the [Default] of this mod), else [Default].
          An empty field plays nothing. -->
     <CUser id="RtsAnnouncer">
         <Fields Id="Repairing" Type="GameLink" GameLinkType="Sound" EditorColumn="1"/>
         <Fields Id="StructureSold" Type="GameLink" GameLinkType="Sound" EditorColumn="2"/>
         <Fields Id="SuperweaponDetected" Type="GameLink" GameLinkType="Sound" EditorColumn="3"/>
         <Fields Id="SuperweaponLaunched" Type="GameLink" GameLinkType="Sound" EditorColumn="4"/>
+        <Fields Id="LowPower" Type="GameLink" GameLinkType="Sound" EditorColumn="5"/>
+        <Fields Id="PowerRestored" Type="GameLink" GameLinkType="Sound" EditorColumn="6"/>
+        <Fields Id="ConstructionStarted" Type="GameLink" GameLinkType="Sound" EditorColumn="7"/>
+        <Fields Id="ConstructionCompleted" Type="GameLink" GameLinkType="Sound" EditorColumn="8"/>
+        <Fields Id="ConstructionCanceled" Type="GameLink" GameLinkType="Sound" EditorColumn="9"/>
         <Instances Id="[Default]"/>
     </CUser>
     <!-- Superweapons (LibRANN): finishing Structure announces SuperweaponDetected to every other player;
