@@ -9,14 +9,28 @@ trigger libRANN_gt_PowerRestored;
 trigger libRANN_gt_ConstructionStarted;
 trigger libRANN_gt_ConstructionCompleted;
 trigger libRANN_gt_ConstructionCanceled;
+trigger libRANN_gt_TrainingStarted;
+trigger libRANN_gt_UnitReady;
+trigger libRANN_gt_TrainingCanceled;
+trigger libRANN_gt_NewRallyPoint;
+trigger libRANN_gt_NewConstructionOptions;
+trigger libRANN_gt_UnitLost;
+trigger libRANN_gt_UnitAttacked;
+trigger libRANN_gt_PlayerDefeated;
 string libRANN_gf_AnnouncerOf (int lp_player);
 
 void libRANN_gf_Announce (string lp_field, int lp_player);
+
+void libRANN_gf_AnnounceThrottled (string lp_field, int lp_player, fixed lp_seconds);
 
 void libRANN_gf_AnnounceAll (string lp_field, int lp_except);
 
 string libRANN_gf_SuperweaponOfStructure (string lp_unitType);
 
+bool libRANN_gf_IsAnnouncedUnit (unit lp_unit);
+
 void libRANN_gf_RegisterSuperweapons ();
+
+bool libRANN_gf_UnlocksTech (unit lp_unit);
 
 

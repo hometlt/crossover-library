@@ -163,6 +163,220 @@ void libRANN_gt_ConstructionCanceled_Init () {
     TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionCanceled, c_playerAny, "CNCConstructionDiscardSupport");
 }
 
+bool libRANN_gt_TrainingStarted_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Conditions
+    if (testConds) {
+        if (!(libRANN_gf_IsAnnouncedUnit(EventUnit()))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("TrainingStarted", UnitGetOwner(EventUnit()));
+    return true;
+}
+
+void libRANN_gt_TrainingStarted_Init () {
+    libRANN_gt_TrainingStarted = TriggerCreate("libRANN_gt_TrainingStarted_Func");
+    TriggerAddEventUnitTrainProgress(libRANN_gt_TrainingStarted, null, c_unitProgressStageStart);
+}
+
+bool libRANN_gt_UnitReady_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Conditions
+    if (testConds) {
+        if (!(libRANN_gf_IsAnnouncedUnit(EventUnit()))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("UnitReady", UnitGetOwner(EventUnit()));
+    return true;
+}
+
+void libRANN_gt_UnitReady_Init () {
+    libRANN_gt_UnitReady = TriggerCreate("libRANN_gt_UnitReady_Func");
+    TriggerAddEventUnitTrainProgress(libRANN_gt_UnitReady, null, c_unitProgressStageComplete);
+}
+
+bool libRANN_gt_TrainingCanceled_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Conditions
+    if (testConds) {
+        if (!(libRANN_gf_IsAnnouncedUnit(EventUnit()))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("TrainingCanceled", UnitGetOwner(EventUnit()));
+    return true;
+}
+
+void libRANN_gt_TrainingCanceled_Init () {
+    libRANN_gt_TrainingCanceled = TriggerCreate("libRANN_gt_TrainingCanceled_Func");
+    TriggerAddEventUnitTrainProgress(libRANN_gt_TrainingCanceled, null, c_unitProgressStageCancel);
+    TriggerAddEventUnitArmMagazineProgress(libRANN_gt_TrainingCanceled, null, c_unitProgressStageCancel);
+}
+
+bool libRANN_gt_NewRallyPoint_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Conditions
+    if (testConds) {
+        if (!(libRANN_gf_IsAnnouncedUnit(EventUnit()))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("NewRallyPoint", UnitGetOwner(EventUnit()));
+    return true;
+}
+
+void libRANN_gt_NewRallyPoint_Init () {
+    libRANN_gt_NewRallyPoint = TriggerCreate("libRANN_gt_NewRallyPoint_Func");
+    TriggerAddEventUnitOrder(libRANN_gt_NewRallyPoint, null, AbilityCommand("Rally", 0));
+}
+
+bool libRANN_gt_NewConstructionOptions_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Conditions
+    if (testConds) {
+        if (!(libRANN_gf_IsAnnouncedUnit(EventUnitCreatedUnit()))) {
+            return false;
+        }
+        if (!((GameGetMissionTime() > 1.0))) {
+            return false;
+        }
+        if (!((UnitTypeTestAttribute(UnitGetType(EventUnitCreatedUnit()), c_unitAttributeStructure) == true))) {
+            return false;
+        }
+        if (!((UnitGroupCount(UnitGroup(UnitGetType(EventUnitCreatedUnit()), UnitGetOwner(EventUnitCreatedUnit()), RegionEntireMap(), UnitFilter(0, 0, (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32))), 0), c_unitCountAlive) == 1))) {
+            return false;
+        }
+        if (!(libRANN_gf_UnlocksTech(EventUnitCreatedUnit()))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("NewConstructionOptions", UnitGetOwner(EventUnitCreatedUnit()));
+    return true;
+}
+
+void libRANN_gt_NewConstructionOptions_Init () {
+    libRANN_gt_NewConstructionOptions = TriggerCreate("libRANN_gt_NewConstructionOptions_Func");
+    TriggerAddEventUnitCreated(libRANN_gt_NewConstructionOptions, null, null, null);
+}
+
+bool libRANN_gt_UnitLost_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Conditions
+    if (testConds) {
+        if (!(libRANN_gf_IsAnnouncedUnit(EventUnit()))) {
+            return false;
+        }
+        if (!((UnitTypeTestAttribute(UnitGetType(EventUnit()), c_unitAttributeStructure) == false))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_AnnounceThrottled("UnitLost", UnitGetOwner(EventUnit()), 5.0);
+    return true;
+}
+
+void libRANN_gt_UnitLost_Init () {
+    libRANN_gt_UnitLost = TriggerCreate("libRANN_gt_UnitLost_Func");
+    TriggerAddEventUnitDied(libRANN_gt_UnitLost, null);
+}
+
+bool libRANN_gt_UnitAttacked_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    int lv_player;
+    int lv_p;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_player = UnitGetOwner(EventUnit());
+    lv_p = 1;
+    // Conditions
+    if (testConds) {
+        if (!(libRANN_gf_IsAnnouncedUnit(EventUnit()))) {
+            return false;
+        }
+        if (!((lv_player != UnitGetOwner(EventUnitTarget())))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    if ((UnitTypeTestAttribute(UnitGetType(EventUnit()), c_unitAttributeStructure) == true)) {
+        libRANN_gf_AnnounceThrottled("BaseUnderAttack", lv_player, 20.0);
+    } else {
+        if ((UnitTypeTestFlag(UnitGetType(EventUnit()), c_unitFlagWorker) == true)) {
+            libRANN_gf_AnnounceThrottled("HarvesterUnderAttack", lv_player, 20.0);
+        } else {
+            libRANN_gf_AnnounceThrottled("UnitUnderAttack", lv_player, 20.0);
+        }
+    }
+    while ((lv_p <= 15)) {
+        if ((lv_p != lv_player) && (PlayerStatus(lv_p) == c_playerStatusActive) && (PlayerGetAlliance(lv_player, c_allianceIdVision, lv_p) == true)) {
+            libRANN_gf_AnnounceThrottled("AllyUnderAttack", lv_p, 20.0);
+        }
+        lv_p = (lv_p + 1);
+    }
+    return true;
+}
+
+void libRANN_gt_UnitAttacked_Init () {
+    libRANN_gt_UnitAttacked = TriggerCreate("libRANN_gt_UnitAttacked_Func");
+    TriggerAddEventUnitAttacked2(libRANN_gt_UnitAttacked, null, null);
+}
+
+bool libRANN_gt_PlayerDefeated_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    int lv_p;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_p = 1;
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    while ((lv_p <= 15)) {
+        if ((lv_p != EventPlayer()) && (PlayerStatus(lv_p) == c_playerStatusActive)) {
+            if ((PlayerGetAlliance(EventPlayer(), c_allianceIdVision, lv_p) == true)) {
+                libRANN_gf_Announce("AllyDefeated", lv_p);
+            } else {
+                libRANN_gf_Announce("EnemyDefeated", lv_p);
+            }
+        }
+        lv_p = (lv_p + 1);
+    }
+    return true;
+}
+
+void libRANN_gt_PlayerDefeated_Init () {
+    libRANN_gt_PlayerDefeated = TriggerCreate("libRANN_gt_PlayerDefeated_Func");
+    TriggerAddEventPlayerLeft(libRANN_gt_PlayerDefeated, c_playerAny, c_gameResultDefeat);
+}
+
 void libRANN_InitTriggers () {
     libRANN_gt_Repairing_Init();
     libRANN_gt_StructureSold_Init();
@@ -174,6 +388,14 @@ void libRANN_InitTriggers () {
     libRANN_gt_ConstructionStarted_Init();
     libRANN_gt_ConstructionCompleted_Init();
     libRANN_gt_ConstructionCanceled_Init();
+    libRANN_gt_TrainingStarted_Init();
+    libRANN_gt_UnitReady_Init();
+    libRANN_gt_TrainingCanceled_Init();
+    libRANN_gt_NewRallyPoint_Init();
+    libRANN_gt_NewConstructionOptions_Init();
+    libRANN_gt_UnitLost_Init();
+    libRANN_gt_UnitAttacked_Init();
+    libRANN_gt_PlayerDefeated_Init();
 }
 
 bool libRANN_InitLib_completed = false;
@@ -227,6 +449,21 @@ void libRANN_gf_Announce (string lp_field, int lp_player) {
 }
 
 
+void libRANN_gf_AnnounceThrottled (string lp_field, int lp_player, fixed lp_seconds) {
+    // Variable Declarations
+    string lv_key;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_key = ("RANN:" + lp_field + ":" + IntToString(lp_player));
+    // Implementation
+    if ((DataTableValueExists(true, lv_key) == true) && ((GameGetMissionTime() - DataTableGetFixed(true, lv_key)) < lp_seconds)) {
+        return;
+    }
+    DataTableSetFixed(true, lv_key, GameGetMissionTime());
+    libRANN_gf_Announce(lp_field, lp_player);
+}
+
+
 void libRANN_gf_AnnounceAll (string lp_field, int lp_except) {
     // Variable Declarations
     int lv_p;
@@ -260,6 +497,19 @@ string libRANN_gf_SuperweaponOfStructure (string lp_unitType) {
 }
 
 
+bool libRANN_gf_IsAnnouncedUnit (unit lp_unit) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((UnitTypeTestFlag(UnitGetType(lp_unit), c_unitFlagUnselectable) == true)) {
+        return false;
+    }
+    if (((UnitGetOwner(lp_unit) < 1) || (UnitGetOwner(lp_unit) > 15))) {
+        return false;
+    }
+    return true;
+}
+
+
 void libRANN_gf_RegisterSuperweapons () {
     // Variable Declarations
     int lv_i;
@@ -279,5 +529,25 @@ void libRANN_gf_RegisterSuperweapons () {
         }
         lv_i = (lv_i + 1);
     }
+}
+
+
+bool libRANN_gf_UnlocksTech (unit lp_unit) {
+    // Variable Declarations
+    int lv_i;
+    string lv_abil;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_i = 1;
+    lv_abil = "";
+    // Implementation
+    while ((lv_i <= UnitAbilityCount(lp_unit))) {
+        lv_abil = UnitAbilityGet(lp_unit, lv_i);
+        if (((AbilityClass(lv_abil) == c_classIdCAbilTrain) || (AbilityClass(lv_abil) == c_classIdCAbilBuild) || (AbilityClass(lv_abil) == c_classIdCAbilResearch))) {
+            return true;
+        }
+        lv_i = (lv_i + 1);
+    }
+    return false;
 }
 

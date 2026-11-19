@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
     <!-- Announcer voice per race (LibRANN): repair, sale, superweapons, power low/restored (RtsPower generic events),
-         construction started/completed/canceled (RtsShared construction effects). Instance id = race id (PlayerRace); a race without an instance uses the instance "Default" (not [Default]: a dependent mod cannot fill the [Default] of this mod), else [Default].
+         construction started/completed/canceled (RtsShared construction effects), training started/canceled, unit ready/lost,
+         under attack (base/harvester/unit/ally), new rally point, new construction options, ally/enemy defeated. Instance id = race id (PlayerRace); a race without an instance uses the instance "Default" (not [Default]: a dependent mod cannot fill the [Default] of this mod), else [Default].
          An empty field plays nothing. -->
     <CUser id="RtsAnnouncer">
         <Fields Id="Repairing" Type="GameLink" GameLinkType="Sound" EditorColumn="1"/>
@@ -13,6 +14,18 @@
         <Fields Id="ConstructionStarted" Type="GameLink" GameLinkType="Sound" EditorColumn="7"/>
         <Fields Id="ConstructionCompleted" Type="GameLink" GameLinkType="Sound" EditorColumn="8"/>
         <Fields Id="ConstructionCanceled" Type="GameLink" GameLinkType="Sound" EditorColumn="9"/>
+        <Fields Id="TrainingStarted" Type="GameLink" GameLinkType="Sound" EditorColumn="10"/>
+        <Fields Id="UnitReady" Type="GameLink" GameLinkType="Sound" EditorColumn="11"/>
+        <Fields Id="TrainingCanceled" Type="GameLink" GameLinkType="Sound" EditorColumn="12"/>
+        <Fields Id="NewConstructionOptions" Type="GameLink" GameLinkType="Sound" EditorColumn="13"/>
+        <Fields Id="NewRallyPoint" Type="GameLink" GameLinkType="Sound" EditorColumn="14"/>
+        <Fields Id="UnitLost" Type="GameLink" GameLinkType="Sound" EditorColumn="15"/>
+        <Fields Id="UnitUnderAttack" Type="GameLink" GameLinkType="Sound" EditorColumn="16"/>
+        <Fields Id="BaseUnderAttack" Type="GameLink" GameLinkType="Sound" EditorColumn="17"/>
+        <Fields Id="HarvesterUnderAttack" Type="GameLink" GameLinkType="Sound" EditorColumn="18"/>
+        <Fields Id="AllyUnderAttack" Type="GameLink" GameLinkType="Sound" EditorColumn="19"/>
+        <Fields Id="AllyDefeated" Type="GameLink" GameLinkType="Sound" EditorColumn="20"/>
+        <Fields Id="EnemyDefeated" Type="GameLink" GameLinkType="Sound" EditorColumn="21"/>
         <Instances Id="[Default]"/>
     </CUser>
     <!-- Superweapons (LibRANN): finishing Structure announces SuperweaponDetected to every other player;

@@ -144,7 +144,7 @@
 
 | CUser | Экземпляр | Поля |
 | --- | --- | --- |
-| `RtsAnnouncer` | id расы (`PlayerRace`); раса без экземпляра берёт экземпляр `Default`, без него — `[Default]` (зависимый мод не может заполнить `[Default]` RtsShared: проверено в игре 19.11.2026) | звуки (`GameLink Sound`): `Repairing`, `StructureSold`, `SuperweaponDetected`, `SuperweaponLaunched`, `LowPower`, `PowerRestored`, `ConstructionStarted`, `ConstructionCompleted`, `ConstructionCanceled`; пустое поле — без звука |
+| `RtsAnnouncer` | id расы (`PlayerRace`); раса без экземпляра берёт экземпляр `Default`, без него — `[Default]` (зависимый мод не может заполнить `[Default]` RtsShared: проверено в игре 19.11.2026) | звуки (`GameLink Sound`): `Repairing`, `StructureSold`, `SuperweaponDetected`, `SuperweaponLaunched`, `LowPower`, `PowerRestored`, `ConstructionStarted`, `ConstructionCompleted`, `ConstructionCanceled`, `TrainingStarted`, `UnitReady`, `TrainingCanceled`, `NewConstructionOptions`, `NewRallyPoint`, `UnitLost`, `UnitUnderAttack`, `BaseUnderAttack`, `HarvesterUnderAttack`, `AllyUnderAttack`, `AllyDefeated`, `EnemyDefeated`; пустое поле — без звука |
 | `RtsSuperweapons` | любое имя | `Structure` (юнит), `LaunchAbility` (`GameLink Abil`), `LaunchEffect` (`GameLink Effect`) |
 
 Когда звучит: `Repairing` — здание игрока получает бафф `CNCRepair`; `StructureSold` — бафф `CNCSalvaged`;
@@ -154,6 +154,13 @@
 `LowPower` / `PowerRestored` — события `RtsPower_LowPower` / `RtsPower_PowerRestored` библиотеки `RPWR` (игрок — `libRPWR_gv_eventPlayer`);
 `ConstructionStarted` / `ConstructionCompleted` / `ConstructionCanceled` — эффекты стройки C&C `CNCConstructionInProgressIE` /
 `CNCConstructionCompletedIE` / `CNCConstructionDiscardPrimary` и `CNCConstructionDiscardSupport` (`Support/Construction.xml`), слышит игрок эффекта.
+Обучение (`CAbilTrain`): `TrainingStarted`, `UnitReady`, `TrainingCanceled` (отмена идущего обучения или магазина `ArmMagazine`; снятие ещё не начатого
+заказа события не даёт). `NewRallyPoint` — приказ `Rally`. `NewConstructionOptions` — создано первое живое здание своего типа с обучением,
+стройкой или исследованием (не в первую секунду игры); морфинг (развёртывание MCV) это правило не видит — мод вызывает `libRANN_gf_Announce` сам.
+`UnitLost` — погиб выбираемый юнит, не здание (не чаще раза в 5 с). Под атакой (не чаще раза в 20 с на строку и игрока): `BaseUnderAttack` —
+здание, `HarvesterUnderAttack` — рабочий, `UnitUnderAttack` — прочие; союзники с общим обзором слышат `AllyUnderAttack`. Поражение игрока:
+союзники с общим обзором слышат `AllyDefeated`, остальные — `EnemyDefeated`. Невыбираемые юниты и игроки вне 1–15 не озвучиваются.
+Проверено в игре 19.11.2026: все события, кроме поражения игрока.
 
 Пример для мода:
 
