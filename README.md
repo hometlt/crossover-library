@@ -77,7 +77,7 @@
 | Ремонт зданий и управление энергией | `Support/RepairAndPowermanagement.xml`: `CNCRepair*`, знаки и звуки нехватки энергии, `NotTargetedByCNCPowerShutdown` | — (озвучка «ремонт» остаётся в `LibTIBW`) |
 | Авторемонт и слоты оружия | `Support/WeaponSlots.xml`: `CNCAutoRepair*`, `HasCNCAutoRepairLevel1–4`, `CNCWeaponSlot0–3` и их валидаторы/эффекты | — |
 | Ремонтные дроны | `Support/RepairDrones.xml`: `CNCMaintenance*`, `NodRepairDrone*` | `RDRN`: высота дрона при ремонте и возврат |
-| Продажа | `Support/Salvage.xml`: `CNCSalvage*` | — (возврат денег и озвучка — триггер `Salvage Refund` в `LibTIBW`) |
+| Продажа | `Support/Salvage.xml`: `CNCSalvage*` | `RSLV`: при баффе `CNCSalvaged` возвращает стоимость юнита × (доля здоровья + 0,75), с округлением вверх (озвучка продажи остаётся в `LibTIBW`) |
 | Невидимость с раскрытием | `Support/Stealth.xml`: `CNCUnstableCloak` (эффект и бафф), `StealthExposure*`, `HasNoStealthExposure` | — |
 | Приоритет команд | `Support/LowCmdPriorityCheat.xml`: `CNCCommandPriority`, `CNC{Low,High}CommandPriority[Cheat]`, `SuicideWithCaster` | `RCMD`: здание с баффом `CNC{Low,High}CommandPriority` получает невидимую пристройку с приоритетом −1/+1 |
 | Классы юнитов | `Support/UnitTypes.xml`: шаблон `UT`, каркасы `isInfantry`, `isVehicle`, `isStructure`, `isDefense`, `isAircraft` | — |
@@ -93,4 +93,4 @@
 
 Как подключить: мод добавляет свои юниты в `is*` патчем (`<CValidatorCombine id="isInfantry"><CombineArray value="..."/>`),
 даёт зданиям `CNCRepair`/`CNCSalvageTarget`, свой дрон в `CNCMaintenanceDrones`, свои пристройки читерским юнитам;
-`libRCMD_InitLib(); libRDRN_InitLib();` при инициализации (`include "LibRCMD"`, `include "LibRDRN"`).
+`libRCMD_InitLib(); libRDRN_InitLib(); libRSLV_InitLib();` при инициализации (`include "LibRCMD"`, `include "LibRDRN"`, `include "LibRSLV"`).

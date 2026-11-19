@@ -1,0 +1,3 @@
+include "TriggerLibs/natives"
+trigger libRSLV_gt_SalvageRefund;
+

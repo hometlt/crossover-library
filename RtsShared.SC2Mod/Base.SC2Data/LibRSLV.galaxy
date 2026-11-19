@@ -1,0 +1,50 @@
+// LibraryName: RTS - Salvage
+include "TriggerLibs/NativeLib"
+include "LibRSLV_h"
+void libRSLV_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+bool libRSLV_gt_SalvageRefund_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    int lv_player;
+    int lv_mineralCost;
+    int lv_vespeneCost;
+    fixed lv_fraction;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_unit = EventUnit();
+    lv_player = UnitGetOwner(lv_unit);
+    lv_mineralCost = CatalogFieldValueGetAsInt(c_gameCatalogUnit, UnitGetType(lv_unit), ("CostResource[" + IntToString(0) + "]"), lv_player);
+    lv_vespeneCost = CatalogFieldValueGetAsInt(c_gameCatalogUnit, UnitGetType(lv_unit), ("CostResource[" + IntToString(1) + "]"), lv_player);
+    lv_fraction = (UnitGetPropertyFixed(lv_unit, c_unitPropLifePercent, c_unitPropCurrent) + 0.75);
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    PlayerModifyPropertyInt(lv_player, c_playerPropMinerals, c_playerPropOperSetTo, (PlayerGetPropertyInt(lv_player, c_playerPropMinerals) + CeilingI((lv_fraction * lv_mineralCost))));
+    PlayerModifyPropertyInt(lv_player, c_playerPropVespene, c_playerPropOperSetTo, (PlayerGetPropertyInt(lv_player, c_playerPropVespene) + CeilingI((lv_fraction * lv_vespeneCost))));
+    return true;
+}
+
+void libRSLV_gt_SalvageRefund_Init () {
+    libRSLV_gt_SalvageRefund = TriggerCreate("libRSLV_gt_SalvageRefund_Func");
+    TriggerAddEventUnitBehaviorChange(libRSLV_gt_SalvageRefund, null, "CNCSalvaged", c_unitBehaviorChangeCreate);
+}
+
+void libRSLV_InitTriggers () {
+    libRSLV_gt_SalvageRefund_Init();
+}
+
+bool libRSLV_InitLib_completed = false;
+void libRSLV_InitLib () {
+    if (libRSLV_InitLib_completed) {
+        return;
+    }
+    libRSLV_InitLib_completed = true;
+    libRSLV_InitLibraries();
+    libRSLV_InitTriggers();
+}
+
+
