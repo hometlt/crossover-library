@@ -37,3 +37,24 @@ Behavior/Tooltip/CNCPowerShutdown=Power consumption and all production, weapons,
 Behavior/Tooltip/CNCPowerShutdownCooldown=Cannot be powered on for a short duration.
 Button/Name/CNCPowerShutdown=Power Shutdown
 Button/Tooltip/CNCPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
+Button/Name/CNCMaintenanceDroneRepairAir=Reparar Aeronave
+Button/Name/CNCMaintenanceDroneRepairGround=Reparar Veículos
+Button/Tooltip/CNCMaintenanceDroneRepairAir=Enviar todos os Drones de Reparo anexados à unidade de aeronave mecânica alvo.
+Button/Tooltip/CNCMaintenanceDroneRepairGround=Enviar todos os Drones de Reparo anexados ao veículo mecânico alvo.
+Button/Name/CNCUnstableCloak=Manto Instável
+Button/Tooltip/CNCUnstableCloak=Esta unidade está camuflada e só pode ser vista por unidades de detecção ou efeitos de detecção. Desativa ao disparar arma.
+Actor/AddonIndicator/CNCHighCommandPriority=<c val="ffff00"> </c>
+Actor/AddonIndicator/CNCLowCommandPriority=<c val="ffff00"> </c>
+Behavior/Name/CNCRepair=Reparo CNC
+Button/Name/CNCRepair=Reparar Estrutura
+Button/Name/CNCSalvage=Desmanchar
+Button/Tooltip/CNCRepair=Repara a estrutura alvo. Para reparar uma unidade de 1 saúde até a saúde máxima, custa 25% do custo total da unidade. Lançamento repetido desativará o comportamento de reparo na estrutura alvo.
+Button/Tooltip/CNCSalvage=Desmancha a estrutura, removendo-a e retornando 75% de seu valor em minerais e gás. O desmanche leva <d time="5"/> para terminar. Atenção: uma vez que o Desmanche é acionado, ele não pode ser cancelado.
+Button/Name/CNCAutoRepairPassive1=Módulo de Reparo
+Button/Name/CNCAutoRepairPassive2=Módulo de Reparo x2
+Button/Name/CNCAutoRepairPassive3=Módulo de Reparo x3
+Button/Name/CNCAutoRepairPassive4=Módulo de Reparo x4
+Button/Tooltip/CNCAutoRepairPassive1=Esta unidade possui cápsulas de reparo que restauram a vida ao longo do tempo. Taxa de reparo: 1 PV/seg.
+Button/Tooltip/CNCAutoRepairPassive2=Esta unidade possui cápsulas de reparo duplas que restauram a vida ao longo do tempo. Taxa de reparo: 2 PV/seg.
+Button/Tooltip/CNCAutoRepairPassive3=Esta unidade possui cápsulas de reparo triplas que restauram a vida ao longo do tempo. Taxa de reparo: 3 PV/seg.
+Button/Tooltip/CNCAutoRepairPassive4=Esta unidade possui cápsulas de reparo máximas que restauram a vida ao longo do tempo. Taxa de reparo: 4 PV/seg.

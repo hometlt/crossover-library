@@ -8,4 +8,11 @@
     <Catalog path="GameData/Support/Engineers.xml"/>
     <Catalog path="GameData/Support/Harvesters.xml"/>
     <Catalog path="GameData/Support/Construction.xml"/>
+    <Catalog path="GameData/Support/RepairAndPowermanagement.xml"/>
+    <Catalog path="GameData/Support/RepairDrones.xml"/>
+    <Catalog path="GameData/Support/Salvage.xml"/>
+    <Catalog path="GameData/Support/LowCmdPriorityCheat.xml"/>
+    <Catalog path="GameData/Support/UnitTypes.xml"/>
+    <Catalog path="GameData/Support/Stealth.xml"/>
+    <Catalog path="GameData/Support/WeaponSlots.xml"/>
 </Includes>

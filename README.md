@@ -63,6 +63,34 @@
 строки `GDIMARVHarvestingField` в `CNCMineral`, объявления диктора, подсказки новых построек, продажа.
 
 Подключение: `libRENG_InitLib(); libRHRV_InitLib(); libRCON_InitLib();` при инициализации карты (мод, вызывающий их из своей
-библиотеки, объявляет `void lib<L>_InitLib ();` сам: заголовки редактора `InitLib` не объявляют). Триггеры харвестеров созданы
-выключенными — мод включает их, когда начинается партия (`TriggerEnable(libRHRV_gt_CarryMinerals, true)` и т. д.).
+библиотеки, подключает её `include "Lib<L>"`; прототип `void lib<L>_InitLib ();` не писать: редактор собирает один скрипт
+из всех библиотек, RtsShared идёт первой, и прототип после определения даёт «функция уже определена» — карта не сохраняется).
+Триггеры харвестеров созданы выключенными — мод включает их, когда начинается партия (`TriggerEnable(libRHRV_gt_CarryMinerals, true)` и т. д.).
 Актёры стоковых минеральных полей получают макрос `CNCMineral` во всех модах, зависящих от RtsShared.
+
+## Этап 4: ремонт, дроны, продажа, невидимость, приоритет команд, классы юнитов (19.11.2026)
+
+Перенесены из `tib-data` без смены id и значений (139 записей):
+
+| Что | Данные | Galaxy |
+| --- | --- | --- |
+| Ремонт зданий и управление энергией | `Support/RepairAndPowermanagement.xml`: `CNCRepair*`, знаки и звуки нехватки энергии, `NotTargetedByCNCPowerShutdown` | — (озвучка «ремонт» остаётся в `LibTIBW`) |
+| Авторемонт и слоты оружия | `Support/WeaponSlots.xml`: `CNCAutoRepair*`, `HasCNCAutoRepairLevel1–4`, `CNCWeaponSlot0–3` и их валидаторы/эффекты | — |
+| Ремонтные дроны | `Support/RepairDrones.xml`: `CNCMaintenance*`, `NodRepairDrone*` | `RDRN`: высота дрона при ремонте и возврат |
+| Продажа | `Support/Salvage.xml`: `CNCSalvage*` | — (возврат денег и озвучка — триггер `Salvage Refund` в `LibTIBW`) |
+| Невидимость с раскрытием | `Support/Stealth.xml`: `CNCUnstableCloak` (эффект и бафф), `StealthExposure*`, `HasNoStealthExposure` | — |
+| Приоритет команд | `Support/LowCmdPriorityCheat.xml`: `CNCCommandPriority`, `CNC{Low,High}CommandPriority[Cheat]`, `SuicideWithCaster` | `RCMD`: здание с баффом `CNC{Low,High}CommandPriority` получает невидимую пристройку с приоритетом −1/+1 |
+| Классы юнитов | `Support/UnitTypes.xml`: шаблон `UT`, каркасы `isInfantry`, `isVehicle`, `isStructure`, `isDefense`, `isAircraft` | — |
+
+Остаётся в моде фракции (патчами тех же записей): списки рас в `is*` (`CombineArray`), дрон `AlliedRepairBee` в
+`CNCMaintenanceDrones` (`InfoArray Ammo2`), подсветка зданий фракций в `CNCMaintenanceRange`, пристройки
+`AddedOnArray` читерских юнитов (здания Nod) и `SuicideWithCasterAB` в `CNCCommandPriority`, `NodProductionBoostRB` в
+`CNCRepairCP` (теперь последним в `PeriodicEffectArray`), запрет продажи под контролем Юрия `CNCSalvageTargetNotCaptured`,
+знак ускорения Nod `CNCPowerHighSign`, `SeekerMissileTint22TIB`, кнопка `CNCUnstableCloak`.
+Кнопка `CNCSalvage` больше не наследует шаблон кнопок Nod (иконка задана явно). Иконки продажи, ремонта, отключения и
+`icon-power-nobg` скопированы в `Base.SC2Assets`; звуки нехватки энергии и модели `Buff_Repair`/`Buff_LowPower` берутся
+из пакетов ассетов мода (в RtsShared их нет).
+
+Как подключить: мод добавляет свои юниты в `is*` патчем (`<CValidatorCombine id="isInfantry"><CombineArray value="..."/>`),
+даёт зданиям `CNCRepair`/`CNCSalvageTarget`, свой дрон в `CNCMaintenanceDrones`, свои пристройки читерским юнитам;
+`libRCMD_InitLib(); libRDRN_InitLib();` при инициализации (`include "LibRCMD"`, `include "LibRDRN"`).

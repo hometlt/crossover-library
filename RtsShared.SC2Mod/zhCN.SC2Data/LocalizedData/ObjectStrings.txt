@@ -11,3 +11,7 @@ Behavior/EditorPrefix/CNCDeployable=CNC -
 Behavior/Name/CNCConstructionRadius=CNC construction range
 Model/Name/CNCDeployZone=CNCDeployZone
 Model/Name/CNCDeployZoneVisual=Deploy visual effects
+Behavior/EditorPrefix/CNCUnstableCloak=Nod -
+Behavior/Name/CNCUnstableCloak=Unstable Cloak
+Behavior/Name/StealthExposure=Stealth Tank Exposed
+Behavior/Tooltip/CNCUnstableCloak=This unit is cloaked and can only be seen by detection units or detection effects.

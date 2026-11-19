@@ -7,3 +7,7 @@ Button/Hotkey/CNCSupportPage=V
 Button/Hotkey/CNCBuildingPage=B
 Button/Hotkey/CNCHaltPrimary=X
 Button/Hotkey/CNCHaltSupport=X
+Button/Hotkey/CNCSalvage=N
+Button/Hotkey/CNCRepair=E
+Button/Hotkey/CNCMaintenanceDroneRepairAir=P
+Button/Hotkey/CNCMaintenanceDroneRepairGround=P

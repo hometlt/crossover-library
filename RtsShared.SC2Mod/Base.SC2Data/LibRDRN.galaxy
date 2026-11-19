@@ -1,0 +1,53 @@
+// LibraryName: RTS - Maintenance Drones
+include "TriggerLibs/NativeLib"
+include "LibRDRN_h"
+void libRDRN_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+bool libRDRN_gt_Maintenancebeeheightadjustment_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    UnitSetHeight(EventPlayerEffectUsedUnit(c_effectUnitCaster), (UnitGetHeight(EventPlayerEffectUsedUnitImpact()) + 0.6), 1.0);
+    return true;
+}
+
+void libRDRN_gt_Maintenancebeeheightadjustment_Init () {
+    libRDRN_gt_Maintenancebeeheightadjustment = TriggerCreate("libRDRN_gt_Maintenancebeeheightadjustment_Func");
+    TriggerAddEventPlayerEffectUsed(libRDRN_gt_Maintenancebeeheightadjustment, c_playerAny, "CNCMaintenanceDroneRepair");
+}
+
+bool libRDRN_gt_Maintenancebeeheightrestored_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    UnitSetHeight(EventPlayerEffectUsedUnitImpact(), 3.75, 1.5);
+    return true;
+}
+
+void libRDRN_gt_Maintenancebeeheightrestored_Init () {
+    libRDRN_gt_Maintenancebeeheightrestored = TriggerCreate("libRDRN_gt_Maintenancebeeheightrestored_Func");
+    TriggerAddEventPlayerEffectUsed(libRDRN_gt_Maintenancebeeheightrestored, c_playerAny, "CNCRepairDroneHeightRestore");
+}
+
+void libRDRN_InitTriggers () {
+    libRDRN_gt_Maintenancebeeheightadjustment_Init();
+    libRDRN_gt_Maintenancebeeheightrestored_Init();
+}
+
+bool libRDRN_InitLib_completed = false;
+void libRDRN_InitLib () {
+    if (libRDRN_InitLib_completed) {
+        return;
+    }
+    libRDRN_InitLib_completed = true;
+    libRDRN_InitLibraries();
+    libRDRN_InitTriggers();
+}
+
+

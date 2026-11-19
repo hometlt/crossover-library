@@ -37,3 +37,24 @@ Behavior/Tooltip/CNCPowerShutdown=Power consumption and all production, weapons,
 Behavior/Tooltip/CNCPowerShutdownCooldown=Cannot be powered on for a short duration.
 Button/Name/CNCPowerShutdown=Power Shutdown
 Button/Tooltip/CNCPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
+Button/Name/CNCMaintenanceDroneRepairAir=Ripara Aeromobile
+Button/Name/CNCMaintenanceDroneRepairGround=Ripara Veicoli
+Button/Tooltip/CNCMaintenanceDroneRepairAir=Invia tutti i droni di riparazione collegati all'unità aeromobile meccanica bersaglio.
+Button/Tooltip/CNCMaintenanceDroneRepairGround=Invia tutti i droni di riparazione collegati al veicolo meccanico bersaglio.
+Button/Name/CNCUnstableCloak=Mantello Instabile
+Button/Tooltip/CNCUnstableCloak=Questa unità è occultata e può essere vista solo dalle unità di rilevamento o dagli effetti di rilevamento. Disabilita mentre si spara con l'arma.
+Actor/AddonIndicator/CNCHighCommandPriority=<c val="ffff00"> </c>
+Actor/AddonIndicator/CNCLowCommandPriority=<c val="ffff00"> </c>
+Behavior/Name/CNCRepair=Riparazione CNC
+Button/Name/CNCRepair=Ripara Struttura
+Button/Name/CNCSalvage=Recupera
+Button/Tooltip/CNCRepair=Ripara la struttura bersaglio. Riparare un'unità da 1 salute alla salute massima costa il 25% del costo totale dell'unità. Lanciare ripetutamente disattiverà il comportamento di riparazione sulla struttura bersaglio.
+Button/Tooltip/CNCSalvage=Recupera la struttura, rimuovendola e restituendo il 75% del suo valore in minerali e gas. Il recupero richiede <d time="5"/> per finire. Avviso: una volta attivato il Recupero, non può essere annullato.
+Button/Name/CNCAutoRepairPassive1=Modulo di Riparazione
+Button/Name/CNCAutoRepairPassive2=Modulo di Riparazione x2
+Button/Name/CNCAutoRepairPassive3=Modulo di Riparazione x3
+Button/Name/CNCAutoRepairPassive4=Modulo di Riparazione x4
+Button/Tooltip/CNCAutoRepairPassive1=Questa unità ha capsule di riparazione che ripristinano la salute nel tempo. Velocità di riparazione: 1 PV/sec.
+Button/Tooltip/CNCAutoRepairPassive2=Questa unità ha doppie capsule di riparazione che ripristinano la salute nel tempo. Velocità di riparazione: 2 PV/sec.
+Button/Tooltip/CNCAutoRepairPassive3=Questa unità ha triple capsule di riparazione che ripristinano la salute nel tempo. Velocità di riparazione: 3 PV/sec.
+Button/Tooltip/CNCAutoRepairPassive4=Questa unità ha capsule di riparazione massime che ripristinano la salute nel tempo. Velocità di riparazione: 4 PV/sec.

@@ -37,3 +37,24 @@ Behavior/Tooltip/CNCPowerShutdown=Power consumption and all production, weapons,
 Behavior/Tooltip/CNCPowerShutdownCooldown=Cannot be powered on for a short duration.
 Button/Name/CNCPowerShutdown=Power Shutdown
 Button/Tooltip/CNCPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
+Button/Name/CNCMaintenanceDroneRepairAir=Repariere Luftfahrzeug
+Button/Name/CNCMaintenanceDroneRepairGround=Repariere Fahrzeuge
+Button/Tooltip/CNCMaintenanceDroneRepairAir=Sende alle angehängten Reparaturdrohnen zum anvisierten mechanischen Luftfahrzeug.
+Button/Tooltip/CNCMaintenanceDroneRepairGround=Sende alle angehängten Reparaturdrohnen zum anvisierten mechanischen Fahrzeug.
+Button/Name/CNCUnstableCloak=Instabile Tarnung
+Button/Tooltip/CNCUnstableCloak=Diese Einheit ist getarnt und kann nur von Aufklärungseinheiten oder -effekten gesehen werden. Beim Abfeuern der Waffe deaktiviert.
+Actor/AddonIndicator/CNCHighCommandPriority=<c val="ffff00"> </c>
+Actor/AddonIndicator/CNCLowCommandPriority=<c val="ffff00"> </c>
+Behavior/Name/CNCRepair=CNCReparatur
+Button/Name/CNCRepair=Struktur reparieren
+Button/Name/CNCSalvage=Ausschlachten
+Button/Tooltip/CNCRepair=Repariert die Zielstruktur. Um eine Einheit von 1 Gesundheit auf maximal zu reparieren, kostet dies 25% der Gesamtkosten der Einheit. Wiederholte Anwendung deaktiviert das Reparaturverhalten an der Zielstruktur.
+Button/Tooltip/CNCSalvage=Schlachtet die Struktur aus, entfernt sie und gibt 75% ihres Mineralien- und Gaswerts zurück. Das Ausschlachten dauert <d time="5"/>. Warnung: Einmal ausgelöst, kann das Ausschlachten nicht abgebrochen werden.
+Button/Name/CNCAutoRepairPassive1=Reparaturmodul
+Button/Name/CNCAutoRepairPassive2=Reparaturmodul x2
+Button/Name/CNCAutoRepairPassive3=Reparaturmodul x3
+Button/Name/CNCAutoRepairPassive4=Reparaturmodul x4
+Button/Tooltip/CNCAutoRepairPassive1=Diese Einheit hat Reparaturkapseln, die Gesundheit mit der Zeit wiederherstellen. Reparaturrate: 1 HP/Sek.
+Button/Tooltip/CNCAutoRepairPassive2=Diese Einheit hat doppelte Reparaturkapseln, die Gesundheit mit der Zeit wiederherstellen. Reparaturrate: 2 HP/Sek.
+Button/Tooltip/CNCAutoRepairPassive3=Diese Einheit hat dreifache Reparaturkapseln, die Gesundheit mit der Zeit wiederherstellen. Reparaturrate: 3 HP/Sek.
+Button/Tooltip/CNCAutoRepairPassive4=Diese Einheit hat maximale Reparaturkapseln, die Gesundheit mit der Zeit wiederherstellen. Reparaturrate: 4 HP/Sek.

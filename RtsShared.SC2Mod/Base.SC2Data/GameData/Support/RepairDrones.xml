@@ -1,0 +1,469 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CAbilArmMagazine id="CNCMaintenanceDrones">
+        <EditorCategories value="Race:Nod,AbilityorEffectType:Units"/>
+        <Launch value="ReleaseAtSource"/>
+        <Flags index="AutoCreate" value="1"/>
+        <Flags index="Retarget" value="1"/>
+        <Flags index="ShowStatus" value="0"/>
+        <Leash value="3"/>
+        <MaxCount value="3"/>
+    </CAbilArmMagazine>
+    <CUnit id="CNCRepairDrone"  default="1">
+        <DeathRevealRadius value="0"/>
+        <DeathRevealDuration value="0"/>
+        <Response value="Nothing"/>
+        <LeaderAlias value=""/>
+        <HotkeyAlias value=""/>
+        <FlagArray index="TownAlert" value="1"/>
+        <FlagArray index="ArmySelect" value="0"/>
+
+        <Mob value="Multiplayer"/>
+        <DamageDealtXP value="1"/>
+        <DamageTakenXP value="1"/>
+        <LifeArmorName value="Unit/LifeArmorName/MechAirPlating"/>
+        <AbilArray Link="CNCRepairDroneMove"/>
+        <AbilArray Link="stop"/>
+        <CardLayouts>
+            <LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="CNCRepairDroneMove,Move" Row="0" Column="0"/>
+            <LayoutButtons Face="Stop" Type="AbilCmd" AbilCmd="stop,Stop" Row="0" Column="1"/>
+        </CardLayouts>
+        <EditorCategories value="ObjectType:Unit,ObjectFamily:CNC"/>
+        <StationaryTurningRate value="990"/>
+        <TurningRate value="990"/>
+        <PlaneArray index="Air" value="1"/>
+        <Collide index="Flying" value="1"/>
+        <Mover value="Fly"/>
+        <Height value="3.75"/>
+
+
+        <Sight value="0"/>
+        <FlagArray index="PreventDestroy" value="0"/>
+        <EditorFlags index="NoPlacement" value="1"/>
+        <FlagArray index="Unselectable" value="1"/>
+        <FlagArray index="Untargetable" value="1"/>
+        <!-- <FlagArray index="Invulnerable" value="1"/> -->
+        <FlagArray index="AISupport" value="1"/>
+        <FlagArray index="NoScore" value="1"/>
+        <Attributes index="Light" value="1"/>
+        <Attributes index="Mechanical" value="1"/>
+        <LifeStart value="15"/>
+        <LifeMax value="15"/>
+        <LifeRegenRate value="1"/>
+        <LifeRegenDelay value="5"/>
+        <Speed value="2.5"/>
+        <Acceleration value="2.125"/>
+        <!-- <AbilArray Link="CNCMaintenanceDroneRepairAir"/> -->
+        <BehaviorArray Link="AbilityTargetExclusionBehavior"/>
+        <BehaviorArray Link="CNCMaintenanceDroneWander"/>
+        <BehaviorArray Link="CNCRepairDrone@PowerShutdown"/>
+        <BehaviorArray Link="NodRepairDroneLinkStart"/>
+        <BehaviorArray Link="CNCDroneCreatorTracker"/>
+        <BehaviorArray Link="CNCRepairDroneReturnToCreator"/>
+        <CardLayouts index="0">
+        </CardLayouts>
+        <Radius value="0"/>
+        <HotkeyCategory value=""/>
+        <GlossaryCategory value=""/>
+        <SeparationRadius value="0"/>
+        <SubgroupPriority value="4"/>
+        <MinimapRadius value="0"/>
+        <ScoreResult value=""/>
+        <FlagArray index="ArmySelect" value="0"/>
+        <FlagArray index="NoScore" value="1"/>
+    </CUnit>
+    <CUnit id="CNCRepairDroneAir" parent="CNCRepairDrone" default="1">
+        <AbilArray Link="CNCMaintenanceDroneRepairAir"/>
+        <EffectArray index="Create" value="CNCRepairDroneAir@CreateSet"/>
+        <CardLayouts index="0">
+            <LayoutButtons Face="CNCMaintenanceDroneRepairAir" Type="AbilCmd" AbilCmd="CNCMaintenanceDroneRepairAir,Execute" Row="2" Column="0"/>
+        </CardLayouts>
+    </CUnit>
+    <CUnit id="CNCRepairDroneGround" parent="CNCRepairDrone" default="1">
+        <Height  value="1.75"/>
+        <AbilArray Link="CNCMaintenanceDroneRepairGround"/>
+        <EffectArray index="Create" value="CNCRepairDroneGround@CreateSet"/>
+        <CardLayouts index="0">
+            <LayoutButtons Face="CNCMaintenanceDroneRepairGround" Type="AbilCmd" AbilCmd="CNCMaintenanceDroneRepairGround,Execute" Row="2" Column="0"/>
+        </CardLayouts>
+    </CUnit>
+    <CAbilEffectTarget id="CNCMaintenanceDroneRepair">
+        <Effect index="0" value="CNCMaintenanceDroneRepair"/>
+        <Alignment value="Positive"/>
+        <AbilSetId value="Repair"/>
+        <EditorCategories value="Race:Nod,AbilityorEffectType:Units"/>
+        <!-- <Flags index="AutoCast" value="1"/>
+        <Flags index="AutoCastOffOwnerLeave" value="1"/>
+        <Flags index="AutoCastOn" value="1"/> -->
+        <Flags index="BestUnit" value="0"/>
+        <Flags index="ReExecutable" value="1"/>
+        <Flags index="Smart" value="1"/>
+        <!-- <Flags index="PassengerAcquirePassengers" value="1"/> -->
+        <TargetFilters value="Mechanical,Visible;Structure,Self,Enemy,Missile,Stasis,UnderConstruction,Dead,Hidden"/>
+        <Range value="0"/>
+        <RangeSlop value="0"/>
+        <AutoCastAcquireLevel value="Defensive"/>
+        <AutoCastRange value="3"/>
+        <!-- <InheritAttackPriorityArray index="Prep" value="1"/>
+        <InheritAttackPriorityArray index="Cast" value="1"/>
+        <InheritAttackPriorityArray index="Channel" value="1"/> -->
+        <DefaultError value="RequiresRepairTarget"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="Repair"/>
+
+        <Arc value="14.9963"/>
+        <AcquireAttackers value="1"/>
+        <!-- <Range value="4"/> -->
+        <!-- <AutoCastRange value="6"/> -->
+        <Flags index="AllowMovement" value="1"/>
+        <Flags index="NoDeceleration" value="1"/>
+        <TargetSorts RequestCount="1">
+            <SortArray value="TSAlliancePassive"/>
+            <SortArray value="TSLifeFraction"/>
+            <SortArray value="TSDistance"/>
+        </TargetSorts>
+        <SmartValidatorArray value="healSmartTargetFilters"/>
+        <SmartValidatorArray value="NotWarpingIn"/>
+        <!-- <AutoCastValidatorArray value="healCasterMinEnergy"/> -->
+        <AutoCastValidatorArray value="NotWarpingIn"/>
+        <UseMarkerArray index="Approach" value="0"/>
+        <UseMarkerArray index="Prep" value="0"/>
+        <AutoCastFilters value="Visible;Neutral,Enemy,Missile,Stasis,Dead,Invulnerable"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="CNCMaintenanceDroneRepairAir" parent="CNCMaintenanceDroneRepair">
+        <Effect index="0" value="CNCMaintenanceDroneRepairAir"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="CNCMaintenanceDroneRepairGround" parent="CNCMaintenanceDroneRepair">
+        <Effect index="0" value="CNCMaintenanceDroneRepairGround"/>
+    </CAbilEffectTarget>
+    <CEffectCreateHealer id="CNCMaintenanceDroneRepair" parent="Repair">
+        <Name value="Effect/Name/CNCMaintenanceDroneRepair"/>
+        <ValidatorArray value="noMarkers"/>
+        <ValidatorArray value="NotHidden"/>
+        <ValidatorArray value="NotWarpingIn"/>
+        <ValidatorArray value="NotThorWreckage"/>
+        <ValidatorArray value="NotOdinWreckage"/>
+        <ValidatorArray value="NotVortexd"/>
+        <ValidatorArray value="NodRepairDroneDistanceToStructureCheck"/>
+        <ValidatorArray value="NoSOATimeFreeze"/>
+        <InitialEffect value="CNCMaintenanceDroneRepair@Set"/>
+        <FinalEffect value="CNCMaintenanceDroneRepair@FinalSet"/>
+        <DrainResourceCostFactor index="Minerals" value="0.25"/>
+        <DrainResourceCostFactor index="Vespene" value="0.25"/>
+        <DrainResourceCostFactor index="Terrazine" value="0.25"/>
+        <DrainResourceCostFactor index="Custom" value="0.25"/>
+        <RechargeVitalRate value="1"/>
+        <ValidatorArray value="NotWarpingIn"/>
+        <ValidatorArray value="HiddenCompareBA"/>
+        <ValidatorArray value="HiddenCompareAB"/>
+        <ValidatorArray value="NotVortexd"/>
+        <TimeFactor value="1"/>
+    </CEffectCreateHealer>
+    <CEffectModifyUnit id="CNCRepairDroneHeightRestore">
+        <EditorCategories value="Race:Terran"/>
+        <ImpactUnit Value="Caster"/>
+    </CEffectModifyUnit>
+    <CEffectModifyUnit id="CNCMaintenanceDroneGroundRepair@HeightStart">
+        <EditorCategories value="Race:Terran"/>
+        <ImpactUnit Value="Caster"/>
+        <Height value="-1.75"/>
+        <HeightTime value="1"/>
+    </CEffectModifyUnit>
+    <CEffectSet id="CNCMaintenanceDroneRepair@Set">
+        <EffectArray value="CNCMaintenanceDroneGroundRepair@HeightStart"/>
+        <!-- <EffectArray value="CNCMaintenanceDroneRepairing@AB"/> -->
+    </CEffectSet>
+    <CEffectSet id="CNCMaintenanceDroneRepair@FinalSet">
+        <EffectArray value="CNCRepairDroneHeightRestore"/>
+        <!-- <EffectArray value="CNCMaintenanceDroneRepairing@RB"/> -->
+    </CEffectSet>
+    <CEffectCreateHealer id="CNCMaintenanceDroneRepairAir" parent="CNCMaintenanceDroneRepair">
+        <ValidatorArray value="IsRepairDroneAirTarget"/>
+    </CEffectCreateHealer>
+    <CEffectCreateHealer id="CNCMaintenanceDroneRepairGround" parent="CNCMaintenanceDroneRepair">
+        <ValidatorArray value="IsRepairDroneGroundTarget"/>
+    </CEffectCreateHealer>
+    <CValidatorUnitFilters id="IsMechanicalGroundUnit">
+        <Filters value="Mechanical,Visible,Ground;Structure,Self,Enemy,Missile,Stasis,UnderConstruction,Dead,Hidden"/>
+    </CValidatorUnitFilters>
+    <CValidatorUnitFilters id="IsMechanicalAirUnit">
+        <Filters value="Mechanical,Visible,Air;Structure,Self,Enemy,Missile,Stasis,UnderConstruction,Dead,Hidden"/>
+    </CValidatorUnitFilters>
+    <CValidatorCombine id="IsRepairDroneGroundTarget">
+        <CombineArray value="IsMechanicalGroundUnit"/>
+        <CombineArray value="HasNoCNCAirplaneDocked"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="IsRepairDroneAirTarget">
+        <CombineArray value="IsMechanicalAirUnit"/>
+        <CombineArray value="HasCNCAirplaneDocked"/>
+    </CValidatorCombine>
+    <CEffectSet id="CNCRepairDroneAir@CreateSet">
+        <EffectArray value="NodRepairDrone@LinkSearch"/>
+        <EffectArray value="CNCMaintenanceDroneAir@HeightStart"/>
+    </CEffectSet>
+    <CEffectSet id="CNCRepairDroneGround@CreateSet">
+        <EffectArray value="NodRepairDrone@LinkSearch"/>
+        <EffectArray value="CNCMaintenanceDroneGround@HeightInitial"/>
+        <EffectArray value="CNCMaintenanceDroneGround@HeightInitialUp"/>
+    </CEffectSet>
+    <CEffectEnumArea id="NodRepairDrone@LinkSearch">
+        <SearchFilters value="Structure;Enemy,Missile,Stasis,Dead,Hidden"/>
+        <AreaArray Radius="5" Effect="NodRepairDroneLinkSet"/>
+        <TargetSorts RequestCount="1">
+            <SortArray value="TSDistance"/>
+        </TargetSorts>
+        <MaxCount value="1"/>
+    </CEffectEnumArea>
+    <CEffectSet id="NodRepairDroneLinkSet">
+        <EffectArray value="CNCStructureDroneTracker@ATU"/>
+        <EffectArray value="CNCDroneCreatorTracker@ATU"/>
+    </CEffectSet>
+    <CEffectAddTrackedUnit id="CNCStructureDroneTracker@ATU">
+        <BehaviorLink value="CNCStructureDroneTracker"/>
+        <TrackerUnit Value="Target"/>
+        <TrackedUnit Value="Caster"/>
+    </CEffectAddTrackedUnit>
+    <CEffectAddTrackedUnit id="CNCDroneCreatorTracker@ATU">
+        <BehaviorLink value="CNCDroneCreatorTracker"/>
+        <TrackerUnit Value="Caster"/>
+        <TrackedUnit Value="Target"/>
+    </CEffectAddTrackedUnit>
+    <CEffectModifyUnit id="CNCMaintenanceDroneAir@HeightStart">
+        <EditorCategories value="Race:Terran"/>
+        <ImpactUnit Value="Caster"/>
+        <Height value="3.75"/>
+        <HeightTime value="2"/>
+    </CEffectModifyUnit>
+    <CEffectModifyUnit id="CNCMaintenanceDroneGround@HeightInitial">
+        <EditorCategories value="Race:Terran"/>
+        <ImpactUnit Value="Caster"/>
+        <Height value="0"/>
+        <HeightTime value="0"/>
+    </CEffectModifyUnit>
+    <CEffectModifyUnit id="CNCMaintenanceDroneGround@HeightInitialUp">
+        <EditorCategories value="Race:Terran"/>
+        <ImpactUnit Value="Caster"/>
+        <Height value="1.75"/>
+        <HeightTime value="1"/>
+    </CEffectModifyUnit>
+    <CButton id="CNCRepairDrones"><TintRacially value="1"/>
+        <Icon value="Assets\Textures\btn-ability-protoss-carrierrepairdrones.dds"/>
+    </CButton>
+    <CButton id="CNCRepairDronesGround" parent="CNCRepairDrones">
+        <Name value="Button/Name/CNCRepairDrones"/>
+        <Tooltip value="Button/Tooltip/CNCRepairDrones"/>
+    </CButton>
+    <CButton id="CNCRepairDronesAir" parent="CNCRepairDrones">
+        <Name value="Button/Name/CNCRepairDrones"/>
+        <Tooltip value="Button/Tooltip/CNCRepairDrones"/>
+    </CButton>
+    <CButton id="CNCMaintenanceDroneRepairAir"><TintRacially value="1"/>
+        <Icon value="Assets\Icons\abilities\btn-cnc-ability-repair.dds"/>
+    </CButton>
+    <CButton id="CNCMaintenanceDroneRepairGround"><TintRacially value="1"/>
+        <Icon value="Assets\Icons\abilities\btn-cnc-ability-repair.dds"/>
+    </CButton>
+    <CActorRange id="CNCMaintenanceRange">
+        <Inherits index="TeamColor" value="1"/>
+        <Weapon value="CNCMaintenanceWeaponDummy"/>
+        <Icon value="Assets\Textures\radaricon2.dds"/>
+        <IconArcLength value="0.300000"/>
+    </CActorRange>
+    <CActorSound id="CNCMaintenanceSound" parent="SoundOneShot">
+        <On Terms="Effect.CNCMaintenanceDroneRepairAir.TargetStart" Send="Create"/>
+        <On Terms="Effect.CNCMaintenanceDroneRepairAir.TargetStop" Send="Destroy"/>
+        <On Terms="Effect.CNCMaintenanceDroneRepairGround.TargetStart" Send="Create"/>
+        <On Terms="Effect.CNCMaintenanceDroneRepairGround.TargetStop" Send="Destroy"/>
+    </CActorSound>
+    <CActorModel id="CNCMaintenanceModel" parent="ModelAnimationStyleContinuous">
+        <On Terms="ActorCreation" Send="$Birth PlayForever,ForceLooping"/>
+        <On Terms="Effect.CNCMaintenanceDroneRepairAir.TargetStart" Send="Create"/>
+        <On Terms="Effect.CNCMaintenanceDroneRepairAir.TargetStop" Send="Destroy"/>
+        <On Terms="Effect.CNCMaintenanceDroneRepairGround.TargetStart" Send="Create"/>
+        <On Terms="Effect.CNCMaintenanceDroneRepairGround.TargetStop" Send="Destroy"/>
+        <On Terms="ActorOrphan" Send="Destroy"/>
+        <Host Subject="_Selectable"/>
+        <HostSiteOps Ops="SOpAttachOverhead"/>
+    </CActorModel>
+    <CModel id="CNCMaintenanceModel" parent="PersistentSpellFX">
+        <Model value="Assets\Effects\Other\PhysicsImpactSparksLight\PhysicsImpactSparksLight.m3"/>
+        <EditorCategories value="Race:Terran"/>
+    </CModel>
+    <CWeaponLegacy id="CNCMaintenanceWeaponDummy">
+        <Range value="4"/>
+        <Options index="Hidden" value="1"/>
+    </CWeaponLegacy>
+    <CSound id="CNCMaintenanceSound" parent="Gather">
+        <EditorCategories value="Race:Terran"/>
+        <AssetArray File="Assets\sounds\multifunctional-repair-tank-sound-effects.ogg" FacialGroup=""/>
+        <DupeDestroyCount value="3"/>
+        <Pitch value="-2.000000,0.000000"/>
+        <Volume value="-10.000000,-7.000000"/>
+    </CSound>
+    <CAbilMove id="CNCRepairDroneMove" parent="move">
+        <CmdButtonArray index="Move">
+            <Flags index="IgnoreUser" value="1"/>
+        </CmdButtonArray>
+        <CmdButtonArray index="Patrol">
+            <Flags index="IgnoreUser" value="1"/>
+        </CmdButtonArray>
+        <CmdButtonArray index="HoldPos">
+            <Flags index="IgnoreUser" value="1"/>
+        </CmdButtonArray>
+        <CmdButtonArray index="AcquireMove">
+            <Flags index="IgnoreUser" value="1"/>
+        </CmdButtonArray>
+        <CmdButtonArray index="Turn">
+            <Flags index="IgnoreUser" value="1"/>
+        </CmdButtonArray>
+    </CAbilMove>
+    <CBehaviorWander id="CNCMaintenanceDroneWander">
+        <Leash value="1"/>
+        <Range value="4"/>
+        <Delay value="2"/>
+    </CBehaviorWander>
+    <CBehaviorBuff id="CNCRepairDroneReturnToCreator">
+        <InfoFlags index="Hidden" value="1"/>
+        <Period value="0.5"/>
+        <PeriodicEffect value="CNCRepairDroneReturnToCreator@ETU"/>
+    </CBehaviorBuff>
+    <CEffectEnumTrackedUnits id="CNCRepairDroneReturnToCreator@ETU">
+        <ValidatorArray value="CasterHasNoOrders"/>
+        <BehaviorLink value="CNCDroneCreatorTracker"/>
+        <Effect value="CNCRepairDroneReturnToCreator@IO"/>
+    </CEffectEnumTrackedUnits>
+    <CValidatorLocationCompareRange id="CNCRepairDroneTooFarFromCreator">
+        <WhichLocation Value="TargetUnit"/>
+        <Compare value="GT"/>
+        <Range value="3"/>
+        <Value Value="CasterUnit"/>
+    </CValidatorLocationCompareRange>
+    <CEffectIssueOrder id="CNCRepairDroneReturnToCreator@IO">
+        <ValidatorArray value="CNCRepairDroneTooFarFromCreator"/>
+        <Abil value="CNCRepairDroneMove"/>
+        <WhichUnit Value="Caster"/>
+        <Target Effect="CNCRepairDroneReturnToCreator@IO" Value="TargetUnit"/>
+    </CEffectIssueOrder>
+    <CBehaviorUnitTracker id="CNCStructureDroneTracker">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorUnitTracker>
+    <CBehaviorUnitTracker id="CNCDroneCreatorTracker">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorUnitTracker>
+    <CBehaviorBuff id="CNCRepairDrone@PowerShutdown">
+        <DisableValidatorArray value="CNCRepairDrone@LinkedCreatorHasPowerShutdown"/>
+        <Modification>
+            <AbilLinkDisableArray value="CNCMaintenanceDroneRepairGround"/>
+            <AbilLinkDisableArray value="CNCMaintenanceDroneRepairAir"/>
+        </Modification>
+    </CBehaviorBuff>
+    <CValidatorCompareTrackedUnitsCount id="CNCRepairDrone@LinkedCreatorHasPowerShortage">
+        <Value value="1"/>
+        <TrackedUnitValidatorArray value="HasPowerShortage"/>
+        <BehaviorLink value="CNCDroneCreatorTracker"/>
+    </CValidatorCompareTrackedUnitsCount>
+    <CValidatorCompareTrackedUnitsCount id="CNCRepairDrone@LinkedCreatorHasPowerShutdown">
+        <Value value="1"/>
+        <TrackedUnitValidatorArray value="HasPowerShutdown"/>
+        <BehaviorLink value="CNCDroneCreatorTracker"/>
+    </CValidatorCompareTrackedUnitsCount>
+    <CValidatorCompareTrackedUnitsCount id="CNCRepairDroneDistanceToStructureCheck">
+        <BehaviorLink value="CNCDroneCreatorTracker"/>
+        <Compare value="GT"/>
+        <TrackedUnitValidatorArray value="CNCRepairDroneDistanceToStructureValidator"/>
+    </CValidatorCompareTrackedUnitsCount>
+    <CValidatorLocationCompareRange id="CNCRepairDroneDistanceToStructureValidator">
+        <WhichLocation Value="TargetUnit"/>
+        <Compare value="LE"/>
+        <Range value="3.5"/>
+        <Value Value="CasterUnit"/>
+    </CValidatorLocationCompareRange>
+    <CAbilEffectTarget id="CNCStructureRepairCommand">
+        <EditorCategories value="Race:Nod,AbilityorEffectType:Units"/>
+        <Range value="4.5"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="Repair">
+            <Flags index="ToSelection" value="1"/>
+        </CmdButtonArray>
+        <Flags index="AllowMovement" value="1"/>
+        <Flags index="NoDeceleration" value="1"/>
+        <TargetFilters value="Mechanical,Visible;Structure,Self,Enemy,Missile,Stasis,UnderConstruction,Dead,Hidden,Invulnerable"/>
+        <Arc value="360"/>
+        <Effect index="0" value="CNCStructureRepairCommandSet"/>
+        <Flags index="AutoCast" value="1"/>
+        <Flags index="AutoCastOffOwnerLeave" value="1"/>
+        <Flags index="AutoCastOn" value="1"/>
+        <AutoCastAcquireLevel value="Defensive"/>
+        <AutoCastRange value="4.5"/>
+        <AutoCastValidatorArray value="NotWarpingIn"/>
+        <AutoCastValidatorArray value="TargetLifeNotFull"/>
+        <AutoCastValidatorArray value="noMarkers"/>
+        <AutoCastFilters value="Mechanical,Visible;Structure,Self,Enemy,Neutral,Missile,Stasis,UnderConstruction,Dead,Hidden,Invulnerable"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="CNCStructureRepairCommandGround" parent="CNCStructureRepairCommand">
+        <Effect index="0" value="CNCStructureRepairCommandGroundSet"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="CNCStructureRepairCommandAir" parent="CNCStructureRepairCommand">
+        <Effect index="0" value="CNCStructureRepairCommandAirSet"/>
+    </CAbilEffectTarget>
+    <CEffectSet id="CNCStructureRepairCommandSet">
+        <TargetLocationType value="Unit"/>
+        <EffectArray value="CNCStructureRepairCommandAir@ETU"/>
+        <EffectArray value="CNCStructureRepairCommandGround@ETU"/>
+    </CEffectSet>
+    <CEffectSet id="CNCStructureRepairCommandGroundSet">
+        <TargetLocationType value="Unit"/>
+        <!-- <EffectArray value="CNCStructureRepairCommandGround@ETU"/> -->
+        <EffectArray value="CNCStructureRepairCommandSet"/>
+        <ValidatorArray value="IsRepairDroneGroundTarget"/>
+    </CEffectSet>
+    <CEffectSet id="CNCStructureRepairCommandAirSet">
+        <TargetLocationType value="Unit"/>
+        <!-- <EffectArray value="CNCStructureRepairCommandAir@ETU"/> -->
+        <EffectArray value="CNCStructureRepairCommandSet"/>
+        <ValidatorArray value="IsRepairDroneAirTarget"/>
+    </CEffectSet>
+    <CEffectSet id="CNCStructureRepairCommand@IO">
+        <EffectArray value="CNCStructureRepairCommand@IOGround"/>
+        <EffectArray value="CNCStructureRepairCommand@IOAir"/>
+    </CEffectSet>
+    <CEffectEnumTrackedUnits id="CNCStructureRepairCommandGround@ETU">
+        <BehaviorLink value="CNCStructureDroneTracker"/>
+        <Effect value="CNCStructureRepairCommand@IOGround"/>
+       <!--  <ValidatorArray value="TargetHasNoRepairOrder"/>
+        <ValidatorArray value="TargetHasNoRepairOrderAir"/> -->
+        <!-- <ValidatorArray value="CNCMaintenanceDroneRepairing@TargetHasNot"/> -->
+    </CEffectEnumTrackedUnits>
+    <CEffectEnumTrackedUnits id="CNCStructureRepairCommandAir@ETU">
+        <BehaviorLink value="CNCStructureDroneTracker"/>
+        <Effect value="CNCStructureRepairCommand@IOAir"/>
+        <!-- <ValidatorArray value="TargetHasNoOrders"/> -->
+        <!-- <ValidatorArray value="TargetHasNoRepairOrder"/>
+        <ValidatorArray value="TargetHasNoRepairOrderAir"/>
+        <ValidatorArray value="TargetHasNoRepairOrderGround"/> -->
+        <!-- <ValidatorArray value="CNCMaintenanceDroneRepairing@TargetHasNot"/> -->
+    </CEffectEnumTrackedUnits>
+    <CValidatorUnitCompareOrderCount id="TargetHasNoRepairOrder">
+        <WhichUnit Value="Target"/>
+        <AbilLink value="CNCMaintenanceDroneRepair"/>
+    </CValidatorUnitCompareOrderCount>
+    <CValidatorUnitCompareOrderCount id="TargetHasNoRepairOrderAir">
+        <WhichUnit Value="Target"/>
+        <AbilLink value="CNCMaintenanceDroneRepairAir"/>
+    </CValidatorUnitCompareOrderCount>
+    <CValidatorUnitCompareOrderCount id="TargetHasNoRepairOrderGround">
+        <WhichUnit Value="Target"/>
+        <AbilLink value="CNCMaintenanceDroneRepairGround"/>
+    </CValidatorUnitCompareOrderCount>
+    <CEffectIssueOrder id="CNCStructureRepairCommand@IOGround">
+        <Abil value="CNCMaintenanceDroneRepairGround"/>
+        <WhichUnit Value="Target"/>
+        <ValidatorArray value="TargetHasNoRepairOrderGround"/>
+        <CmdFlags index="Preempt" value="1"/>
+        <Target Effect="CNCStructureRepairCommandSet" Value="TargetUnit"/>
+    </CEffectIssueOrder>
+    <CEffectIssueOrder id="CNCStructureRepairCommand@IOAir">
+        <Abil value="CNCMaintenanceDroneRepairAir"/>
+        <WhichUnit Value="Target"/>
+        <ValidatorArray value="TargetHasNoOrders"/>
+        <Target Effect="CNCStructureRepairCommandSet" Value="TargetUnit"/>
+    </CEffectIssueOrder>
+</Catalog>

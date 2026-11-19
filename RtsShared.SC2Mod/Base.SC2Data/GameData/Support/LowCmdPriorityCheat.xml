@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CBehaviorBuff id="SuicideWithCaster">
+        <RemoveValidatorArray value="CasterNotDead"/>
+        <FinalEffect value="Kill"/>
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CAbilBuild id="CNCCommandPriority">
+        <Type value="AddOn"/>
+        <FlagArray index="InstantPlacement" value="1"/>
+        <InfoArray index="Build1" Unit="CNCLowCommandPriorityCheat" AddOnParentCmdPriority="-1"/>
+        <InfoArray index="Build2" Unit="CNCHighCommandPriorityCheat" AddOnParentCmdPriority="1"/>
+    </CAbilBuild>
+    <CActorUnit id="CNCLowCommandPriorityCheat" parent="TerranBuildingEx" unitName="CNCLowCommandPriorityCheat">
+        <Model value="Invisible"/>
+        <!-- <Model value="TechLab"/> -->
+        <AddonIndicator value="Actor/AddonIndicator/CNCLowCommandPriority"/>
+    </CActorUnit>
+    <CActorUnit id="CNCHighCommandPriorityCheat" parent="TerranBuildingEx" unitName="CNCHighCommandPriorityCheat">
+        <Model value="Invisible"/>
+        <!-- <Model value="Reactor"/> -->
+        <AddonIndicator value="Actor/AddonIndicator/CNCHighCommandPriority"/>
+    </CActorUnit>
+    <CUnit id="CNCLowCommandPriorityCheat">
+        <DeathRevealRadius value="0"/>
+        <DeathRevealDuration value="0"/>
+        <Response value="Nothing"/>
+        <Radius value="0"/>
+        <SeparationRadius value="0"/>
+        <LeaderAlias value=""/>
+        <HotkeyAlias value=""/>
+
+        <EditorFlags index="NoPlacement" value="1"/>
+        <EditorFlags index="NoPalettes" value="1"/>
+        <FlagArray index="Uncommandable" value="1"/>
+        <FlagArray index="Unselectable" value="1"/>
+        <FlagArray index="Untargetable" value="1"/>
+        <FlagArray index="KillCredit" value="0"/>
+        <FlagArray index="Invulnerable" value="1"/>
+        <FlagArray index="NoDraw" value="1"/>
+        <FlagArray index="NoScore" value="1"/>
+        <FlagArray index="NoDraw" value="1"/>
+        <MinimapRadius value="0"/>
+    </CUnit>
+    <CUnit id="CNCHighCommandPriorityCheat">
+        <DeathRevealRadius value="0"/>
+        <DeathRevealDuration value="0"/>
+        <Response value="Nothing"/>
+        <Radius value="0"/>
+        <SeparationRadius value="0"/>
+        <LeaderAlias value=""/>
+        <HotkeyAlias value=""/>
+        
+        <EditorFlags index="NoPlacement" value="1"/>
+        <EditorFlags index="NoPalettes" value="1"/>
+        <FlagArray index="Uncommandable" value="1"/>
+        <FlagArray index="Unselectable" value="1"/>
+        <FlagArray index="Untargetable" value="1"/>
+        <FlagArray index="NoDraw" value="1"/>
+        <FlagArray index="KillCredit" value="0"/>
+        <FlagArray index="Invulnerable" value="1"/>
+        <FlagArray index="NoDraw" value="1"/>
+        <FlagArray index="NoScore" value="1"/>
+        <MinimapRadius value="0"/>
+    </CUnit>
+    <CBehaviorBuff id="CNCLowCommandPriority">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="CNCHighCommandPriority">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+</Catalog>

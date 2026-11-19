@@ -1,0 +1,4 @@
+include "TriggerLibs/natives"
+trigger libRCMD_gt_LowCommandPriority;
+trigger libRCMD_gt_HighCommandPriority;
+

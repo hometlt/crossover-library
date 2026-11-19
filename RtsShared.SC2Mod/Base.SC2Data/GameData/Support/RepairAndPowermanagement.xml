@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CButton id="CNCRepair">
+        <Icon value="Assets\Icons\abilities\btn-cnc-ability-repair.dds"/>
+        <TintRacially value="1"/>
+        <HotkeySet value="CNCRepair"/>
+        <HotkeyAlias value="CNCRepair"/>
+        <Hotkey value="Button/Hotkey/CNCRepair"/>
+    </CButton>
+    <CEffectCreateHealer id="CNCRepair">
+        <EditorCategories value="Race:Terran"/>
+        <DrainResourceCostFactor index="Minerals" value="0.25"/>
+        <DrainResourceCostFactor index="Vespene" value="0.25"/>
+        <DrainResourceCostFactor index="Terrazine" value="0.25"/>
+        <DrainResourceCostFactor index="Custom" value="0.25"/>
+        <PeriodCount value="1"/>
+        <!--        <ValidatorArray value="NotWarpingIn"/>-->
+        <!--        <ValidatorArray value="HiddenCompareBA"/>-->
+        <!--        <ValidatorArray value="HiddenCompareAB"/>-->
+        <ValidatorArray value="NotStasis"/>
+        <RechargeVitalRate value="5"/>
+        <PeriodicPeriod value="0.5"/>
+    </CEffectCreateHealer>
+    <CEffectSwitch id="CNCRepairSwitch">
+        <CaseArray Validator="IsNotCNCRepairing" Effect="CNCRepairAB"/>
+        <CaseArray Validator="IsCNCRepairing" Effect="CNCRepairRB"/>
+    </CEffectSwitch>
+    <CEffectCreatePersistent id="CNCRepairCP">
+        <WhichLocation Value="TargetUnit"/>
+        <EditorCategories value="Race:Protoss"/>
+        <PeriodCount value="3"/>
+        <PeriodicEffectArray value="CNCRepairControllerRBCaster"/>
+        <PeriodicEffectArray value="CNCRepairControllerABCaster"/>
+        <PeriodicPeriodArray value="0"/>
+        <PeriodicPeriodArray value="0.0625"/>
+        <PeriodicPeriodArray value="0"/>
+        <ValidatorArray value="CNCRepairTargetFilters"/>
+    </CEffectCreatePersistent>
+    <CEffectRemoveBehavior id="CNCRepairRB">
+        <BehaviorLink value="CNCRepair"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CEffectApplyBehavior id="CNCRepairAB">
+        <Behavior value="CNCRepair"/>
+    </CEffectApplyBehavior>
+    <CEffectApplyBehavior id="CNCRepairControllerABCaster">
+        <WhichUnit Value="Caster"/>
+        <Behavior value="CNCRepairController"/>
+    </CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="CNCRepairControllerRBCaster">
+        <WhichUnit Value="Caster"/>
+        <BehaviorLink value="CNCRepairController"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CEffectRemoveBehavior id="CNCRepairControllerRBTarget">
+        <WhichUnit Effect="CNCRepairCP"/>
+        <BehaviorLink value="CNCRepair"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CEffectIssueOrder id="CNCRepairControllerIssueOrderSelf">
+        <EditorCategories value="Race:Protoss"/>
+        <WhichUnit Value="Caster"/>
+        <Abil value="CNCRepair"/>
+        <Target Value="CasterUnit"/>
+        <ValidatorArray value="IsNotCNCRepairing"/>
+        <ValidatorArray value="CNCRepairPreviousTargetIsDead"/>
+    </CEffectIssueOrder>
+    <CAbilEffectTarget id="CNCRepair">
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <Cost>
+            <!--            <Vital index="Energy" value="25"/>-->
+<!--            <Cooldown TimeUse="5"/>-->
+        </Cost>
+        <TargetFilters value="Ground,Structure;Ally,Neutral,Enemy,Missile,Stasis,Dead,Hidden"/>
+        <Range value="500"/>
+        <Arc value="360"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="TimeWarp"/>
+        <Effect index="0" value="CNCRepairSwitch"/>
+        <Flags index="AutoCast" value="1"/>
+        <Flags index="AutoCastOn" value="0"/>
+        <AutoCastFilters value="Ground,Structure;Ally,Neutral,Enemy,Missile,Stasis,Dead,Hidden"/>
+        <AutoCastRange value="500"/>
+        <AutoCastValidatorArray value="LifeNotFull"/>
+        <AutoCastValidatorArray value="IsNotCNCRepairing"/>
+        <AutoCastValidatorArray value="NotWarpingIn"/>
+        <AutoCastValidatorArray value="NotUnderConstruction"/>
+        <AutoCastValidatorArray value="NotStasis"/>
+    </CAbilEffectTarget>
+    <CValidatorUnitFilters id="CNCRepairPreviousTargetIsDead">
+        <WhichUnit Effect="CNCRepairCP"/>
+        <Filters value="Dead;-"/>
+    </CValidatorUnitFilters>
+    <CValidatorCombine id="CNCRepairTargetFilters">
+        <CombineArray value="LifeNotFull"/>
+        <CombineArray value="NotDeadOrConstruction"/>
+        <CombineArray value="NotTargetedByCNCPowerShutdown"/>
+        <ResultFailed value="CantTargetThatUnit"/>
+        <Type value="And"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="NotTargetedByCNCPowerShutdown">
+        <Behavior value="CNCPowerShutdown"/>
+        <Value value="0"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="IsNotCNCRepairing">
+        <ResultFailed value="Error,Error/AlreadyRepairing"/>
+        <Behavior value="CNCRepair"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="IsCNCRepairing">
+        <ResultFailed value="Error,Error/AlreadyRepairing"/>
+        <Behavior value="CNCRepair"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorCombine id="CNCRepairOutOfResources">
+        <CombineArray value="CNCRepairOutOfMinerals"/>
+        <CombineArray value="CNCRepairOutOfVespene"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="CNCRepairOutOfMinerals">
+        <Type value="And"/>
+        <CombineArray value="TargetCostsMinerals"/>
+        <CombineArray value="CNCOutOfMinerals"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="CNCRepairOutOfVespene">
+        <Type value="And"/>
+        <CombineArray value="TargetCostsVespene"/>
+        <CombineArray value="CNCOutOfVespene"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareField id="TargetCostsMinerals">
+        <Compare value="GE"/>
+        <Field value="CostResource[Minerals]"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareField>
+    <CValidatorUnitCompareField id="TargetCostsVespene">
+        <Compare value="GE"/>
+        <Field value="CostResource[Vespene]"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareField>
+    <CValidatorPlayerCompareResource id="CNCOutOfMinerals">
+        <Compare value="LT"/>
+        <Value value="1"/>
+    </CValidatorPlayerCompareResource>
+    <CValidatorPlayerCompareResource id="CNCOutOfVespene">
+        <Compare value="LT"/>
+        <Resource value="Vespene"/>
+        <Value value="1"/>
+    </CValidatorPlayerCompareResource>
+    <CActorModel id="CNCPowerLowSign" parent="ModelAnimationStyleContinuous">
+        <On Terms="Behavior.CNCPowerLow.On" Send="Create"/>
+        <On Terms="Behavior.CNCPowerLow.Off" Send="Destroy"/>
+        <Host Subject="_Unit"/>
+        <HostSiteOps Ops="SOpAttachOverhead"/>
+        <Scale value="1"/>
+    </CActorModel>
+    <CActorSiteOpRotationExplicit id="SOpPointToRight">
+        <Forward value="0.000000,5,0"/>
+        <IsLocal value="1"/>
+    </CActorSiteOpRotationExplicit>
+    <CActorSiteOpRotationExplicit id="SOpPointToLeft">
+        <Forward value="0.000000,-5,0"/>
+        <IsLocal value="1"/>
+    </CActorSiteOpRotationExplicit>
+    <CActorModel id="CNCRepairSign" parent="ModelAnimationStyleContinuous">
+        <On Terms="Behavior.CNCRepair.On" Send="Create"/>
+        <On Terms="Behavior.CNCRepair.Off" Send="Destroy"/>
+<!--        <On Terms="Behavior.NodProductionBoost.On" Send="HostSiteOpsSet ::Host {SOpAttachOverhead SOpPointToRight}"/>-->
+<!--        <On Terms="Behavior.NodProductionBoost.Off" Send="HostSiteOpsSet ::Host SOpAttachOverhead"/>-->
+        <!--        <On Terms="Effect.Repair22.TargetStart; At Target" Send="Create"/>-->
+        <!--        <On Terms="Effect.Repair22.TargetStop" Send="Destroy"/>-->
+        <Host Subject="_Unit"/>
+        <HostSiteOps Ops="SOpAttachOverhead"/>
+        <Scale value="1.000000"/>
+    </CActorModel>
+    <CActorSound id="CNCPowerLow" parent="SoundOneShot">
+        <FogVisibility value="Visible"/>
+    </CActorSound>
+    <CActorSound id="CNCPowerRestore" parent="SoundOneShot">
+        <FogVisibility value="Visible"/>
+        <On Terms="Behavior.CNCPowerLow.Off" Send="Create"/>
+    </CActorSound>
+    <CActorSound id="CNCPowerLowOthers" parent="SoundOneShot">
+        <Filter index="Ally" value="1"/>
+        <Filter index="Neutral" value="1"/>
+        <Filter index="Enemy" value="1"/>
+        <FogVisibility value="Visible"/>
+        <On Terms="Behavior.CNCPowerLow.On" Send="Create"/>
+        <On Terms="Behavior.CNCPowerLow.Off" Send="Destroy"/>
+    </CActorSound>
+    <CModel id="CNCRepairSign">
+        <Model value="Assets\Models\Buff_Repair.m3"/>
+    </CModel>
+    <CModel id="CNCPowerLowSign">
+        <Model value="assets\Models\Buff_LowPower.m3"/>
+    </CModel>
+    <CSound id="CNCPowerLow" parent="Spell">
+        <EditorCategories value="Race:Terran"/>
+        <AssetArray File="Assets\sounds\low-power-sound-effect.ogg" FacialGroup=""/>
+        <DupeMaximumMethod value="Replace"/>
+        <DupeWait value="1500,1500"/>
+        <Mode value="2D"/>
+        <Spread value="180.000000"/>
+    </CSound>
+    <CSound id="CNCPowerRestore" parent="Spell">
+        <EditorCategories value="Race:Terran"/>
+        <AssetArray File="Assets\sounds\power-restoration-sound-effects.ogg" FacialGroup=""/>
+        <DupeMaximumMethod value="Replace"/>
+        <DupeWait value="1500,1500"/>
+        <Mode value="2D"/>
+        <Spread value="180.000000"/>
+    </CSound>
+    <CSound id="CNCPowerLowOthers" parent="Alert">
+        <AssetArray File="Assets\sounds\allied-adjutant:-low-battery.ogg" FacialGroup=""/>
+        <DupeHistoryCount value="1"/>
+        <DupeRepeatCount value="1"/>
+        <DupeWait value="3000,3000"/>
+        <Mode value="3DHead"/>
+        <Volume value="6.000000,6.000000"/>
+    </CSound>
+    <CBehaviorBuff id="CNCRepair">
+        <Alignment value="Positive"/>
+        <InfoIcon value="Assets\Textures\btn-ability-protoss-chronoboost.dds"/>
+        <EditorCategories value="AbilityorEffectType:Units,Race:Protoss"/>
+        <Period value="0.25"/>
+        <PeriodicEffect value="CNCRepair"/>
+        <!--        <RemoveValidatorArray value="GenetronPowerSupplyGE001"/>-->
+        <RemoveValidatorArray value="TargetLifeNotFull"/>
+        <!--        <RemoveValidatorArray value="CNCRepairOutOfResources"/>-->
+    </CBehaviorBuff>
+    <CBehaviorBuff id="CNCRepairController">
+        <InfoFlags index="Hidden" value="1"/>
+        <InitialEffect value="CNCRepairControllerABTarget"/>
+        <FinalEffect value="CNCRepairControllerRBTarget"/>
+        <Period value="0.5"/>
+        <PeriodicEffect value="CNCRepairControllerIssueOrderSelf"/>
+    </CBehaviorBuff>
+</Catalog>

@@ -24354,4 +24354,484 @@
             </VariableType>
         </Element>
     </Library>
+    <Library Id="RDRN">
+        <Root>
+            <Item Type="Category" Library="RDRN" Id="A0000025" />
+            <Item Type="Label" Library="RDRN" Id="A000001A" />
+            <Item Type="Label" Library="RDRN" Id="A000001B" />
+            <Item Type="Label" Library="RDRN" Id="A000001C" />
+            <Item Type="Label" Library="RDRN" Id="A000001D" />
+            <Item Type="Label" Library="RDRN" Id="A000001E" />
+            <Item Type="Label" Library="RDRN" Id="A000001F" />
+        </Root>
+        <Element Type="Category" Id="A0000025">
+            <Identifier>Triggers</Identifier>
+            <Item Type="Trigger" Library="RDRN" Id="A0000000" />
+            <Item Type="Trigger" Library="RDRN" Id="A0000001" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000003">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="BADA9C08" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000002" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000005">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C354001C" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000007">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B9B1D01B" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000006" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000000B">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000129" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000008" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000009" />
+            <Parameter Type="Param" Library="RDRN" Id="A000000A" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000000E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="5B98BEAA" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000004" />
+            <Parameter Type="Param" Library="RDRN" Id="A000000C" />
+            <Parameter Type="Param" Library="RDRN" Id="A000000D" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000000F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C354001C" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000013">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="5B98BEAA" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000010" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000011" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000012" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000016">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="9FFA06A7" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000014" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000015" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000019">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="9FFA06A7" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000017" />
+            <Parameter Type="Param" Library="RDRN" Id="A0000018" />
+        </Element>
+        <Element Type="Label" Id="A000001A">
+            <Identifier>Trigger: Maintenance bee height adjustment</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000001B">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000001C">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000001D">
+            <Identifier>Trigger: Maintenance bee height restored</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000001E">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000001F">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Param" Id="A0000002">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="F6C0132E" />
+            <Preset Type="PresetValue" Library="Ntve" Id="090AE922" />
+        </Element>
+        <Element Type="Param" Id="A0000004">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="0E8A5B30" />
+            <FunctionCall Type="FunctionCall" Library="RDRN" Id="A0000003" />
+        </Element>
+        <Element Type="Param" Id="A0000006">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="AB32278E" />
+            <FunctionCall Type="FunctionCall" Library="RDRN" Id="A0000005" />
+        </Element>
+        <Element Type="Param" Id="A0000008">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000208" />
+            <FunctionCall Type="FunctionCall" Library="RDRN" Id="A0000007" />
+        </Element>
+        <Element Type="Param" Id="A0000009">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000209" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000085" />
+        </Element>
+        <Element Type="Param" Id="A000000A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000210" />
+            <ValueType Type="fixed" />
+            <Value>0.6</Value>
+        </Element>
+        <Element Type="Param" Id="A000000C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="8C638976" />
+            <FunctionCall Type="FunctionCall" Library="RDRN" Id="A000000B" />
+        </Element>
+        <Element Type="Param" Id="A000000D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="08E56676" />
+            <ValueType Type="fixed" />
+            <Value>1.0</Value>
+        </Element>
+        <Element Type="Param" Id="A0000010">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="0E8A5B30" />
+            <FunctionCall Type="FunctionCall" Library="RDRN" Id="A000000F" />
+        </Element>
+        <Element Type="Param" Id="A0000011">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="8C638976" />
+            <ValueType Type="fixed" />
+            <Value>3.75</Value>
+        </Element>
+        <Element Type="Param" Id="A0000012">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="08E56676" />
+            <ValueType Type="fixed" />
+            <Value>1.5</Value>
+        </Element>
+        <Element Type="Param" Id="A0000014">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="44A8E2B6" />
+            <Preset Type="PresetValue" Library="Ntve" Id="2999701E" />
+        </Element>
+        <Element Type="Param" Id="A0000015">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6FB1C942" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Effect" />
+            <Value>CNCMaintenanceDroneRepair</Value>
+        </Element>
+        <Element Type="Param" Id="A0000017">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="44A8E2B6" />
+            <Preset Type="PresetValue" Library="Ntve" Id="2999701E" />
+        </Element>
+        <Element Type="Param" Id="A0000018">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6FB1C942" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Effect" />
+            <Value>CNCRepairDroneHeightRestore</Value>
+        </Element>
+        <Element Type="Trigger" Id="A0000000">
+            <Identifier>Maintenancebeeheightadjustment</Identifier>
+            <Event Type="FunctionCall" Library="RDRN" Id="A0000016" />
+            <Action Type="FunctionCall" Library="RDRN" Id="A000000E" />
+        </Element>
+        <Element Type="Trigger" Id="A0000001">
+            <Identifier>Maintenancebeeheightrestored</Identifier>
+            <Event Type="FunctionCall" Library="RDRN" Id="A0000019" />
+            <Action Type="FunctionCall" Library="RDRN" Id="A0000013" />
+        </Element>
+    </Library>
+    <Library Id="RCMD">
+        <Root>
+            <Item Type="Category" Library="RCMD" Id="A0000047" />
+            <Item Type="Label" Library="RCMD" Id="A0000038" />
+            <Item Type="Label" Library="RCMD" Id="A0000039" />
+            <Item Type="Label" Library="RCMD" Id="A000003A" />
+            <Item Type="Label" Library="RCMD" Id="A000003B" />
+            <Item Type="Label" Library="RCMD" Id="A000003C" />
+            <Item Type="Label" Library="RCMD" Id="A000003D" />
+            <Item Type="Label" Library="RCMD" Id="A000003E" />
+            <Item Type="Label" Library="RCMD" Id="A000003F" />
+            <Item Type="Label" Library="RCMD" Id="A0000040" />
+            <Item Type="Label" Library="RCMD" Id="A0000041" />
+        </Root>
+        <Element Type="Category" Id="A0000047">
+            <Identifier>Triggers</Identifier>
+            <Item Type="Trigger" Library="RCMD" Id="A0000000" />
+            <Item Type="Trigger" Library="RCMD" Id="A0000001" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000003">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000092" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000008">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="09840835" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000005" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000006" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000007" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000000D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000081" />
+            <Parameter Type="Param" Library="RCMD" Id="A000000C" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000010">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000083" />
+            <Parameter Type="Param" Library="RCMD" Id="A000000F" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000012">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="F247156C" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000009" />
+            <Parameter Type="Param" Library="RCMD" Id="A000000A" />
+            <Parameter Type="Param" Library="RCMD" Id="A000000B" />
+            <Parameter Type="Param" Library="RCMD" Id="A000000E" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000011" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000013">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000076" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000018">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C47C0524" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000014" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000015" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000016" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000017" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000001A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000092" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000001F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="09840835" />
+            <Parameter Type="Param" Library="RCMD" Id="A000001C" />
+            <Parameter Type="Param" Library="RCMD" Id="A000001D" />
+            <Parameter Type="Param" Library="RCMD" Id="A000001E" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000024">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000081" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000023" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000027">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000083" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000026" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000029">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="F247156C" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000020" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000021" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000022" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000025" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000028" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000002A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000076" />
+        </Element>
+        <Element Type="FunctionCall" Id="A000002F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C47C0524" />
+            <Parameter Type="Param" Library="RCMD" Id="A000002B" />
+            <Parameter Type="Param" Library="RCMD" Id="A000002C" />
+            <Parameter Type="Param" Library="RCMD" Id="A000002D" />
+            <Parameter Type="Param" Library="RCMD" Id="A000002E" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000033">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="3C0566C4" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000030" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000031" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000032" />
+        </Element>
+        <Element Type="FunctionCall" Id="A0000037">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="3C0566C4" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000034" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000035" />
+            <Parameter Type="Param" Library="RCMD" Id="A0000036" />
+        </Element>
+        <Element Type="Label" Id="A0000038">
+            <Identifier>Trigger: Low Command Priority</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000039">
+            <Identifier>Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000003A">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000003B">
+            <Identifier>Variable Initialization</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000003C">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000003D">
+            <Identifier>Trigger: High Command Priority</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000003E">
+            <Identifier>Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A000003F">
+            <Identifier>Automatic Variable Declarations</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000040">
+            <Identifier>Variable Initialization</Identifier>
+        </Element>
+        <Element Type="Label" Id="A0000041">
+            <Identifier>Actions</Identifier>
+        </Element>
+        <Element Type="Param" Id="A0000004">
+            <FunctionCall Type="FunctionCall" Library="RCMD" Id="A0000003" />
+        </Element>
+        <Element Type="Param" Id="A0000005">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A6600060" />
+            <Variable Type="Variable" Library="RCMD" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A0000006">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EB47C731" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Behavior" />
+            <Value>CNCLowCommandPriority</Value>
+        </Element>
+        <Element Type="Param" Id="A0000007">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A45406E1" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000009">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6A3CFF43" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A000000A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="D43CB595" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Unit" />
+            <Value>CNCLowCommandPriorityCheat</Value>
+        </Element>
+        <Element Type="Param" Id="A000000B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A927C67A" />
+            <Preset Type="PresetValue" Library="Ntve" Id="7491C9A8" />
+        </Element>
+        <Element Type="Param" Id="A000000C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000140" />
+            <Variable Type="Variable" Library="RCMD" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A000000E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="FF0C620E" />
+            <FunctionCall Type="FunctionCall" Library="RCMD" Id="A000000D" />
+        </Element>
+        <Element Type="Param" Id="A000000F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000144" />
+            <Variable Type="Variable" Library="RCMD" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A0000011">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="23D48FEC" />
+            <FunctionCall Type="FunctionCall" Library="RCMD" Id="A0000010" />
+        </Element>
+        <Element Type="Param" Id="A0000014">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="2E722704" />
+            <FunctionCall Type="FunctionCall" Library="RCMD" Id="A0000013" />
+        </Element>
+        <Element Type="Param" Id="A0000015">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="9A6B09E3" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Behavior" />
+            <Value>SuicideWithCaster</Value>
+        </Element>
+        <Element Type="Param" Id="A0000016">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="02BBDCC1" />
+            <Variable Type="Variable" Library="RCMD" Id="A0000002" />
+        </Element>
+        <Element Type="Param" Id="A0000017">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6F19F7ED" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A000001B">
+            <FunctionCall Type="FunctionCall" Library="RCMD" Id="A000001A" />
+        </Element>
+        <Element Type="Param" Id="A000001C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A6600060" />
+            <Variable Type="Variable" Library="RCMD" Id="A0000019" />
+        </Element>
+        <Element Type="Param" Id="A000001D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="EB47C731" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Behavior" />
+            <Value>CNCHighCommandPriority</Value>
+        </Element>
+        <Element Type="Param" Id="A000001E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A45406E1" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000020">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6A3CFF43" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000021">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="D43CB595" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Unit" />
+            <Value>CNCHighCommandPriorityCheat</Value>
+        </Element>
+        <Element Type="Param" Id="A0000022">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A927C67A" />
+            <Preset Type="PresetValue" Library="Ntve" Id="7491C9A8" />
+        </Element>
+        <Element Type="Param" Id="A0000023">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000140" />
+            <Variable Type="Variable" Library="RCMD" Id="A0000019" />
+        </Element>
+        <Element Type="Param" Id="A0000025">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="FF0C620E" />
+            <FunctionCall Type="FunctionCall" Library="RCMD" Id="A0000024" />
+        </Element>
+        <Element Type="Param" Id="A0000026">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000144" />
+            <Variable Type="Variable" Library="RCMD" Id="A0000019" />
+        </Element>
+        <Element Type="Param" Id="A0000028">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="23D48FEC" />
+            <FunctionCall Type="FunctionCall" Library="RCMD" Id="A0000027" />
+        </Element>
+        <Element Type="Param" Id="A000002B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="2E722704" />
+            <FunctionCall Type="FunctionCall" Library="RCMD" Id="A000002A" />
+        </Element>
+        <Element Type="Param" Id="A000002C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="9A6B09E3" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Behavior" />
+            <Value>SuicideWithCaster</Value>
+        </Element>
+        <Element Type="Param" Id="A000002D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="02BBDCC1" />
+            <Variable Type="Variable" Library="RCMD" Id="A0000019" />
+        </Element>
+        <Element Type="Param" Id="A000002E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6F19F7ED" />
+            <ValueType Type="int" />
+            <Value>1</Value>
+        </Element>
+        <Element Type="Param" Id="A0000030">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="F3A8B0DC" />
+            <Preset Type="PresetValue" Library="Ntve" Id="C84C7A78" />
+        </Element>
+        <Element Type="Param" Id="A0000031">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="1CDCC284" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Behavior" />
+            <Value>CNCLowCommandPriority</Value>
+        </Element>
+        <Element Type="Param" Id="A0000032">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="3029CA3C" />
+            <Preset Type="PresetValue" Library="Ntve" Id="0059E8B3" />
+        </Element>
+        <Element Type="Param" Id="A0000034">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="F3A8B0DC" />
+            <Preset Type="PresetValue" Library="Ntve" Id="C84C7A78" />
+        </Element>
+        <Element Type="Param" Id="A0000035">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="1CDCC284" />
+            <ValueType Type="gamelink" />
+            <ValueGameType Type="Behavior" />
+            <Value>CNCHighCommandPriority</Value>
+        </Element>
+        <Element Type="Param" Id="A0000036">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="3029CA3C" />
+            <Preset Type="PresetValue" Library="Ntve" Id="0059E8B3" />
+        </Element>
+        <Element Type="Trigger" Id="A0000000">
+            <Identifier>LowCommandPriority</Identifier>
+            <Event Type="FunctionCall" Library="RCMD" Id="A0000033" />
+            <Action Type="FunctionCall" Library="RCMD" Id="A0000008" />
+            <Action Type="FunctionCall" Library="RCMD" Id="A0000012" />
+            <Action Type="FunctionCall" Library="RCMD" Id="A0000018" />
+            <Variable Type="Variable" Library="RCMD" Id="A0000002" />
+        </Element>
+        <Element Type="Trigger" Id="A0000001">
+            <Identifier>HighCommandPriority</Identifier>
+            <Event Type="FunctionCall" Library="RCMD" Id="A0000037" />
+            <Action Type="FunctionCall" Library="RCMD" Id="A000001F" />
+            <Action Type="FunctionCall" Library="RCMD" Id="A0000029" />
+            <Action Type="FunctionCall" Library="RCMD" Id="A000002F" />
+            <Variable Type="Variable" Library="RCMD" Id="A0000019" />
+        </Element>
+        <Element Type="Variable" Id="A0000002">
+            <Identifier>u</Identifier>
+            <VariableType>
+                <Type Value="unit" />
+            </VariableType>
+            <Value Type="Param" Library="RCMD" Id="A0000004" />
+        </Element>
+        <Element Type="Variable" Id="A0000019">
+            <Identifier>u</Identifier>
+            <VariableType>
+                <Type Value="unit" />
+            </VariableType>
+            <Value Type="Param" Library="RCMD" Id="A000001B" />
+        </Element>
+    </Library>
 </TriggerData>

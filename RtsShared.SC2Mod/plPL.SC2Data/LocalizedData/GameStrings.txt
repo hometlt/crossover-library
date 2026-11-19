@@ -37,3 +37,24 @@ Behavior/Tooltip/CNCPowerShutdown=Power consumption and all production, weapons,
 Behavior/Tooltip/CNCPowerShutdownCooldown=Cannot be powered on for a short duration.
 Button/Name/CNCPowerShutdown=Power Shutdown
 Button/Tooltip/CNCPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
+Button/Name/CNCMaintenanceDroneRepairAir=Napraw statek powietrzny
+Button/Name/CNCMaintenanceDroneRepairGround=Napraw pojazdy
+Button/Tooltip/CNCMaintenanceDroneRepairAir=Wyślij wszystkie dołączone drony naprawcze do docelowej jednostki mechanicznej statku powietrznego.
+Button/Tooltip/CNCMaintenanceDroneRepairGround=Wyślij wszystkie dołączone drony naprawcze do docelowego pojazdu mechanicznego.
+Button/Name/CNCUnstableCloak=Niestabilny płaszcz
+Button/Tooltip/CNCUnstableCloak=Jednostka ta jest zamaskowana i może być widoczna jedynie przez jednostki detekcyjne lub efekty detekcji. Wyłącza się podczas strzelania z broni.
+Actor/AddonIndicator/CNCHighCommandPriority=<c val="ffff00"> </c>
+Actor/AddonIndicator/CNCLowCommandPriority=<c val="ffff00"> </c>
+Behavior/Name/CNCRepair=Naprawa CNC
+Button/Name/CNCRepair=Napraw Strukturę
+Button/Name/CNCSalvage=Złomuj
+Button/Tooltip/CNCRepair=Naprawia strukturę docelową. Naprawa jednostki od 1 zdrowia do maksymalnego zdrowia kosztuje 25% całkowitego kosztu jednostki. Wielokrotne rzucenie dezaktywuje zachowanie naprawy na strukturze docelowej.
+Button/Tooltip/CNCSalvage=Złomuje strukturę, usuwając ją i zwracając 75% jej wartości w minerałach i gazie. Złomowanie trwa <d time="5"/> do zakończenia. Uwaga: po uruchomieniu Złomowania nie można go anulować.
+Button/Name/CNCAutoRepairPassive1=Moduł Naprawczy
+Button/Name/CNCAutoRepairPassive2=Moduł Naprawczy x2
+Button/Name/CNCAutoRepairPassive3=Moduł Naprawczy x3
+Button/Name/CNCAutoRepairPassive4=Moduł Naprawczy x4
+Button/Tooltip/CNCAutoRepairPassive1=Ta jednostka ma kapsuły naprawcze, które przywracają zdrowie w czasie. Szybkość naprawy: 1 HP/sek.
+Button/Tooltip/CNCAutoRepairPassive2=Ta jednostka ma podwójne kapsuły naprawcze, które przywracają zdrowie w czasie. Szybkość naprawy: 2 HP/sek.
+Button/Tooltip/CNCAutoRepairPassive3=Ta jednostka ma potrójne kapsuły naprawcze, które przywracają zdrowie w czasie. Szybkość naprawy: 3 HP/sek.
+Button/Tooltip/CNCAutoRepairPassive4=Ta jednostka ma maksymalne kapsuły naprawcze, które przywracają zdrowie w czasie. Szybkość naprawy: 4 HP/sek.

@@ -37,3 +37,24 @@ Behavior/Tooltip/CNCPowerShutdown=Power consumption and all production, weapons,
 Behavior/Tooltip/CNCPowerShutdownCooldown=Cannot be powered on for a short duration.
 Button/Name/CNCPowerShutdown=Power Shutdown
 Button/Tooltip/CNCPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
+Button/Name/CNCMaintenanceDroneRepairAir=修復飛行器
+Button/Name/CNCMaintenanceDroneRepairGround=修復載具
+Button/Tooltip/CNCMaintenanceDroneRepairAir=將所有附屬的維修無人機發送至目標機械飛行器單位。
+Button/Tooltip/CNCMaintenanceDroneRepairGround=將所有附屬的維修無人機發送至目標機械載具單位。
+Button/Name/CNCUnstableCloak=不穩定斗篷
+Button/Tooltip/CNCUnstableCloak=該單位是隱形的，只能被探測單位或探測效果看到。射擊武器時禁用。
+Actor/AddonIndicator/CNCHighCommandPriority=<c val="ffff00"> </c>
+Actor/AddonIndicator/CNCLowCommandPriority=<c val="ffff00"> </c>
+Behavior/Name/CNCRepair=CNCRepair
+Button/Name/CNCRepair=修復結構
+Button/Name/CNCSalvage=拆除
+Button/Tooltip/CNCRepair=修復目標結構。將一個單位從 1 點生命值修復到最大生命值需要花費該單位總成本的 25%。重複施放將停用目標結構上的修復行為。
+Button/Tooltip/CNCSalvage=拆除結構，將其移除並返還其 75% 的礦石和氣體價值。拆除需要 <d time="5"/> 才能完成。警告：一旦觸發拆除，就無法取消。
+Button/Name/CNCAutoRepairPassive1=修理模組
+Button/Name/CNCAutoRepairPassive2=修理模組 x2
+Button/Name/CNCAutoRepairPassive3=修理模組 x3
+Button/Name/CNCAutoRepairPassive4=修理模組 x4
+Button/Tooltip/CNCAutoRepairPassive1=該單位擁有隨時間恢復生命值的修理吊艙。修理速率：1生命/秒。
+Button/Tooltip/CNCAutoRepairPassive2=該單位擁有雙倍修理吊艙，可隨時間恢復生命值。修理速率：2生命/秒。
+Button/Tooltip/CNCAutoRepairPassive3=該單位擁有三倍修理吊艙，可隨時間恢復生命值。修理速率：3生命/秒。
+Button/Tooltip/CNCAutoRepairPassive4=該單位擁有最大修理吊艙，可隨時間恢復生命值。修理速率：4生命/秒。
