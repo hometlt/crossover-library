@@ -15,4 +15,5 @@
     <Catalog path="GameData/Support/UnitTypes.xml"/>
     <Catalog path="GameData/Support/Stealth.xml"/>
     <Catalog path="GameData/Support/WeaponSlots.xml"/>
+    <Catalog path="GameData/Support/Announcer.xml"/>
 </Includes>

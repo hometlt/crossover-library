@@ -74,10 +74,10 @@
 
 | Что | Данные | Galaxy |
 | --- | --- | --- |
-| Ремонт зданий и управление энергией | `Support/RepairAndPowermanagement.xml`: `CNCRepair*`, знаки и звуки нехватки энергии, `NotTargetedByCNCPowerShutdown` | — (озвучка «ремонт» остаётся в `LibTIBW`) |
+| Ремонт зданий и управление энергией | `Support/RepairAndPowermanagement.xml`: `CNCRepair*`, знаки и звуки нехватки энергии, `NotTargetedByCNCPowerShutdown` | — (озвучка — `RANN`, ниже) |
 | Авторемонт и слоты оружия | `Support/WeaponSlots.xml`: `CNCAutoRepair*`, `HasCNCAutoRepairLevel1–4`, `CNCWeaponSlot0–3` и их валидаторы/эффекты | — |
 | Ремонтные дроны | `Support/RepairDrones.xml`: `CNCMaintenance*`, `NodRepairDrone*` | `RDRN`: высота дрона при ремонте и возврат |
-| Продажа | `Support/Salvage.xml`: `CNCSalvage*` | `RSLV`: при баффе `CNCSalvaged` возвращает стоимость юнита × (доля здоровья + 0,75), с округлением вверх (озвучка продажи остаётся в `LibTIBW`) |
+| Продажа | `Support/Salvage.xml`: `CNCSalvage*` | `RSLV`: при баффе `CNCSalvaged` возвращает стоимость юнита × (доля здоровья + 0,75), с округлением вверх |
 | Невидимость с раскрытием | `Support/Stealth.xml`: `CNCUnstableCloak` (эффект и бафф), `StealthExposure*`, `HasNoStealthExposure` | — |
 | Приоритет команд | `Support/LowCmdPriorityCheat.xml`: `CNCCommandPriority`, `CNC{Low,High}CommandPriority[Cheat]`, `SuicideWithCaster` | `RCMD`: здание с баффом `CNC{Low,High}CommandPriority` получает невидимую пристройку с приоритетом −1/+1 |
 | Классы юнитов | `Support/UnitTypes.xml`: шаблон `UT`, каркасы `isInfantry`, `isVehicle`, `isStructure`, `isDefense`, `isAircraft` | — |
@@ -88,9 +88,38 @@
 `CNCRepairCP` (теперь последним в `PeriodicEffectArray`), запрет продажи под контролем Юрия `CNCSalvageTargetNotCaptured`,
 знак ускорения Nod `CNCPowerHighSign`, `SeekerMissileTint22TIB`, кнопка `CNCUnstableCloak`.
 Кнопка `CNCSalvage` больше не наследует шаблон кнопок Nod (иконка задана явно). Иконки продажи, ремонта, отключения и
-`icon-power-nobg` скопированы в `Base.SC2Assets`; звуки нехватки энергии и модели `Buff_Repair`/`Buff_LowPower` берутся
-из пакетов ассетов мода (в RtsShared их нет).
+`icon-power-nobg`, модели знаков `Buff_Repair`/`Buff_LowPower` с текстурами скопированы в `Base.SC2Assets`; звуки нехватки
+энергии берутся из пакетов ассетов мода. Другую модель знака мод задаёт патчем `CModel` (`CNCRepairSign`, `CNCPowerLowSign`).
 
 Как подключить: мод добавляет свои юниты в `is*` патчем (`<CValidatorCombine id="isInfantry"><CombineArray value="..."/>`),
 даёт зданиям `CNCRepair`/`CNCSalvageTarget`, свой дрон в `CNCMaintenanceDrones`, свои пристройки читерским юнитам;
 `libRCMD_InitLib(); libRDRN_InitLib(); libRSLV_InitLib();` при инициализации (`include "LibRCMD"`, `include "LibRDRN"`, `include "LibRSLV"`).
+
+## Озвучка и супероружие: настройки CUser (19.11.2026)
+
+Библиотека `RANN` (`LibRANN`) озвучивает механики голосом расы игрока. Звуки и список супероружия задаются данными,
+как аэродромы в `CUser Airports`, — Galaxy править не нужно. Схемы и шаблон оповещения — `GameData/Support/Announcer.xml`.
+
+| CUser | Экземпляр | Поля |
+| --- | --- | --- |
+| `RtsAnnouncer` | id расы (`PlayerRace`); раса без экземпляра берёт `[Default]` | звуки (`GameLink Sound`): `Repairing`, `StructureSold`, `SuperweaponDetected`, `SuperweaponLaunched`; пустое поле — без звука |
+| `RtsSuperweapons` | любое имя | `Structure` (юнит), `LaunchAbility` (`GameLink Abil`), `LaunchEffect` (`GameLink Effect`) |
+
+Когда звучит: `Repairing` — здание игрока получает бафф `CNCRepair`; `StructureSold` — бафф `CNCSalvaged`;
+`SuperweaponDetected` — достроено здание из `Structure`, слышат все остальные игроки; `SuperweaponLaunched` — исполнена
+`LaunchAbility` или сработал `LaunchEffect`, слышат все игроки (каждый своим голосом). Шаблон `RASuperweaponAlert`
+(`CAlert`: пинг на миникарте, звук запуска для всех) — родитель для оповещений супероружия мода.
+
+Пример для мода:
+
+```xml
+<CUser id="RtsAnnouncer">
+    <Instances Id="GDI"><GameLink GameLink="CNCRepairing_GDI"><Field Id="Repairing"/></GameLink></Instances>
+</CUser>
+<CUser id="RtsSuperweapons">
+    <Instances Id="NodTemple"><Unit Unit="NodTemple"><Field Id="Structure"/></Unit><GameLink GameLink="NodNukeStrike"><Field Id="LaunchAbility"/></GameLink></Instances>
+</CUser>
+```
+
+Подключение: `libRANN_InitLib();` при инициализации (`include "LibRANN"`). Регистрация запусков читает `RtsSuperweapons`
+на 0-й секунде игры (триггер `RegisterSuperweapons`).

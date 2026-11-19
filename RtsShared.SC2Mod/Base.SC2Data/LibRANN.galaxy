@@ -1,0 +1,193 @@
+// LibraryName: RTS - Announcer
+include "TriggerLibs/NativeLib"
+include "LibRANN_h"
+void libRANN_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+bool libRANN_gt_Repairing_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("Repairing", UnitGetOwner(EventUnit()));
+    return true;
+}
+
+void libRANN_gt_Repairing_Init () {
+    libRANN_gt_Repairing = TriggerCreate("libRANN_gt_Repairing_Func");
+    TriggerAddEventUnitBehaviorChange(libRANN_gt_Repairing, null, "CNCRepair", c_unitBehaviorChangeCreate);
+}
+
+bool libRANN_gt_StructureSold_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("StructureSold", UnitGetOwner(EventUnit()));
+    return true;
+}
+
+void libRANN_gt_StructureSold_Init () {
+    libRANN_gt_StructureSold = TriggerCreate("libRANN_gt_StructureSold_Func");
+    TriggerAddEventUnitBehaviorChange(libRANN_gt_StructureSold, null, "CNCSalvaged", c_unitBehaviorChangeCreate);
+}
+
+bool libRANN_gt_SuperweaponDetected_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Conditions
+    if (testConds) {
+        if (!((libRANN_gf_SuperweaponOfStructure(UnitGetType(EventUnitProgressUnit())) != ""))) {
+            return false;
+        }
+    }
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_AnnounceAll("SuperweaponDetected", UnitGetOwner(EventUnitProgressUnit()));
+    return true;
+}
+
+void libRANN_gt_SuperweaponDetected_Init () {
+    libRANN_gt_SuperweaponDetected = TriggerCreate("libRANN_gt_SuperweaponDetected_Func");
+    TriggerAddEventUnitConstructProgress(libRANN_gt_SuperweaponDetected, null, c_unitProgressStageComplete);
+}
+
+bool libRANN_gt_SuperweaponLaunched_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_AnnounceAll("SuperweaponLaunched", 0);
+    return true;
+}
+
+void libRANN_gt_SuperweaponLaunched_Init () {
+    libRANN_gt_SuperweaponLaunched = TriggerCreate("libRANN_gt_SuperweaponLaunched_Func");
+}
+
+bool libRANN_gt_RegisterSuperweapons_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_RegisterSuperweapons();
+    return true;
+}
+
+void libRANN_gt_RegisterSuperweapons_Init () {
+    libRANN_gt_RegisterSuperweapons = TriggerCreate("libRANN_gt_RegisterSuperweapons_Func");
+    TriggerAddEventTimeElapsed(libRANN_gt_RegisterSuperweapons, 0.0, c_timeGame);
+}
+
+void libRANN_InitTriggers () {
+    libRANN_gt_Repairing_Init();
+    libRANN_gt_StructureSold_Init();
+    libRANN_gt_SuperweaponDetected_Init();
+    libRANN_gt_SuperweaponLaunched_Init();
+    libRANN_gt_RegisterSuperweapons_Init();
+}
+
+bool libRANN_InitLib_completed = false;
+void libRANN_InitLib () {
+    if (libRANN_InitLib_completed) {
+        return;
+    }
+    libRANN_InitLib_completed = true;
+    libRANN_InitLibraries();
+    libRANN_InitTriggers();
+}
+
+
+
+string libRANN_gf_AnnouncerOf (int lp_player) {
+    // Variable Declarations
+    string lv_race;
+    int lv_i;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_race = PlayerRace(lp_player);
+    lv_i = 1;
+    // Implementation
+    while ((lv_i <= UserDataInstanceCount("RtsAnnouncer"))) {
+        if ((UserDataInstance("RtsAnnouncer", lv_i) == lv_race)) {
+            return lv_race;
+        }
+        lv_i = (lv_i + 1);
+    }
+    return "[Default]";
+}
+
+
+void libRANN_gf_Announce (string lp_field, int lp_player) {
+    // Variable Declarations
+    string lv_sound;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_sound = UserDataGetGameLink("RtsAnnouncer", libRANN_gf_AnnouncerOf(lp_player), lp_field, 1);
+    // Implementation
+    if ((lv_sound != "")) {
+        SoundPlayForPlayer(SoundLink(lv_sound, c_soundIndexAny), c_maxPlayers, PlayerGroupSingle(lp_player), 100.0, 0.0);
+    }
+}
+
+
+void libRANN_gf_AnnounceAll (string lp_field, int lp_except) {
+    // Variable Declarations
+    int lv_p;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_p = 1;
+    // Implementation
+    while ((lv_p <= 15)) {
+        if ((lv_p != lp_except) && (PlayerStatus(lv_p) == c_playerStatusActive)) {
+            libRANN_gf_Announce(lp_field, lv_p);
+        }
+        lv_p = (lv_p + 1);
+    }
+}
+
+
+string libRANN_gf_SuperweaponOfStructure (string lp_unitType) {
+    // Variable Declarations
+    int lv_i;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_i = 1;
+    // Implementation
+    while ((lv_i <= UserDataInstanceCount("RtsSuperweapons"))) {
+        if ((UserDataGetUnit("RtsSuperweapons", UserDataInstance("RtsSuperweapons", lv_i), "Structure", 1) == lp_unitType)) {
+            return UserDataInstance("RtsSuperweapons", lv_i);
+        }
+        lv_i = (lv_i + 1);
+    }
+    return "";
+}
+
+
+void libRANN_gf_RegisterSuperweapons () {
+    // Variable Declarations
+    int lv_i;
+    string lv_instance;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_i = 1;
+    lv_instance = "";
+    // Implementation
+    while ((lv_i <= UserDataInstanceCount("RtsSuperweapons"))) {
+        lv_instance = UserDataInstance("RtsSuperweapons", lv_i);
+        if ((UserDataGetGameLink("RtsSuperweapons", lv_instance, "LaunchAbility", 1) != "")) {
+            TriggerAddEventUnitAbility(libRANN_gt_SuperweaponLaunched, null, AbilityCommand(UserDataGetGameLink("RtsSuperweapons", lv_instance, "LaunchAbility", 1), 0), c_unitAbilStageExecute, false);
+        }
+        if ((UserDataGetGameLink("RtsSuperweapons", lv_instance, "LaunchEffect", 1) != "")) {
+            TriggerAddEventPlayerEffectUsed(libRANN_gt_SuperweaponLaunched, c_playerAny, UserDataGetGameLink("RtsSuperweapons", lv_instance, "LaunchEffect", 1));
+        }
+        lv_i = (lv_i + 1);
+    }
+}
+

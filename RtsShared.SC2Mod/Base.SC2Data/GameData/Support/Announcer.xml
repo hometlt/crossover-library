@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <!-- Announcer voice per race (LibRANN). Instance id = race id (PlayerRace); a race without an instance uses [Default].
+         An empty field plays nothing. -->
+    <CUser id="RtsAnnouncer">
+        <Fields Id="Repairing" Type="GameLink" GameLinkType="Sound" EditorColumn="1"/>
+        <Fields Id="StructureSold" Type="GameLink" GameLinkType="Sound" EditorColumn="2"/>
+        <Fields Id="SuperweaponDetected" Type="GameLink" GameLinkType="Sound" EditorColumn="3"/>
+        <Fields Id="SuperweaponLaunched" Type="GameLink" GameLinkType="Sound" EditorColumn="4"/>
+        <Instances Id="[Default]"/>
+    </CUser>
+    <!-- Superweapons (LibRANN): finishing Structure announces SuperweaponDetected to every other player;
+         LaunchAbility (execute) or LaunchEffect announces SuperweaponLaunched to every player. -->
+    <CUser id="RtsSuperweapons">
+        <Fields Id="Structure" Type="Unit" EditorColumn="1"/>
+        <Fields Id="LaunchAbility" Type="GameLink" GameLinkType="Abil" EditorColumn="2"/>
+        <Fields Id="LaunchEffect" Type="GameLink" GameLinkType="Effect" EditorColumn="3"/>
+        <Instances Id="[Default]"/>
+    </CUser>
+    <!-- Superweapon alert template (ping, peripheral, launch sound for every player); mods derive their alerts from it. -->
+    <CAlert default="1" id="RASuperweaponAlert" parent="Global">
+        <Display index="Self" value="1"/>
+        <Display index="Other" value="1"/>
+        <Display index="Enemy" value="1"/>
+        <Display index="Observer" value="1"/>
+        <Flags index="Ping" value="1"/>
+        <Flags index="SoundFromLocalPlayer" value="1"/>
+        <PingModel value="PingNuke"/>
+        <Peripheral value="CalldownLaunch"/>
+        <QueueTime value="6.000000"/>
+        <Sound value="Alert_TerranCalldownLaunch"/>
+    </CAlert>
+</Catalog>
