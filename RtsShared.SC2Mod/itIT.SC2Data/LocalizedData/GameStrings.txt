@@ -58,3 +58,12 @@ Button/Tooltip/CNCAutoRepairPassive1=Questa unità ha capsule di riparazione che
 Button/Tooltip/CNCAutoRepairPassive2=Questa unità ha doppie capsule di riparazione che ripristinano la salute nel tempo. Velocità di riparazione: 2 PV/sec.
 Button/Tooltip/CNCAutoRepairPassive3=Questa unità ha triple capsule di riparazione che ripristinano la salute nel tempo. Velocità di riparazione: 3 PV/sec.
 Button/Tooltip/CNCAutoRepairPassive4=Questa unità ha capsule di riparazione massime che ripristinano la salute nel tempo. Velocità di riparazione: 4 PV/sec.
+Button/Tooltip/CNCAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Behavior/Rank/RtsVeterancy0=Rookie
+Behavior/Rank/RtsVeterancy1=Veteran
+Behavior/Rank/RtsVeterancy2=Elite
+Behavior/Rank/RtsVeterancy3=Heroic
+UI/RtsSuperweapons/Ready=Ready

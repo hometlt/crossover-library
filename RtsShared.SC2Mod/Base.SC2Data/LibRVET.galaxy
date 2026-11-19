@@ -1,0 +1,168 @@
+// LibraryName: RTS - Veterancy
+include "TriggerLibs/NativeLib"
+include "LibRVET_h"
+void libRVET_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+bool libRVET_gt_ApplyRaceThresholds_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRVET_gf_ApplyRaceThresholds();
+    return true;
+}
+
+void libRVET_gt_ApplyRaceThresholds_Init () {
+    libRVET_gt_ApplyRaceThresholds = TriggerCreate("libRVET_gt_ApplyRaceThresholds_Func");
+    TriggerAddEventTimeElapsed(libRVET_gt_ApplyRaceThresholds, 0.0, c_timeGame);
+}
+
+bool libRVET_gt_UnitPromoted_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    string lv_actor;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_actor = UserDataGetGameLink("RtsVeterancy", libRVET_gf_RanksOf(UnitGetOwner(EventUnit())), "LevelUpActor", 1);
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRVET_gf_ShowRank(EventUnit());
+    if ((lv_actor != "")) {
+        libNtve_gf_AttachActorToUnit(EventUnit(), lv_actor, "Ref_Origin");
+    }
+    return true;
+}
+
+void libRVET_gt_UnitPromoted_Init () {
+    libRVET_gt_UnitPromoted = TriggerCreate("libRVET_gt_UnitPromoted_Func");
+    TriggerAddEventUnitGainLevel(libRVET_gt_UnitPromoted, null);
+}
+
+bool libRVET_gt_UnitDied_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_killer;
+    string lv_key;
+    fixed lv_xp;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_killer = libNtve_gf_KillingUnit();
+    lv_key = ("RVET:" + IntToString(UnitGetTag(EventUnit())));
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    if ((DataTableValueExists(true, lv_key) == true)) {
+        TextTagDestroy(DataTableGetInt(true, lv_key));
+        DataTableValueRemove(true, lv_key);
+    }
+    if (((lv_killer == null) || (UnitGetOwner(lv_killer) == UnitGetOwner(EventUnit())))) {
+        return true;
+    }
+    lv_xp = ((UnitTypeGetCost(UnitGetType(EventUnit()), c_unitCostSumMineralsVespene) * UserDataGetFixed("RtsVeterancy", libRVET_gf_RanksOf(UnitGetOwner(lv_killer)), "KillXPPerCost", 1)) + ((UnitGetPropertyFixed(EventUnit(), c_unitPropLifeMax, c_unitPropNormal) + UnitGetPropertyFixed(EventUnit(), c_unitPropShieldsMax, c_unitPropNormal)) * UserDataGetFixed("RtsVeterancy", libRVET_gf_RanksOf(UnitGetOwner(lv_killer)), "KillXPPerLife", 1)));
+    if ((lv_xp > 0.0)) {
+        UnitXPAddXP(lv_killer, null, lv_xp);
+    }
+    return true;
+}
+
+void libRVET_gt_UnitDied_Init () {
+    libRVET_gt_UnitDied = TriggerCreate("libRVET_gt_UnitDied_Func");
+    TriggerAddEventUnitDied(libRVET_gt_UnitDied, null);
+}
+
+void libRVET_InitTriggers () {
+    libRVET_gt_ApplyRaceThresholds_Init();
+    libRVET_gt_UnitPromoted_Init();
+    libRVET_gt_UnitDied_Init();
+}
+
+bool libRVET_InitLib_completed = false;
+void libRVET_InitLib () {
+    if (libRVET_InitLib_completed) {
+        return;
+    }
+    libRVET_InitLib_completed = true;
+    libRVET_InitLibraries();
+    libRVET_InitTriggers();
+}
+
+
+
+void libRVET_gf_ApplyRaceThresholds () {
+    // Variable Declarations
+    int lv_p;
+    int lv_level;
+    int lv_xp;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_p = 1;
+    lv_level = 1;
+    // Implementation
+    while ((lv_p <= 15)) {
+        lv_level = 1;
+        while ((lv_level <= 3)) {
+            lv_xp = UserDataGetInt("RtsVeterancy", libRVET_gf_RanksOf(lv_p), ("XP" + IntToString(lv_level)), 1);
+            if ((lv_xp > 0)) {
+                CatalogFieldValueSet(c_gameCatalogBehavior, "RtsVeterancy", ("VeterancyLevelArray[" + IntToString(lv_level) + "].MinVeterancyXP"), lv_p, IntToString(lv_xp));
+            }
+            lv_level = (lv_level + 1);
+        }
+        lv_p = (lv_p + 1);
+    }
+}
+
+
+string libRVET_gf_RanksOf (int lp_player) {
+    // Variable Declarations
+    string lv_race;
+    int lv_i;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_race = PlayerRace(lp_player);
+    lv_i = 1;
+    // Implementation
+    while ((lv_i <= UserDataInstanceCount("RtsVeterancy"))) {
+        if ((UserDataInstance("RtsVeterancy", lv_i) == lv_race)) {
+            return lv_race;
+        }
+        lv_i = (lv_i + 1);
+    }
+    lv_i = 1;
+    while ((lv_i <= UserDataInstanceCount("RtsVeterancy"))) {
+        if ((UserDataInstance("RtsVeterancy", lv_i) == "Default")) {
+            return "Default";
+        }
+        lv_i = (lv_i + 1);
+    }
+    return "[Default]";
+}
+
+
+void libRVET_gf_ShowRank (unit lp_unit) {
+    // Variable Declarations
+    string lv_key;
+    string lv_icon;
+    int lv_tag;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_key = ("RVET:" + IntToString(UnitGetTag(lp_unit)));
+    lv_icon = UserDataGetImagePath("RtsVeterancy", libRVET_gf_RanksOf(UnitGetOwner(lp_unit)), ("Rank" + IntToString((UnitLevel(lp_unit) - 1))), 1);
+    lv_tag = c_textTagNone;
+    // Implementation
+    if ((DataTableValueExists(true, lv_key) == true)) {
+        TextTagDestroy(DataTableGetInt(true, lv_key));
+        DataTableValueRemove(true, lv_key);
+    }
+    if (((lv_icon == "") || (UnitIsAlive(lp_unit) == false))) {
+        return;
+    }
+    lv_tag = TextTagCreate(StringToText(("<img path=\"" + lv_icon + "\" width=\"24\" height=\"24\"/>")), 24, UnitGetPosition(lp_unit), 0.0, true, false, PlayerGroupAll());
+    TextTagAttachToUnitPoint(lv_tag, lp_unit, "Ref_Overhead", 0, 0);
+    TextTagSetFogVisibility(lv_tag, c_visTypeMask);
+    DataTableSetInt(true, lv_key, lv_tag);
+}
+

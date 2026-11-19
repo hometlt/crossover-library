@@ -7,6 +7,16 @@ void libRANN_InitLibraries () {
     libRPWR_InitVariables();
 }
 
+bool libRANN_InitVariables_completed = false;
+void libRANN_InitVariables () {
+    if (libRANN_InitVariables_completed) {
+        return;
+    }
+    libRANN_InitVariables_completed = true;
+    libRANN_gv_panelDialog = c_invalidDialogId;
+    libRANN_gv_panelLabel = c_invalidDialogControlId;
+}
+
 bool libRANN_gt_Repairing_Func (bool testConds, bool runActions) {
     // Automatic Variable Declarations
     // Actions
@@ -377,6 +387,36 @@ void libRANN_gt_PlayerDefeated_Init () {
     TriggerAddEventPlayerLeft(libRANN_gt_PlayerDefeated, c_playerAny, c_gameResultDefeat);
 }
 
+bool libRANN_gt_UnitPromoted_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_Announce("UnitPromoted", UnitGetOwner(EventUnit()));
+    return true;
+}
+
+void libRANN_gt_UnitPromoted_Init () {
+    libRANN_gt_UnitPromoted = TriggerCreate("libRANN_gt_UnitPromoted_Func");
+    TriggerAddEventUnitGainLevel(libRANN_gt_UnitPromoted, null);
+}
+
+bool libRANN_gt_SuperweaponPanel_Func (bool testConds, bool runActions) {
+    // Automatic Variable Declarations
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libRANN_gf_UpdateSuperweaponPanel();
+    return true;
+}
+
+void libRANN_gt_SuperweaponPanel_Init () {
+    libRANN_gt_SuperweaponPanel = TriggerCreate("libRANN_gt_SuperweaponPanel_Func");
+    TriggerAddEventTimePeriodic(libRANN_gt_SuperweaponPanel, 1.0, c_timeGame);
+}
+
 void libRANN_InitTriggers () {
     libRANN_gt_Repairing_Init();
     libRANN_gt_StructureSold_Init();
@@ -396,6 +436,8 @@ void libRANN_InitTriggers () {
     libRANN_gt_UnitLost_Init();
     libRANN_gt_UnitAttacked_Init();
     libRANN_gt_PlayerDefeated_Init();
+    libRANN_gt_UnitPromoted_Init();
+    libRANN_gt_SuperweaponPanel_Init();
 }
 
 bool libRANN_InitLib_completed = false;
@@ -405,6 +447,7 @@ void libRANN_InitLib () {
     }
     libRANN_InitLib_completed = true;
     libRANN_InitLibraries();
+    libRANN_InitVariables();
     libRANN_InitTriggers();
 }
 
@@ -433,6 +476,26 @@ string libRANN_gf_AnnouncerOf (int lp_player) {
         lv_i = (lv_i + 1);
     }
     return "[Default]";
+}
+
+
+fixed libRANN_gf_SuperweaponTimeLeft (unit lp_structure, string lp_instance) {
+    // Variable Declarations
+    string lv_abil;
+    string lv_charge;
+    fixed lv_left;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_abil = UserDataGetGameLink("RtsSuperweapons", lp_instance, "LaunchAbility", 1);
+    lv_charge = UserDataGetGameLink("RtsSuperweapons", lp_instance, "ChargeBehavior", 1);
+    // Implementation
+    if ((lv_abil != "")) {
+        lv_left = UnitAbilityGetCooldown(lp_structure, lv_abil, ("Abil/" + lv_abil));
+    }
+    if ((lv_charge != "") && (UnitHasBehavior2(lp_structure, lv_charge) == true) && (UnitBehaviorDuration(lp_structure, lv_charge) > lv_left)) {
+        lv_left = UnitBehaviorDuration(lp_structure, lv_charge);
+    }
+    return lv_left;
 }
 
 
@@ -549,5 +612,67 @@ bool libRANN_gf_UnlocksTech (unit lp_unit) {
         lv_i = (lv_i + 1);
     }
     return false;
+}
+
+
+void libRANN_gf_UpdateSuperweaponPanel () {
+    // Variable Declarations
+    int lv_i;
+    int lv_k;
+    int lv_lines;
+    string lv_instance;
+    unitgroup lv_group;
+    unit lv_unit;
+    fixed lv_left;
+    text lv_time;
+    text lv_text;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_i = 1;
+    lv_k = 1;
+    lv_instance = "";
+    lv_group = UnitGroupEmpty();
+    lv_text = StringToText("");
+    // Implementation
+    if ((libRANN_gv_panelDialog == c_invalidDialogId)) {
+        libRANN_gv_panelDialog = DialogCreate(610, 60, c_anchorTopRight, 10, 150, false);
+        DialogSetImageVisible(libRANN_gv_panelDialog, false);
+        libRANN_gv_panelLabel = DialogControlCreate(libRANN_gv_panelDialog, c_triggerControlTypeLabel);
+        DialogControlSetSize(libRANN_gv_panelLabel, PlayerGroupAll(), 600, 600);
+        DialogControlSetPosition(libRANN_gv_panelLabel, PlayerGroupAll(), c_anchorTopRight, 0, 0);
+        DialogControlSetPropertyAsString(libRANN_gv_panelLabel, c_triggerControlPropertyStyle, PlayerGroupAll(), "ModCenterSize16Bold");
+        DialogControlSetPropertyAsBool(libRANN_gv_panelLabel, c_triggerControlPropertyAcceptMouseTarget, PlayerGroupAll(), false);
+    }
+    while ((lv_i <= UserDataInstanceCount("RtsSuperweapons"))) {
+        lv_instance = UserDataInstance("RtsSuperweapons", lv_i);
+        if ((UserDataGetUnit("RtsSuperweapons", lv_instance, "Structure", 1) != "")) {
+            lv_group = UnitGroup(UserDataGetUnit("RtsSuperweapons", lv_instance, "Structure", 1), c_playerAny, RegionEntireMap(), UnitFilter(0, 0, (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32)) | (1 << (c_targetFilterUnderConstruction - 32))), 0);
+            lv_k = 1;
+            while ((lv_k <= UnitGroupCount(lv_group, c_unitCountAll))) {
+                lv_unit = UnitGroupUnit(lv_group, lv_k);
+                lv_left = libRANN_gf_SuperweaponTimeLeft(lv_unit, lv_instance);
+                if ((lv_left > 0.0)) {
+                    lv_time = TextTimeFormat(StringToText("<min2/>:<sec2/>"), CeilingI(lv_left));
+                } else {
+                    lv_time = StringExternal("UI/RtsSuperweapons/Ready");
+                }
+                if ((lv_lines > 0)) {
+                    lv_text = (lv_text + StringToText("<n/>"));
+                }
+                lv_text = (lv_text + PlayerName(UnitGetOwner(lv_unit)) + StringToText(" - ") + UnitTypeGetName(UnitGetType(lv_unit)) + StringToText(": ") + lv_time);
+                lv_lines = (lv_lines + 1);
+                lv_k = (lv_k + 1);
+            }
+        }
+        lv_i = (lv_i + 1);
+    }
+    if ((lv_lines == 0)) {
+        DialogSetVisible(libRANN_gv_panelDialog, PlayerGroupAll(), false);
+        return;
+    }
+    DialogSetSize(libRANN_gv_panelDialog, 610, ((lv_lines * 24) + 12));
+    DialogControlSetSize(libRANN_gv_panelLabel, PlayerGroupAll(), 600, ((lv_lines * 24) + 12));
+    DialogControlSetPropertyAsText(libRANN_gv_panelLabel, c_triggerControlPropertyText, PlayerGroupAll(), lv_text);
+    DialogSetVisible(libRANN_gv_panelDialog, PlayerGroupAll(), true);
 }
 

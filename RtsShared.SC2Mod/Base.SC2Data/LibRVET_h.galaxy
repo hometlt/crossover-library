@@ -1,0 +1,11 @@
+include "TriggerLibs/natives"
+trigger libRVET_gt_ApplyRaceThresholds;
+trigger libRVET_gt_UnitPromoted;
+trigger libRVET_gt_UnitDied;
+void libRVET_gf_ApplyRaceThresholds ();
+
+string libRVET_gf_RanksOf (int lp_player);
+
+void libRVET_gf_ShowRank (unit lp_unit);
+
+

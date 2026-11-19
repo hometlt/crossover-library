@@ -58,3 +58,12 @@ Button/Tooltip/CNCAutoRepairPassive1=Esta unidade possui cápsulas de reparo que
 Button/Tooltip/CNCAutoRepairPassive2=Esta unidade possui cápsulas de reparo duplas que restauram a vida ao longo do tempo. Taxa de reparo: 2 PV/seg.
 Button/Tooltip/CNCAutoRepairPassive3=Esta unidade possui cápsulas de reparo triplas que restauram a vida ao longo do tempo. Taxa de reparo: 3 PV/seg.
 Button/Tooltip/CNCAutoRepairPassive4=Esta unidade possui cápsulas de reparo máximas que restauram a vida ao longo do tempo. Taxa de reparo: 4 PV/seg.
+Button/Tooltip/CNCAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Behavior/Rank/RtsVeterancy0=Rookie
+Behavior/Rank/RtsVeterancy1=Veteran
+Behavior/Rank/RtsVeterancy2=Elite
+Behavior/Rank/RtsVeterancy3=Heroic
+UI/RtsSuperweapons/Ready=Ready

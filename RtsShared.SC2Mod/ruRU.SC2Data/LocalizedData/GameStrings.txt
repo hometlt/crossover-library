@@ -189,3 +189,12 @@ Button/Tooltip/CNCRepairDrones=CNC Repair Drones.
 Effect/Name/CNCMaintenanceDroneRepair=CNC Maintenance Drone Repair
 UI/RtsPower/Reserve=Запас энергии: текущий / максимум
 UI/RtsPower/Legend=Электростанции, здания, оборона и ускорение производства (энергия по правилам C&C); последнее — изменение запаса за секунду
+Button/Tooltip/CNCAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Behavior/Rank/RtsVeterancy0=Новобранец
+Behavior/Rank/RtsVeterancy1=Ветеран
+Behavior/Rank/RtsVeterancy2=Элита
+Behavior/Rank/RtsVeterancy3=Герой
+UI/RtsSuperweapons/Ready=Готово

@@ -2,7 +2,7 @@
 <Catalog>
     <!-- Announcer voice per race (LibRANN): repair, sale, superweapons, power low/restored (RtsPower generic events),
          construction started/completed/canceled (RtsShared construction effects), training started/canceled, unit ready/lost,
-         under attack (base/harvester/unit/ally), new rally point, new construction options, ally/enemy defeated. Instance id = race id (PlayerRace); a race without an instance uses the instance "Default" (not [Default]: a dependent mod cannot fill the [Default] of this mod), else [Default].
+         under attack (base/harvester/unit/ally), new rally point, new construction options, ally/enemy defeated, unit promoted (veterancy level up). Instance id = race id (PlayerRace); a race without an instance uses the instance "Default" (not [Default]: a dependent mod cannot fill the [Default] of this mod), else [Default].
          An empty field plays nothing. -->
     <CUser id="RtsAnnouncer">
         <Fields Id="Repairing" Type="GameLink" GameLinkType="Sound" EditorColumn="1"/>
@@ -26,14 +26,18 @@
         <Fields Id="AllyUnderAttack" Type="GameLink" GameLinkType="Sound" EditorColumn="19"/>
         <Fields Id="AllyDefeated" Type="GameLink" GameLinkType="Sound" EditorColumn="20"/>
         <Fields Id="EnemyDefeated" Type="GameLink" GameLinkType="Sound" EditorColumn="21"/>
+        <Fields Id="UnitPromoted" Type="GameLink" GameLinkType="Sound" EditorColumn="22"/>
         <Instances Id="[Default]"/>
     </CUser>
     <!-- Superweapons (LibRANN): finishing Structure announces SuperweaponDetected to every other player;
-         LaunchAbility (execute) or LaunchEffect announces SuperweaponLaunched to every player. -->
+         LaunchAbility (execute) or LaunchEffect announces SuperweaponLaunched to every player. The charge panel
+         (top right, every player and observer) shows each finished Structure with the LaunchAbility cooldown or, if set and longer,
+         the remaining ChargeBehavior duration. -->
     <CUser id="RtsSuperweapons">
         <Fields Id="Structure" Type="Unit" EditorColumn="1"/>
         <Fields Id="LaunchAbility" Type="GameLink" GameLinkType="Abil" EditorColumn="2"/>
         <Fields Id="LaunchEffect" Type="GameLink" GameLinkType="Effect" EditorColumn="3"/>
+        <Fields Id="ChargeBehavior" Type="GameLink" GameLinkType="Behavior" EditorColumn="4"/>
         <Instances Id="[Default]"/>
     </CUser>
     <!-- Superweapon alert template (ping, peripheral, launch sound for every player); mods derive their alerts from it. -->

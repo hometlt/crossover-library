@@ -1,4 +1,6 @@
 include "TriggerLibs/natives"
+int libRANN_gv_panelDialog;
+int libRANN_gv_panelLabel;
 trigger libRANN_gt_Repairing;
 trigger libRANN_gt_StructureSold;
 trigger libRANN_gt_SuperweaponDetected;
@@ -17,7 +19,13 @@ trigger libRANN_gt_NewConstructionOptions;
 trigger libRANN_gt_UnitLost;
 trigger libRANN_gt_UnitAttacked;
 trigger libRANN_gt_PlayerDefeated;
+trigger libRANN_gt_UnitPromoted;
+trigger libRANN_gt_SuperweaponPanel;
+void libRANN_InitVariables ();
+
 string libRANN_gf_AnnouncerOf (int lp_player);
+
+fixed libRANN_gf_SuperweaponTimeLeft (unit lp_structure, string lp_instance);
 
 void libRANN_gf_Announce (string lp_field, int lp_player);
 
@@ -32,5 +40,7 @@ bool libRANN_gf_IsAnnouncedUnit (unit lp_unit);
 void libRANN_gf_RegisterSuperweapons ();
 
 bool libRANN_gf_UnlocksTech (unit lp_unit);
+
+void libRANN_gf_UpdateSuperweaponPanel ();
 
 

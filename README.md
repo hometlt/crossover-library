@@ -144,8 +144,8 @@
 
 | CUser | Экземпляр | Поля |
 | --- | --- | --- |
-| `RtsAnnouncer` | id расы (`PlayerRace`); раса без экземпляра берёт экземпляр `Default`, без него — `[Default]` (зависимый мод не может заполнить `[Default]` RtsShared: проверено в игре 19.11.2026) | звуки (`GameLink Sound`): `Repairing`, `StructureSold`, `SuperweaponDetected`, `SuperweaponLaunched`, `LowPower`, `PowerRestored`, `ConstructionStarted`, `ConstructionCompleted`, `ConstructionCanceled`, `TrainingStarted`, `UnitReady`, `TrainingCanceled`, `NewConstructionOptions`, `NewRallyPoint`, `UnitLost`, `UnitUnderAttack`, `BaseUnderAttack`, `HarvesterUnderAttack`, `AllyUnderAttack`, `AllyDefeated`, `EnemyDefeated`; пустое поле — без звука |
-| `RtsSuperweapons` | любое имя | `Structure` (юнит), `LaunchAbility` (`GameLink Abil`), `LaunchEffect` (`GameLink Effect`) |
+| `RtsAnnouncer` | id расы (`PlayerRace`); раса без экземпляра берёт экземпляр `Default`, без него — `[Default]` (зависимый мод не может заполнить `[Default]` RtsShared: проверено в игре 19.11.2026) | звуки (`GameLink Sound`): `Repairing`, `StructureSold`, `SuperweaponDetected`, `SuperweaponLaunched`, `LowPower`, `PowerRestored`, `ConstructionStarted`, `ConstructionCompleted`, `ConstructionCanceled`, `TrainingStarted`, `UnitReady`, `TrainingCanceled`, `NewConstructionOptions`, `NewRallyPoint`, `UnitLost`, `UnitUnderAttack`, `BaseUnderAttack`, `HarvesterUnderAttack`, `AllyUnderAttack`, `AllyDefeated`, `EnemyDefeated`, `UnitPromoted`; пустое поле — без звука |
+| `RtsSuperweapons` | любое имя | `Structure` (юнит), `LaunchAbility` (`GameLink Abil`), `LaunchEffect` (`GameLink Effect`), `ChargeBehavior` (`GameLink Behavior`, скрытый бафф зарядки) |
 
 Когда звучит: `Repairing` — здание игрока получает бафф `CNCRepair`; `StructureSold` — бафф `CNCSalvaged`;
 `SuperweaponDetected` — достроено здание из `Structure`, слышат все остальные игроки; `SuperweaponLaunched` — исполнена
@@ -160,7 +160,7 @@
 `UnitLost` — погиб выбираемый юнит, не здание (не чаще раза в 5 с). Под атакой (не чаще раза в 20 с на строку и игрока): `BaseUnderAttack` —
 здание, `HarvesterUnderAttack` — рабочий, `UnitUnderAttack` — прочие; союзники с общим обзором слышат `AllyUnderAttack`. Поражение игрока:
 союзники с общим обзором слышат `AllyDefeated`, остальные — `EnemyDefeated`. Невыбираемые юниты и игроки вне 1–15 не озвучиваются.
-Проверено в игре 19.11.2026: все события, кроме поражения игрока.
+`UnitPromoted` — юнит повысил ранг ветеранства. Проверено в игре 19.11.2026: все события, кроме поражения игрока.
 
 Пример для мода:
 
@@ -181,3 +181,28 @@
 
 Подключение: `libRANN_InitLib();` при инициализации (`include "LibRANN"`). Регистрация запусков читает `RtsSuperweapons`
 на 0-й секунде игры (триггер `RegisterSuperweapons`).
+
+**Панель зарядки суперорудий** (`RANN`, триггер `Superweapon Panel`, раз в игровую секунду): справа сверху под панелью энергии,
+видна всем игрокам и наблюдателям, как таймеры в C&C. Строка на каждое достроенное здание из `RtsSuperweapons`: «игрок - здание: мм:сс»
+или «Готово» (`UI/RtsSuperweapons/Ready`). Время — перезарядка `LaunchAbility` на здании или, если задан и дольше, остаток `ChargeBehavior`.
+Условия запуска (запас пула, питание) панель не учитывает. Проверено в игре 20.11.2026 (Tiberium: Ионная пушка, храм Nod, Железный занавес).
+
+## Ветеранство (20.11.2026)
+
+Библиотека `RVET` (`LibRVET`), данные — `GameData/Support/Veterancy.xml`. Поведение `RtsVeterancy`: 4 ранга (новобранец, ветеран, элита,
+герой) по опыту за убийства, без бонусов. Его ставят юнитам или наследуют со своими порогами и `Modification` (Generals: `GEN_CombatVeterancy*`
+с порогами на юнит из Zero Hour). Опыт дают `KillXP` юнитов-жертв и поля ниже.
+
+| CUser | Экземпляр | Поля |
+| --- | --- | --- |
+| `RtsVeterancy` | id расы; без экземпляра — `Default`, без него — `[Default]` | `XP1`–`XP3` — пороги рангов `RtsVeterancy` для игроков расы (0 — как в поведении; пишутся в каталог игрока на 0-й секунде, наследников не меняют); `Rank1`–`Rank3` — значок над юнитом с этим рангом (виден всем, где виден юнит); `LevelUpActor` — актёр при повышении; `KillXPPerCost` / `KillXPPerLife` — опыт убийце врага за единицу цены (минералы + газ) / максимума жизни и щитов |
+
+`[Default]` RtsShared — стоковые значки Core `ui_battlenet_glue_coop_mutators_badges_rank1–3`. Подключение: `libRVET_InitLib();`
+(`include "LibRVET"`); Tiberium подключает, Generals пока использует только данные. Проверено в игре 20.11.2026: повышение ранга, значок,
+порог из CUser, опыт за убийство по цене (стрелок 30 → +30), строка диктора `UnitPromoted`.
+
+## Автодобыча газа (20.11.2026)
+
+`GameData/Support/AutoRefinery.xml`: запас `AutomaticHarvestableVespene` (10 000), баффы `RtsAutoHarvestVespene` (4 газа за 3,15 с) и
+`RtsAutoHarvestVespeneRich` (8 за 2,1 с) со снятием по исчерпанию (`AutoHarvesterFinish`), надписи «+N газа» `CNCAutomatedRefineryTextKicker4/5/8/10`.
+Условия расы — в наследнике (Tiberium: `AutoHarvestVespeneNod` — нет нефтезавода Nod на тиберии и нет нехватки энергии).

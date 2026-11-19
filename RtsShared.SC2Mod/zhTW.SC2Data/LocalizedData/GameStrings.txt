@@ -58,3 +58,12 @@ Button/Tooltip/CNCAutoRepairPassive1=該單位擁有隨時間恢復生命值的�
 Button/Tooltip/CNCAutoRepairPassive2=該單位擁有雙倍修理吊艙，可隨時間恢復生命值。修理速率：2生命/秒。
 Button/Tooltip/CNCAutoRepairPassive3=該單位擁有三倍修理吊艙，可隨時間恢復生命值。修理速率：3生命/秒。
 Button/Tooltip/CNCAutoRepairPassive4=該單位擁有最大修理吊艙，可隨時間恢復生命值。修理速率：4生命/秒。
+Button/Tooltip/CNCAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Behavior/Rank/RtsVeterancy0=Rookie
+Behavior/Rank/RtsVeterancy1=Veteran
+Behavior/Rank/RtsVeterancy2=Elite
+Behavior/Rank/RtsVeterancy3=Heroic
+UI/RtsSuperweapons/Ready=Ready

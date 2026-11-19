@@ -58,3 +58,12 @@ Button/Tooltip/CNCAutoRepairPassive1=Diese Einheit hat Reparaturkapseln, die Ges
 Button/Tooltip/CNCAutoRepairPassive2=Diese Einheit hat doppelte Reparaturkapseln, die Gesundheit mit der Zeit wiederherstellen. Reparaturrate: 2 HP/Sek.
 Button/Tooltip/CNCAutoRepairPassive3=Diese Einheit hat dreifache Reparaturkapseln, die Gesundheit mit der Zeit wiederherstellen. Reparaturrate: 3 HP/Sek.
 Button/Tooltip/CNCAutoRepairPassive4=Diese Einheit hat maximale Reparaturkapseln, die Gesundheit mit der Zeit wiederherstellen. Reparaturrate: 4 HP/Sek.
+Button/Tooltip/CNCAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Behavior/Rank/RtsVeterancy0=Rookie
+Behavior/Rank/RtsVeterancy1=Veteran
+Behavior/Rank/RtsVeterancy2=Elite
+Behavior/Rank/RtsVeterancy3=Heroic
+UI/RtsSuperweapons/Ready=Ready

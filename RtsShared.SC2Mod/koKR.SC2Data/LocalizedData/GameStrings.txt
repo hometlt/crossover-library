@@ -58,3 +58,12 @@ Button/Tooltip/CNCAutoRepairPassive1=이 유닛은 시간이 지남에 따라 �
 Button/Tooltip/CNCAutoRepairPassive2=이 유닛은 시간이 지남에 따라 체력을 회복하는 이중 수리 포드를 보유하고 있습니다. 수리 속도: 2 HP/초.
 Button/Tooltip/CNCAutoRepairPassive3=이 유닛은 시간이 지남에 따라 체력을 회복하는 삼중 수리 포드를 보유하고 있습니다. 수리 속도: 3 HP/초.
 Button/Tooltip/CNCAutoRepairPassive4=이 유닛은 시간이 지남에 따라 체력을 회복하는 최대 수리 포드를 보유하고 있습니다. 수리 속도: 4 HP/초.
+Button/Tooltip/CNCAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/CNCAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Behavior/Rank/RtsVeterancy0=Rookie
+Behavior/Rank/RtsVeterancy1=Veteran
+Behavior/Rank/RtsVeterancy2=Elite
+Behavior/Rank/RtsVeterancy3=Heroic
+UI/RtsSuperweapons/Ready=Ready
