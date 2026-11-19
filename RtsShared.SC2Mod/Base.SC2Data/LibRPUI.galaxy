@@ -1,0 +1,252 @@
+// LibraryName: RTS - Power Panel
+include "TriggerLibs/NativeLib"
+include "LibRPWR"
+include "LibRPUI_h"
+void libRPUI_InitLibraries () {
+    libNtve_InitVariables();
+    libRPWR_InitVariables();
+}
+
+bool libRPUI_InitVariables_completed = false;
+void libRPUI_InitVariables () {
+    if (libRPUI_InitVariables_completed) {
+        return;
+    }
+    libRPUI_InitVariables_completed = true;
+    libRPUI_gv_tag0 = "";
+    libRPUI_gv_summary0 = "";
+    libRPUI_gv_icon0 = "";
+    libRPUI_gv_tag1 = "";
+    libRPUI_gv_summary1 = "";
+    libRPUI_gv_icon1 = "";
+    libRPUI_gv_tag2 = "";
+    libRPUI_gv_summary2 = "";
+    libRPUI_gv_icon2 = "";
+    libRPUI_gv_tag3 = "";
+    libRPUI_gv_summary3 = "";
+    libRPUI_gv_icon3 = "";
+    libRPUI_gv_tag4 = "";
+    libRPUI_gv_summary4 = "";
+    libRPUI_gv_icon4 = "";
+    libRPUI_gv_tag5 = "";
+    libRPUI_gv_summary5 = "";
+    libRPUI_gv_icon5 = "";
+    libRPUI_gv_tag6 = "";
+    libRPUI_gv_summary6 = "";
+    libRPUI_gv_icon6 = "";
+    libRPUI_gv_tag7 = "";
+    libRPUI_gv_summary7 = "";
+    libRPUI_gv_icon7 = "";
+    libRPUI_gv_tag8 = "";
+    libRPUI_gv_summary8 = "";
+    libRPUI_gv_icon8 = "";
+    libRPUI_gv_tag9 = "";
+    libRPUI_gv_summary9 = "";
+    libRPUI_gv_icon9 = "";
+    libRPUI_gv_tag10 = "";
+    libRPUI_gv_summary10 = "";
+    libRPUI_gv_icon10 = "";
+    libRPUI_gv_tag11 = "";
+    libRPUI_gv_summary11 = "";
+    libRPUI_gv_icon11 = "";
+    libRPUI_gv_tag12 = "";
+    libRPUI_gv_summary12 = "";
+    libRPUI_gv_icon12 = "";
+    libRPUI_gv_tag13 = "";
+    libRPUI_gv_summary13 = "";
+    libRPUI_gv_icon13 = "";
+    libRPUI_gv_tag14 = "";
+    libRPUI_gv_summary14 = "";
+    libRPUI_gv_icon14 = "";
+    libRPUI_gv_tag15 = "";
+    libRPUI_gv_summary15 = "";
+    libRPUI_gv_icon15 = "";
+}
+
+bool libRPUI_gt_PanelUpdate_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    int lv_p;
+    unit lv_dummy;
+    fixed lv_reserve;
+    fixed lv_rate;
+    string lv_summary;
+    int lv_localLabel;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_localLabel = c_invalidDialogControlId;
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    DialogControlHookupStandard(c_triggerControlTypeLabel, "UIContainer/RtsPowerContainer/RtsPowerLocalPlayerId");
+    lv_localLabel = DialogControlLastCreated();
+    lv_p = 0;
+    while ((lv_p <= 15)) {
+        libNtve_gf_SetDialogItemText(lv_localLabel, IntToText(lv_p), PlayerGroupSingle(lv_p));
+        lv_p = (lv_p + 1);
+    }
+    while (true) {
+        libRPUI_gv_activePlayer1 = PlayerGroupPlayer(PlayerGroupActive(), 1);
+        libRPUI_gv_activePlayer2 = PlayerGroupPlayer(PlayerGroupActive(), 2);
+        lv_p = 0;
+        while ((lv_p <= 15)) {
+            lv_dummy = UnitGroupUnit(UnitGroup("GenetronPowerSupplyDummy", lv_p, null, UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32))), 0), 1);
+            if ((lv_dummy == null)) {
+                libRPUI_gf_Publish(lv_p, "", "", "");
+            } else {
+                lv_reserve = UnitGetPropertyFixed(lv_dummy, c_unitPropEnergy, c_unitPropCurrent);
+                lv_rate = (lv_reserve - libRPUI_gv_lastReserve[lv_p]);
+                libRPUI_gv_lastReserve[lv_p] = lv_reserve;
+                lv_summary = (libRPUI_gf_Part(lv_p, "Generation", (libRPWR_gv_energyGeneration[lv_p] * 240.0)) + (libRPUI_gf_Part(lv_p, "Production", (libRPWR_gv_energyDrainPrimary[lv_p] * 240.0)) + (libRPUI_gf_Part(lv_p, "Defense", (libRPWR_gv_energyDrainDefense[lv_p] * 240.0)) + libRPUI_gf_Part(lv_p, "Boost", (libRPWR_gv_energyDrainBoost[lv_p] * 240.0)))));
+                if ((lv_rate >= 0.0)) {
+                    lv_summary = (lv_summary + ("+" + FixedToString(lv_rate, 1)));
+                } else {
+                    lv_summary = (lv_summary + FixedToString(lv_rate, 1));
+                }
+                libRPUI_gf_Publish(lv_p, libRPUI_gf_UnitTagText(lv_dummy), lv_summary, UserDataGetImagePath("RtsPowerUI", libRPUI_gf_PanelOf(lv_p), "Icon", 1));
+            }
+            lv_p = (lv_p + 1);
+        }
+        Wait(1.0, c_timeGame);
+    }
+    return true;
+}
+
+void libRPUI_gt_PanelUpdate_Init () {
+    libRPUI_gt_PanelUpdate = TriggerCreate("libRPUI_gt_PanelUpdate_Func");
+    TriggerAddEventTimeElapsed(libRPUI_gt_PanelUpdate, 0.0, c_timeGame);
+}
+
+void libRPUI_InitTriggers () {
+    libRPUI_gt_PanelUpdate_Init();
+}
+
+bool libRPUI_InitLib_completed = false;
+void libRPUI_InitLib () {
+    if (libRPUI_InitLib_completed) {
+        return;
+    }
+    libRPUI_InitLib_completed = true;
+    libRPUI_InitLibraries();
+    libRPUI_InitVariables();
+    libRPUI_InitTriggers();
+}
+
+
+
+string libRPUI_gf_Icon (int lp_player, string lp_field) {
+    // Automatic Variable Declarations
+    // Implementation
+    return ("<img path=\"" + (UserDataGetImagePath("RtsPowerUI", libRPUI_gf_PanelOf(lp_player), lp_field, 1) + "\" width=\"20\" height=\"20\"/>"));
+}
+
+
+string libRPUI_gf_PanelOf (int lp_player) {
+    // Variable Declarations
+    string lv_race;
+    int lv_i;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_race = PlayerRace(lp_player);
+    lv_i = 1;
+    // Implementation
+    while ((lv_i <= UserDataInstanceCount("RtsPowerUI"))) {
+        if ((UserDataInstance("RtsPowerUI", lv_i) == lv_race)) {
+            return lv_race;
+        }
+        lv_i = (lv_i + 1);
+    }
+    return "[Default]";
+}
+
+
+string libRPUI_gf_UnitTagText (unit lp_unit) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((lp_unit == null)) {
+        return "";
+    }
+    return (IntToString(((UnitGetTag(lp_unit) >> 18) & 262143)) + ("#" + IntToString((UnitGetTag(lp_unit) & 262143))));
+}
+
+
+void libRPUI_gf_Publish (int lp_player, string lp_tag, string lp_summary, string lp_icon) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((lp_player == 0)) {
+        libRPUI_gv_tag0 = lp_tag;
+        libRPUI_gv_summary0 = lp_summary;
+        libRPUI_gv_icon0 = lp_icon;
+    } else if ((lp_player == 1)) {
+        libRPUI_gv_tag1 = lp_tag;
+        libRPUI_gv_summary1 = lp_summary;
+        libRPUI_gv_icon1 = lp_icon;
+    } else if ((lp_player == 2)) {
+        libRPUI_gv_tag2 = lp_tag;
+        libRPUI_gv_summary2 = lp_summary;
+        libRPUI_gv_icon2 = lp_icon;
+    } else if ((lp_player == 3)) {
+        libRPUI_gv_tag3 = lp_tag;
+        libRPUI_gv_summary3 = lp_summary;
+        libRPUI_gv_icon3 = lp_icon;
+    } else if ((lp_player == 4)) {
+        libRPUI_gv_tag4 = lp_tag;
+        libRPUI_gv_summary4 = lp_summary;
+        libRPUI_gv_icon4 = lp_icon;
+    } else if ((lp_player == 5)) {
+        libRPUI_gv_tag5 = lp_tag;
+        libRPUI_gv_summary5 = lp_summary;
+        libRPUI_gv_icon5 = lp_icon;
+    } else if ((lp_player == 6)) {
+        libRPUI_gv_tag6 = lp_tag;
+        libRPUI_gv_summary6 = lp_summary;
+        libRPUI_gv_icon6 = lp_icon;
+    } else if ((lp_player == 7)) {
+        libRPUI_gv_tag7 = lp_tag;
+        libRPUI_gv_summary7 = lp_summary;
+        libRPUI_gv_icon7 = lp_icon;
+    } else if ((lp_player == 8)) {
+        libRPUI_gv_tag8 = lp_tag;
+        libRPUI_gv_summary8 = lp_summary;
+        libRPUI_gv_icon8 = lp_icon;
+    } else if ((lp_player == 9)) {
+        libRPUI_gv_tag9 = lp_tag;
+        libRPUI_gv_summary9 = lp_summary;
+        libRPUI_gv_icon9 = lp_icon;
+    } else if ((lp_player == 10)) {
+        libRPUI_gv_tag10 = lp_tag;
+        libRPUI_gv_summary10 = lp_summary;
+        libRPUI_gv_icon10 = lp_icon;
+    } else if ((lp_player == 11)) {
+        libRPUI_gv_tag11 = lp_tag;
+        libRPUI_gv_summary11 = lp_summary;
+        libRPUI_gv_icon11 = lp_icon;
+    } else if ((lp_player == 12)) {
+        libRPUI_gv_tag12 = lp_tag;
+        libRPUI_gv_summary12 = lp_summary;
+        libRPUI_gv_icon12 = lp_icon;
+    } else if ((lp_player == 13)) {
+        libRPUI_gv_tag13 = lp_tag;
+        libRPUI_gv_summary13 = lp_summary;
+        libRPUI_gv_icon13 = lp_icon;
+    } else if ((lp_player == 14)) {
+        libRPUI_gv_tag14 = lp_tag;
+        libRPUI_gv_summary14 = lp_summary;
+        libRPUI_gv_icon14 = lp_icon;
+    } else if ((lp_player == 15)) {
+        libRPUI_gv_tag15 = lp_tag;
+        libRPUI_gv_summary15 = lp_summary;
+        libRPUI_gv_icon15 = lp_icon;
+    }
+}
+
+
+string libRPUI_gf_Part (int lp_player, string lp_field, fixed lp_value) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((lp_value < 0.5)) {
+        return "";
+    }
+    return (libRPUI_gf_Icon(lp_player, lp_field) + (FixedToString(lp_value, 0) + "  "));
+}
+

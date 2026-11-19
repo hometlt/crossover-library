@@ -4,6 +4,7 @@
     <Catalog path="GameData/Support/ScionPower.xml"/>
     <Catalog path="GameData/Support/Power.xml"/>
     <Catalog path="GameData/Support/PowerPool.xml"/>
+    <Catalog path="GameData/Support/PowerPanel.xml"/>
     <Catalog path="GameData/Support/Air.xml"/>
     <Catalog path="GameData/Support/AirportSlots.xml"/>
     <Catalog path="GameData/Support/Engineers.xml"/>

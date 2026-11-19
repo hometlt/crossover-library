@@ -1,0 +1,66 @@
+include "TriggerLibs/natives"
+string libRPUI_gv_tag0;
+string libRPUI_gv_summary0;
+string libRPUI_gv_icon0;
+string libRPUI_gv_tag1;
+string libRPUI_gv_summary1;
+string libRPUI_gv_icon1;
+string libRPUI_gv_tag2;
+string libRPUI_gv_summary2;
+string libRPUI_gv_icon2;
+string libRPUI_gv_tag3;
+string libRPUI_gv_summary3;
+string libRPUI_gv_icon3;
+string libRPUI_gv_tag4;
+string libRPUI_gv_summary4;
+string libRPUI_gv_icon4;
+string libRPUI_gv_tag5;
+string libRPUI_gv_summary5;
+string libRPUI_gv_icon5;
+string libRPUI_gv_tag6;
+string libRPUI_gv_summary6;
+string libRPUI_gv_icon6;
+string libRPUI_gv_tag7;
+string libRPUI_gv_summary7;
+string libRPUI_gv_icon7;
+string libRPUI_gv_tag8;
+string libRPUI_gv_summary8;
+string libRPUI_gv_icon8;
+string libRPUI_gv_tag9;
+string libRPUI_gv_summary9;
+string libRPUI_gv_icon9;
+string libRPUI_gv_tag10;
+string libRPUI_gv_summary10;
+string libRPUI_gv_icon10;
+string libRPUI_gv_tag11;
+string libRPUI_gv_summary11;
+string libRPUI_gv_icon11;
+string libRPUI_gv_tag12;
+string libRPUI_gv_summary12;
+string libRPUI_gv_icon12;
+string libRPUI_gv_tag13;
+string libRPUI_gv_summary13;
+string libRPUI_gv_icon13;
+string libRPUI_gv_tag14;
+string libRPUI_gv_summary14;
+string libRPUI_gv_icon14;
+string libRPUI_gv_tag15;
+string libRPUI_gv_summary15;
+string libRPUI_gv_icon15;
+fixed[16] libRPUI_gv_lastReserve;
+int libRPUI_gv_activePlayer1;
+int libRPUI_gv_activePlayer2;
+trigger libRPUI_gt_PanelUpdate;
+void libRPUI_InitVariables ();
+
+string libRPUI_gf_Icon (int lp_player, string lp_field);
+
+string libRPUI_gf_PanelOf (int lp_player);
+
+string libRPUI_gf_UnitTagText (unit lp_unit);
+
+void libRPUI_gf_Publish (int lp_player, string lp_tag, string lp_summary, string lp_icon);
+
+string libRPUI_gf_Part (int lp_player, string lp_field, fixed lp_value);
+
+

@@ -187,3 +187,5 @@ Behavior/Tooltip/CNCRepairDrone@PowerShutdown=CNC Repair Drone.
 Button/Name/CNCRepairDrones=CNC Repair Drones
 Button/Tooltip/CNCRepairDrones=CNC Repair Drones.
 Effect/Name/CNCMaintenanceDroneRepair=CNC Maintenance Drone Repair
+UI/RtsPower/Reserve=Запас энергии: текущий / максимум
+UI/RtsPower/Legend=Электростанции, здания, оборона и ускорение производства (энергия по правилам C&C); последнее — изменение запаса за секунду
