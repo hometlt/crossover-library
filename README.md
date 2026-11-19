@@ -1,7 +1,7 @@
 # RtsShared — общая зависимость RTS-модов
 
 `RtsShared.SC2Mod` — мод-зависимость SC2 с общими механиками RTS-модов в `Mods/`.
-Подключается зависимостью `file:Mods/rts-shared/RtsShared.SC2Mod` (DocumentInfo и двоичный DocumentHeader).
+Подключается зависимостью `file:Mods/crossover-library/RtsShared.SC2Mod` (DocumentInfo и двоичный DocumentHeader).
 
 ## Состав (этап 1, 18.11.2026)
 
