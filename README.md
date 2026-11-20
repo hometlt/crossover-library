@@ -201,6 +201,23 @@
 (`include "LibRVET"`); Tiberium подключает, Generals пока использует только данные. Проверено в игре 20.11.2026: повышение ранга, значок,
 порог из CUser, опыт за убийство по цене (стрелок 30 → +30), строка диктора `UnitPromoted`.
 
+## Отряды: шаблоны (20.11.2026)
+
+`GameData/Support/Squads.xml`, только данные, по образцу пехоты Gestalt (`nexus-factions`). Отряд — выбираемый лидер и невыбираемые
+бойцы вокруг него; погибший боец возвращается через время, лидер неуязвим, пока жив хоть один боец, снаряжение лидера переходит бойцам.
+Ни один мод пока отряды не использует.
+
+| Что | Как подключить |
+| --- | --- |
+| Лидер | `AbilArray` `RtsSquadQueue` и способность отряда, `BehaviorArray` `RtsSquadLeaderProtect` |
+| Боец | `FlagArray index="Unselectable"` |
+| Способность отряда | `<CAbilArmMagazine id="MySquad" parent="RtsSquad" member="MyMember"/>`; по умолчанию 4 бойца сразу (`InfoArray CountStart`, `MaxCount`), 4 угла (`ExternalAngle`), 30 с на бойца (`InfoArray Time`); `create` — эффект на нового бойца (по умолчанию `RtsSquadMemberCreate`) |
+| Снаряжение X (поведение) | переключатель `<CAbilBehavior parent="RtsSquadEquip" behavior="X"/>`; `RtsSquadLeaderHas_X` (`parent="RtsSquadLeaderHas"`), `RtsSquadEquipOnCreate_X` (в наборе `create` вместе с `RtsSquadMemberCreate`), `RtsSquadEquipAll_X` (`InitialEffect` поведения X); у X `RemoveValidatorArray RtsSquadLeaderHas_X` — боец теряет снаряжение вместе с лидером |
+
+Учёт: каждый живой боец держит на лидере метку `RtsSquadMemberCount` (`RtsSquadMember`: `InitialEffect`/`FinalEffect`),
+`RtsSquadLeaderProtect` выключается валидатором `RtsSquadHasMembers`. Проверено в игре 20.11.2026 на тестовом отряде из стрелков GDI:
+4 бойца при появлении, потеря и возврат бойца со снаряжением, включение и снятие снаряжения у всех, лидер уязвим без бойцов.
+
 ## Автодобыча газа (20.11.2026)
 
 `GameData/Support/AutoRefinery.xml`: запас `AutomaticHarvestableVespene` (10 000), баффы `RtsAutoHarvestVespene` (4 газа за 3,15 с) и
