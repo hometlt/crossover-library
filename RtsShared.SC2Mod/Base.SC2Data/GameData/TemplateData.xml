@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <CUnit default="1" id="CNCAirplane" >
+    <CUnit default="1" id="RtsAirplane" >
         <Mob value="Multiplayer"/>
         <DamageDealtXP value="1"/>
         <DamageTakenXP value="1"/>
@@ -69,7 +69,7 @@
 <!--        <BehaviorArray Link="Auweiheshanbi"/>-->
         <!--        <BehaviorArray Link="AutoHeal42"/>-->
     </CUnit>
-    <CUnit default="1" id="CNCStructure" >
+    <CUnit default="1" id="RtsStructure" >
         <Mob value="Multiplayer"/>
         <DamageDealtXP value="1"/>
         <DamageTakenXP value="1"/>
@@ -122,4 +122,332 @@
         </CardLayouts>
         <SubgroupPriority value="15"/>
     </CUnit>
+
+    <!-- Base templates of RTS units, actors, models, weapons and abilities (moved from tib-data). -->
+    <CUnit default="1" id="RtsGround" >
+        <Mob value="Multiplayer"/>
+        <DamageDealtXP value="1"/>
+        <DamageTakenXP value="1"/>
+        <FlagArray index="PreventDestroy" value="1"/>
+        <FlagArray index="UseLineOfSight" value="1"/>
+        <ScoreResult value="BuildOrder"/>
+        <GlossaryAlias value="##id##"/>
+        <DeathRevealRadius value="3"/>
+        <Sight value="9"/>
+        <ScoreMakeCostFactor index="Minerals" value="1"/>
+        <ScoreMakeCostFactor index="Vespene" value="1"/>
+        <ScoreKillCostFactor index="Minerals" value="1"/>
+        <ScoreKillCostFactor index="Vespene" value="1"/>
+        <FlagArray index="ArmySelect" value="1"/>
+        <LifeArmorName value="Unit/LifeArmorName/TerranVehiclePlating"/>
+        <Speed value="2.8125"/>
+        <Acceleration value="1000"/>
+        <CostCategory value="Army"/>
+        <AttackTargetPriority value="20"/>
+        <Collide index="Ground" value="1"/>
+        <Collide index="ForceField" value="1"/>
+        <Collide index="Locust" value="1"/>
+        <PlaneArray index="Ground" value="1"/>
+        <AbilArray Link="move"/>
+        <AbilArray Link="stop"/>
+        <AbilArray Link="attack"/>
+        <CardLayouts>
+            <LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="move,Move" Row="0" Column="0"/>
+            <LayoutButtons Face="Stop" Type="AbilCmd" AbilCmd="stop,Stop" Row="0" Column="1"/>
+            <LayoutButtons Face="MoveHoldPosition" Type="AbilCmd" AbilCmd="move,HoldPos" Row="0" Column="2"/>
+            <LayoutButtons Face="MovePatrol" Type="AbilCmd" AbilCmd="move,Patrol" Row="0" Column="3"/>
+            <LayoutButtons Face="Attack" Type="AbilCmd" AbilCmd="attack,Execute" Row="0" Column="4"/>
+        </CardLayouts>
+        <CargoSize value="1"/>
+        <EditorCategories value="ObjectType:Unit,ObjectFamily:CNC"/>
+        <StationaryTurningRate value="990"/>
+        <TurningRate value="990"/>
+        <SubgroupPriority value="15"/>
+        <Fidget>
+            <ChanceArray index="Anim" value="33"/>
+            <ChanceArray index="Idle" value="33"/>
+            <ChanceArray index="Turn" value="33"/>
+        </Fidget>
+    </CUnit>
+    <CUnit default="1" id="RtsAir" >
+        <Mob value="Multiplayer"/>
+        <DamageDealtXP value="1"/>
+        <DamageTakenXP value="1"/>
+        <FlagArray index="PreventDestroy" value="1"/>
+        <FlagArray index="UseLineOfSight" value="1"/>
+        <ScoreResult value="BuildOrder"/>
+        <GlossaryAlias value="##id##"/>
+        <DeathRevealRadius value="3"/>
+        <Sight value="9"/>
+        <ScoreMakeCostFactor index="Minerals" value="1"/>
+        <ScoreMakeCostFactor index="Vespene" value="1"/>
+        <ScoreKillCostFactor index="Minerals" value="1"/>
+        <ScoreKillCostFactor index="Vespene" value="1"/>
+        <FlagArray index="ArmySelect" value="1"/>
+        <LifeArmorName value="Unit/LifeArmorName/MechAirPlating"/>
+        <Speed value="2.75"/>
+        <CostCategory value="Army"/>
+        <AttackTargetPriority value="20"/>
+        <AbilArray Link="move"/>
+        <AbilArray Link="stop"/>
+        <AbilArray Link="attack"/>
+        <CardLayouts>
+            <LayoutButtons Face="MovePatrol" Type="AbilCmd" AbilCmd="move,Patrol" Row="0" Column="3"/>
+            <LayoutButtons Face="MoveHoldPosition" Type="AbilCmd" AbilCmd="move,HoldPos" Row="0" Column="2"/>
+            <LayoutButtons Face="Attack" Type="AbilCmd" AbilCmd="attack,Execute" Row="0" Column="4"/>
+            <LayoutButtons Face="Stop" Type="AbilCmd" AbilCmd="stop,Stop" Row="0" Column="1"/>
+            <LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="move,Move" Row="0" Column="0"/>
+        </CardLayouts>
+        <EditorCategories value="ObjectType:Unit,ObjectFamily:CNC"/>
+        <StationaryTurningRate value="990"/>
+        <TurningRate value="990"/>
+        <PlaneArray index="Air" value="1"/>
+        <Collide index="Flying" value="1"/>
+        <Mover value="Fly"/>
+        <Height value="3.75"/>
+        <VisionHeight value="4"/>
+        <SubgroupPriority value="15"/>
+    </CUnit>
+    <CUnit default="1" id="RtsMissile" parent="MISSILE">
+        <EditorCategories value="ObjectType:Projectile,ObjectFamily:CNC"/>
+    </CUnit>
+    <CUnit default="1" id="RtsObject" >
+        <Mob value="Multiplayer"/>
+        <DamageDealtXP value="1"/>
+        <DamageTakenXP value="1"/>
+        <ScoreResult value="BuildOrder"/>
+        <GlossaryAlias value="##id##"/>
+        <DeathRevealRadius value="1"/>
+        <Sight value="1"/>
+        <ScoreMakeCostFactor index="Minerals" value="1"/>
+        <ScoreMakeCostFactor index="Vespene" value="1"/>
+        <ScoreKillCostFactor index="Minerals" value="1"/>
+        <ScoreKillCostFactor index="Vespene" value="1"/>
+        <LifeArmorName value="Unit/LifeArmorName/TerranVehiclePlating"/>
+        <CostCategory value="Army"/>
+        <AttackTargetPriority value="20"/>
+        <!-- <Collide index="Ground" value="1"/>
+        <Collide index="Small" value="1"/> -->
+        <PlaneArray index="Ground" value="1"/>
+        <EditorCategories value="ObjectType:Unit,ObjectFamily:CNC"/>
+        <Attributes index="Mechanical" value="1"/>
+        <RepairTime value="0"/>
+    </CUnit>
+    <CActorUnit default="1" id="RtsBuilding" parent="GenericUnitStandard">
+        <?token id="unitName" type="CUnitLink" value="##id##"?>
+        <?token id="icon" value="##id##"?>
+        <LifeArmorIcon value="Assets\Textures\btn-upgrade-terran-buildingarmor.dds"/>
+        <BuildModel value="##id##"/>
+        <ModelFlags index="OutlineOccluder" value="1"/>
+        <Aliases value="_CreepEngulfable"/>
+        <Aliases value="_UnitHuge"/>
+        <CreepHeightClass value="Default"/>
+        <CreepRateGrow value="Grow"/>
+        <CreepRateShrink value="Shrink"/>
+        <SoundArray index="Construction" value="Terran_ConstructionWhat"/>
+        <On Terms="UnitConstruction.##unitName##.Start" Send="Create BuildingTerrainFlatten"/>
+        <On Terms="UnitConstruction.##unitName##.Cancel" Target="_BuildingTerrainFlatten" Send="Destroy"/>
+        <On Terms="UnitConstruction.##unitName##.Finish" Target="_BuildingTerrainFlatten" Send="Destroy"/>
+        <On Terms="UnitConstruction.##unitName##.Start" Send="QueryRadius 1.750000 BuildingCrushQueryResponse"/>
+        <On Terms="UnitBirth.##unitName##.Normal" Send="Create BuildingTerrainFlatten"/>
+        <On Terms="UnitBirth.##unitName##.Suppressed" Send="Create BuildingTerrainFlattenInstant"/>
+        <On Terms="UnitBirth.##unitName##.EditorPlaced" Send="Create BuildingTerrainFlattenEditor"/>
+        <On Terms="UnitDeath.##unitName##" Target="_BuildingTerrainFlatten" Send="Destroy"/>
+        <On Terms="UnitDeathCustomize; CreepEngulfs" Send="CreepEngulfmentStopTransition"/>
+        <On Terms="ActorCreation; CreepIntersects" Send="CreepEngulfmentStartTransition"/>
+        <PlacementModel value="##unitName##"/>
+        <PlacementSound value="Terran_BuildingPlacement"/>
+        <NameOffset value="110"/>
+        <BarOffset value="110"/>
+        <BarWidth value="135"/>
+        <Model value="##id##"/>
+        <UnitFlags index="ShowBlobShadow" value="0"/>
+    </CActorUnit>
+    <CEffectApplyBehavior default="1" id="RtsABCaster"><WhichUnit Value="Caster"/></CEffectApplyBehavior>
+    <CActorUnit default="1" id="RtsUnit" parent="GenericUnitBase">
+        <?token id="unitName" type="CUnitLink" value="##id##"?>
+        <?token id="icon" value="##id##"?>
+        <Macros value="UnloadDropAnim"/>
+        <ModelFlags index="OutlineEmitter" value="1"/>
+        <StandAnimTurnTime value="5"/>
+        <WalkAnimMoveSpeed value="2"/>
+        <UnitFlags index="StandAnimBirthVariation" value="0"/>
+        <ErrorArray Error="CantSeeBuildLocation" Sound="UI_GenericError" GroupSound="UI_GenericError"/>
+        <ErrorArray Error="CantSeeLandLocation" Sound="UI_GenericError" GroupSound="UI_GenericError"/>
+        <ErrorArray Error="CantBuildLocationInvalid" Sound="UI_GenericError" GroupSound="UI_GenericError"/>
+        <ErrorArray Error="CantLandLocationInvalid" Sound="UI_GenericError" GroupSound="UI_GenericError"/>
+        <ErrorArray Error="CouldntReachTarget" Sound="UI_GenericError" GroupSound="UI_GenericError"/>
+    </CActorUnit>
+    <CModel default="1" id="RtsUnit" parent="Unit">
+        <?token id="model" value="##id##"?>
+        <Occlusion value="Show"/>
+        <Radius value="0.375000"/>
+        <SelectionRadius value="0.340800"/>
+        <ShadowRadius value="0.340800"/>
+        <UnitGlossaryCamera value="Star2CameraMid03"/>
+    </CModel>
+    <CModel default="1" id="RtsBuilding" parent="Unit">
+        <?token id="model" value="##id##"?>
+        <SelectionLayer value="2"/>
+        <Occlusion value="Show"/>
+        <Radius value="0.375000"/>
+        <SelectionRadius value="0.340800"/>
+        <ShadowRadius value="0.340800"/>
+        <UnitGlossaryCamera value="Star2CameraMid03"/>
+    </CModel>
+    <CModel default="1" id="RtsObject" parent="Unit">
+        <?token id="model" value="##id##"?>
+        <SelectionLayer value="2"/>
+        <Occlusion value="Show"/>
+        <Radius value="0.375000"/>
+        <SelectionRadius value="0.340800"/>
+        <ShadowRadius value="0.340800"/>
+        <UnitGlossaryCamera value="Star2CameraMid03"/>
+    </CModel>
+    <CModel default="1" id="RtsBuildingDeath" parent="BuildingDeath">
+        <?token id="model" value="##id##"?>
+        <LowQualityModel value="TerranBuildingDeathLow"/>
+    </CModel>
+    <CModel default="1" id="RtsUnitDeath" parent="UnitDeath">
+        <?token id="model" value="##id##"?>
+        <Occlusion value="Show"/>
+    </CModel>
+    <CModel default="1" id="RtsEquipment" parent="Unit">
+        <?token id="model" value="##id##"?>
+        <Occlusion value="Show"/>
+        <SelectionRadius value="0.468700"/>
+        <SquibTypeDefault value="Flesh"/>
+        <Tipability value="0.750000"/>
+        <TipabilityWidth value="0.400000"/>
+        <TipabilityLength value="0.400000"/>
+        <Radius value="0.450000"/>
+        <ShadowRadius value="0.468700"/>
+        <Model value="Assets\Weapons\##model##.m3"/>
+        <EditorCategories value="Race:WZ"/>
+    </CModel>
+    <CAbilEffectInstant default="1" id="RtsAbilEffectInstant">
+        <CmdButtonArray index="Execute" DefaultButtonFace="##id##"/>
+    </CAbilEffectInstant>
+    <CAbilEffectTarget default="1" id="RtsAbilEffectTarget">
+        <CmdButtonArray index="Execute" DefaultButtonFace="##id##"/>
+    </CAbilEffectTarget>
+    <CAbilBehavior default="1" id="RtsAbilBehavior">
+        <CmdButtonArray index="On" DefaultButtonFace="##id##On">
+            <Flags index="ToSelection" value="1"/>
+        </CmdButtonArray>
+        <CmdButtonArray index="Off" DefaultButtonFace="##id##Off">
+            <Flags index="ToSelection" value="1"/>
+        </CmdButtonArray>
+        <Flags index="Toggle" value="1"/>
+        <Flags index="Transient" value="1"/>
+        <BehaviorArray value="##id##"/>
+    </CAbilBehavior>
+    <CWeaponLegacy default="1" id="RtsInfantryWeapon">
+        <?token id="icon" value="conscript-switches-to-rifle-mode"?>
+        <TargetFilters value="Ground,Visible;Missile,Stasis,Dead,Hidden,Invulnerable"/>
+        <DisplayEffect value="##id##@Damage"/>
+        <Effect value="##id##@Damage"/>
+    </CWeaponLegacy>
+    <CWeaponLegacy default="1" id="RtsVehicleWeapon">
+        <?token id="icon" value="hammer-tank-main-gun-mode"?>
+        <TargetFilters value="Ground,Visible;Missile,Stasis,Dead,Hidden,Invulnerable"/>
+        <DisplayEffect value="##id##@Damage"/>
+        <Effect value="##id##@Damage"/>
+    </CWeaponLegacy>
+    <CEffectDamage default="1" id="RtsWeaponDamage" parent="DU_WEAP">
+        <Kind value="Ranged"/>
+    </CEffectDamage>
+    <CModel default="1" id="RtsVehicle" parent="RtsUnit">
+        <Tipability value="0.750000"/>
+        <TipabilityWidth value="0.800000"/>
+        <TipabilityLength value="0.800000"/>
+        <SquibTypeDefault value="Metal"/>
+    </CModel>
+    <CModel default="1" id="RtsInfantry" parent="RtsUnit">
+        <SquibTypeDefault value="Flesh"/>
+        <PlanetPanelCamera value="Star2CameraMid04"/>
+        <TechPurchaseCamera value="Star2CameraMid04"/>
+        <UnitGlossaryCamera value="Star2CameraMid04"/>
+    </CModel>
+    <CUnit default="1" id="RtsVehicle" parent="RtsGround">
+        <Collide index="Small" value="1"/>
+        <Attributes index="Mechanical" value="1"/>
+        <RepairTime value="8"/>
+    </CUnit>
+    <CUnit default="1" id="RtsInfantry" parent="RtsGround">
+        <Collide index="Small" value="1"/>
+        <Attributes index="Light" value="1"/>
+        <Attributes index="Biological" value="1"/>
+        <LifeArmorName value="Unit/LifeArmorName/TerranInfantryArmor"/>
+    </CUnit>
+    <CActorUnit default="1" id="RtsVehicle" parent="RtsUnit">
+        <Aliases value="_UnitLarge"/>
+        <Inherits index="ModelMaterials" value="1"/>
+        <AcceptedTransfers index="ModelMaterials" value="1"/>
+        <LifeArmorIcon value="Assets\Textures\btn-upgrade-terran-vehicleplatinglevel0.dds"/>
+        <CreepHeightClass value="Tiny"/>
+        <DeathCustomData Name="RagdollBasic"/>
+        <DeathActorModel value="UnitDeathModelWithDeathMotionGround"/>
+        <StandAnimTurnTime value="3.33"/>
+        <TerrainSquibs>
+            <MovementDistance value="0.150000,0.150000"/>
+            <IdlePeriod value="0.100000,0.250000"/>
+            <RangeUp value="1.000000"/>
+            <RangeDown value="1.000000"/>
+            <AttachQuery Methods="AMFilterCenter"/>
+            <Visuals TerrainPhysicsMaterial="Water" ActorModel="TerrainSquibHarnessContinuous" ModelLink="WaterRippleSiegeTank"/>
+        </TerrainSquibs>
+        <WalkAnimMoveSpeed value="1"/>
+        <BarOffset value="80"/>
+        <BarWidth value="102"/>
+        <GroupSoundArray index="What" value="SiegeTankGroupWhat"/>
+        <GroupSoundArray index="Yes" value="SiegeTankGroupYes"/>
+        <GroupSoundArray index="Attack" value="SiegeTankGroupAttack"/>
+        <GroupSoundArray index="Board" value="SiegeTankGroupBoard"/>
+        <DeathCustoms ModelLink="HallucinationDeath" SoundLink="Sentry_HallucinationDeathMedium" Name="Hallucination"/>
+    </CActorUnit>
+    <CActorUnit default="1" id="RtsWheeler" parent="RtsUnit">
+        <Aliases value="_UnitMedium"/>
+        <CreepHeightClass value="Tiny"/>
+        <LifeArmorIcon value="Assets\Textures\btn-upgrade-terran-vehicleplatinglevel0.dds"/>
+        <BarOffset value="50"/>
+        <DeathCustoms ModelLink="HallucinationDeath" SoundLink="Sentry_HallucinationDeathMedium" Name="Hallucination"/>
+    </CActorUnit>
+    <CActorUnit default="1" id="RtsAir" parent="RtsUnit">
+        <Aliases value="_UnitLarge"/>
+        <HostSiteOps Ops="CNCBankerAir"/>
+        <AnimBlendTime value="0.300000"/>
+        <LifeArmorIcon value="Assets\Textures\btn-upgrade-terran-shipplatinglevel0.dds"/>
+        <BarOffset value="55"/>
+        <BarWidth value="66"/>
+        <DeathCustoms ModelLink="HallucinationDeath" SoundLink="Sentry_HallucinationDeathMedium" Name="Hallucination"/>
+    </CActorUnit>
+    <CActorUnit default="1" id="RtsInfantry" parent="RtsUnit">
+        <Aliases value="_UnitSmall"/>
+        <WalkAnimMoveSpeed value="2.25"/>
+        <LifeArmorIcon value="Assets\Textures\btn-upgrade-terran-infantryarmorlevel0.dds"/>
+        <BarOffset value="40"/>
+        <BarWidth value="36"/>
+        <DeathArray index="Normal" ModelLink="" SoundLink="Marine_DeathFXBloodSpray" VoiceLink="Marine_Death"/>
+        <DeathArray index="Blast" SoundLink="Marine_DeathFXBlast"/>
+        <DeathArray index="Disintegrate" SoundLink="Marine_DeathFXFire"/>
+        <DeathArray index="Eat" AnimProps="Stand" SoundLink="Marine_DeathFXEat"/>
+        <DeathArray index="Eviscerate" AnimProps="Death" SoundLink="Marine_DeathFXEviscerate"/>
+        <DeathArray index="Fire" AnimProps="Death" SoundLink="Marine_DeathFXFire"/>
+        <DeathArray index="Silentkill" SoundLink="Marine_DeathFXSilentKill"/>
+        <DeathArray index="Squish" SoundLink="Marine_DeathFXBloodSpray"/>
+        <GroupSoundArray index="What" value="MarineGroupWhat"/>
+        <GroupSoundArray index="Yes" value="MarineGroupYes"/>
+        <GroupSoundArray index="Attack" value="MarineGroupAttack"/>
+        <GroupSoundArray index="Board" value="MarineGroupBoard"/>
+        <SoundArray index="Birth" value="MarineBirth"/>
+        <SoundArray index="Pissed" value="##unitName##_What"/>
+        <SoundArray index="Movement" value="MarineMovement"/>
+        <SoundArray index="Turning" value="MarineTurning"/>
+        <SoundArray index="Board" value="MarineBoard"/>
+        <SoundArray index="Click" value="MarineClick"/>
+        <SoundArray index="ClickError" value="MarineClickError"/>
+        <SoundArray index="Highlight" value="MarineHighlight"/>
+        <DeathCustoms ModelLink="HallucinationDeath" SoundLink="Sentry_HallucinationDeathSmall" Name="Hallucination"/>
+    </CActorUnit>
 </Catalog>

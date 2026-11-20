@@ -11,7 +11,7 @@
 | --- | --- |
 | `GameData/Support/Air.xml` | Посадка, слоты аэродрома, взлёт, возврат, круги, ремонт/перезарядка на стоянке (`CNCAirplane*`, `CNCAirport*`) |
 | `GameData/Support/AirportSlots.xml` | Маркеры слотов, высоты, `CNCAirport@InitSlot`; `CUser Airports` — схема и тестовые экземпляры (экземпляры аэродромов фракций остаются в моде фракции) |
-| `GameData/TemplateData.xml` | Шаблон юнита `CNCAirplane` |
+| `GameData/TemplateData.xml` | Шаблон юнита `RtsAirplane` (бывший `CNCAirplane`); с 20.11 — весь базовый слой шаблонов, см. ниже |
 | `GameData/ValidatorData.xml`, `RequirementNodeData.xml`, `Support/ScionPower.xml` | Общие шаблоны `TheCasterIsIdle`, `TheTargetIsIdle`, `CBU`, `NBU`, `##id##`, `CBU_##behavior##`, `CNC` |
 | `Base.SC2Data/LibCAIR.galaxy`, `Triggers` (библиотека `CAIR`) | Galaxy авиации. Удалена ловушка `Check 2` (бесконечный цикл при числе рас ≠ 15) и зависимость от `LibTIBW`. Из форка Grey Goo (SAIR) добавлены `InitializeAircraft` и `AircraftServiceCleanup` (освобождает слот погибшего самолёта) |
 | `*.SC2Data/LocalizedData` | Строки, хоткеи и имена триггеров этих записей, 12 локалей |
@@ -223,3 +223,21 @@
 `GameData/Support/AutoRefinery.xml`: запас `AutomaticHarvestableVespene` (10 000), баффы `RtsAutoHarvestVespene` (4 газа за 3,15 с) и
 `RtsAutoHarvestVespeneRich` (8 за 2,1 с) со снятием по исчерпанию (`AutoHarvesterFinish`), надписи «+N газа» `CNCAutomatedRefineryTextKicker4/5/8/10`.
 Условия расы — в наследнике (Tiberium: `AutoHarvestVespeneNod` — нет нефтезавода Nod на тиберии и нет нехватки энергии).
+
+## Базовые шаблоны юнитов (20.11.2026)
+
+`GameData/TemplateData.xml` — базовый слой шаблонов RTS, перенесён из tib-data; общие шаблоны переименованы `CNC*` → `Rts*`:
+
+- юниты `CUnit`: `RtsGround`, `RtsAir`, `RtsMissile`, `RtsObject`, `RtsStructure`, `RtsAirplane`, `RtsInfantry`, `RtsVehicle`;
+- актёры `CActorUnit`: `RtsUnit` (наследники `RtsInfantry`, `RtsVehicle`, `RtsWheeler`, `RtsAir`), `RtsBuilding`;
+- модели `CModel`: `RtsUnit` (наследники `RtsVehicle`, `RtsInfantry`), `RtsBuilding`, `RtsObject`, `RtsEquipment`, `RtsBuildingDeath`, `RtsUnitDeath`;
+- оружие и эффекты: `RtsInfantryWeapon`, `RtsVehicleWeapon`, `RtsWeaponDamage`, `RtsABCaster` (ApplyBehavior на кастера);
+  способности `RtsAbilEffectInstant`, `RtsAbilEffectTarget`, `RtsAbilBehavior`.
+
+В шаблонах только общие строки: стандартные звуки, анимации и модели SC2. Строки фракции (иконки, портреты, пути моделей, категории
+редактора, механики мода вроде `CNCUnpoweredAnim`) остаются в шаблонах фракции, например `<CUnit id="SovietInfantry" parent="RtsInfantry">`.
+Поле переносится в общий шаблон только целиком: массивы актёра (`On`, `Macros`, `SoundArray`) сливаются по позиции, и часть записей
+в родителе изменила бы их порядок.
+
+Проверка: разрешённые данные tib-data (24 666 сущностей) и greygoo-data (4 601) до и после переноса совпали полностью; игровые данные
+юнитов и способностей (1 918 и 9 485 записей, SC2 API) тоже совпали.
