@@ -15,15 +15,15 @@ bool libRCMD_gt_LowCommandPriority_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    UnitBehaviorRemove(lv_u, "CNCLowCommandPriority", 1);
-    libNtve_gf_CreateUnitsWithDefaultFacing(1, "CNCLowCommandPriorityCheat", c_unitCreateIgnorePlacement, UnitGetOwner(lv_u), UnitGetPosition(lv_u));
+    UnitBehaviorRemove(lv_u, "RTSLowCommandPriority", 1);
+    libNtve_gf_CreateUnitsWithDefaultFacing(1, "RTSLowCommandPriorityCheat", c_unitCreateIgnorePlacement, UnitGetOwner(lv_u), UnitGetPosition(lv_u));
     UnitBehaviorAdd(UnitLastCreated(), "SuicideWithCaster", lv_u, 1);
     return true;
 }
 
 void libRCMD_gt_LowCommandPriority_Init () {
     libRCMD_gt_LowCommandPriority = TriggerCreate("libRCMD_gt_LowCommandPriority_Func");
-    TriggerAddEventUnitBehaviorChange(libRCMD_gt_LowCommandPriority, null, "CNCLowCommandPriority", c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libRCMD_gt_LowCommandPriority, null, "RTSLowCommandPriority", c_unitBehaviorChangeCreate);
 }
 
 bool libRCMD_gt_HighCommandPriority_Func (bool testConds, bool runActions) {
@@ -36,15 +36,15 @@ bool libRCMD_gt_HighCommandPriority_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    UnitBehaviorRemove(lv_u, "CNCHighCommandPriority", 1);
-    libNtve_gf_CreateUnitsWithDefaultFacing(1, "CNCHighCommandPriorityCheat", c_unitCreateIgnorePlacement, UnitGetOwner(lv_u), UnitGetPosition(lv_u));
+    UnitBehaviorRemove(lv_u, "RTSHighCommandPriority", 1);
+    libNtve_gf_CreateUnitsWithDefaultFacing(1, "RTSHighCommandPriorityCheat", c_unitCreateIgnorePlacement, UnitGetOwner(lv_u), UnitGetPosition(lv_u));
     UnitBehaviorAdd(UnitLastCreated(), "SuicideWithCaster", lv_u, 1);
     return true;
 }
 
 void libRCMD_gt_HighCommandPriority_Init () {
     libRCMD_gt_HighCommandPriority = TriggerCreate("libRCMD_gt_HighCommandPriority_Func");
-    TriggerAddEventUnitBehaviorChange(libRCMD_gt_HighCommandPriority, null, "CNCHighCommandPriority", c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libRCMD_gt_HighCommandPriority, null, "RTSHighCommandPriority", c_unitBehaviorChangeCreate);
 }
 
 void libRCMD_InitTriggers () {

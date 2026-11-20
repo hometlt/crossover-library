@@ -17,13 +17,13 @@ bool libRENG_gt_CaptureHuskCanceled_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    UnitAbilityRemove(lv_unit, "CNCCaptureHusk");
+    UnitAbilityRemove(lv_unit, "RTSCaptureHusk");
     return true;
 }
 
 void libRENG_gt_CaptureHuskCanceled_Init () {
     libRENG_gt_CaptureHuskCanceled = TriggerCreate("libRENG_gt_CaptureHuskCanceled_Func");
-    TriggerAddEventUnitAbility(libRENG_gt_CaptureHuskCanceled, null, AbilityCommand("CNCCaptureHusk", 0), c_unitAbilStageCancel, false);
+    TriggerAddEventUnitAbility(libRENG_gt_CaptureHuskCanceled, null, AbilityCommand("RTSCaptureHusk", 0), c_unitAbilStageCancel, false);
 }
 
 bool libRENG_gt_CaptureHuskInitiated_Func (bool testConds, bool runActions) {
@@ -36,7 +36,7 @@ bool libRENG_gt_CaptureHuskInitiated_Func (bool testConds, bool runActions) {
     lv_target = EventUnitTargetUnit();
     // Conditions
     if (testConds) {
-        if (!((UnitHasBehavior2(lv_target, "CNCHusk") == true))) {
+        if (!((UnitHasBehavior2(lv_target, "RTSHusk") == true))) {
             return false;
         }
         if (!((ValidatorExecute("IsPilot", lv_unit, lv_unit) == 0))) {
@@ -47,8 +47,8 @@ bool libRENG_gt_CaptureHuskInitiated_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    UnitAbilityAdd(lv_unit, "CNCCaptureHusk");
-    UnitIssueOrder(lv_unit, OrderTargetingUnit(AbilityCommand("CNCCaptureHusk", 0), lv_target), c_orderQueueReplace);
+    UnitAbilityAdd(lv_unit, "RTSCaptureHusk");
+    UnitIssueOrder(lv_unit, OrderTargetingUnit(AbilityCommand("RTSCaptureHusk", 0), lv_target), c_orderQueueReplace);
     return true;
 }
 

@@ -2,7 +2,7 @@
 <Catalog>
     <!-- Power panel icons per race (RtsShared LibRPUI): instance id = race id, [Default] for the others.
          Icon: reserve bar; Generation: power plants; Production: production and other buildings; Defense: defenses; Boost: production boost. -->
-    <CUser id="RtsPowerUI">
+    <CUser id="RTSPowerUI">
         <Fields Id="Icon" Type="Image" EditorColumn="1"/>
         <Fields Id="Generation" Type="Image" EditorColumn="2"/>
         <Fields Id="Production" Type="Image" EditorColumn="3"/>

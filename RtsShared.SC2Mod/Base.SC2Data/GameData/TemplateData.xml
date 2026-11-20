@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <CUnit default="1" id="RtsAirplane" >
+    <CUnit default="1" id="RTSAirplane" >
         <Mob value="Multiplayer"/>
         <DamageDealtXP value="1"/>
         <DamageTakenXP value="1"/>
@@ -22,11 +22,11 @@
         <AbilArray Link="move"/>
         <AbilArray Link="attack"/>
         <AbilArray Link="stop"/>
-        <AbilArray Link="CNCAirplaneRetreat"/>
-        <AbilArray Link="CNCAirplaneTargetAirport"/>
-        <AbilArray Link="CNCAirplaneTargetAirpad"/>
-        <AbilArray Link="CNCAirplaneTakeOff"/>
-        <BehaviorArray Link="CNCAirplaneAirportTracker"/>             
+        <AbilArray Link="RTSAirplaneRetreat"/>
+        <AbilArray Link="RTSAirplaneTargetAirport"/>
+        <AbilArray Link="RTSAirplaneTargetAirpad"/>
+        <AbilArray Link="RTSAirplaneTakeOff"/>
+        <BehaviorArray Link="RTSAirplaneAirportTracker"/>             
 <!--        <BehaviorArray Link="DisablestopautoandattackinVanguardmovementcommand"/>-->
 <!--        <BehaviorArray Link="StopautocirclingdisabledinPeacekeeperbomberattackcommand"/>-->
 <!--        <BehaviorArray Link="Theaircraftiscirclingtheactor"/>-->
@@ -46,13 +46,13 @@
             <LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="CNCAirplaneMove,Move" Row="0" Column="0"/> -->
             
             <LayoutButtons Face="Stop" Type="AbilCmd" AbilCmd="stop,Stop" Row="0" Column="1"/>
-            <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="CNCAirplaneTakeOff,255" Row="0" Column="4"/>-->
+            <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="RTSAirplaneTakeOff,255" Row="0" Column="4"/>-->
             <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="CNCAirplaneTargetAirpadDummy,Execute" Row="2" Column="2"/>-->
-            <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="CNCAirplaneTargetAirpad,Execute" Row="2" Column="3"/>-->
+            <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="RTSAirplaneTargetAirpad,Execute" Row="2" Column="3"/>-->
             <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="ReloadingDummy,Execute" Row="2" Column="4"/>-->
-            <LayoutButtons Face="CNCAirplaneRetreat" Type="AbilCmd" AbilCmd="CNCAirplaneRetreat,Execute" Row="2" Column="4"/>
-            <LayoutButtons Face="CNCAirplaneTakeOff" Type="AbilCmd" AbilCmd="CNCAirplaneTakeOff,Execute" Row="2" Column="3"/>
-            <LayoutButtons Face="CNCAirplaneTargetAirport" Type="AbilCmd" AbilCmd="CNCAirplaneTargetAirport,Execute" Row="1" Column="4"/>
+            <LayoutButtons Face="RTSAirplaneRetreat" Type="AbilCmd" AbilCmd="RTSAirplaneRetreat,Execute" Row="2" Column="4"/>
+            <LayoutButtons Face="RTSAirplaneTakeOff" Type="AbilCmd" AbilCmd="RTSAirplaneTakeOff,Execute" Row="2" Column="3"/>
+            <LayoutButtons Face="RTSAirplaneTargetAirport" Type="AbilCmd" AbilCmd="RTSAirplaneTargetAirport,Execute" Row="1" Column="4"/>
         </CardLayouts>
         <EditorCategories value="ObjectType:Unit,ObjectFamily:CNC"/>
         <StationaryTurningRate value="990"/>
@@ -69,7 +69,7 @@
 <!--        <BehaviorArray Link="Auweiheshanbi"/>-->
         <!--        <BehaviorArray Link="AutoHeal42"/>-->
     </CUnit>
-    <CUnit default="1" id="RtsStructure" >
+    <CUnit default="1" id="RTSStructure" >
         <Mob value="Multiplayer"/>
         <DamageDealtXP value="1"/>
         <DamageTakenXP value="1"/>
@@ -108,15 +108,15 @@
         <CostCategory value="Technology"/>
         <AbilArray Link="BuildInProgress"/>
         <!--        <AbilArray Link="##id##Sell"/>-->
-        <!--        <BehaviorArray Link="CNCDeployable"/>-->
+        <!--        <BehaviorArray Link="RTSDeployable"/>-->
 
         <!--        <AbilArray Link="CNCStructureSalvageRefund"/>-->
-        <!--        <AbilArray Link="CNCSalvage"/>-->
+        <!--        <AbilArray Link="RTSSalvage"/>-->
         <Footprint value="Footprint3x3Contour"/>
         <PlacementFootprint value="Footprint3x3"/>
         <MinimapRadius value="1.5"/>
         <EditorCategories value="ObjectType:Structure,ObjectFamily:CNC"/>
-        <!--        <AbilArray Link="CNCDeployable"/>-->
+        <!--        <AbilArray Link="RTSDeployable"/>-->
         <CardLayouts>
             <LayoutButtons Face="Cancel" Type="AbilCmd" AbilCmd="que5PassiveCancelToSelection,CancelLast" Row="2" Column="4"/>
         </CardLayouts>
@@ -124,7 +124,7 @@
     </CUnit>
 
     <!-- Base templates of RTS units, actors, models, weapons and abilities (moved from tib-data). -->
-    <CUnit default="1" id="RtsGround" >
+    <CUnit default="1" id="RTSGround" >
         <Mob value="Multiplayer"/>
         <DamageDealtXP value="1"/>
         <DamageTakenXP value="1"/>
@@ -169,7 +169,7 @@
             <ChanceArray index="Turn" value="33"/>
         </Fidget>
     </CUnit>
-    <CUnit default="1" id="RtsAir" >
+    <CUnit default="1" id="RTSAir" >
         <Mob value="Multiplayer"/>
         <DamageDealtXP value="1"/>
         <DamageTakenXP value="1"/>
@@ -208,10 +208,10 @@
         <VisionHeight value="4"/>
         <SubgroupPriority value="15"/>
     </CUnit>
-    <CUnit default="1" id="RtsMissile" parent="MISSILE">
+    <CUnit default="1" id="RTSMissile" parent="MISSILE">
         <EditorCategories value="ObjectType:Projectile,ObjectFamily:CNC"/>
     </CUnit>
-    <CUnit default="1" id="RtsObject" >
+    <CUnit default="1" id="RTSObject" >
         <Mob value="Multiplayer"/>
         <DamageDealtXP value="1"/>
         <DamageTakenXP value="1"/>
@@ -233,7 +233,7 @@
         <Attributes index="Mechanical" value="1"/>
         <RepairTime value="0"/>
     </CUnit>
-    <CActorUnit default="1" id="RtsBuilding" parent="GenericUnitStandard">
+    <CActorUnit default="1" id="RTSBuilding" parent="GenericUnitStandard">
         <?token id="unitName" type="CUnitLink" value="##id##"?>
         <?token id="icon" value="##id##"?>
         <LifeArmorIcon value="Assets\Textures\btn-upgrade-terran-buildingarmor.dds"/>
@@ -263,8 +263,8 @@
         <Model value="##id##"/>
         <UnitFlags index="ShowBlobShadow" value="0"/>
     </CActorUnit>
-    <CEffectApplyBehavior default="1" id="RtsABCaster"><WhichUnit Value="Caster"/></CEffectApplyBehavior>
-    <CActorUnit default="1" id="RtsUnit" parent="GenericUnitBase">
+    <CEffectApplyBehavior default="1" id="RTSABCaster"><WhichUnit Value="Caster"/></CEffectApplyBehavior>
+    <CActorUnit default="1" id="RTSUnit" parent="GenericUnitBase">
         <?token id="unitName" type="CUnitLink" value="##id##"?>
         <?token id="icon" value="##id##"?>
         <Macros value="UnloadDropAnim"/>
@@ -278,7 +278,7 @@
         <ErrorArray Error="CantLandLocationInvalid" Sound="UI_GenericError" GroupSound="UI_GenericError"/>
         <ErrorArray Error="CouldntReachTarget" Sound="UI_GenericError" GroupSound="UI_GenericError"/>
     </CActorUnit>
-    <CModel default="1" id="RtsUnit" parent="Unit">
+    <CModel default="1" id="RTSUnit" parent="Unit">
         <?token id="model" value="##id##"?>
         <Occlusion value="Show"/>
         <Radius value="0.375000"/>
@@ -286,16 +286,7 @@
         <ShadowRadius value="0.340800"/>
         <UnitGlossaryCamera value="Star2CameraMid03"/>
     </CModel>
-    <CModel default="1" id="RtsBuilding" parent="Unit">
-        <?token id="model" value="##id##"?>
-        <SelectionLayer value="2"/>
-        <Occlusion value="Show"/>
-        <Radius value="0.375000"/>
-        <SelectionRadius value="0.340800"/>
-        <ShadowRadius value="0.340800"/>
-        <UnitGlossaryCamera value="Star2CameraMid03"/>
-    </CModel>
-    <CModel default="1" id="RtsObject" parent="Unit">
+    <CModel default="1" id="RTSBuilding" parent="Unit">
         <?token id="model" value="##id##"?>
         <SelectionLayer value="2"/>
         <Occlusion value="Show"/>
@@ -304,15 +295,24 @@
         <ShadowRadius value="0.340800"/>
         <UnitGlossaryCamera value="Star2CameraMid03"/>
     </CModel>
-    <CModel default="1" id="RtsBuildingDeath" parent="BuildingDeath">
+    <CModel default="1" id="RTSObject" parent="Unit">
+        <?token id="model" value="##id##"?>
+        <SelectionLayer value="2"/>
+        <Occlusion value="Show"/>
+        <Radius value="0.375000"/>
+        <SelectionRadius value="0.340800"/>
+        <ShadowRadius value="0.340800"/>
+        <UnitGlossaryCamera value="Star2CameraMid03"/>
+    </CModel>
+    <CModel default="1" id="RTSBuildingDeath" parent="BuildingDeath">
         <?token id="model" value="##id##"?>
         <LowQualityModel value="TerranBuildingDeathLow"/>
     </CModel>
-    <CModel default="1" id="RtsUnitDeath" parent="UnitDeath">
+    <CModel default="1" id="RTSUnitDeath" parent="UnitDeath">
         <?token id="model" value="##id##"?>
         <Occlusion value="Show"/>
     </CModel>
-    <CModel default="1" id="RtsEquipment" parent="Unit">
+    <CModel default="1" id="RTSEquipment" parent="Unit">
         <?token id="model" value="##id##"?>
         <Occlusion value="Show"/>
         <SelectionRadius value="0.468700"/>
@@ -325,13 +325,13 @@
         <Model value="Assets\Weapons\##model##.m3"/>
         <EditorCategories value="Race:WZ"/>
     </CModel>
-    <CAbilEffectInstant default="1" id="RtsAbilEffectInstant">
+    <CAbilEffectInstant default="1" id="RTSAbilEffectInstant">
         <CmdButtonArray index="Execute" DefaultButtonFace="##id##"/>
     </CAbilEffectInstant>
-    <CAbilEffectTarget default="1" id="RtsAbilEffectTarget">
+    <CAbilEffectTarget default="1" id="RTSAbilEffectTarget">
         <CmdButtonArray index="Execute" DefaultButtonFace="##id##"/>
     </CAbilEffectTarget>
-    <CAbilBehavior default="1" id="RtsAbilBehavior">
+    <CAbilBehavior default="1" id="RTSAbilBehavior">
         <CmdButtonArray index="On" DefaultButtonFace="##id##On">
             <Flags index="ToSelection" value="1"/>
         </CmdButtonArray>
@@ -342,45 +342,45 @@
         <Flags index="Transient" value="1"/>
         <BehaviorArray value="##id##"/>
     </CAbilBehavior>
-    <CWeaponLegacy default="1" id="RtsInfantryWeapon">
+    <CWeaponLegacy default="1" id="RTSInfantryWeapon">
         <?token id="icon" value="conscript-switches-to-rifle-mode"?>
         <TargetFilters value="Ground,Visible;Missile,Stasis,Dead,Hidden,Invulnerable"/>
         <DisplayEffect value="##id##@Damage"/>
         <Effect value="##id##@Damage"/>
     </CWeaponLegacy>
-    <CWeaponLegacy default="1" id="RtsVehicleWeapon">
+    <CWeaponLegacy default="1" id="RTSVehicleWeapon">
         <?token id="icon" value="hammer-tank-main-gun-mode"?>
         <TargetFilters value="Ground,Visible;Missile,Stasis,Dead,Hidden,Invulnerable"/>
         <DisplayEffect value="##id##@Damage"/>
         <Effect value="##id##@Damage"/>
     </CWeaponLegacy>
-    <CEffectDamage default="1" id="RtsWeaponDamage" parent="DU_WEAP">
+    <CEffectDamage default="1" id="RTSWeaponDamage" parent="DU_WEAP">
         <Kind value="Ranged"/>
     </CEffectDamage>
-    <CModel default="1" id="RtsVehicle" parent="RtsUnit">
+    <CModel default="1" id="RTSVehicle" parent="RTSUnit">
         <Tipability value="0.750000"/>
         <TipabilityWidth value="0.800000"/>
         <TipabilityLength value="0.800000"/>
         <SquibTypeDefault value="Metal"/>
     </CModel>
-    <CModel default="1" id="RtsInfantry" parent="RtsUnit">
+    <CModel default="1" id="RTSInfantry" parent="RTSUnit">
         <SquibTypeDefault value="Flesh"/>
         <PlanetPanelCamera value="Star2CameraMid04"/>
         <TechPurchaseCamera value="Star2CameraMid04"/>
         <UnitGlossaryCamera value="Star2CameraMid04"/>
     </CModel>
-    <CUnit default="1" id="RtsVehicle" parent="RtsGround">
+    <CUnit default="1" id="RTSVehicle" parent="RTSGround">
         <Collide index="Small" value="1"/>
         <Attributes index="Mechanical" value="1"/>
         <RepairTime value="8"/>
     </CUnit>
-    <CUnit default="1" id="RtsInfantry" parent="RtsGround">
+    <CUnit default="1" id="RTSInfantry" parent="RTSGround">
         <Collide index="Small" value="1"/>
         <Attributes index="Light" value="1"/>
         <Attributes index="Biological" value="1"/>
         <LifeArmorName value="Unit/LifeArmorName/TerranInfantryArmor"/>
     </CUnit>
-    <CActorUnit default="1" id="RtsVehicle" parent="RtsUnit">
+    <CActorUnit default="1" id="RTSVehicle" parent="RTSUnit">
         <Aliases value="_UnitLarge"/>
         <Inherits index="ModelMaterials" value="1"/>
         <AcceptedTransfers index="ModelMaterials" value="1"/>
@@ -406,23 +406,23 @@
         <GroupSoundArray index="Board" value="SiegeTankGroupBoard"/>
         <DeathCustoms ModelLink="HallucinationDeath" SoundLink="Sentry_HallucinationDeathMedium" Name="Hallucination"/>
     </CActorUnit>
-    <CActorUnit default="1" id="RtsWheeler" parent="RtsUnit">
+    <CActorUnit default="1" id="RTSWheeler" parent="RTSUnit">
         <Aliases value="_UnitMedium"/>
         <CreepHeightClass value="Tiny"/>
         <LifeArmorIcon value="Assets\Textures\btn-upgrade-terran-vehicleplatinglevel0.dds"/>
         <BarOffset value="50"/>
         <DeathCustoms ModelLink="HallucinationDeath" SoundLink="Sentry_HallucinationDeathMedium" Name="Hallucination"/>
     </CActorUnit>
-    <CActorUnit default="1" id="RtsAir" parent="RtsUnit">
+    <CActorUnit default="1" id="RTSAir" parent="RTSUnit">
         <Aliases value="_UnitLarge"/>
-        <HostSiteOps Ops="CNCBankerAir"/>
+        <HostSiteOps Ops="RTSBankerAir"/>
         <AnimBlendTime value="0.300000"/>
         <LifeArmorIcon value="Assets\Textures\btn-upgrade-terran-shipplatinglevel0.dds"/>
         <BarOffset value="55"/>
         <BarWidth value="66"/>
         <DeathCustoms ModelLink="HallucinationDeath" SoundLink="Sentry_HallucinationDeathMedium" Name="Hallucination"/>
     </CActorUnit>
-    <CActorUnit default="1" id="RtsInfantry" parent="RtsUnit">
+    <CActorUnit default="1" id="RTSInfantry" parent="RTSUnit">
         <Aliases value="_UnitSmall"/>
         <WalkAnimMoveSpeed value="2.25"/>
         <LifeArmorIcon value="Assets\Textures\btn-upgrade-terran-infantryarmorlevel0.dds"/>

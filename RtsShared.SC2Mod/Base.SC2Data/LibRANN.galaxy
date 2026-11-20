@@ -29,7 +29,7 @@ bool libRANN_gt_Repairing_Func (bool testConds, bool runActions) {
 
 void libRANN_gt_Repairing_Init () {
     libRANN_gt_Repairing = TriggerCreate("libRANN_gt_Repairing_Func");
-    TriggerAddEventUnitBehaviorChange(libRANN_gt_Repairing, null, "CNCRepair", c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libRANN_gt_Repairing, null, "RTSRepair", c_unitBehaviorChangeCreate);
 }
 
 bool libRANN_gt_StructureSold_Func (bool testConds, bool runActions) {
@@ -44,7 +44,7 @@ bool libRANN_gt_StructureSold_Func (bool testConds, bool runActions) {
 
 void libRANN_gt_StructureSold_Init () {
     libRANN_gt_StructureSold = TriggerCreate("libRANN_gt_StructureSold_Func");
-    TriggerAddEventUnitBehaviorChange(libRANN_gt_StructureSold, null, "CNCSalvaged", c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libRANN_gt_StructureSold, null, "RTSSalvaged", c_unitBehaviorChangeCreate);
 }
 
 bool libRANN_gt_SuperweaponDetected_Func (bool testConds, bool runActions) {
@@ -109,7 +109,7 @@ bool libRANN_gt_LowPower_Func (bool testConds, bool runActions) {
 
 void libRANN_gt_LowPower_Init () {
     libRANN_gt_LowPower = TriggerCreate("libRANN_gt_LowPower_Func");
-    TriggerAddEventGeneric(libRANN_gt_LowPower, "RtsPower_LowPower");
+    TriggerAddEventGeneric(libRANN_gt_LowPower, "RTSPower_LowPower");
 }
 
 bool libRANN_gt_PowerRestored_Func (bool testConds, bool runActions) {
@@ -124,7 +124,7 @@ bool libRANN_gt_PowerRestored_Func (bool testConds, bool runActions) {
 
 void libRANN_gt_PowerRestored_Init () {
     libRANN_gt_PowerRestored = TriggerCreate("libRANN_gt_PowerRestored_Func");
-    TriggerAddEventGeneric(libRANN_gt_PowerRestored, "RtsPower_PowerRestored");
+    TriggerAddEventGeneric(libRANN_gt_PowerRestored, "RTSPower_PowerRestored");
 }
 
 bool libRANN_gt_ConstructionStarted_Func (bool testConds, bool runActions) {
@@ -139,7 +139,7 @@ bool libRANN_gt_ConstructionStarted_Func (bool testConds, bool runActions) {
 
 void libRANN_gt_ConstructionStarted_Init () {
     libRANN_gt_ConstructionStarted = TriggerCreate("libRANN_gt_ConstructionStarted_Func");
-    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionStarted, c_playerAny, "CNCConstructionInProgressIE");
+    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionStarted, c_playerAny, "RTSConstructionInProgressIE");
 }
 
 bool libRANN_gt_ConstructionCompleted_Func (bool testConds, bool runActions) {
@@ -154,7 +154,7 @@ bool libRANN_gt_ConstructionCompleted_Func (bool testConds, bool runActions) {
 
 void libRANN_gt_ConstructionCompleted_Init () {
     libRANN_gt_ConstructionCompleted = TriggerCreate("libRANN_gt_ConstructionCompleted_Func");
-    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionCompleted, c_playerAny, "CNCConstructionCompletedIE");
+    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionCompleted, c_playerAny, "RTSConstructionCompletedIE");
 }
 
 bool libRANN_gt_ConstructionCanceled_Func (bool testConds, bool runActions) {
@@ -169,8 +169,8 @@ bool libRANN_gt_ConstructionCanceled_Func (bool testConds, bool runActions) {
 
 void libRANN_gt_ConstructionCanceled_Init () {
     libRANN_gt_ConstructionCanceled = TriggerCreate("libRANN_gt_ConstructionCanceled_Func");
-    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionCanceled, c_playerAny, "CNCConstructionDiscardPrimary");
-    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionCanceled, c_playerAny, "CNCConstructionDiscardSupport");
+    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionCanceled, c_playerAny, "RTSConstructionDiscardPrimary");
+    TriggerAddEventPlayerEffectUsed(libRANN_gt_ConstructionCanceled, c_playerAny, "RTSConstructionDiscardSupport");
 }
 
 bool libRANN_gt_TrainingStarted_Func (bool testConds, bool runActions) {
@@ -462,15 +462,15 @@ string libRANN_gf_AnnouncerOf (int lp_player) {
     lv_race = PlayerRace(lp_player);
     lv_i = 1;
     // Implementation
-    while ((lv_i <= UserDataInstanceCount("RtsAnnouncer"))) {
-        if ((UserDataInstance("RtsAnnouncer", lv_i) == lv_race)) {
+    while ((lv_i <= UserDataInstanceCount("RTSAnnouncer"))) {
+        if ((UserDataInstance("RTSAnnouncer", lv_i) == lv_race)) {
             return lv_race;
         }
         lv_i = (lv_i + 1);
     }
     lv_i = 1;
-    while ((lv_i <= UserDataInstanceCount("RtsAnnouncer"))) {
-        if ((UserDataInstance("RtsAnnouncer", lv_i) == "Default")) {
+    while ((lv_i <= UserDataInstanceCount("RTSAnnouncer"))) {
+        if ((UserDataInstance("RTSAnnouncer", lv_i) == "Default")) {
             return "Default";
         }
         lv_i = (lv_i + 1);
@@ -486,8 +486,8 @@ fixed libRANN_gf_SuperweaponTimeLeft (unit lp_structure, string lp_instance) {
     fixed lv_left;
     // Automatic Variable Declarations
     // Variable Initialization
-    lv_abil = UserDataGetGameLink("RtsSuperweapons", lp_instance, "LaunchAbility", 1);
-    lv_charge = UserDataGetGameLink("RtsSuperweapons", lp_instance, "ChargeBehavior", 1);
+    lv_abil = UserDataGetGameLink("RTSSuperweapons", lp_instance, "LaunchAbility", 1);
+    lv_charge = UserDataGetGameLink("RTSSuperweapons", lp_instance, "ChargeBehavior", 1);
     // Implementation
     if ((lv_abil != "")) {
         lv_left = UnitAbilityGetCooldown(lp_structure, lv_abil, ("Abil/" + lv_abil));
@@ -504,7 +504,7 @@ void libRANN_gf_Announce (string lp_field, int lp_player) {
     string lv_sound;
     // Automatic Variable Declarations
     // Variable Initialization
-    lv_sound = UserDataGetGameLink("RtsAnnouncer", libRANN_gf_AnnouncerOf(lp_player), lp_field, 1);
+    lv_sound = UserDataGetGameLink("RTSAnnouncer", libRANN_gf_AnnouncerOf(lp_player), lp_field, 1);
     // Implementation
     if ((lv_sound != "")) {
         SoundPlayForPlayer(SoundLink(lv_sound, c_soundIndexAny), c_maxPlayers, PlayerGroupSingle(lp_player), 100.0, 0.0);
@@ -550,9 +550,9 @@ string libRANN_gf_SuperweaponOfStructure (string lp_unitType) {
     // Variable Initialization
     lv_i = 1;
     // Implementation
-    while ((lv_i <= UserDataInstanceCount("RtsSuperweapons"))) {
-        if ((UserDataGetUnit("RtsSuperweapons", UserDataInstance("RtsSuperweapons", lv_i), "Structure", 1) == lp_unitType)) {
-            return UserDataInstance("RtsSuperweapons", lv_i);
+    while ((lv_i <= UserDataInstanceCount("RTSSuperweapons"))) {
+        if ((UserDataGetUnit("RTSSuperweapons", UserDataInstance("RTSSuperweapons", lv_i), "Structure", 1) == lp_unitType)) {
+            return UserDataInstance("RTSSuperweapons", lv_i);
         }
         lv_i = (lv_i + 1);
     }
@@ -582,13 +582,13 @@ void libRANN_gf_RegisterSuperweapons () {
     lv_i = 1;
     lv_instance = "";
     // Implementation
-    while ((lv_i <= UserDataInstanceCount("RtsSuperweapons"))) {
-        lv_instance = UserDataInstance("RtsSuperweapons", lv_i);
-        if ((UserDataGetGameLink("RtsSuperweapons", lv_instance, "LaunchAbility", 1) != "")) {
-            TriggerAddEventUnitAbility(libRANN_gt_SuperweaponLaunched, null, AbilityCommand(UserDataGetGameLink("RtsSuperweapons", lv_instance, "LaunchAbility", 1), 0), c_unitAbilStageExecute, false);
+    while ((lv_i <= UserDataInstanceCount("RTSSuperweapons"))) {
+        lv_instance = UserDataInstance("RTSSuperweapons", lv_i);
+        if ((UserDataGetGameLink("RTSSuperweapons", lv_instance, "LaunchAbility", 1) != "")) {
+            TriggerAddEventUnitAbility(libRANN_gt_SuperweaponLaunched, null, AbilityCommand(UserDataGetGameLink("RTSSuperweapons", lv_instance, "LaunchAbility", 1), 0), c_unitAbilStageExecute, false);
         }
-        if ((UserDataGetGameLink("RtsSuperweapons", lv_instance, "LaunchEffect", 1) != "")) {
-            TriggerAddEventPlayerEffectUsed(libRANN_gt_SuperweaponLaunched, c_playerAny, UserDataGetGameLink("RtsSuperweapons", lv_instance, "LaunchEffect", 1));
+        if ((UserDataGetGameLink("RTSSuperweapons", lv_instance, "LaunchEffect", 1) != "")) {
+            TriggerAddEventPlayerEffectUsed(libRANN_gt_SuperweaponLaunched, c_playerAny, UserDataGetGameLink("RTSSuperweapons", lv_instance, "LaunchEffect", 1));
         }
         lv_i = (lv_i + 1);
     }
@@ -643,10 +643,10 @@ void libRANN_gf_UpdateSuperweaponPanel () {
         DialogControlSetPropertyAsString(libRANN_gv_panelLabel, c_triggerControlPropertyStyle, PlayerGroupAll(), "ModCenterSize16Bold");
         DialogControlSetPropertyAsBool(libRANN_gv_panelLabel, c_triggerControlPropertyAcceptMouseTarget, PlayerGroupAll(), false);
     }
-    while ((lv_i <= UserDataInstanceCount("RtsSuperweapons"))) {
-        lv_instance = UserDataInstance("RtsSuperweapons", lv_i);
-        if ((UserDataGetUnit("RtsSuperweapons", lv_instance, "Structure", 1) != "")) {
-            lv_group = UnitGroup(UserDataGetUnit("RtsSuperweapons", lv_instance, "Structure", 1), c_playerAny, RegionEntireMap(), UnitFilter(0, 0, (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32)) | (1 << (c_targetFilterUnderConstruction - 32))), 0);
+    while ((lv_i <= UserDataInstanceCount("RTSSuperweapons"))) {
+        lv_instance = UserDataInstance("RTSSuperweapons", lv_i);
+        if ((UserDataGetUnit("RTSSuperweapons", lv_instance, "Structure", 1) != "")) {
+            lv_group = UnitGroup(UserDataGetUnit("RTSSuperweapons", lv_instance, "Structure", 1), c_playerAny, RegionEntireMap(), UnitFilter(0, 0, (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterHidden - 32)) | (1 << (c_targetFilterUnderConstruction - 32))), 0);
             lv_k = 1;
             while ((lv_k <= UnitGroupCount(lv_group, c_unitCountAll))) {
                 lv_unit = UnitGroupUnit(lv_group, lv_k);
@@ -654,7 +654,7 @@ void libRANN_gf_UpdateSuperweaponPanel () {
                 if ((lv_left > 0.0)) {
                     lv_time = TextTimeFormat(StringToText("<min2/>:<sec2/>"), CeilingI(lv_left));
                 } else {
-                    lv_time = StringExternal("UI/RtsSuperweapons/Ready");
+                    lv_time = StringExternal("UI/RTSSuperweapons/Ready");
                 }
                 if ((lv_lines > 0)) {
                     lv_text = (lv_text + StringToText("<n/>"));

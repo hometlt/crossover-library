@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <CRequirement id="CNC" default="1"/>
+    <CRequirement id="RTS" default="1"/>
     <CBehaviorBuff default="1"  id="GenetronPowerBalanceOn">
         <?token id="power"?>
         <RemoveValidatorArray value="EnergyGTE##power##"/>
@@ -39,7 +39,7 @@
         <EditorFlags index="BlockStructures" value="0"/>
         <Mover value="Fly"/>
         <BehaviorArray Link="DummyUnit"/>
-        <BehaviorArray Link="RtsPowerReserveBonus"/>
+        <BehaviorArray Link="RTSPowerReserveBonus"/>
         <BehaviorArray Link="GenetronPowerBalance005On"/>
         <BehaviorArray Link="GenetronPowerBalance015On"/>
         <BehaviorArray Link="GenetronPowerBalance020On"/>
@@ -58,9 +58,9 @@
         <Model value="Sphere"/>
         <UnitFlags index="ShowBlobShadow" value="0"/>
     </CActorUnit>
-    <CAccumulatorUserData id="CNCUD" default="1"/>
-    <CBehaviorBuff id="CNCBuff" default="1"/>
-    <CBehaviorBuff id="DummyUnit" parent="CNCBuff">
+    <CAccumulatorUserData id="RTSUD" default="1"/>
+    <CBehaviorBuff id="RTSBuff" default="1"/>
+    <CBehaviorBuff id="DummyUnit" parent="RTSBuff">
         <InfoFlags index="Hidden" value="1"/>
         <Modification>
             <StateFlags index="Invulnerable" value="1"/>
@@ -69,17 +69,17 @@
     <CBehaviorUnitTracker id="GenetronPowerSupplyTracker">
         <InfoFlags index="Hidden" value="1"/>
     </CBehaviorUnitTracker>
-    <CEffectApplyBehavior id="CNCAB" default="1"/>
-    <CEffectUserData id="CNCUD" default="1"/>
-    <CEffectApplyBehavior parent="CNCAB" id="DummyUnit"/>
-    <CEffectUserData parent="CNCUD" id="DataDefaultSet1">
+    <CEffectApplyBehavior id="RTSAB" default="1"/>
+    <CEffectUserData id="RTSUD" default="1"/>
+    <CEffectApplyBehavior parent="RTSAB" id="DummyUnit"/>
+    <CEffectUserData parent="RTSUD" id="DataDefaultSet1">
         <Operation value="Set"/>
     </CEffectUserData>
-    <CEffectUserData parent="CNCUD" id="DataDefaultSet0">
+    <CEffectUserData parent="RTSUD" id="DataDefaultSet0">
         <Amount value="0"/>
         <Operation value="Set"/>
     </CEffectUserData>
-    <CBehaviorBuff id="CNCPowerGeneration" default="1">
+    <CBehaviorBuff id="RTSPowerGenerationLevel" default="1">
         <?token id="level"?>
         <InfoFlags index="Hidden" value="1"/>
         <InfoIcon value="Assets\Textures\btn-tips-computerterminals.dds"/>
@@ -88,34 +88,34 @@
         <DisableValidatorArray value="CasterIsNotHidden"/>
         <DisableValidatorArray value="CasterDataDefaultIs0"/>
         <Period value="0.25"/>
-        <InitialEffect value="RtsPowerUserAB"/>
+        <InitialEffect value="RTSPowerUserAB"/>
     </CBehaviorBuff>
-    <CBehaviorBuff parent="CNCPowerGeneration" id="CNCPowerGeneration045" level="045"><PeriodicEffect value="RtsPowerGeneration045Tick"/></CBehaviorBuff>
-    <CBehaviorBuff parent="CNCPowerGeneration" id="CNCPowerGeneration030" level="030"><PeriodicEffect value="RtsPowerGeneration030Tick"/></CBehaviorBuff>
-    <CBehaviorBuff parent="CNCPowerGeneration"  id="CNCPowerGeneration015" level="015"><PeriodicEffect value="RtsPowerGeneration015Tick"/></CBehaviorBuff>
-    <CBehaviorBuff parent="CNCPowerGeneration"  id="CNCPowerGeneration005" level="005"/>
-    <CBehaviorBuff default="1" id="CNCEnergyDrain">
+    <CBehaviorBuff parent="RTSPowerGenerationLevel" id="RTSPowerGeneration045" level="045"><PeriodicEffect value="RTSPowerGeneration045Tick"/></CBehaviorBuff>
+    <CBehaviorBuff parent="RTSPowerGenerationLevel" id="RTSPowerGeneration030" level="030"><PeriodicEffect value="RTSPowerGeneration030Tick"/></CBehaviorBuff>
+    <CBehaviorBuff parent="RTSPowerGenerationLevel"  id="RTSPowerGeneration015" level="015"><PeriodicEffect value="RTSPowerGeneration015Tick"/></CBehaviorBuff>
+    <CBehaviorBuff parent="RTSPowerGenerationLevel"  id="RTSPowerGeneration005" level="005"/>
+    <CBehaviorBuff default="1" id="RTSEnergyDrain">
         <InfoFlags index="Hidden" value="1"/>
-        <InitialEffect value="RtsPowerUserAB"/>
+        <InitialEffect value="RTSPowerUserAB"/>
         <Period value="0.25"/>
         <!-- <DisableValidatorArray value="GenetronPowerSupplyGE05"/> -->
         <!--        <Period value="0.125"/>-->
-        <!--        <PeriodicEffect value="CNCEnergyDrainPowerEnum"/>-->
+        <!--        <PeriodicEffect value="RTSEnergyDrainPowerEnum"/>-->
     </CBehaviorBuff>
-    <CBehaviorBuff id="CNCEnergyDrain5" parent="CNCEnergyDrain"><PeriodicEffect value="RtsPowerDrain5Tick"/></CBehaviorBuff>
-    <CBehaviorBuff id="CNCEnergyDrain10" parent="CNCEnergyDrain"><PeriodicEffect value="RtsPowerDrain10Tick"/></CBehaviorBuff>
-    <CBehaviorBuff id="CNCEnergyDrain15" parent="CNCEnergyDrain"><PeriodicEffect value="RtsPowerDrain15Tick"/></CBehaviorBuff>
-    <CEffectEnumTrackedUnits id="CNCEnergyDrainPowerEnum">
+    <CBehaviorBuff id="RTSEnergyDrain5" parent="RTSEnergyDrain"><PeriodicEffect value="RTSPowerDrain5Tick"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSEnergyDrain10" parent="RTSEnergyDrain"><PeriodicEffect value="RTSPowerDrain10Tick"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSEnergyDrain15" parent="RTSEnergyDrain"><PeriodicEffect value="RTSPowerDrain15Tick"/></CBehaviorBuff>
+    <CEffectEnumTrackedUnits id="RTSEnergyDrainPowerEnum">
         <ValidatorArray value="CasterDataDefaultIs0"/>
         <BehaviorLink value="GenetronPowerSupplyTracker"/>
-        <Effect value="CNCEnergyDrainPowerEnumPowerRateSwitch"/>
+        <Effect value="RTSEnergyDrainPowerEnumPowerRateSwitch"/>
     </CEffectEnumTrackedUnits>
-    <CEffectSwitch id="CNCEnergyDrainPowerEnumPowerRateSwitch">
-        <CaseArray Validator="CNCEnergyDrain5" Effect="CNCEnergyDrainPowerEnumPowerRate5"/>
-        <CaseArray Validator="CNCEnergyDrain10" Effect="CNCEnergyDrainPowerEnumPowerRate10"/>
-        <CaseArray Validator="CNCEnergyDrain15" Effect="CNCEnergyDrainPowerEnumPowerRate15"/>
+    <CEffectSwitch id="RTSEnergyDrainPowerEnumPowerRateSwitch">
+        <CaseArray Validator="RTSEnergyDrain5" Effect="RTSEnergyDrainPowerEnumPowerRate5"/>
+        <CaseArray Validator="RTSEnergyDrain10" Effect="RTSEnergyDrainPowerEnumPowerRate10"/>
+        <CaseArray Validator="RTSEnergyDrain15" Effect="RTSEnergyDrainPowerEnumPowerRate15"/>
     </CEffectSwitch>
-    <CEffectCreateHealer  id="CNCEnergyDrainPowerEnumPowerRate">
+    <CEffectCreateHealer  id="RTSEnergyDrainPowerEnumPowerRate">
         <LaunchUnit Value="Target"/>
         <Flags index="Channeled" value="0"/>
         <Flags index="ContinueWhenFull" value="1"/>
@@ -126,28 +126,28 @@
         <InitialEffect value="DataDefaultSet1"/>
         <FinalEffect value="DataDefaultSet0"/>
     </CEffectCreateHealer>
-    <CEffectCreateHealer id="CNCEnergyDrainPowerEnumPowerRate5" parent="CNCEnergyDrainPowerEnumPowerRate">
+    <CEffectCreateHealer id="RTSEnergyDrainPowerEnumPowerRate5" parent="RTSEnergyDrainPowerEnumPowerRate">
         <RechargeVitalRate value="0.2382"/>
     </CEffectCreateHealer>
-    <CEffectCreateHealer id="CNCEnergyDrainPowerEnumPowerRate10" parent="CNCEnergyDrainPowerEnumPowerRate">
+    <CEffectCreateHealer id="RTSEnergyDrainPowerEnumPowerRate10" parent="RTSEnergyDrainPowerEnumPowerRate">
         <RechargeVitalRate value="0.4765"/>
     </CEffectCreateHealer>
-    <CEffectCreateHealer id="CNCEnergyDrainPowerEnumPowerRate15" parent="CNCEnergyDrainPowerEnumPowerRate">
+    <CEffectCreateHealer id="RTSEnergyDrainPowerEnumPowerRate15" parent="RTSEnergyDrainPowerEnumPowerRate">
         <RechargeVitalRate value="0.7148"/>
     </CEffectCreateHealer>
-    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain5"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="CNCEnergyDrain5"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain10"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="CNCEnergyDrain10"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain15"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="CNCEnergyDrain15"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain5@TargetHas"><Value value="1"/><Behavior value="CNCEnergyDrain5"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain10@TargetHas"><Value value="1"/><Behavior value="CNCEnergyDrain10"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="CNCEnergyDrain15@TargetHas"><Value value="1"/><Behavior value="CNCEnergyDrain15"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorCombine id="CNCEnergyDrain@TargetHas">
-        <CombineArray value="CNCEnergyDrain5@TargetHas"/>
-        <CombineArray value="CNCEnergyDrain10@TargetHas"/>
-        <CombineArray value="CNCEnergyDrain15@TargetHas"/>
+    <CValidatorUnitCompareBehaviorCount id="RTSEnergyDrain5"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="RTSEnergyDrain5"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSEnergyDrain10"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="RTSEnergyDrain10"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSEnergyDrain15"><WhichUnit Value="Caster"/><Value value="1"/><Behavior value="RTSEnergyDrain15"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSEnergyDrain5@TargetHas"><Value value="1"/><Behavior value="RTSEnergyDrain5"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSEnergyDrain10@TargetHas"><Value value="1"/><Behavior value="RTSEnergyDrain10"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSEnergyDrain15@TargetHas"><Value value="1"/><Behavior value="RTSEnergyDrain15"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorCombine id="RTSEnergyDrain@TargetHas">
+        <CombineArray value="RTSEnergyDrain5@TargetHas"/>
+        <CombineArray value="RTSEnergyDrain10@TargetHas"/>
+        <CombineArray value="RTSEnergyDrain15@TargetHas"/>
         <Type value="Or"/>
     </CValidatorCombine>
-    <CValidatorCombine id="CNCPowerShutdownViableTargets">
-        <CombineArray value="CNCEnergyDrain@TargetHas"/>
+    <CValidatorCombine id="RTSPowerShutdownViableTargets">
+        <CombineArray value="RTSEnergyDrain@TargetHas"/>
     </CValidatorCombine>
 </Catalog>

@@ -78,7 +78,7 @@ bool libRPUI_gt_PanelUpdate_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    DialogControlHookupStandard(c_triggerControlTypeLabel, "UIContainer/RtsPowerContainer/RtsPowerLocalPlayerId");
+    DialogControlHookupStandard(c_triggerControlTypeLabel, "UIContainer/RTSPowerContainer/RTSPowerLocalPlayerId");
     lv_localLabel = DialogControlLastCreated();
     lv_p = 0;
     while ((lv_p <= 15)) {
@@ -103,7 +103,7 @@ bool libRPUI_gt_PanelUpdate_Func (bool testConds, bool runActions) {
                 } else {
                     lv_summary = (lv_summary + FixedToString(lv_rate, 1));
                 }
-                libRPUI_gf_Publish(lv_p, libRPUI_gf_UnitTagText(lv_dummy), lv_summary, UserDataGetImagePath("RtsPowerUI", libRPUI_gf_PanelOf(lv_p), "Icon", 1));
+                libRPUI_gf_Publish(lv_p, libRPUI_gf_UnitTagText(lv_dummy), lv_summary, UserDataGetImagePath("RTSPowerUI", libRPUI_gf_PanelOf(lv_p), "Icon", 1));
             }
             lv_p = (lv_p + 1);
         }
@@ -137,7 +137,7 @@ void libRPUI_InitLib () {
 string libRPUI_gf_Icon (int lp_player, string lp_field) {
     // Automatic Variable Declarations
     // Implementation
-    return ("<img path=\"" + (UserDataGetImagePath("RtsPowerUI", libRPUI_gf_PanelOf(lp_player), lp_field, 1) + "\" width=\"20\" height=\"20\"/>"));
+    return ("<img path=\"" + (UserDataGetImagePath("RTSPowerUI", libRPUI_gf_PanelOf(lp_player), lp_field, 1) + "\" width=\"20\" height=\"20\"/>"));
 }
 
 
@@ -150,8 +150,8 @@ string libRPUI_gf_PanelOf (int lp_player) {
     lv_race = PlayerRace(lp_player);
     lv_i = 1;
     // Implementation
-    while ((lv_i <= UserDataInstanceCount("RtsPowerUI"))) {
-        if ((UserDataInstance("RtsPowerUI", lv_i) == lv_race)) {
+    while ((lv_i <= UserDataInstanceCount("RTSPowerUI"))) {
+        if ((UserDataInstance("RTSPowerUI", lv_i) == lv_race)) {
             return lv_race;
         }
         lv_i = (lv_i + 1);

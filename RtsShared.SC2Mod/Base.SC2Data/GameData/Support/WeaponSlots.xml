@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <CButton id="CNCAutoRepairPassive1" >
+    <CButton id="RTSAutoRepairPassive1" >
         <Icon value="Assets\textures\btn-ability-terran-heal-color.dds"/>
     </CButton>
-    <CButton id="CNCAutoRepairPassive2" >
+    <CButton id="RTSAutoRepairPassive2" >
         <Icon value="Assets\textures\btn-ability-mengsk-medivac-doublehealbeam.dds"/>
     </CButton>
-    <CButton id="CNCAutoRepairPassive3" >
+    <CButton id="RTSAutoRepairPassive3" >
         <Icon value="Assets\textures\btn-upgrade-terran-nova-healingmastery.dds"/>
     </CButton>
-    <CButton id="CNCAutoRepairPassive4" >
+    <CButton id="RTSAutoRepairPassive4" >
         <Icon value="Assets\textures\btn-upgrade-tychus-tankhealth.dds"/>
     </CButton>
     <CRequirement id="HasCNCAutoRepairLevel1"><NodeArray index="Show" Link="CBU_CNCAutoRepair1"/></CRequirement>
     <CRequirement id="HasCNCAutoRepairLevel2"><NodeArray index="Show" Link="CBU_CNCAutoRepair2"/></CRequirement>
     <CRequirement id="HasCNCAutoRepairLevel3"><NodeArray index="Show" Link="CBU_CNCAutoRepair3"/></CRequirement>
     <CRequirement id="HasCNCAutoRepairLevel4"><NodeArray index="Show" Link="CBU_CNCAutoRepair4"/></CRequirement>
-    <CRequirementCountBehavior parent="CBU"  id="CBU_CNCAutoRepair" behavior="CNCAutoRepair"/>
+    <CRequirementCountBehavior parent="CBU"  id="CBU_CNCAutoRepair" behavior="RTSAutoRepair"/>
     <CRequirementEq id="CBU_CNCAutoRepair1">
         <OperandArray index="0" value="CBU_CNCAutoRepair"/>
         <OperandArray index="1" value="1"/>
@@ -33,7 +33,7 @@
         <OperandArray index="0" value="CBU_CNCAutoRepair"/>
         <OperandArray index="1" value="4"/>
     </CRequirementEq>
-    <CBehaviorBuff id="CNCAutoRepair">
+    <CBehaviorBuff id="RTSAutoRepair">
         <InfoFlags index="Hidden" value="1"/>
         <Alignment value="Positive"/>
         <Modification>
@@ -41,35 +41,35 @@
         </Modification>
         <MaxStackCount value="20"/>
     </CBehaviorBuff>
-    <CEffectApplyBehavior id="CNCAutoRepair"/>
-    <CBehaviorBuff id="CNCWeaponSlot0" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
-    <CBehaviorBuff id="CNCWeaponSlot1" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
-    <CBehaviorBuff id="CNCWeaponSlot2" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
-    <CBehaviorBuff id="CNCWeaponSlot3" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
+    <CEffectApplyBehavior id="RTSAutoRepair"/>
+    <CBehaviorBuff id="RTSWeaponSlot0" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSWeaponSlot1" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSWeaponSlot2" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSWeaponSlot3" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
     <CValidatorUnitCompareBehaviorCount id="IsCNCWeaponSlot1">
         <WhichUnit Value="Caster"/>
-        <Behavior value="CNCWeaponSlot1"/>
+        <Behavior value="RTSWeaponSlot1"/>
         <Compare value="GE"/>
         <Value value="1"/>
     </CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="IsCNCWeaponSlot2">
         <WhichUnit Value="Caster"/>
-        <Behavior value="CNCWeaponSlot2"/>
+        <Behavior value="RTSWeaponSlot2"/>
         <Compare value="GE"/>
         <Value value="1"/>
     </CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="IsCNCWeaponSlot3">
         <WhichUnit Value="Caster"/>
-        <Behavior value="CNCWeaponSlot3"/>
+        <Behavior value="RTSWeaponSlot3"/>
         <Compare value="GE"/>
         <Value value="1"/>
     </CValidatorUnitCompareBehaviorCount>
-    <CEffectApplyBehavior id="CNCWeaponSlotApply0"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><Behavior value="CNCWeaponSlot0"/></CEffectApplyBehavior>
-    <CEffectApplyBehavior id="CNCWeaponSlotApply1"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><Behavior value="CNCWeaponSlot1"/></CEffectApplyBehavior>
-    <CEffectApplyBehavior id="CNCWeaponSlotApply2"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><Behavior value="CNCWeaponSlot2"/></CEffectApplyBehavior>
-    <CEffectApplyBehavior id="CNCWeaponSlotApply3"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><Behavior value="CNCWeaponSlot3"/></CEffectApplyBehavior>
-    <CEffectRemoveBehavior id="CNCWeaponSlotRemove0"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><BehaviorLink value="CNCWeaponSlot0"/></CEffectRemoveBehavior>
-    <CEffectRemoveBehavior id="CNCWeaponSlotRemove1"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><BehaviorLink value="CNCWeaponSlot1"/></CEffectRemoveBehavior>
-    <CEffectRemoveBehavior id="CNCWeaponSlotRemove2"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><BehaviorLink value="CNCWeaponSlot2"/></CEffectRemoveBehavior>
-    <CEffectRemoveBehavior id="CNCWeaponSlotRemove3"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><BehaviorLink value="CNCWeaponSlot3"/></CEffectRemoveBehavior>
+    <CEffectApplyBehavior id="RTSWeaponSlotApply0"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><Behavior value="RTSWeaponSlot0"/></CEffectApplyBehavior>
+    <CEffectApplyBehavior id="RTSWeaponSlotApply1"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><Behavior value="RTSWeaponSlot1"/></CEffectApplyBehavior>
+    <CEffectApplyBehavior id="RTSWeaponSlotApply2"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><Behavior value="RTSWeaponSlot2"/></CEffectApplyBehavior>
+    <CEffectApplyBehavior id="RTSWeaponSlotApply3"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><Behavior value="RTSWeaponSlot3"/></CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="RTSWeaponSlotRemove0"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><BehaviorLink value="RTSWeaponSlot0"/></CEffectRemoveBehavior>
+    <CEffectRemoveBehavior id="RTSWeaponSlotRemove1"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><BehaviorLink value="RTSWeaponSlot1"/></CEffectRemoveBehavior>
+    <CEffectRemoveBehavior id="RTSWeaponSlotRemove2"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><BehaviorLink value="RTSWeaponSlot2"/></CEffectRemoveBehavior>
+    <CEffectRemoveBehavior id="RTSWeaponSlotRemove3"><EditorCategories value="Race:GDI"/><WhichUnit Value="Caster"/><BehaviorLink value="RTSWeaponSlot3"/></CEffectRemoveBehavior>
 </Catalog>

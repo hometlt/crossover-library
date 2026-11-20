@@ -37,13 +37,13 @@ bool libRCON_gt_ConstructionDiscard_Func (bool testConds, bool runActions) {
         return true;
     }
     auto75490453_val = EventUnitAbility();
-    if (auto75490453_val == AbilityCommand("CNCConstructionDiscardPrimary", 0)) {
+    if (auto75490453_val == AbilityCommand("RTSConstructionDiscardPrimary", 0)) {
         lv_queue = "Primary";
-    } else if (auto75490453_val == AbilityCommand("CNCConstructionDiscardSupport", 0)) {
+    } else if (auto75490453_val == AbilityCommand("RTSConstructionDiscardSupport", 0)) {
         lv_queue = "Support";
     } else {
     }
-    lv_queueValidator = ("CNCConstruction" + lv_queue + "NotOccupied");
+    lv_queueValidator = ("RTSConstruction" + lv_queue + "NotOccupied");
     autoD4ED0E67_userType = "ConstructionData";
     autoD4ED0E67_i = 1;
     for ( ; autoD4ED0E67_i <= UserDataInstanceCount(autoD4ED0E67_userType); autoD4ED0E67_i += 1 ) {
@@ -72,7 +72,7 @@ bool libRCON_gt_ConstructionDiscard_Func (bool testConds, bool runActions) {
                     PlayerModifyPropertyInt(lv_p, c_playerPropVespene, c_playerPropOperSetTo, (PlayerGetPropertyInt(lv_p, c_playerPropVespene) + CatalogFieldValueGetAsInt(c_gameCatalogUnit, lv_type, ("CostResource[" + IntToString(1) + "]"), c_playerAny)));
                     UnitBehaviorRemove(lv_cyunit, lv_behaviorConstructed, 1);
                     UnitBehaviorRemove(lv_cyunit, lv_behaviorConstruction, 1);
-                    UnitBehaviorRemove(lv_cyunit, ("CNC" + lv_queue + "QueueOccupied"), 1);
+                    UnitBehaviorRemove(lv_cyunit, ("RTS" + lv_queue + "QueueOccupied"), 1);
                 }
             }
         }
@@ -83,8 +83,8 @@ bool libRCON_gt_ConstructionDiscard_Func (bool testConds, bool runActions) {
 void libRCON_gt_ConstructionDiscard_Init () {
     libRCON_gt_ConstructionDiscard = TriggerCreate("libRCON_gt_ConstructionDiscard_Func");
     TriggerEnable(libRCON_gt_ConstructionDiscard, false);
-    TriggerAddEventUnitAbility(libRCON_gt_ConstructionDiscard, null, AbilityCommand("CNCConstructionDiscardPrimary", 0), c_unitAbilStageExecute, false);
-    TriggerAddEventUnitAbility(libRCON_gt_ConstructionDiscard, null, AbilityCommand("CNCConstructionDiscardSupport", 0), c_unitAbilStageExecute, false);
+    TriggerAddEventUnitAbility(libRCON_gt_ConstructionDiscard, null, AbilityCommand("RTSConstructionDiscardPrimary", 0), c_unitAbilStageExecute, false);
+    TriggerAddEventUnitAbility(libRCON_gt_ConstructionDiscard, null, AbilityCommand("RTSConstructionDiscardSupport", 0), c_unitAbilStageExecute, false);
 }
 
 bool libRCON_gt_ConstructionStartSwitch_Func (bool testConds, bool runActions) {
@@ -139,12 +139,12 @@ bool libRCON_gt_ConstructionStartSwitch_Func (bool testConds, bool runActions) {
     }
     UnitBehaviorRemove(lv_cyunit, (UnitGetType(lv_building) + "@ConstructionCompleted"), 1);
     lv_validator = (lv_buildingType + "@Build");
-    if ((CatalogFieldValueGet(c_gameCatalogValidator, lv_validator, ("CombineArray[" + IntToString(0) + "]"), c_playerAny) == "CNCConstructionPrimaryNotOccupied")) {
+    if ((CatalogFieldValueGet(c_gameCatalogValidator, lv_validator, ("CombineArray[" + IntToString(0) + "]"), c_playerAny) == "RTSConstructionPrimaryNotOccupied")) {
         lv_queue = "Primary";
     } else {
         lv_queue = "Support";
     }
-    UnitBehaviorRemove(lv_cyunit, ("CNC" + lv_queue + "QueueOccupied"), 1);
+    UnitBehaviorRemove(lv_cyunit, ("RTS" + lv_queue + "QueueOccupied"), 1);
     if ((lv_placeGroupAbility != null)) {
         auto89705AAB_ae = CatalogFieldValueCount(c_gameCatalogAbil, lv_placeGroupAbility, "InfoArray", c_playerAny);
         auto89705AAB_var = 0;

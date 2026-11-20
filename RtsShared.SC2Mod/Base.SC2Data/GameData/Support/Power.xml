@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <CBehaviorBuff id="CNCDefense">
+    <CBehaviorBuff id="RTSDefense">
         <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>
     <CValidatorUnitCompareBehaviorCount id="HasPowerShortage">
         <Value value="1"/>
-        <Behavior value="CNCPowerShortage"/>
+        <Behavior value="RTSPowerShortage"/>
     </CValidatorUnitCompareBehaviorCount>
     <CValidatorCompareTrackedUnitsCount id="GenetronPowerSupplyHasPowerShortage">
         <ResultFailed value="NotEnoughEnergy"/>
@@ -19,10 +19,10 @@
         <Value value="PlayerHasPowerShortage"/>
     </CValidatorPlayerRequirement>
     <CRequirement id="PlayerHasPowerShortage">
-        <NodeArray index="Use" Link="CNCPowerShortage"/>
+        <NodeArray index="Use" Link="RTSPowerShortage"/>
     </CRequirement>
-    <CRequirementCountBehavior id="CNCPowerShortage" parent="CB" />
-    <CBehaviorBuff id="CNCPowerShortage">
+    <CRequirementCountBehavior id="RTSPowerShortage" parent="CB" />
+    <CBehaviorBuff id="RTSPowerShortage">
         <Alignment value="Negative"/>
         <InfoIcon value="Assets\Textures\btn-ability-protoss-chronoboost.dds"/>
         <EditorCategories value="AbilityorEffectType:Units,Race:Protoss"/>
@@ -57,36 +57,36 @@
 
         </Modification>
     </CBehaviorBuff>
-    <CBehaviorBuff id="RtsPowerDrain">
+    <CBehaviorBuff id="RTSPowerDrain">
         <EditorCategories value="AbilityorEffectType:Units"/>
-        <InitialEffect value="RtsPowerUserAB"/>
+        <InitialEffect value="RTSPowerUserAB"/>
         <InfoFlags index="Hidden" value="1"/>
         <MaxStackCount value="65535"/>
     </CBehaviorBuff>
-    <CBehaviorBuff id="RtsPowerGeneration">
+    <CBehaviorBuff id="RTSPowerGeneration">
         <EditorCategories value="AbilityorEffectType:Units"/>
-        <InitialEffect value="RtsPowerUserAB"/>
+        <InitialEffect value="RTSPowerUserAB"/>
         <InfoFlags index="Hidden" value="1"/>
         <MaxStackCount value="65535"/>
     </CBehaviorBuff>
-    <CButton id="CNCPowerShutdown">
+    <CButton id="RTSPowerShutdown">
         <Icon value="Assets\Icons\abilities\btn-cnc-ability-powershutdown.dds"/>
         <TintRacially value="1"/>
     </CButton>
-    <CEffectSwitch id="CNCPowerShutdownSwitch">
-        <CaseArray Validator="IsNotCNCPowerShutdown" Effect="CNCPowerShutdownAB"/>
-        <CaseArray Validator="IsCNCPowerShutdown" Effect="CNCPowerShutdownRB"/>
+    <CEffectSwitch id="RTSPowerShutdownSwitch">
+        <CaseArray Validator="IsNotCNCPowerShutdown" Effect="RTSPowerShutdownAB"/>
+        <CaseArray Validator="IsCNCPowerShutdown" Effect="RTSPowerShutdownRB"/>
     </CEffectSwitch>
-    <CEffectApplyBehavior id="CNCPowerShutdownAB">
-        <Behavior value="CNCPowerShutdown"/>
-        <ValidatorArray value="CNCPowerShutdownTargetFilters"/>
+    <CEffectApplyBehavior id="RTSPowerShutdownAB">
+        <Behavior value="RTSPowerShutdown"/>
+        <ValidatorArray value="RTSPowerShutdownTargetFilters"/>
     </CEffectApplyBehavior>
-    <CEffectRemoveBehavior id="CNCPowerShutdownRB">
+    <CEffectRemoveBehavior id="RTSPowerShutdownRB">
         <ValidatorArray value="NotCNCPowerShutdownCooldown"/>
-        <BehaviorLink value="CNCPowerShutdown"/>
+        <BehaviorLink value="RTSPowerShutdown"/>
         <Count value="1"/>
     </CEffectRemoveBehavior>
-    <CBehaviorBuff id="CNCPowerShutdown">
+    <CBehaviorBuff id="RTSPowerShutdown">
         <InfoIcon value="Assets\icons\ui\icon-power-nobg.dds"/>
         <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
         <TimeScaleSource Value="Global"/>
@@ -125,21 +125,21 @@
             <BehaviorClassDisableArray index="CBehaviorResource" value="1"/>
             
             <BehaviorLinkDisableArray value="SensorTowerRadar"/>
-            <BehaviorLinkDisableArray value="CNCEnergyDrain5"/>
-            <BehaviorLinkDisableArray value="CNCEnergyDrain10"/>
-            <BehaviorLinkDisableArray value="CNCEnergyDrain15"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain5"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain10"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain15"/>
             
             <ModifyFlags index="DisableWeapons" value="1"/>
             <!-- <BehaviorLinkDisableArray value="NodVoiceOfKaneAura"/>
             <BehaviorLinkDisableArray value="NodDisruptionTowerCloakField"/> -->
         </Modification>
         <Alignment value="Negative"/>
-        <InitialEffect value="CNCPowerShutdownInitialSet"/>
+        <InitialEffect value="RTSPowerShutdownInitialSet"/>
     </CBehaviorBuff>
-    <CEffectSet id="CNCPowerShutdownInitialSet">
+    <CEffectSet id="RTSPowerShutdownInitialSet">
         <!-- <EffectArray value="CNCPowerShutdownCooldownAB"/> -->
     </CEffectSet>
-    <CBehaviorBuff id="CNCPowerShutdownCooldown">
+    <CBehaviorBuff id="RTSPowerShutdownCooldown">
         <InfoIcon value="Assets\icons\ui\icon-power-nobg.dds"/>
         <DisplayDuration index="Self" value="1"/>
         <DisplayDuration index="Ally" value="1"/>
@@ -147,39 +147,39 @@
         <Alignment value="Negative"/>
         <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
     </CBehaviorBuff>
-    <CAbilEffectTarget id="CNCPowerShutdown">
+    <CAbilEffectTarget id="RTSPowerShutdown">
         <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
         <TargetFilters value="Structure;Ally,Neutral,Enemy,Missile,Stasis,Dead,Hidden"/>
         <Range value="500"/>
         <Arc value="360"/>
-        <CmdButtonArray index="Execute" DefaultButtonFace="CNCPowerShutdown"/>
-        <Effect index="0" value="CNCPowerShutdownSwitch"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="RTSPowerShutdown"/>
+        <Effect index="0" value="RTSPowerShutdownSwitch"/>
         <AINotifyEffect value="ChronoBoost"/>
     </CAbilEffectTarget>
-    <CValidatorCombine id="CNCPowerShutdownTargetFilters">
-        <CombineArray value="CNCPowerShutdownViableTargets"/>
+    <CValidatorCombine id="RTSPowerShutdownTargetFilters">
+        <CombineArray value="RTSPowerShutdownViableTargets"/>
         <CombineArray value="NotDeadOrConstruction"/>
         <CombineArray value="NotCNCPowerShutdownCooldown"/>
         <ResultFailed value="CantTargetThatUnit"/>
         <Type value="And"/>
     </CValidatorCombine>
     <CValidatorUnitCompareBehaviorCount id="NotCNCPowerShutdownCooldown">
-        <Behavior value="CNCPowerShutdownCooldown"/>
+        <Behavior value="RTSPowerShutdownCooldown"/>
         <Value value="0"/>
         <ResultFailed value="Error,Error/CooldownActive"/>
     </CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="IsNotCNCPowerShutdown">
         <ResultFailed value="Error,Error/AlreadyShutdown"/>
-        <Behavior value="CNCPowerShutdown"/>
+        <Behavior value="RTSPowerShutdown"/>
     </CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="IsCNCPowerShutdown">
         <ResultFailed value="Error,Error/AlreadyShutdown"/>
-        <Behavior value="CNCPowerShutdown"/>
+        <Behavior value="RTSPowerShutdown"/>
         <Value value="1"/>
     </CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="HasPowerShutdown">
         <Value value="1"/>
-        <Behavior value="CNCPowerShutdown"/>
+        <Behavior value="RTSPowerShutdown"/>
         <WhichUnit Value="Target"/>
     </CValidatorUnitCompareBehaviorCount>
 </Catalog>

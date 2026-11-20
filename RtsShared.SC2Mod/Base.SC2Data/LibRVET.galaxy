@@ -25,7 +25,7 @@ bool libRVET_gt_UnitPromoted_Func (bool testConds, bool runActions) {
     string lv_actor;
     // Automatic Variable Declarations
     // Variable Initialization
-    lv_actor = UserDataGetGameLink("RtsVeterancy", libRVET_gf_RanksOf(UnitGetOwner(EventUnit())), "LevelUpActor", 1);
+    lv_actor = UserDataGetGameLink("RTSVeterancy", libRVET_gf_RanksOf(UnitGetOwner(EventUnit())), "LevelUpActor", 1);
     // Actions
     if (!runActions) {
         return true;
@@ -62,7 +62,7 @@ bool libRVET_gt_UnitDied_Func (bool testConds, bool runActions) {
     if (((lv_killer == null) || (UnitGetOwner(lv_killer) == UnitGetOwner(EventUnit())))) {
         return true;
     }
-    lv_xp = ((UnitTypeGetCost(UnitGetType(EventUnit()), c_unitCostSumMineralsVespene) * UserDataGetFixed("RtsVeterancy", libRVET_gf_RanksOf(UnitGetOwner(lv_killer)), "KillXPPerCost", 1)) + ((UnitGetPropertyFixed(EventUnit(), c_unitPropLifeMax, c_unitPropNormal) + UnitGetPropertyFixed(EventUnit(), c_unitPropShieldsMax, c_unitPropNormal)) * UserDataGetFixed("RtsVeterancy", libRVET_gf_RanksOf(UnitGetOwner(lv_killer)), "KillXPPerLife", 1)));
+    lv_xp = ((UnitTypeGetCost(UnitGetType(EventUnit()), c_unitCostSumMineralsVespene) * UserDataGetFixed("RTSVeterancy", libRVET_gf_RanksOf(UnitGetOwner(lv_killer)), "KillXPPerCost", 1)) + ((UnitGetPropertyFixed(EventUnit(), c_unitPropLifeMax, c_unitPropNormal) + UnitGetPropertyFixed(EventUnit(), c_unitPropShieldsMax, c_unitPropNormal)) * UserDataGetFixed("RTSVeterancy", libRVET_gf_RanksOf(UnitGetOwner(lv_killer)), "KillXPPerLife", 1)));
     if ((lv_xp > 0.0)) {
         UnitXPAddXP(lv_killer, null, lv_xp);
     }
@@ -105,9 +105,9 @@ void libRVET_gf_ApplyRaceThresholds () {
     while ((lv_p <= 15)) {
         lv_level = 1;
         while ((lv_level <= 3)) {
-            lv_xp = UserDataGetInt("RtsVeterancy", libRVET_gf_RanksOf(lv_p), ("XP" + IntToString(lv_level)), 1);
+            lv_xp = UserDataGetInt("RTSVeterancy", libRVET_gf_RanksOf(lv_p), ("XP" + IntToString(lv_level)), 1);
             if ((lv_xp > 0)) {
-                CatalogFieldValueSet(c_gameCatalogBehavior, "RtsVeterancy", ("VeterancyLevelArray[" + IntToString(lv_level) + "].MinVeterancyXP"), lv_p, IntToString(lv_xp));
+                CatalogFieldValueSet(c_gameCatalogBehavior, "RTSVeterancy", ("VeterancyLevelArray[" + IntToString(lv_level) + "].MinVeterancyXP"), lv_p, IntToString(lv_xp));
             }
             lv_level = (lv_level + 1);
         }
@@ -125,15 +125,15 @@ string libRVET_gf_RanksOf (int lp_player) {
     lv_race = PlayerRace(lp_player);
     lv_i = 1;
     // Implementation
-    while ((lv_i <= UserDataInstanceCount("RtsVeterancy"))) {
-        if ((UserDataInstance("RtsVeterancy", lv_i) == lv_race)) {
+    while ((lv_i <= UserDataInstanceCount("RTSVeterancy"))) {
+        if ((UserDataInstance("RTSVeterancy", lv_i) == lv_race)) {
             return lv_race;
         }
         lv_i = (lv_i + 1);
     }
     lv_i = 1;
-    while ((lv_i <= UserDataInstanceCount("RtsVeterancy"))) {
-        if ((UserDataInstance("RtsVeterancy", lv_i) == "Default")) {
+    while ((lv_i <= UserDataInstanceCount("RTSVeterancy"))) {
+        if ((UserDataInstance("RTSVeterancy", lv_i) == "Default")) {
             return "Default";
         }
         lv_i = (lv_i + 1);
@@ -150,7 +150,7 @@ void libRVET_gf_ShowRank (unit lp_unit) {
     // Automatic Variable Declarations
     // Variable Initialization
     lv_key = ("RVET:" + IntToString(UnitGetTag(lp_unit)));
-    lv_icon = UserDataGetImagePath("RtsVeterancy", libRVET_gf_RanksOf(UnitGetOwner(lp_unit)), ("Rank" + IntToString((UnitLevel(lp_unit) - 1))), 1);
+    lv_icon = UserDataGetImagePath("RTSVeterancy", libRVET_gf_RanksOf(UnitGetOwner(lp_unit)), ("Rank" + IntToString((UnitLevel(lp_unit) - 1))), 1);
     lv_tag = c_textTagNone;
     // Implementation
     if ((DataTableValueExists(true, lv_key) == true)) {

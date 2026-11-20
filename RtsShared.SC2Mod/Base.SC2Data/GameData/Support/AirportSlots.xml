@@ -1,26 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <CEffectModifyUnit id="CNCAirport@SlotMU"><ImpactUnit Value="Caster"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing0"  ><FacingAdjustment value="0"  /></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing30" ><FacingAdjustment value="30" /></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing60" ><FacingAdjustment value="60" /></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing90" ><FacingAdjustment value="90" /></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing120"><FacingAdjustment value="120"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing150"><FacingAdjustment value="150"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing180"><FacingAdjustment value="180"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing210"><FacingAdjustment value="210"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing240"><FacingAdjustment value="240"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing270"><FacingAdjustment value="270"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing300"><FacingAdjustment value="300"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing330"><FacingAdjustment value="330"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing45" ><FacingAdjustment value="45"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing135"><FacingAdjustment value="135"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing225"><FacingAdjustment value="225"/></CEffectModifyUnit>
-    <CEffectModifyUnit parent="CNCAirport@SlotMU" id="CNCAirport@MarkerFacing315"><FacingAdjustment value="315"/></CEffectModifyUnit>
-    <CEffectModifyUnit id="CNCSlotHeight31"><ImpactUnit Value="Target"/><Height value="3.1"/><HeightTime value="0"/></CEffectModifyUnit>
-    <CEffectModifyUnit id="CNCSlotHeight15"><ImpactUnit Value="Target"/><Height value="1.5"/><HeightTime value="0"/></CEffectModifyUnit>
-    <CEffectModifyUnit id="CNCSlotHeight01"><ImpactUnit Value="Target"/><Height value="0.1"/><HeightTime value="0"/></CEffectModifyUnit>
-    <CUnit id="CNCAirportSlotMarker">
+    <CEffectModifyUnit id="RTSAirport@SlotMU"><ImpactUnit Value="Caster"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing0"  ><FacingAdjustment value="0"  /></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing30" ><FacingAdjustment value="30" /></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing60" ><FacingAdjustment value="60" /></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing90" ><FacingAdjustment value="90" /></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing120"><FacingAdjustment value="120"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing150"><FacingAdjustment value="150"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing180"><FacingAdjustment value="180"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing210"><FacingAdjustment value="210"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing240"><FacingAdjustment value="240"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing270"><FacingAdjustment value="270"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing300"><FacingAdjustment value="300"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing330"><FacingAdjustment value="330"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing45" ><FacingAdjustment value="45"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing135"><FacingAdjustment value="135"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing225"><FacingAdjustment value="225"/></CEffectModifyUnit>
+    <CEffectModifyUnit parent="RTSAirport@SlotMU" id="RTSAirport@MarkerFacing315"><FacingAdjustment value="315"/></CEffectModifyUnit>
+    <CEffectModifyUnit id="RTSSlotHeight31"><ImpactUnit Value="Target"/><Height value="3.1"/><HeightTime value="0"/></CEffectModifyUnit>
+    <CEffectModifyUnit id="RTSSlotHeight15"><ImpactUnit Value="Target"/><Height value="1.5"/><HeightTime value="0"/></CEffectModifyUnit>
+    <CEffectModifyUnit id="RTSSlotHeight01"><ImpactUnit Value="Target"/><Height value="0.1"/><HeightTime value="0"/></CEffectModifyUnit>
+    <CUnit id="RTSAirportSlotMarker">
         <Facing value="0"/>
         <FlagArray index="Unselectable" value="1"/>
         <FlagArray index="Untargetable" value="1"/>
@@ -32,13 +32,13 @@
         <Height value="0"/>
         <!-- <BehaviorArray Link="CNCAirportSlotMarkerDuration"/> -->
     </CUnit>
-    <CActorUnit id="CNCAirportSlotMarker" unitName="CNCAirportSlotMarker"/>
-    <CEffectSet id="CNCAirport@InitSlot" default="1">
+    <CActorUnit id="RTSAirportSlotMarker" unitName="RTSAirportSlotMarker"/>
+    <CEffectSet id="RTSAirport@InitSlot" default="1">
         <?token id="facing"?>
         <?token id="height"?>
         <EffectArray value="CNCSlotHeight##height##@AB"/>
-        <EffectArray value="CNCAirport@MarkerFacing##facing##"/>
-        <EffectArray value="CNCAirplaneTargetAirpadIO"/>
+        <EffectArray value="RTSAirport@MarkerFacing##facing##"/>
+        <EffectArray value="RTSAirplaneTargetAirpadIO"/>
     </CEffectSet>
     <CUser id="Airports">
         <Fields Id="Airport" Type="Unit" EditorColumn="1"/>

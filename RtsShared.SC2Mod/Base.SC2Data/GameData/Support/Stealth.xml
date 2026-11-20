@@ -4,10 +4,10 @@
         <EditorCategories value="Race:Nod"/>
         <WhichUnit Value="Source"/>
     </CEffectApplyBehavior>
-    <CEffectApplyBehavior id="CNCUnstableCloak">
+    <CEffectApplyBehavior id="RTSUnstableCloak">
         <WhichUnit Value="Caster"/>
     </CEffectApplyBehavior>
-    <CBehaviorBuff id="CNCUnstableCloak">
+    <CBehaviorBuff id="RTSUnstableCloak">
         <InfoFlags index="Hidden" value="1"/>
         <Alignment value="Positive"/>
         <InfoIcon value="Assets\Textures\btn-ability-terran-cloak.dds"/>
@@ -21,7 +21,7 @@
         <Behavior value="StealthExposure"/>
     </CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="CasterHasNoCNCHusk">
-        <Behavior value="CNCHusk"/>
+        <Behavior value="RTSHusk"/>
         <Value value="0"/>
         <Compare value="Eq"/>
     </CValidatorUnitCompareBehaviorCount>

@@ -1,81 +1,81 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <CActorUnit id="BattleStationMineralField"    ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="BattleStationMineralField750" ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="LabMineralField"              ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="LabMineralField750"           ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="MineralField"                 ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="MineralField450"              ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="MineralField750"              ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="MineralFieldOpaque"           ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="MineralFieldOpaque900"        ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="PurifierMineralField"         ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="PurifierMineralField750"      ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="PurifierRichMineralField"     ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="PurifierRichMineralField750"  ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="RichMineralField"             ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorUnit id="RichMineralField750"          ><Macros value="CNCMineral"/></CActorUnit>
-    <CActorEventMacro id="CNCMineral">
-        <On Terms="Abil.CNCHarvest.Start"   Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest.Stop"   Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest3.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest3.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest4.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest4.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest5.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest5.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest6.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest6.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest7.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest7.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest8.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest8.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest9.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest9.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest10.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest10.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest11.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest11.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest12.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest12.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest13.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest13.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest14.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest14.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest15.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest15.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest16.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest16.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest17.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest17.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest18.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest18.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest19.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest19.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest20.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest20.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest21.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest21.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest22.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest22.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest23.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest23.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest24.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest24.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest25.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest25.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest26.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest26.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest27.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest27.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest28.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest28.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest29.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest29.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest30.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest30.Stop" Send="StatusDecrement Harvest"/>
+    <CActorUnit id="BattleStationMineralField"    ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="BattleStationMineralField750" ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="LabMineralField"              ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="LabMineralField750"           ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="MineralField"                 ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="MineralField450"              ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="MineralField750"              ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="MineralFieldOpaque"           ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="MineralFieldOpaque900"        ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="PurifierMineralField"         ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="PurifierMineralField750"      ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="PurifierRichMineralField"     ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="PurifierRichMineralField750"  ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="RichMineralField"             ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorUnit id="RichMineralField750"          ><Macros value="RTSMineral"/></CActorUnit>
+    <CActorEventMacro id="RTSMineral">
+        <On Terms="Abil.RTSHarvest.Start"   Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest.Stop"   Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest3.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest3.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest4.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest4.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest5.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest5.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest6.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest6.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest7.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest7.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest8.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest8.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest9.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest9.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest10.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest10.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest11.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest11.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest12.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest12.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest13.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest13.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest14.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest14.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest15.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest15.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest16.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest16.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest17.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest17.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest18.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest18.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest19.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest19.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest20.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest20.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest21.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest21.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest22.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest22.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest23.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest23.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest24.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest24.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest25.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest25.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest26.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest26.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest27.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest27.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest28.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest28.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest29.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest29.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest30.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest30.Stop" Send="StatusDecrement Harvest"/>
     </CActorEventMacro>
     <CActorUnit default="1" id="MineralBase" parent="GenericUnitStandardNoAutoSoundLinks">
-        <On Terms="Abil.CNCHarvest.Start"   Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest.Stop"   Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest3.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest3.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest4.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest4.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest5.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest5.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest6.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest6.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest7.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest7.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest8.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest8.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest9.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest9.Stop"  Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest10.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest10.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest11.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest11.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest12.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest12.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest13.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest13.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest14.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest14.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest15.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest15.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest16.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest16.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest17.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest17.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest18.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest18.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest19.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest19.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest20.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest20.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest21.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest21.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest22.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest22.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest23.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest23.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest24.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest24.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest25.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest25.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest26.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest26.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest27.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest27.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest28.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest28.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest29.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest29.Stop" Send="StatusDecrement Harvest"/>
-        <On Terms="Abil.CNCHarvest30.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.CNCHarvest30.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest.Start"   Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest.Stop"   Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest3.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest3.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest4.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest4.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest5.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest5.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest6.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest6.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest7.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest7.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest8.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest8.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest9.Start"  Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest9.Stop"  Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest10.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest10.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest11.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest11.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest12.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest12.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest13.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest13.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest14.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest14.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest15.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest15.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest16.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest16.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest17.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest17.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest18.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest18.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest19.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest19.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest20.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest20.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest21.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest21.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest22.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest22.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest23.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest23.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest24.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest24.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest25.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest25.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest26.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest26.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest27.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest27.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest28.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest28.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest29.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest29.Stop" Send="StatusDecrement Harvest"/>
+        <On Terms="Abil.RTSHarvest30.Start" Send="StatusIncrement Harvest"/><On Terms="Abil.RTSHarvest30.Stop" Send="StatusDecrement Harvest"/>
     </CActorUnit>
     <CValidatorUnitCompareBehaviorCount parent="UBC" id="CarryVespene1@UBC" behavior="CarryVespene1"/>
     <CValidatorUnitCompareBehaviorCount parent="UBC" id="CarryVespene2@UBC" behavior="CarryVespene2"/>
@@ -97,14 +97,14 @@
     <CValidatorUnitCompareBehaviorCount parent="UBC" id="CarryTerrazine2@UBC" behavior="CarryTerrazine2"/>
     <CValidatorUnitCompareBehaviorCount parent="UBC" id="CarryTerrazine3@UBC" behavior="CarryTerrazine3"/>
     <CValidatorUnitCompareBehaviorCount parent="UBC" id="CarryTerrazine4@UBC" behavior="CarryTerrazine4"/>
-    <CActorEventMacro id="CNCHarvesterEvents">
-        <On Terms="Abil.CNCHarvest.Start" Send="TimerSet 0,0.3 Gather"/>
-        <On Terms="Abil.CNCHarvest.Stop" Send="AnimClear Gather"/>
-        <On Terms="Abil.CNCHarvest.Stop" Send="TimerKill Gather"/>
+    <CActorEventMacro id="RTSHarvesterEvents">
+        <On Terms="Abil.RTSHarvest.Start" Send="TimerSet 0,0.3 Gather"/>
+        <On Terms="Abil.RTSHarvest.Stop" Send="AnimClear Gather"/>
+        <On Terms="Abil.RTSHarvest.Stop" Send="TimerKill Gather"/>
         <On Terms="AnimDone.*.Complete; AnimName Gather" Send="TimerSet 0,0.3 Gather"/>
         <On Terms="TimerExpired; TimerName Gather" Send="AnimPlay Gather Work NonLooping"/>
         <On Terms="TimerExpired; TimerName Gather" Send="Create SCVGatherSound"/>
-        <On Terms="Abil.CNCHarvest.Start" Send="StatusSet CloakSound 1"/>
+        <On Terms="Abil.RTSHarvest.Start" Send="StatusSet CloakSound 1"/>
         <On Terms="Behavior.CarryHarvestableVespeneGeyserGas.Create" Send="StatusSet CloakSound 1"/>
         <On Terms="Abil.GatherSpecialObject.SourcePrepStart" Send="TimerSet 0,0.3 Gather"/>
         <On Terms="Abil.GatherSpecialObject.SourceCastStop" Send="AnimClear Gather"/>
@@ -179,97 +179,97 @@
         <On Terms="Behavior.CarryTerrazine3.Destroy" Send="AnimClear Holder3"/>
         <On Terms="Behavior.CarryTerrazine4.Destroy" Send="AnimClear Holder4"/>
     </CActorEventMacro>
-    <CAbilHarvest id="CNCHarvest" parent="SCVHarvest">
+    <CAbilHarvest id="RTSHarvest" parent="SCVHarvest">
         <ResourceAmountRequest index="Vespene" value="20"/>
         <ResourceAmountCapacity index="Minerals" value="40"/>
         <ResourceAmountCapacity index="Vespene" value="20"/>
         <ResourceTimeMultiplier index="Vespene" value="3.5"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest30" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest30" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="31"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest29" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest29" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="30"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest28" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest28" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="29"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest27" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest27" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="28"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest26" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest26" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="27"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest25" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest25" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="26"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest24" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest24" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="25"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest23" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest23" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="24"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest22" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest22" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="23"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest21" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest21" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="22"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest20" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest20" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="21"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest19" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest19" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="20"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest18" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest18" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="19"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest17" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest17" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="18"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest16" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest16" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="17"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest15" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest15" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="16"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest14" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest14" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="15"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest13" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest13" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="14"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest12" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest12" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="13"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest11" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest11" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="12"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest10" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest10" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="11"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest9" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest9" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="10"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest8" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest8" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="9"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest7" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest7" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="8"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest6" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest6" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="7"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest5" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest5" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="6"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest4" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest4" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="5"/>
     </CAbilHarvest>
-    <CAbilHarvest id="CNCHarvest3" parent="CNCHarvest">
+    <CAbilHarvest id="RTSHarvest3" parent="RTSHarvest">
         <ResourceAmountCapacity index="Minerals" value="4"/>
     </CAbilHarvest>
-    <CBehaviorBuff id="CNCHarvester"><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSHarvester"><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
     <CBehaviorBuff id="CarryMinerals1"><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
     <CBehaviorBuff id="CarryMinerals2"><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
     <CBehaviorBuff id="CarryMinerals3"><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>

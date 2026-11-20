@@ -1,69 +1,69 @@
-﻿Abil/Name/CNCAirplaneRetreat=返回機場
-Abil/Name/CNCAirplaneTakeOff=機場-飛機起飛
-Behavior/Name/CNCAirplaneDocked=機場-已降落
-Behavior/Name/CNCAirplaneTakingOff=機場 - 起飛中
-Button/Name/CNCAirplaneRetreat=返回機場
-Button/Tooltip/CNCAirplaneRetreat=返回機場進行維修和重新武裝。
-Button/Name/CNCAirplaneTakeOff=起飛
-Button/Name/CNCAirplaneTargetAirport=降落於目標機場
-Button/Tooltip/CNCAirplaneTakeOff=命令飛機離開機場
-Button/Tooltip/CNCAirplaneTargetAirport=降落於目標機場進行修理和重新裝彈
+﻿Abil/Name/RTSAirplaneRetreat=返回機場
+Abil/Name/RTSAirplaneTakeOff=機場-飛機起飛
+Behavior/Name/RTSAirplaneDocked=機場-已降落
+Behavior/Name/RTSAirplaneTakingOff=機場 - 起飛中
+Button/Name/RTSAirplaneRetreat=返回機場
+Button/Tooltip/RTSAirplaneRetreat=返回機場進行維修和重新武裝。
+Button/Name/RTSAirplaneTakeOff=起飛
+Button/Name/RTSAirplaneTargetAirport=降落於目標機場
+Button/Tooltip/RTSAirplaneTakeOff=命令飛機離開機場
+Button/Tooltip/RTSAirplaneTargetAirport=降落於目標機場進行修理和重新裝彈
 Behavior/Name/GenetronPowerBalance005On=5 能量
 Behavior/Name/GenetronPowerBalance025On=25 能量
 Behavior/Name/GenetronPowerBalance050On=50 能量
 Behavior/Name/GenetronPowerBalance075On=75 能量
 Behavior/Name/GenetronPowerBalance100On=100 能量
 Behavior/Name/GenetronPowerBalance150On=150 能量
-Behavior/Name/CNCPowerShortage=Power Shortage
-Behavior/Tooltip/CNCPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
-Button/Name/CNCEngineerCapture=破壞
-Button/Name/CNCEngineerRestoreHusk=恢復外殼
-Button/Tooltip/CNCEngineerCapture=佔領敵方結構，修理友方結構或機甲殘骸。包括巨獸、聖靈和殲滅者三足機甲。
-Button/Tooltip/CNCEngineerRestoreHusk=佔領並修理由大型機械單位留下的外殼。
-Abil/Name/CNCDeployable=CNCDeployable
-Behavior/Name/CNCDeployable=部署中
-Behavior/Tooltip/CNCDeployable=此單位正在實體化。
-Button/Name/CNCBuildingPage=主體結構菜單
-Button/Name/CNCHaltPrimary=停止主體結構
-Button/Name/CNCHaltSupport=停止支援結構
-Button/Name/CNCSupportPage=支援結構菜單
-Button/Tooltip/CNCBuildingPage=建造選項包含生產和技術建造選項。
-Button/Tooltip/CNCHaltPrimary=取消準備好的主體結構。退還已花費的資源。
-Button/Tooltip/CNCHaltSupport=取消準備好的支援結構。退還已花費的資源。
-Button/Tooltip/CNCSupportPage=建造選項包含支援和防禦建造選項。支援結構和單位具有獨立的生產隊列，可以與主體結構同時建造。
-Behavior/Name/CNCPowerShutdown=Power Shutdown
-Behavior/Name/CNCPowerShutdownCooldown=Power Shutdown Cooldown
-Behavior/Tooltip/CNCPowerShutdown=Power consumption and all production, weapons, detection, and any technologies it provides is stopped.
-Behavior/Tooltip/CNCPowerShutdownCooldown=Cannot be powered on for a short duration.
-Button/Name/CNCPowerShutdown=Power Shutdown
-Button/Tooltip/CNCPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
-Button/Name/CNCMaintenanceDroneRepairAir=修復飛行器
-Button/Name/CNCMaintenanceDroneRepairGround=修復載具
-Button/Tooltip/CNCMaintenanceDroneRepairAir=將所有附屬的維修無人機發送至目標機械飛行器單位。
-Button/Tooltip/CNCMaintenanceDroneRepairGround=將所有附屬的維修無人機發送至目標機械載具單位。
-Button/Name/CNCUnstableCloak=不穩定斗篷
-Button/Tooltip/CNCUnstableCloak=該單位是隱形的，只能被探測單位或探測效果看到。射擊武器時禁用。
-Actor/AddonIndicator/CNCHighCommandPriority=<c val="ffff00"> </c>
-Actor/AddonIndicator/CNCLowCommandPriority=<c val="ffff00"> </c>
-Behavior/Name/CNCRepair=CNCRepair
-Button/Name/CNCRepair=修復結構
-Button/Name/CNCSalvage=拆除
-Button/Tooltip/CNCRepair=修復目標結構。將一個單位從 1 點生命值修復到最大生命值需要花費該單位總成本的 25%。重複施放將停用目標結構上的修復行為。
-Button/Tooltip/CNCSalvage=拆除結構，將其移除並返還其 75% 的礦石和氣體價值。拆除需要 <d time="5"/> 才能完成。警告：一旦觸發拆除，就無法取消。
-Button/Name/CNCAutoRepairPassive1=修理模組
-Button/Name/CNCAutoRepairPassive2=修理模組 x2
-Button/Name/CNCAutoRepairPassive3=修理模組 x3
-Button/Name/CNCAutoRepairPassive4=修理模組 x4
-Button/Tooltip/CNCAutoRepairPassive1=該單位擁有隨時間恢復生命值的修理吊艙。修理速率：1生命/秒。
-Button/Tooltip/CNCAutoRepairPassive2=該單位擁有雙倍修理吊艙，可隨時間恢復生命值。修理速率：2生命/秒。
-Button/Tooltip/CNCAutoRepairPassive3=該單位擁有三倍修理吊艙，可隨時間恢復生命值。修理速率：3生命/秒。
-Button/Tooltip/CNCAutoRepairPassive4=該單位擁有最大修理吊艙，可隨時間恢復生命值。修理速率：4生命/秒。
-Button/Tooltip/CNCAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Button/Tooltip/CNCAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Button/Tooltip/CNCAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Button/Tooltip/CNCAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Behavior/Rank/RtsVeterancy0=Rookie
-Behavior/Rank/RtsVeterancy1=Veteran
-Behavior/Rank/RtsVeterancy2=Elite
-Behavior/Rank/RtsVeterancy3=Heroic
-UI/RtsSuperweapons/Ready=Ready
+Behavior/Name/RTSPowerShortage=Power Shortage
+Behavior/Tooltip/RTSPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
+Button/Name/RTSEngineerCapture=破壞
+Button/Name/RTSEngineerRestoreHusk=恢復外殼
+Button/Tooltip/RTSEngineerCapture=佔領敵方結構，修理友方結構或機甲殘骸。包括巨獸、聖靈和殲滅者三足機甲。
+Button/Tooltip/RTSEngineerRestoreHusk=佔領並修理由大型機械單位留下的外殼。
+Abil/Name/RTSDeployable=RTSDeployable
+Behavior/Name/RTSDeployable=部署中
+Behavior/Tooltip/RTSDeployable=此單位正在實體化。
+Button/Name/RTSBuildingPage=主體結構菜單
+Button/Name/RTSHaltPrimary=停止主體結構
+Button/Name/RTSHaltSupport=停止支援結構
+Button/Name/RTSSupportPage=支援結構菜單
+Button/Tooltip/RTSBuildingPage=建造選項包含生產和技術建造選項。
+Button/Tooltip/RTSHaltPrimary=取消準備好的主體結構。退還已花費的資源。
+Button/Tooltip/RTSHaltSupport=取消準備好的支援結構。退還已花費的資源。
+Button/Tooltip/RTSSupportPage=建造選項包含支援和防禦建造選項。支援結構和單位具有獨立的生產隊列，可以與主體結構同時建造。
+Behavior/Name/RTSPowerShutdown=Power Shutdown
+Behavior/Name/RTSPowerShutdownCooldown=Power Shutdown Cooldown
+Behavior/Tooltip/RTSPowerShutdown=Power consumption and all production, weapons, detection, and any technologies it provides is stopped.
+Behavior/Tooltip/RTSPowerShutdownCooldown=Cannot be powered on for a short duration.
+Button/Name/RTSPowerShutdown=Power Shutdown
+Button/Tooltip/RTSPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
+Button/Name/RTSMaintenanceDroneRepairAir=修復飛行器
+Button/Name/RTSMaintenanceDroneRepairGround=修復載具
+Button/Tooltip/RTSMaintenanceDroneRepairAir=將所有附屬的維修無人機發送至目標機械飛行器單位。
+Button/Tooltip/RTSMaintenanceDroneRepairGround=將所有附屬的維修無人機發送至目標機械載具單位。
+Button/Name/RTSUnstableCloak=不穩定斗篷
+Button/Tooltip/RTSUnstableCloak=該單位是隱形的，只能被探測單位或探測效果看到。射擊武器時禁用。
+Actor/AddonIndicator/RTSHighCommandPriority=<c val="ffff00"> </c>
+Actor/AddonIndicator/RTSLowCommandPriority=<c val="ffff00"> </c>
+Behavior/Name/RTSRepair=RTSRepair
+Button/Name/RTSRepair=修復結構
+Button/Name/RTSSalvage=拆除
+Button/Tooltip/RTSRepair=修復目標結構。將一個單位從 1 點生命值修復到最大生命值需要花費該單位總成本的 25%。重複施放將停用目標結構上的修復行為。
+Button/Tooltip/RTSSalvage=拆除結構，將其移除並返還其 75% 的礦石和氣體價值。拆除需要 <d time="5"/> 才能完成。警告：一旦觸發拆除，就無法取消。
+Button/Name/RTSAutoRepairPassive1=修理模組
+Button/Name/RTSAutoRepairPassive2=修理模組 x2
+Button/Name/RTSAutoRepairPassive3=修理模組 x3
+Button/Name/RTSAutoRepairPassive4=修理模組 x4
+Button/Tooltip/RTSAutoRepairPassive1=該單位擁有隨時間恢復生命值的修理吊艙。修理速率：1生命/秒。
+Button/Tooltip/RTSAutoRepairPassive2=該單位擁有雙倍修理吊艙，可隨時間恢復生命值。修理速率：2生命/秒。
+Button/Tooltip/RTSAutoRepairPassive3=該單位擁有三倍修理吊艙，可隨時間恢復生命值。修理速率：3生命/秒。
+Button/Tooltip/RTSAutoRepairPassive4=該單位擁有最大修理吊艙，可隨時間恢復生命值。修理速率：4生命/秒。
+Button/Tooltip/RTSAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/RTSAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/RTSAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/RTSAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Behavior/Rank/RTSVeterancy0=Rookie
+Behavior/Rank/RTSVeterancy1=Veteran
+Behavior/Rank/RTSVeterancy2=Elite
+Behavior/Rank/RTSVeterancy3=Heroic
+UI/RTSSuperweapons/Ready=Ready

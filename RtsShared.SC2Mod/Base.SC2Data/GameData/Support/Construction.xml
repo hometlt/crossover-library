@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <CButton id="CNCSupportPage">
+    <CButton id="RTSSupportPage">
         <EditorCategories value="Race:Nod"/>
         <TintRacially value="1"/>
         <Icon value="Assets\Icons\ui\page-defenses.dds"/>
     </CButton>
-    <CButton id="CNCBuildingPage">
+    <CButton id="RTSBuildingPage">
         <EditorCategories value="Race:Nod"/>
         <TintRacially value="1"/>
         <Icon value="Assets\Icons\ui\page-buildings.dds"/>
     </CButton>
-    <CBehaviorPowerSource id="CNCConstructionRadius">
+    <CBehaviorPowerSource id="RTSConstructionRadius">
         <!--        <PowerLink value="PowerSource"/>-->
         <InfoFlags index="Hidden" value="1"/>
         <InfoIcon value="Assets\Textures\btn-building-protoss-pylon.dds"/>
@@ -18,186 +18,186 @@
         <Radius value="13"/>
         <CliffLevelFlags index="Higher" value="0"/>
     </CBehaviorPowerSource>
-    <CBehaviorPowerSource id="CNCConstructionRadiusMedium">
-        <PowerLink value="CNCConstructionRadius"/>
+    <CBehaviorPowerSource id="RTSConstructionRadiusMedium">
+        <PowerLink value="RTSConstructionRadius"/>
         <InfoFlags index="Hidden" value="1"/>
         <InfoIcon value="Assets\Textures\btn-building-protoss-pylon.dds"/>
         <EditorCategories value="Race:Neut,AbilityorEffectType:Structures"/>
         <Radius value="10"/>
         <CliffLevelFlags index="Higher" value="0"/>
     </CBehaviorPowerSource>
-    <CBehaviorPowerSource id="CNCConstructionRadiusRefinery">
-        <PowerLink value="CNCConstructionRadius"/>
+    <CBehaviorPowerSource id="RTSConstructionRadiusRefinery">
+        <PowerLink value="RTSConstructionRadius"/>
         <InfoFlags index="Hidden" value="1"/>
         <InfoIcon value="Assets\Textures\btn-building-protoss-pylon.dds"/>
         <EditorCategories value="Race:Neut,AbilityorEffectType:Structures"/>
         <Radius value="9.5"/>
         <CliffLevelFlags index="Higher" value="0"/>
     </CBehaviorPowerSource>
-    <CBehaviorPowerSource id="CNCConstructionRadiusSmall">
-        <PowerLink value="CNCConstructionRadius"/>
+    <CBehaviorPowerSource id="RTSConstructionRadiusSmall">
+        <PowerLink value="RTSConstructionRadius"/>
         <InfoFlags index="Hidden" value="1"/>
         <InfoIcon value="Assets\Textures\btn-building-protoss-pylon.dds"/>
         <EditorCategories value="Race:Neut,AbilityorEffectType:Structures"/>
         <Radius value="6"/>
         <CliffLevelFlags index="Higher" value="0"/>
     </CBehaviorPowerSource>
-    <CBehaviorPowerUser id="CNCDeployable">
+    <CBehaviorPowerUser id="RTSDeployable">
         <Alignment value="Positive"/>
         <InfoIcon value="Assets\Textures\btn-building-protoss-pylon.dds"/>
         <EditorCategories value="Race:Neut,AbilityorEffectType:Units"/>
-        <PowerLink value="CNCConstructionRadius"/>
+        <PowerLink value="RTSConstructionRadius"/>
         <PlacementMinPowerLevel value="1"/>
         <PoweredWhileUnderConstruction value="1"/>
         <PowerStageArray/>
     </CBehaviorPowerUser>
-    <CBehaviorBuff id="CNCConstructionRadiusDisable">
+    <CBehaviorBuff id="RTSConstructionRadiusDisable">
         <InfoFlags index="Hidden" value="1"/>
         <Modification>
             <BehaviorClassDisableArray index="CBehaviorPowerSource" value="1"/>
         </Modification>
     </CBehaviorBuff>
-    <CUnit id="Placement3x3Dummy" parent="RtsStructure">
-        <BehaviorArray Link="CNCDeployable"/>
+    <CUnit id="Placement3x3Dummy" parent="RTSStructure">
+        <BehaviorArray Link="RTSDeployable"/>
         <Footprint value="Footprint3x3Contour"/>
         <PlacementFootprint value="Footprint3x3Contour"/>
         <Attributes index="Structure" value="1"/>
         <PlaneArray index="Ground" value="1"/>
     </CUnit>
-    <CUnit id="Placement5x5Dummy"  parent="RtsStructure">
-        <BehaviorArray Link="CNCDeployable"/>
+    <CUnit id="Placement5x5Dummy"  parent="RTSStructure">
+        <BehaviorArray Link="RTSDeployable"/>
         <Footprint value="Footprint5x5Contour"/>
         <PlacementFootprint value="Footprint5x5Contour"/>
         <Attributes index="Structure" value="1"/>
         <PlaneArray index="Ground" value="1"/>
     </CUnit>
-    <CButton id="CNCHaltPrimary">
+    <CButton id="RTSHaltPrimary">
         <Icon value="Assets\Textures\btn-command-stop.dds"/>
         <AlertIcon value="Assets\Textures\btn-command-stop.dds"/>
         <EditorCategories value="Race:Neutral"/>
         <TintRacially value="1"/>
         <Universal value="1"/>
     </CButton>
-    <CButton id="CNCHaltSupport">
+    <CButton id="RTSHaltSupport">
         <Icon value="Assets\Textures\btn-command-stop.dds"/>
         <AlertIcon value="Assets\Textures\btn-command-stop.dds"/>
         <EditorCategories value="Race:Neutral"/>
         <TintRacially value="1"/>
         <Universal value="1"/>
     </CButton>
-    <CModel id="CNCDeployZoneVisual" parent="UIFeedback">
+    <CModel id="RTSDeployZoneVisual" parent="UIFeedback">
         <Model value="Assets\models\CNCNodRadius.m3"/>
         <ScaleMax value="2.100000,2.100000,2.100000"/>
         <ScaleMin value="2.100000,2.100000,2.100000"/>
     </CModel>
-    <CModel id="CNCDeployZone">
+    <CModel id="RTSDeployZone">
         <Model value="Assets\Models\Deployment_Zone.m3"/>
         <EditorCategories value="Race:Neut"/>
     </CModel>
     <CEffectRemoveBehavior id="DeployableRB">
         <EditorCategories value="Race:Nod"/>
-        <BehaviorLink value="CNCDeployable"/>
+        <BehaviorLink value="RTSDeployable"/>
     </CEffectRemoveBehavior>
-    <CEffectRemoveBehavior id="CNCConstructionRadiusDisableRB">
-        <BehaviorLink value="CNCConstructionRadiusDisable"/>
+    <CEffectRemoveBehavior id="RTSConstructionRadiusDisableRB">
+        <BehaviorLink value="RTSConstructionRadiusDisable"/>
         <WhichUnit Value="Caster"/>
     </CEffectRemoveBehavior>
-    <CEffectApplyBehavior id="CNCConstructionRadiusDisable">
+    <CEffectApplyBehavior id="RTSConstructionRadiusDisable">
         <WhichUnit Value="Caster"/>
     </CEffectApplyBehavior>
-    <CActorPower id="CNCPower">
-        <On Terms="Behavior.CNCConstructionRadius.Create" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadius.Destroy" Send="Destroy"/>
-        <PowerSource value="CNCConstructionRadius"/>
+    <CActorPower id="RTSPower">
+        <On Terms="Behavior.RTSConstructionRadius.Create" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadius.Destroy" Send="Destroy"/>
+        <PowerSource value="RTSConstructionRadius"/>
         <VisualArray value=""/>
-        <VisualArray value="CNCDeployZone"/>
+        <VisualArray value="RTSDeployZone"/>
     </CActorPower>
-    <CActorPower id="CNCPowerMedium">
-        <On Terms="Behavior.CNCConstructionRadiusMedium.Create" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadiusMedium.Destroy" Send="Destroy"/>
-        <PowerSource value="CNCConstructionRadius"/>
+    <CActorPower id="RTSPowerMedium">
+        <On Terms="Behavior.RTSConstructionRadiusMedium.Create" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadiusMedium.Destroy" Send="Destroy"/>
+        <PowerSource value="RTSConstructionRadius"/>
         <VisualArray value=""/>
-        <!--        <VisualArray value="CNCDeployZoneVisual"/>-->
-        <!--        <VisualArray value="CNCDeployZoneMedium"/>-->
-        <VisualArray value="CNCDeployZoneMedium"/>
+        <!--        <VisualArray value="RTSDeployZoneVisual"/>-->
+        <!--        <VisualArray value="RTSDeployZoneMedium"/>-->
+        <VisualArray value="RTSDeployZoneMedium"/>
     </CActorPower>
-    <CActorPower id="CNCPowerRefinery">
-        <On Terms="Behavior.CNCConstructionRadiusRefinery.Create" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadiusRefinery.Destroy" Send="Destroy"/>
-        <PowerSource value="CNCConstructionRadius"/>
+    <CActorPower id="RTSPowerRefinery">
+        <On Terms="Behavior.RTSConstructionRadiusRefinery.Create" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadiusRefinery.Destroy" Send="Destroy"/>
+        <PowerSource value="RTSConstructionRadius"/>
         <VisualArray value=""/>
-        <VisualArray value="CNCDeployZoneRefinery"/>
+        <VisualArray value="RTSDeployZoneRefinery"/>
     </CActorPower>
-    <CActorPower id="CNCPoweSmall">
-        <On Terms="Behavior.CNCConstructionRadiusSmall.Create" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadiusSmall.Destroy" Send="Destroy"/>
-        <PowerSource value="CNCConstructionRadius"/>
+    <CActorPower id="RTSPoweSmall">
+        <On Terms="Behavior.RTSConstructionRadiusSmall.Create" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadiusSmall.Destroy" Send="Destroy"/>
+        <PowerSource value="RTSConstructionRadius"/>
         <VisualArray value=""/>
-        <VisualArray value="CNCDeployZoneSmall"/>
+        <VisualArray value="RTSDeployZoneSmall"/>
     </CActorPower>
-    <CActorBlob id="CNCDeployZone">
+    <CActorBlob id="RTSDeployZone">
         <EditorCategories value=""/>
         <On Terms="ActorOrphan" Send="Destroy"/>
         <On Terms="ActorCreation" Send="SplatEmitterAddBlob"/>
         <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,181,0,0"/>
-        <On Terms="Behavior.CNCConstructionRadius.Create; ValidateUnit CasterNotDead;ValidatePlayer IsPlayer" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadius.Destroy" Send="Destroy"/>
-        <On Terms="Behavior.CNCConstructionRadius.Enable; ValidatePlayer IsPlayer" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadius.Disable" Send="Destroy"/>
-        <!--        <On Terms="Behavior.CNCConstructionRadius.Create; ValidateUnit CasterNotDead" Send="Create"/>-->
+        <On Terms="Behavior.RTSConstructionRadius.Create; ValidateUnit CasterNotDead;ValidatePlayer IsPlayer" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadius.Destroy" Send="Destroy"/>
+        <On Terms="Behavior.RTSConstructionRadius.Enable; ValidatePlayer IsPlayer" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadius.Disable" Send="Destroy"/>
+        <!--        <On Terms="Behavior.RTSConstructionRadius.Create; ValidateUnit CasterNotDead" Send="Create"/>-->
         <MaxScale value="0.225,0.225"/>
         <ScaleDeltaTime value="0.015000,0.015000"/>
     </CActorBlob>
-    <CActorBlob id="CNCDeployZone15">
+    <CActorBlob id="RTSDeployZone15">
         <EditorCategories value=""/>
         <On Terms="ActorOrphan" Send="Destroy"/>
         <On Terms="ActorCreation" Send="SplatEmitterAddBlob"/>
         <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,181,0,0"/>
-        <On Terms="Behavior.CNCConstructionRadius.Create; ValidateUnit CasterNotDead;ValidatePlayer IsPlayer" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadius.Destroy" Send="Destroy"/>
-        <On Terms="Behavior.CNCConstructionRadius.Enable;ValidatePlayer IsPlayer" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadius.Disable" Send="Destroy"/>
-        <!--        <On Terms="Behavior.CNCConstructionRadius.Create; ValidateUnit CasterNotDead" Send="Create"/>-->
+        <On Terms="Behavior.RTSConstructionRadius.Create; ValidateUnit CasterNotDead;ValidatePlayer IsPlayer" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadius.Destroy" Send="Destroy"/>
+        <On Terms="Behavior.RTSConstructionRadius.Enable;ValidatePlayer IsPlayer" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadius.Disable" Send="Destroy"/>
+        <!--        <On Terms="Behavior.RTSConstructionRadius.Create; ValidateUnit CasterNotDead" Send="Create"/>-->
         <MaxScale value="0.250000,0.250000"/>
         <ScaleDeltaTime value="0.015000,0.015000"/>
     </CActorBlob>
-    <CActorBlob id="CNCDeployZoneMedium">
+    <CActorBlob id="RTSDeployZoneMedium">
         <EditorCategories value=""/>
         <On Terms="ActorOrphan" Send="Destroy"/>
         <On Terms="ActorCreation" Send="SplatEmitterAddBlob"/>
         <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,181,0,0"/>
-        <On Terms="Behavior.CNCConstructionRadiusMedium.Create; ValidateUnit CasterNotDead; ValidatePlayer IsPlayer" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadiusMedium.Destroy" Send="Destroy"/>
-        <On Terms="Behavior.CNCConstructionRadiusMedium.Enable; ValidatePlayer IsPlayer" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadiusMedium.Disable" Send="Destroy"/>
+        <On Terms="Behavior.RTSConstructionRadiusMedium.Create; ValidateUnit CasterNotDead; ValidatePlayer IsPlayer" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadiusMedium.Destroy" Send="Destroy"/>
+        <On Terms="Behavior.RTSConstructionRadiusMedium.Enable; ValidatePlayer IsPlayer" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadiusMedium.Disable" Send="Destroy"/>
         <MaxScale value="0.1724137931,0.1724137931"/>
         <ScaleDeltaTime value="0.015000,0.015000"/>
     </CActorBlob>
-    <CActorBlob id="CNCDeployZoneRefinery">
+    <CActorBlob id="RTSDeployZoneRefinery">
         <EditorCategories value=""/>
         <On Terms="ActorOrphan" Send="Destroy"/>
         <On Terms="ActorCreation" Send="SplatEmitterAddBlob"/>
         <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,181,0,0"/>
-        <On Terms="Behavior.CNCConstructionRadiusRefinery.Create; ValidateUnit CasterNotDead; ValidatePlayer IsPlayer" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadiusRefinery.Destroy" Send="Destroy"/>
-        <On Terms="Behavior.CNCConstructionRadiusRefinery.Enable; ValidatePlayer IsPlayer" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadiusRefinery.Disable" Send="Destroy"/>
+        <On Terms="Behavior.RTSConstructionRadiusRefinery.Create; ValidateUnit CasterNotDead; ValidatePlayer IsPlayer" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadiusRefinery.Destroy" Send="Destroy"/>
+        <On Terms="Behavior.RTSConstructionRadiusRefinery.Enable; ValidatePlayer IsPlayer" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadiusRefinery.Disable" Send="Destroy"/>
         <MaxScale value="0.15,0.15"/>
         <ScaleDeltaTime value="0.015000,0.015000"/>
     </CActorBlob>
-    <CActorBlob id="CNCDeployZoneSmall">
+    <CActorBlob id="RTSDeployZoneSmall">
         <EditorCategories value=""/>
         <On Terms="ActorOrphan" Send="Destroy"/>
         <On Terms="ActorCreation" Send="SplatEmitterAddBlob"/>
         <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,181,0,0"/>
-        <On Terms="Behavior.CNCConstructionRadiusMedium.Create; ValidateUnit CasterNotDead; ValidatePlayer IsPlayer" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadiusMedium.Destroy" Send="Destroy"/>
-        <On Terms="Behavior.CNCConstructionRadiusMedium.Enable; ValidatePlayer IsPlayer" Send="Create"/>
-        <On Terms="Behavior.CNCConstructionRadiusMedium.Disable" Send="Destroy"/>
+        <On Terms="Behavior.RTSConstructionRadiusMedium.Create; ValidateUnit CasterNotDead; ValidatePlayer IsPlayer" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadiusMedium.Destroy" Send="Destroy"/>
+        <On Terms="Behavior.RTSConstructionRadiusMedium.Enable; ValidatePlayer IsPlayer" Send="Create"/>
+        <On Terms="Behavior.RTSConstructionRadiusMedium.Disable" Send="Destroy"/>
         <MaxScale value="0.1034482759,0.1034482759"/>
         <ScaleDeltaTime value="0.015000,0.015000"/>
     </CActorBlob>
-    <CActorSplat id="CNCDeployZoneVisual">
+    <CActorSplat id="RTSDeployZoneVisual">
         <FogVisibility value="Visible"/>
         <Host Subject="_Selectable"/>
         <HostSiteOps Ops="SOpShadow"/>
@@ -209,7 +209,7 @@
     <CActorGlobalConfig id="SYSTEM_ActorConfig">
         <SplatEmitterInit>
             <TextureResolution value="512,512"/>
-            <ProjectorModel value="CNCDeployZone"/>
+            <ProjectorModel value="RTSDeployZone"/>
             <MaskBlobPath value="Assets\Textures\stetmannpowerfieldmask.dds"/>
             <ScaleDeltaTime value="0.010000,0.010000"/>
             <ScaleUpdateTime value="30"/>
@@ -226,9 +226,9 @@
             </MaterialInfo>
         </SplatEmitterInit>
     </CActorGlobalConfig>
-    <CAbilWarpable id="CNCDeployable">
+    <CAbilWarpable id="RTSDeployable">
         <EditorCategories value="AbilityorEffectType:Units"/>
-        <PowerUserBehavior value="CNCDeployable"/>
+        <PowerUserBehavior value="RTSDeployable"/>
     </CAbilWarpable>
     <CValidatorCombine id="UBCPB" default="1">
         <?token id="unit" type="CUnitLink"?>
@@ -254,7 +254,7 @@
         <OperandArray value="##unit##@ConstructionCompletedCBU"/>
         <OperandArray value="##unit##@ConstructionInProgressCBU"/>
     </CRequirementOr>
-    <CBehaviorBuff id="CNCUnderConstruction">
+    <CBehaviorBuff id="RTSUnderConstruction">
         <InfoIcon value="Assets\Icons\abilities3MCVConstructionFactoryIcon.dds"/>
         <Modification>
             <!--                        <ModifyFlags index="DisableAbils" value="1"/>-->
@@ -267,60 +267,60 @@
             <AbilClassDisableArray index="CAbilTrain" value="1"/>
             <AbilClassDisableArray index="CAbilWarpTrain" value="1"/>
             <BehaviorClassDisableArray index="CBehaviorPowerSource" value="1"/>
-            <BehaviorLinkDisableArray value="CNCEnergyDrain5"/>
-            <BehaviorLinkDisableArray value="CNCEnergyDrain10"/>
-            <BehaviorLinkDisableArray value="CNCEnergyDrain15"/>
-            <BehaviorLinkDisableArray value="CNCPowerGeneration015"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain5"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain10"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain15"/>
+            <BehaviorLinkDisableArray value="RTSPowerGeneration015"/>
         </Modification>
     </CBehaviorBuff>
-    <CEffectApplyBehavior id="CNCUnderConstruction">
+    <CEffectApplyBehavior id="RTSUnderConstruction">
     </CEffectApplyBehavior>
-    <CEffectRemoveBehavior id="CNCUnderConstructionRB">
-        <BehaviorLink value="CNCUnderConstruction"/>
+    <CEffectRemoveBehavior id="RTSUnderConstructionRB">
+        <BehaviorLink value="RTSUnderConstruction"/>
     </CEffectRemoveBehavior>
-    <CEffectSet id="CNCConstructionFinishSet">
-        <EffectArray value="CNCUnderConstructionRB"/>
+    <CEffectSet id="RTSConstructionFinishSet">
+        <EffectArray value="RTSUnderConstructionRB"/>
         <TargetLocationType value="Unknown"/>
     </CEffectSet>
-    <CEffectSet id="CNCConstructionPrimary" default="1">
+    <CEffectSet id="RTSConstructionPrimary" default="1">
         <?token id="unit" type="CUnitLink"?>
-        <EffectArray value="CNCPrimaryQueueOccupied"/>
+        <EffectArray value="RTSPrimaryQueueOccupied"/>
         <EffectArray value="##unit##@ConstructionInProgress"/>
         <EffectArray value="##unit##@ConstructionCompleted"/>
     </CEffectSet>
-    <CEffectSet id="CNCConstructionSupport" default="1">
+    <CEffectSet id="RTSConstructionSupport" default="1">
         <?token id="unit" type="CUnitLink"?>
-        <EffectArray value="CNCSupportQueueOccupied"/>
+        <EffectArray value="RTSSupportQueueOccupied"/>
         <EffectArray value="##unit##@ConstructionInProgress"/>
         <EffectArray value="##unit##@ConstructionCompleted"/>
     </CEffectSet>
-    <CEffectSet id="CNCResetChargeSet" default="1">
+    <CEffectSet id="RTSResetChargeSet" default="1">
         <?token id="unit" type="CUnitLink"?>
-        <EffectArray value="CNCConstructionInProgressIE"/>
+        <EffectArray value="RTSConstructionInProgressIE"/>
         <EffectArray value="##unit##@ResetChargeFraction"/>
         <EffectArray value="##unit##@ResetChargeTimeUse"/>
         <EffectArray value="##unit##@ResetChargeTimeStart"/>
     </CEffectSet>
-    <CEffectModifyUnit id="CNCResetChargeFraction" default="1">
+    <CEffectModifyUnit id="RTSResetChargeFraction" default="1">
         <ImpactUnit Value="Caster"/>
         <Cost index="0">
             <Fraction Charge="1"/>
         </Cost>
     </CEffectModifyUnit>
-    <CEffectModifyUnit id="CNCResetChargeTimeUse" default="1">
+    <CEffectModifyUnit id="RTSResetChargeTimeUse" default="1">
         <ImpactUnit Value="Caster"/>
         <Cost index="0" ChargeTimeUse="-99"/>
     </CEffectModifyUnit>
-    <CEffectModifyUnit id="CNCResetChargeTimeStart" default="1">
+    <CEffectModifyUnit id="RTSResetChargeTimeStart" default="1">
         <ImpactUnit Value="Caster"/>
         <Cost index="0" ChargeTimeUse="30"/>
     </CEffectModifyUnit>
-    <CEffectSet id="CNCConstructionCompleted@IE" default="1">
+    <CEffectSet id="RTSConstructionCompleted@IE" default="1">
         <?token id="unit" type="CUnitLink"?>
         <EffectArray value="##unit##@ConstructionInProgressRB"/>
-        <EffectArray value="CNCConstructionCompletedIE"/>
+        <EffectArray value="RTSConstructionCompletedIE"/>
     </CEffectSet>
-    <CBehaviorBuff default="1" id="CNCConstructionCompleted">
+    <CBehaviorBuff default="1" id="RTSConstructionCompleted">
         <InfoFlags index="Hidden" value="1"/>
         <?token id="icon" ?> 
         <?token id="unit" type="CUnitLink"?>
@@ -332,7 +332,7 @@
         <PeriodicEffect value="##unit##@ConstructionCompletedIE"/>
         <DisableValidatorArray value="##unit##@ConstructionInProgress"/>
     </CBehaviorBuff>
-    <CBehaviorBuff default="1" id="CNCConstructionInProgress">
+    <CBehaviorBuff default="1" id="RTSConstructionInProgress">
         <InfoFlags index="Hidden" value="1"/>
         <BehaviorCategories index="User10" value="1"/>
         <?token id="unit" type="CUnitLink"?>
@@ -344,7 +344,7 @@
         <InitialEffect value="##unit##@ResetChargeSet"/>
         <!-- <ExpireEffect value="##unit##@ConstructionCompleted"/> -->
     </CBehaviorBuff>
-    <CAbilSpecialize id="CNCBuild" default="1" >
+    <CAbilSpecialize id="RTSBuild" default="1" >
         <EditorCategories value="AbilityorEffectType:Units"/>
         <?token id="Build1"  type="CUnitLink"?>
         <?token id="Build2"  type="CUnitLink"?>
@@ -390,7 +390,7 @@
         <InfoArray index="Specialize19" Effect="##Build19##@Construction"><Display index="Minerals" value="1"/><Display index="Vespene" value="1"/><Button DefaultButtonFace="##Build19##" Requirements="##Build19##@Build"/></InfoArray>
         <InfoArray index="Specialize20" Effect="##Build20##@Construction"><Display index="Minerals" value="1"/><Display index="Vespene" value="1"/><Button DefaultButtonFace="##Build20##" Requirements="##Build20##@Build"/></InfoArray>
     </CAbilSpecialize>
-    <CAbilBuild id="CNCPlace" default="1" >
+    <CAbilBuild id="RTSPlace" default="1" >
         <?token id="Build1"  type="CUnitLink"?>
         <?token id="Build2"  type="CUnitLink"?>
         <?token id="Build3"  type="CUnitLink"?>
@@ -423,8 +423,8 @@
 <!--        <?token id="Build30" type="CUnitLink"?>-->
         <?token id="type" value=""?>
         <EditorCategories value="Race:Nod,AbilityorEffectType:Units"/><FlagArray index="Cancelable" value="0"/><FlagArray index="IgnoreFood" value="1"/><FlagArray index="IgnoreUnitCost" value="1"/><FlagArray index="IgnoreUnitBuildTime" value="1"/><FlagArray index="NeutralDetachedAddOn" value="1"/><FlagArray index="PeonMaintained" value="0"/><Range value="500"/>
-        <EffectArray index="Start" value="CNCConstructionStartSet"/>
-        <EffectArray index="Finish" value="CNCConstructionFinishSet"/>
+        <EffectArray index="Start" value="RTSConstructionStartSet"/>
+        <EffectArray index="Finish" value="RTSConstructionFinishSet"/>
         <InfoArray index="Build1"  Unit="##Build1##"  Time="1.95"><Charge Location="Unit" CountMax="1" CountStart="0" TimeUse="30" CountUse="1" Link="Build1" /><Button DefaultButtonFace="##Build1##"  Requirements="##Build1##@Place##type##"  /></InfoArray>
         <InfoArray index="Build2"  Unit="##Build2##"  Time="1.95"><Charge Location="Unit" CountMax="1" CountStart="0" TimeUse="30" CountUse="1" Link="Build2" /><Button DefaultButtonFace="##Build2##"  Requirements="##Build2##@Place##type##"  /></InfoArray>
         <InfoArray index="Build3"  Unit="##Build3##"  Time="1.95"><Charge Location="Unit" CountMax="1" CountStart="0" TimeUse="30" CountUse="1" Link="Build3" /><Button DefaultButtonFace="##Build3##"  Requirements="##Build3##@Place##type##"  /></InfoArray>
@@ -456,126 +456,126 @@
 <!--        <InfoArray index="Build29" Unit="##Build29##" Time="1.95"><Charge Location="Unit" CountMax="1" CountStart="0" CountUse="1" Link="Build29"/><Button DefaultButtonFace="##Build29##" Requirements="##Build29##@Place##type##" /></InfoArray>-->
 <!--        <InfoArray index="Build30" Unit="##Build30##" Time="1.95"><Charge Location="Unit" CountMax="1" CountStart="0" CountUse="1" Link="Build30"/><Button DefaultButtonFace="##Build30##" Requirements="##Build30##@Place##type##" /></InfoArray>-->
     </CAbilBuild>
-    <CSound id="CNCConstructionCompleteAlert" >
+    <CSound id="RTSConstructionCompleteAlert" >
         <AssetArray File="LocalizedData\sounds\Neva\Neva_ConComplete.ogg"/>
     </CSound>
-    <CSound id="CNCConstructionCanceledAlert" >
+    <CSound id="RTSConstructionCanceledAlert" >
         <AssetArray File="LocalizedData\sounds\Neva\NEVA_Canceled.ogg"/>
     </CSound>
-    <CSound id="CNCConstructionBeginAlert" >
+    <CSound id="RTSConstructionBeginAlert" >
         <AssetArray File="LocalizedData\sounds\Neva\NEVA_Building.ogg"/>
     </CSound>
-    <CEffectSet id="CNCConstructionCompletedIE"/>
-    <CEffectSet id="CNCConstructionInProgressIE"/>
-    <CEffectSet id="CNCConstructionStartSet">
-        <EffectArray value="CNCUnderConstruction"/>
+    <CEffectSet id="RTSConstructionCompletedIE"/>
+    <CEffectSet id="RTSConstructionInProgressIE"/>
+    <CEffectSet id="RTSConstructionStartSet">
+        <EffectArray value="RTSUnderConstruction"/>
         <TargetLocationType value="Unknown"/>
     </CEffectSet>
-    <CEffectSet id="CNCConstructionDiscardPrimary"/>
-    <CEffectSet id="CNCConstructionDiscardSupport"/>
-    <CAbilEffectInstant id="CNCConstructionDiscardPrimary">
+    <CEffectSet id="RTSConstructionDiscardPrimary"/>
+    <CEffectSet id="RTSConstructionDiscardSupport"/>
+    <CAbilEffectInstant id="RTSConstructionDiscardPrimary">
         <Flags index="BestUnit" value="1"/>
-        <CmdButtonArray index="Execute" DefaultButtonFace="Cancel" Requirements="CNCDiscardConstructionPrimary"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="Cancel" Requirements="RTSDiscardConstructionPrimary"/>
     </CAbilEffectInstant>
-    <CAbilEffectInstant id="CNCConstructionDiscardSupport">
+    <CAbilEffectInstant id="RTSConstructionDiscardSupport">
         <Flags index="BestUnit" value="1"/>
-        <CmdButtonArray index="Execute" DefaultButtonFace="Cancel" Requirements="CNCDiscardConstructionSupport"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="Cancel" Requirements="RTSDiscardConstructionSupport"/>
     </CAbilEffectInstant>
-    <CValidatorCombine default="1" id="CNCBuildPrimary">
-        <CombineArray value="CNCConstructionPrimaryNotOccupied"/>
+    <CValidatorCombine default="1" id="RTSBuildPrimary">
+        <CombineArray value="RTSConstructionPrimaryNotOccupied"/>
     </CValidatorCombine>
-    <CValidatorCombine default="1" id="CNCBuildSupport">
-        <CombineArray value="CNCConstructionSupportNotOccupied"/>
+    <CValidatorCombine default="1" id="RTSBuildSupport">
+        <CombineArray value="RTSConstructionSupportNotOccupied"/>
     </CValidatorCombine>
-    <CValidatorCombine id="CNCConstructionPrimaryNotOccupied">
-        <ResultFailed value="Error,Error/CNCConstructionPrimaryNotOccupied"/>
-        <CombineArray value="CNCPrimaryQueueOccupied"/>
+    <CValidatorCombine id="RTSConstructionPrimaryNotOccupied">
+        <ResultFailed value="Error,Error/RTSConstructionPrimaryNotOccupied"/>
+        <CombineArray value="RTSPrimaryQueueOccupied"/>
         <Negate value="1"/>
     </CValidatorCombine>
-    <CValidatorCombine id="CNCConstructionSupportNotOccupied">
-        <ResultFailed value="Error,Error/CNCConstructionSupportNotOccupied"/>
-        <CombineArray value="CNCSupportQueueOccupied"/>
+    <CValidatorCombine id="RTSConstructionSupportNotOccupied">
+        <ResultFailed value="Error,Error/RTSConstructionSupportNotOccupied"/>
+        <CombineArray value="RTSSupportQueueOccupied"/>
         <Negate value="1"/>
     </CValidatorCombine>
-    <CRequirement default="1" id="CNCBuildPrimary">
+    <CRequirement default="1" id="RTSBuildPrimary">
         <?token id="unit" type="CUnitLink"?>
         <CanBeSuppressed index="Use" value="0"/>
         <NodeArray index="Use" Link="##unit##@Build"/>
-        <!-- <NodeArray index="Show" Link="CNCPrimaryQueueNotOccupiedAndNotPowerShutdown"/> -->
-        <NodeArray index="Show" Link="CNCPrimaryQueueNotOccupied"/>
+        <!-- <NodeArray index="Show" Link="RTSPrimaryQueueNotOccupiedAndNotPowerShutdown"/> -->
+        <NodeArray index="Show" Link="RTSPrimaryQueueNotOccupied"/>
     </CRequirement>
-    <CRequirement default="1" id="CNCBuildSupport">
+    <CRequirement default="1" id="RTSBuildSupport">
         <?token id="unit" type="CUnitLink"?>
         <CanBeSuppressed index="Use" value="0"/>
         <NodeArray index="Use" Link="##unit##@Build"/>
         <!-- <NodeArray index="Show" Link="CNCSupportQueueNotOccupiedAndNotPowerShutdown"/> -->
-        <NodeArray index="Show" Link="CNCSupportQueueNotOccupied"/>
+        <NodeArray index="Show" Link="RTSSupportQueueNotOccupied"/>
     </CRequirement>
-    <CRequirement id="CNCDiscardConstructionPrimary">
+    <CRequirement id="RTSDiscardConstructionPrimary">
         <CanBeSuppressed index="Use" value="0"/>
-        <NodeArray index="Show" Link="CNCPrimaryQueueOccupied"/>
+        <NodeArray index="Show" Link="RTSPrimaryQueueOccupied"/>
     </CRequirement>
-    <CRequirement id="CNCDiscardConstructionSupport">
+    <CRequirement id="RTSDiscardConstructionSupport">
         <CanBeSuppressed index="Use" value="0"/>
-        <NodeArray index="Show" Link="CNCSupportQueueOccupied"/>
+        <NodeArray index="Show" Link="RTSSupportQueueOccupied"/>
     </CRequirement>
-    <CRequirement id="CNCConstructionYardPack">
+    <CRequirement id="RTSConstructionYardPack">
         <CanBeSuppressed index="Use" value="0"/>
-        <NodeArray index="Use" Link="CNCConstructionYardPack"/>
+        <NodeArray index="Use" Link="RTSConstructionYardPack"/>
     </CRequirement>
-    <CRequirementAnd id="CNCConstructionYardPack">
-        <OperandArray value="CNCPrimaryQueueNotOccupied"/>
-        <OperandArray value="CNCSupportQueueNotOccupied"/>
+    <CRequirementAnd id="RTSConstructionYardPack">
+        <OperandArray value="RTSPrimaryQueueNotOccupied"/>
+        <OperandArray value="RTSSupportQueueNotOccupied"/>
         <!--        <OperandArray value="NBU_NodSupportStructureAnySPB"/>-->
         <!--        <OperandArray value="NBU_NodPrimaryStructureAnySPB"/>-->
         <OperandArray value="NBU_StructureIsWorking"/>
     </CRequirementAnd>
-    <CRequirement default="1" id="CNCPlace">
+    <CRequirement default="1" id="RTSPlace">
         <?token id="unit" type="CUnitLink"?>
         <NodeArray index="Show" Link="##unit##@ConstructionInProgressOrBetter"/>
     </CRequirement>
-    <CRequirement default="1" id="CNCPlaceGroup">
+    <CRequirement default="1" id="RTSPlaceGroup">
         <?token id="unit" type="CUnitLink"?>
         <NodeArray index="Show" Link="##unit##@ConstructionCompletedCBU"/>
     </CRequirement>
-    <CRequirement default="1" id="CNCBuildPlaceholder">
+    <CRequirement default="1" id="RTSBuildPlaceholder">
         <?token id="unit" type="CUnitLink"?>
         <NodeArray index="Use" Link="##unit##@Build"/>
     </CRequirement>
-    <CRequirementAnd id="CNCBuildPrimary">
+    <CRequirementAnd id="RTSBuildPrimary">
         <!--        <OperandArray value="NBU_NodPrimaryStructureAnySPB"/>-->
     </CRequirementAnd>
-    <CRequirementAnd id="CNCBuildSupport">
+    <CRequirementAnd id="RTSBuildSupport">
         <!--        <OperandArray value="NBU_NodSupportStructureAnySPB"/>-->
     </CRequirementAnd>
-    <CBehaviorBuff id="CNCHasConstructionPrimaryQueue">
+    <CBehaviorBuff id="RTSHasConstructionPrimaryQueue">
         <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>
-    <CBehaviorBuff id="CNCHasConstructionSupportQueue">
+    <CBehaviorBuff id="RTSHasConstructionSupportQueue">
         <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>
-    <CEffectApplyBehavior id="CNCPrimaryQueueOccupied"/>
-    <CEffectApplyBehavior id="CNCSupportQueueOccupied"/>
-    <CValidatorUnitCompareBehaviorCount id="CNCPrimaryQueueOccupiedTarget"        behavior="CNCPrimaryQueueOccupied"        parent="UBC"><WhichUnit Value="Target"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="CNCSupportQueueOccupiedTarget"        behavior="CNCSupportQueueOccupied"        parent="UBC"><WhichUnit Value="Target"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="CNCPrimaryQueueOccupied"        behavior="CNCPrimaryQueueOccupied"        parent="UBC"/>
-    <CValidatorUnitCompareBehaviorCount id="CNCSupportQueueOccupied"        behavior="CNCSupportQueueOccupied"        parent="UBC"/>
-    <CValidatorUnitCompareBehaviorCount id="CNCHasConstructionPrimaryQueue"        behavior="CNCHasConstructionPrimaryQueue"        parent="UBC"/>
-    <CValidatorUnitCompareBehaviorCount id="CNCHasConstructionSupportQueue"        behavior="CNCHasConstructionSupportQueue"        parent="UBC"/>
-    <CRequirementCountBehavior parent="CBU" id="CNCPrimaryQueueOccupied"       behavior="CNCPrimaryQueueOccupied"       />
-    <CRequirementCountBehavior parent="CBU" id="CNCSupportQueueOccupied"       behavior="CNCSupportQueueOccupied"       />
-    <CRequirementCountBehavior parent="CBU" id="CNCPowerShutdown" behavior="CNCPowerShutdown"/>
-    <CRequirementNot id="CNCPrimaryQueueNotOccupied"><OperandArray index="0" value="CNCPrimaryQueueOccupied"/></CRequirementNot>
-    <CRequirementNot id="CNCSupportQueueNotOccupied"><OperandArray index="0" value="CNCSupportQueueOccupied"/></CRequirementNot>
-    <CRequirementNot id="NotCNCPowerShutdown"><OperandArray index="0" value="CNCPowerShutdown"/></CRequirementNot>
-    <CRequirementAnd id="CNCPrimaryQueueNotOccupiedAndNotPowerShutdown">
-        <OperandArray value="CNCPrimaryQueueNotOccupied"/>
+    <CEffectApplyBehavior id="RTSPrimaryQueueOccupied"/>
+    <CEffectApplyBehavior id="RTSSupportQueueOccupied"/>
+    <CValidatorUnitCompareBehaviorCount id="RTSPrimaryQueueOccupiedTarget"        behavior="RTSPrimaryQueueOccupied"        parent="UBC"><WhichUnit Value="Target"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSSupportQueueOccupiedTarget"        behavior="RTSSupportQueueOccupied"        parent="UBC"><WhichUnit Value="Target"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSPrimaryQueueOccupied"        behavior="RTSPrimaryQueueOccupied"        parent="UBC"/>
+    <CValidatorUnitCompareBehaviorCount id="RTSSupportQueueOccupied"        behavior="RTSSupportQueueOccupied"        parent="UBC"/>
+    <CValidatorUnitCompareBehaviorCount id="RTSHasConstructionPrimaryQueue"        behavior="RTSHasConstructionPrimaryQueue"        parent="UBC"/>
+    <CValidatorUnitCompareBehaviorCount id="RTSHasConstructionSupportQueue"        behavior="RTSHasConstructionSupportQueue"        parent="UBC"/>
+    <CRequirementCountBehavior parent="CBU" id="RTSPrimaryQueueOccupied"       behavior="RTSPrimaryQueueOccupied"       />
+    <CRequirementCountBehavior parent="CBU" id="RTSSupportQueueOccupied"       behavior="RTSSupportQueueOccupied"       />
+    <CRequirementCountBehavior parent="CBU" id="RTSPowerShutdown" behavior="RTSPowerShutdown"/>
+    <CRequirementNot id="RTSPrimaryQueueNotOccupied"><OperandArray index="0" value="RTSPrimaryQueueOccupied"/></CRequirementNot>
+    <CRequirementNot id="RTSSupportQueueNotOccupied"><OperandArray index="0" value="RTSSupportQueueOccupied"/></CRequirementNot>
+    <CRequirementNot id="NotCNCPowerShutdown"><OperandArray index="0" value="RTSPowerShutdown"/></CRequirementNot>
+    <CRequirementAnd id="RTSPrimaryQueueNotOccupiedAndNotPowerShutdown">
+        <OperandArray value="RTSPrimaryQueueNotOccupied"/>
         <OperandArray value="NotCNCPowerShutdown"/>
     </CRequirementAnd>
-    <CBehaviorBuff id="CNCPrimaryQueueOccupied">
+    <CBehaviorBuff id="RTSPrimaryQueueOccupied">
        <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>
-    <CBehaviorBuff id="CNCSupportQueueOccupied">
+    <CBehaviorBuff id="RTSSupportQueueOccupied">
         <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>
     <CUser id="ConstructionData">

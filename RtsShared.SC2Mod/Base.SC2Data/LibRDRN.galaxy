@@ -17,7 +17,7 @@ bool libRDRN_gt_Maintenancebeeheightadjustment_Func (bool testConds, bool runAct
 
 void libRDRN_gt_Maintenancebeeheightadjustment_Init () {
     libRDRN_gt_Maintenancebeeheightadjustment = TriggerCreate("libRDRN_gt_Maintenancebeeheightadjustment_Func");
-    TriggerAddEventPlayerEffectUsed(libRDRN_gt_Maintenancebeeheightadjustment, c_playerAny, "CNCMaintenanceDroneRepair");
+    TriggerAddEventPlayerEffectUsed(libRDRN_gt_Maintenancebeeheightadjustment, c_playerAny, "RTSMaintenanceDroneRepair");
 }
 
 bool libRDRN_gt_Maintenancebeeheightrestored_Func (bool testConds, bool runActions) {
@@ -32,7 +32,7 @@ bool libRDRN_gt_Maintenancebeeheightrestored_Func (bool testConds, bool runActio
 
 void libRDRN_gt_Maintenancebeeheightrestored_Init () {
     libRDRN_gt_Maintenancebeeheightrestored = TriggerCreate("libRDRN_gt_Maintenancebeeheightrestored_Func");
-    TriggerAddEventPlayerEffectUsed(libRDRN_gt_Maintenancebeeheightrestored, c_playerAny, "CNCRepairDroneHeightRestore");
+    TriggerAddEventPlayerEffectUsed(libRDRN_gt_Maintenancebeeheightrestored, c_playerAny, "RTSRepairDroneHeightRestore");
 }
 
 void libRDRN_InitTriggers () {

@@ -3,7 +3,7 @@
     <!-- RtsShared power panel, based on Scion's ScionResourcePanel/ScionGameUI (Scion Custom Races 1.136).
          The reserve bar reads the player's GenetronPowerSupplyDummy by unit tag; tags, the category line and the race icon
          are published per player by LibRPUI (libRPUI_gv_tag#, summary#, icon#). The player shown is the local player,
-         or in observer mode the selection owner (one panel) or the two active players (versus). Icons: CUser RtsPowerUI. -->
+         or in observer mode the selection owner (one panel) or the two active players (versus). Icons: CUser RTSPowerUI. -->
 
     <!-- player id label: its children turn the id into that player's published tag, summary and icon -->
     <Frame type="Label" name="PlayerId">
@@ -13,67 +13,67 @@
                 <DefaultState val="None"/>
                 <State name="P0">
                     <When type="Property" frame="$parent" operator="Equal" Text="0"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag0/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag0/@StringValue}"/>
                 </State>
                 <State name="P1">
                     <When type="Property" frame="$parent" operator="Equal" Text="1"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag1/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag1/@StringValue}"/>
                 </State>
                 <State name="P2">
                     <When type="Property" frame="$parent" operator="Equal" Text="2"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag2/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag2/@StringValue}"/>
                 </State>
                 <State name="P3">
                     <When type="Property" frame="$parent" operator="Equal" Text="3"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag3/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag3/@StringValue}"/>
                 </State>
                 <State name="P4">
                     <When type="Property" frame="$parent" operator="Equal" Text="4"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag4/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag4/@StringValue}"/>
                 </State>
                 <State name="P5">
                     <When type="Property" frame="$parent" operator="Equal" Text="5"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag5/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag5/@StringValue}"/>
                 </State>
                 <State name="P6">
                     <When type="Property" frame="$parent" operator="Equal" Text="6"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag6/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag6/@StringValue}"/>
                 </State>
                 <State name="P7">
                     <When type="Property" frame="$parent" operator="Equal" Text="7"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag7/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag7/@StringValue}"/>
                 </State>
                 <State name="P8">
                     <When type="Property" frame="$parent" operator="Equal" Text="8"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag8/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag8/@StringValue}"/>
                 </State>
                 <State name="P9">
                     <When type="Property" frame="$parent" operator="Equal" Text="9"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag9/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag9/@StringValue}"/>
                 </State>
                 <State name="P10">
                     <When type="Property" frame="$parent" operator="Equal" Text="10"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag10/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag10/@StringValue}"/>
                 </State>
                 <State name="P11">
                     <When type="Property" frame="$parent" operator="Equal" Text="11"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag11/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag11/@StringValue}"/>
                 </State>
                 <State name="P12">
                     <When type="Property" frame="$parent" operator="Equal" Text="12"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag12/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag12/@StringValue}"/>
                 </State>
                 <State name="P13">
                     <When type="Property" frame="$parent" operator="Equal" Text="13"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag13/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag13/@StringValue}"/>
                 </State>
                 <State name="P14">
                     <When type="Property" frame="$parent" operator="Equal" Text="14"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag14/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag14/@StringValue}"/>
                 </State>
                 <State name="P15">
                     <When type="Property" frame="$parent" operator="Equal" Text="15"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/tag15/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/tag15/@StringValue}"/>
                 </State>
                 <State name="None"/>
             </StateGroup>
@@ -84,67 +84,67 @@
                 <DefaultState val="None"/>
                 <State name="P0">
                     <When type="Property" frame="$parent" operator="Equal" Text="0"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary0/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary0/@StringValue}"/>
                 </State>
                 <State name="P1">
                     <When type="Property" frame="$parent" operator="Equal" Text="1"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary1/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary1/@StringValue}"/>
                 </State>
                 <State name="P2">
                     <When type="Property" frame="$parent" operator="Equal" Text="2"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary2/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary2/@StringValue}"/>
                 </State>
                 <State name="P3">
                     <When type="Property" frame="$parent" operator="Equal" Text="3"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary3/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary3/@StringValue}"/>
                 </State>
                 <State name="P4">
                     <When type="Property" frame="$parent" operator="Equal" Text="4"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary4/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary4/@StringValue}"/>
                 </State>
                 <State name="P5">
                     <When type="Property" frame="$parent" operator="Equal" Text="5"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary5/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary5/@StringValue}"/>
                 </State>
                 <State name="P6">
                     <When type="Property" frame="$parent" operator="Equal" Text="6"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary6/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary6/@StringValue}"/>
                 </State>
                 <State name="P7">
                     <When type="Property" frame="$parent" operator="Equal" Text="7"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary7/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary7/@StringValue}"/>
                 </State>
                 <State name="P8">
                     <When type="Property" frame="$parent" operator="Equal" Text="8"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary8/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary8/@StringValue}"/>
                 </State>
                 <State name="P9">
                     <When type="Property" frame="$parent" operator="Equal" Text="9"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary9/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary9/@StringValue}"/>
                 </State>
                 <State name="P10">
                     <When type="Property" frame="$parent" operator="Equal" Text="10"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary10/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary10/@StringValue}"/>
                 </State>
                 <State name="P11">
                     <When type="Property" frame="$parent" operator="Equal" Text="11"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary11/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary11/@StringValue}"/>
                 </State>
                 <State name="P12">
                     <When type="Property" frame="$parent" operator="Equal" Text="12"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary12/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary12/@StringValue}"/>
                 </State>
                 <State name="P13">
                     <When type="Property" frame="$parent" operator="Equal" Text="13"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary13/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary13/@StringValue}"/>
                 </State>
                 <State name="P14">
                     <When type="Property" frame="$parent" operator="Equal" Text="14"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary14/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary14/@StringValue}"/>
                 </State>
                 <State name="P15">
                     <When type="Property" frame="$parent" operator="Equal" Text="15"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/summary15/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/summary15/@StringValue}"/>
                 </State>
                 <State name="None"/>
             </StateGroup>
@@ -155,67 +155,67 @@
                 <DefaultState val="None"/>
                 <State name="P0">
                     <When type="Property" frame="$parent" operator="Equal" Text="0"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon0/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon0/@StringValue}"/>
                 </State>
                 <State name="P1">
                     <When type="Property" frame="$parent" operator="Equal" Text="1"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon1/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon1/@StringValue}"/>
                 </State>
                 <State name="P2">
                     <When type="Property" frame="$parent" operator="Equal" Text="2"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon2/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon2/@StringValue}"/>
                 </State>
                 <State name="P3">
                     <When type="Property" frame="$parent" operator="Equal" Text="3"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon3/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon3/@StringValue}"/>
                 </State>
                 <State name="P4">
                     <When type="Property" frame="$parent" operator="Equal" Text="4"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon4/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon4/@StringValue}"/>
                 </State>
                 <State name="P5">
                     <When type="Property" frame="$parent" operator="Equal" Text="5"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon5/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon5/@StringValue}"/>
                 </State>
                 <State name="P6">
                     <When type="Property" frame="$parent" operator="Equal" Text="6"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon6/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon6/@StringValue}"/>
                 </State>
                 <State name="P7">
                     <When type="Property" frame="$parent" operator="Equal" Text="7"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon7/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon7/@StringValue}"/>
                 </State>
                 <State name="P8">
                     <When type="Property" frame="$parent" operator="Equal" Text="8"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon8/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon8/@StringValue}"/>
                 </State>
                 <State name="P9">
                     <When type="Property" frame="$parent" operator="Equal" Text="9"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon9/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon9/@StringValue}"/>
                 </State>
                 <State name="P10">
                     <When type="Property" frame="$parent" operator="Equal" Text="10"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon10/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon10/@StringValue}"/>
                 </State>
                 <State name="P11">
                     <When type="Property" frame="$parent" operator="Equal" Text="11"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon11/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon11/@StringValue}"/>
                 </State>
                 <State name="P12">
                     <When type="Property" frame="$parent" operator="Equal" Text="12"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon12/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon12/@StringValue}"/>
                 </State>
                 <State name="P13">
                     <When type="Property" frame="$parent" operator="Equal" Text="13"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon13/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon13/@StringValue}"/>
                 </State>
                 <State name="P14">
                     <When type="Property" frame="$parent" operator="Equal" Text="14"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon14/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon14/@StringValue}"/>
                 </State>
                 <State name="P15">
                     <When type="Property" frame="$parent" operator="Equal" Text="15"/>
-                    <Action type="SetProperty" Text="{$RtsPowerData/icon15/@StringValue}"/>
+                    <Action type="SetProperty" Text="{$RTSPowerData/icon15/@StringValue}"/>
                 </State>
                 <State name="None"/>
             </StateGroup>
@@ -225,7 +225,7 @@
     <Frame type="ResourceFrame" name="ResourceFrame">
         <Width val="1240"/>
 
-        <Frame type="UnitStatusFrame" name="RtsPowerStatus">
+        <Frame type="UnitStatusFrame" name="RTSPowerStatus">
             <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
             <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
             <Anchor side="Right" relative="$parent/PlayerRaceImage" pos="Min" offset="0"/>
@@ -239,7 +239,7 @@
                 <Height val="32"/>
                 <Width val="32"/>
                 <Texture val="Assets/Icons/ui/icon-power-nobg.dds"/>
-                <Tooltip val="@UI/RtsPower/Reserve"/>
+                <Tooltip val="@UI/RTSPower/Reserve"/>
                 <TooltipAnchorPosition val="TopToBottom | RightToLeft"/>
                 <AcceptsMouseTooltip val="True"/>
             </Frame>
@@ -301,12 +301,12 @@
     </Frame>
 
     <Frame type="Frame" name="GameUI/UIContainer" file="GameUI">
-        <Frame type="Frame" name="RtsPowerContainer">
+        <Frame type="Frame" name="RTSPowerContainer">
             <Anchor relative="$parent"/>
 
-            <Frame type="Frame" name="RtsPowerData">
+            <Frame type="Frame" name="RTSPowerData">
                 <Anchor relative="$parent"/>
-                <Handle val="RtsPowerData"/>
+                <Handle val="RTSPowerData"/>
                 <Frame type="DataRefFrame" name="tag0">
                     <Anchor relative="$parent"/>
                     <Argument name="GalaxyVar" val="libRPUI_gv_tag0"/>
@@ -501,16 +501,16 @@
                 </Frame>
             </Frame>
 
-            <Frame type="Label" name="RtsPowerLocalPlayerId" template="RtsPowerPanel/PlayerId">
+            <Frame type="Label" name="RTSPowerLocalPlayerId" template="RTSPowerPanel/PlayerId">
                 <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
                 <Anchor side="Right" relative="$parent" pos="Min" offset="0"/>
-                <Handle val="RtsPowerLocalPlayerId"/>
+                <Handle val="RTSPowerLocalPlayerId"/>
             </Frame>
 
-            <Frame type="Label" name="RtsPowerSelectionPlayerId" template="RtsPowerPanel/PlayerId">
+            <Frame type="Label" name="RTSPowerSelectionPlayerId" template="RTSPowerPanel/PlayerId">
                 <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
                 <Anchor side="Right" relative="$parent" pos="Min" offset="0"/>
-                <Handle val="RtsPowerSelectionPlayerId"/>
+                <Handle val="RTSPowerSelectionPlayerId"/>
                 <Text val="{UnitFrame/UnitStatusFrame0/@ControlPlayerId}"/>
                 <Frame type="UnitFrame" name="UnitFrame">
                     <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
@@ -525,10 +525,10 @@
                 </Frame>
             </Frame>
 
-            <Frame type="Label" name="RtsPowerActivePlayer1Id" template="RtsPowerPanel/PlayerId">
+            <Frame type="Label" name="RTSPowerActivePlayer1Id" template="RTSPowerPanel/PlayerId">
                 <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
                 <Anchor side="Right" relative="$parent" pos="Min" offset="0"/>
-                <Handle val="RtsPowerActivePlayer1Id"/>
+                <Handle val="RTSPowerActivePlayer1Id"/>
                 <Text val="{DataVar/@StringValue}"/>
                 <Frame type="DataRefFrame" name="DataVar">
                     <Anchor relative="$parent"/>
@@ -536,10 +536,10 @@
                 </Frame>
             </Frame>
 
-            <Frame type="Label" name="RtsPowerActivePlayer2Id" template="RtsPowerPanel/PlayerId">
+            <Frame type="Label" name="RTSPowerActivePlayer2Id" template="RTSPowerPanel/PlayerId">
                 <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
                 <Anchor side="Right" relative="$parent" pos="Min" offset="0"/>
-                <Handle val="RtsPowerActivePlayer2Id"/>
+                <Handle val="RTSPowerActivePlayer2Id"/>
                 <Text val="{DataVar/@StringValue}"/>
                 <Frame type="DataRefFrame" name="DataVar">
                     <Anchor relative="$parent"/>
@@ -550,59 +550,59 @@
     </Frame>
 
     <Frame type="Frame" name="GameUI/UIContainer/FullscreenUpperContainer" file="GameUI">
-        <Frame type="ResourceFrame" name="ResourcePanel/ResourceFrame" template="RtsPowerPanel/ResourceFrame"/>
-        <Frame type="ResourceFrame" name="ResourcePanel/ResourceFrameSecond" template="RtsPowerPanel/ResourceFrame"/>
+        <Frame type="ResourceFrame" name="ResourcePanel/ResourceFrame" template="RTSPowerPanel/ResourceFrame"/>
+        <Frame type="ResourceFrame" name="ResourcePanel/ResourceFrameSecond" template="RTSPowerPanel/ResourceFrame"/>
 
-        <Frame type="Label" name="RtsPowerSummary">
+        <Frame type="Label" name="RTSPowerSummary">
             <Anchor side="Top" relative="$parent/ResourcePanel" pos="Max" offset="0"/>
             <Anchor side="Right" relative="$parent/ResourcePanel" pos="Max" offset="-20"/>
             <Width val="420"/>
             <Height val="28"/>
             <Style val="ModCenterSize16Bold"/>
-            <Visible val="{$parent/ResourcePanel/ResourceFrame/RtsPowerStatus/PowerBar/@Visible}"/>
-            <Tooltip val="@UI/RtsPower/Legend"/>
+            <Visible val="{$parent/ResourcePanel/ResourceFrame/RTSPowerStatus/PowerBar/@Visible}"/>
+            <Tooltip val="@UI/RTSPower/Legend"/>
             <TooltipAnchorPosition val="TopToBottom | RightToLeft"/>
             <AcceptsMouseTooltip val="True"/>
         </Frame>
-        <Frame type="Label" name="RtsPowerSummarySecond">
-            <Anchor side="Top" relative="$parent/RtsPowerSummary" pos="Max" offset="0"/>
+        <Frame type="Label" name="RTSPowerSummarySecond">
+            <Anchor side="Top" relative="$parent/RTSPowerSummary" pos="Max" offset="0"/>
             <Anchor side="Right" relative="$parent/ResourcePanel" pos="Max" offset="-20"/>
             <Width val="420"/>
             <Height val="28"/>
             <Style val="ModCenterSize16Bold"/>
             <Visible val="False"/>
-            <Tooltip val="@UI/RtsPower/Legend"/>
+            <Tooltip val="@UI/RTSPower/Legend"/>
             <TooltipAnchorPosition val="TopToBottom | RightToLeft"/>
             <AcceptsMouseTooltip val="True"/>
         </Frame>
 
-        <StateGroup name="RtsPowerObserverCheck">
+        <StateGroup name="RTSPowerObserverCheck">
             <DefaultState val="NotObserver"/>
             <State name="IsObserverSingle">
                 <When type="Property" frame="ObserverPanelMovingContainer/ObserverPanel" Visible="True"/>
                 <When type="Property" frame="ResourcePanel/ResourceFrameSecond" Visible="False"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus" UnitTag="{$RtsPowerSelectionPlayerId/PowerTag/@Text}"/>
-                <Action type="SetProperty" frame="RtsPowerSummary" Text="{$RtsPowerSelectionPlayerId/Summary/@Text}"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus/PowerIcon" Texture="{$RtsPowerSelectionPlayerId/Icon/@Text}"/>
-                <Action type="SetProperty" frame="RtsPowerSummarySecond" Visible="False"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus" UnitTag="{$RTSPowerSelectionPlayerId/PowerTag/@Text}"/>
+                <Action type="SetProperty" frame="RTSPowerSummary" Text="{$RTSPowerSelectionPlayerId/Summary/@Text}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus/PowerIcon" Texture="{$RTSPowerSelectionPlayerId/Icon/@Text}"/>
+                <Action type="SetProperty" frame="RTSPowerSummarySecond" Visible="False"/>
             </State>
             <State name="IsObserverVersus">
                 <When type="Property" frame="ObserverPanelMovingContainer/ObserverPanel" Visible="True"/>
                 <When type="Property" frame="ResourcePanel/ResourceFrameSecond" Visible="True"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus" UnitTag="{$RtsPowerActivePlayer1Id/PowerTag/@Text}"/>
-                <Action type="SetProperty" frame="RtsPowerSummary" Text="{$RtsPowerActivePlayer1Id/Summary/@Text}"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus/PowerIcon" Texture="{$RtsPowerActivePlayer1Id/Icon/@Text}"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrameSecond/RtsPowerStatus" UnitTag="{$RtsPowerActivePlayer2Id/PowerTag/@Text}"/>
-                <Action type="SetProperty" frame="RtsPowerSummarySecond" Text="{$RtsPowerActivePlayer2Id/Summary/@Text}"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrameSecond/RtsPowerStatus/PowerIcon" Texture="{$RtsPowerActivePlayer2Id/Icon/@Text}"/>
-                <Action type="SetProperty" frame="RtsPowerSummarySecond" Visible="True"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus" UnitTag="{$RTSPowerActivePlayer1Id/PowerTag/@Text}"/>
+                <Action type="SetProperty" frame="RTSPowerSummary" Text="{$RTSPowerActivePlayer1Id/Summary/@Text}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus/PowerIcon" Texture="{$RTSPowerActivePlayer1Id/Icon/@Text}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrameSecond/RTSPowerStatus" UnitTag="{$RTSPowerActivePlayer2Id/PowerTag/@Text}"/>
+                <Action type="SetProperty" frame="RTSPowerSummarySecond" Text="{$RTSPowerActivePlayer2Id/Summary/@Text}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrameSecond/RTSPowerStatus/PowerIcon" Texture="{$RTSPowerActivePlayer2Id/Icon/@Text}"/>
+                <Action type="SetProperty" frame="RTSPowerSummarySecond" Visible="True"/>
             </State>
             <State name="NotObserver">
                 <When type="Property" frame="ObserverPanelMovingContainer/ObserverPanel" Visible="False"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus" UnitTag="{$RtsPowerLocalPlayerId/PowerTag/@Text}"/>
-                <Action type="SetProperty" frame="RtsPowerSummary" Text="{$RtsPowerLocalPlayerId/Summary/@Text}"/>
-                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RtsPowerStatus/PowerIcon" Texture="{$RtsPowerLocalPlayerId/Icon/@Text}"/>
-                <Action type="SetProperty" frame="RtsPowerSummarySecond" Visible="False"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus" UnitTag="{$RTSPowerLocalPlayerId/PowerTag/@Text}"/>
+                <Action type="SetProperty" frame="RTSPowerSummary" Text="{$RTSPowerLocalPlayerId/Summary/@Text}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus/PowerIcon" Texture="{$RTSPowerLocalPlayerId/Icon/@Text}"/>
+                <Action type="SetProperty" frame="RTSPowerSummarySecond" Visible="False"/>
             </State>
         </StateGroup>
     </Frame>

@@ -30,7 +30,7 @@ bool libRSLV_gt_SalvageRefund_Func (bool testConds, bool runActions) {
 
 void libRSLV_gt_SalvageRefund_Init () {
     libRSLV_gt_SalvageRefund = TriggerCreate("libRSLV_gt_SalvageRefund_Func");
-    TriggerAddEventUnitBehaviorChange(libRSLV_gt_SalvageRefund, null, "CNCSalvaged", c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libRSLV_gt_SalvageRefund, null, "RTSSalvaged", c_unitBehaviorChangeCreate);
 }
 
 void libRSLV_InitTriggers () {

@@ -1,69 +1,69 @@
-﻿Abil/Name/CNCAirplaneRetreat=Regresar al aeropuerto
-Abil/Name/CNCAirplaneTakeOff=Aeropuerto-Avión despegando
-Behavior/Name/CNCAirplaneDocked=Aeropuerto-aterrizado
-Behavior/Name/CNCAirplaneTakingOff=Aeropuerto - despegando
-Button/Name/CNCAirplaneRetreat=Regresar al aeropuerto
-Button/Tooltip/CNCAirplaneRetreat=Regresar al aeropuerto para reparar y rearmar.
-Button/Name/CNCAirplaneTakeOff=Despegar
-Button/Name/CNCAirplaneTargetAirport=Aterrizar en aeropuerto objetivo
-Button/Tooltip/CNCAirplaneTakeOff=Ordenar al avión que abandone el aeropuerto
-Button/Tooltip/CNCAirplaneTargetAirport=Aterrizar en el aeropuerto objetivo para reparación y rearme
+﻿Abil/Name/RTSAirplaneRetreat=Regresar al aeropuerto
+Abil/Name/RTSAirplaneTakeOff=Aeropuerto-Avión despegando
+Behavior/Name/RTSAirplaneDocked=Aeropuerto-aterrizado
+Behavior/Name/RTSAirplaneTakingOff=Aeropuerto - despegando
+Button/Name/RTSAirplaneRetreat=Regresar al aeropuerto
+Button/Tooltip/RTSAirplaneRetreat=Regresar al aeropuerto para reparar y rearmar.
+Button/Name/RTSAirplaneTakeOff=Despegar
+Button/Name/RTSAirplaneTargetAirport=Aterrizar en aeropuerto objetivo
+Button/Tooltip/RTSAirplaneTakeOff=Ordenar al avión que abandone el aeropuerto
+Button/Tooltip/RTSAirplaneTargetAirport=Aterrizar en el aeropuerto objetivo para reparación y rearme
 Behavior/Name/GenetronPowerBalance005On=5 de Energía
 Behavior/Name/GenetronPowerBalance025On=25 de Energía
 Behavior/Name/GenetronPowerBalance050On=50 de Energía
 Behavior/Name/GenetronPowerBalance075On=75 de Energía
 Behavior/Name/GenetronPowerBalance100On=100 de Energía
 Behavior/Name/GenetronPowerBalance150On=150 de Energía
-Behavior/Name/CNCPowerShortage=Power Shortage
-Behavior/Tooltip/CNCPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
-Button/Name/CNCEngineerCapture=Sabotaje
-Button/Name/CNCEngineerRestoreHusk=Restaurar Cáscara
-Button/Tooltip/CNCEngineerCapture=Capturar estructura enemiga, reparar estructura amiga o restos de mechas, incluidos el Juggernaut, Avatar y Trípode Aniquilador.
-Button/Tooltip/CNCEngineerRestoreHusk=Capturar y reparar la cáscara, dejada por una unidad mecánica masiva.
-Abil/Name/CNCDeployable=Desplegable CNC
-Behavior/Name/CNCDeployable=Desplegando
-Behavior/Tooltip/CNCDeployable=Esta unidad está siendo materializada.
-Button/Name/CNCBuildingPage=Menú de Estructuras Primarias
-Button/Name/CNCHaltPrimary=Detener estructura primaria
-Button/Name/CNCHaltSupport=Detener estructura de apoyo
-Button/Name/CNCSupportPage=Menú de Estructuras de Apoyo
-Button/Tooltip/CNCBuildingPage=Las opciones de construcción contienen opciones de construcción de producción y tecnología.
-Button/Tooltip/CNCHaltPrimary=Cancelar estructura primaria preparada. Reembolsa los recursos gastados.
-Button/Tooltip/CNCHaltSupport=Cancelar estructura de apoyo preparada. Reembolsa los recursos gastados.
-Button/Tooltip/CNCSupportPage=Las opciones de construcción contienen opciones de construcción de apoyo y defensa. Las estructuras y unidades de apoyo tienen una cola de producción independiente y se pueden construir simultáneamente con una estructura primaria.
-Behavior/Name/CNCPowerShutdown=Power Shutdown
-Behavior/Name/CNCPowerShutdownCooldown=Power Shutdown Cooldown
-Behavior/Tooltip/CNCPowerShutdown=Power consumption and all production, weapons, detection, and any technologies it provides is stopped.
-Behavior/Tooltip/CNCPowerShutdownCooldown=Cannot be powered on for a short duration.
-Button/Name/CNCPowerShutdown=Power Shutdown
-Button/Tooltip/CNCPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
-Button/Name/CNCMaintenanceDroneRepairAir=Reparar aeronave
-Button/Name/CNCMaintenanceDroneRepairGround=Reparar vehículos
-Button/Tooltip/CNCMaintenanceDroneRepairAir=Envía todos los drones de reparación adheridos a la unidad de aeronave mecánica objetivo.
-Button/Tooltip/CNCMaintenanceDroneRepairGround=Envía todos los drones de reparación adheridos al vehículo mecánico objetivo.
-Button/Name/CNCUnstableCloak=Capa Inestable
-Button/Tooltip/CNCUnstableCloak=Esta unidad está oculta y solo puede ser vista por unidades o efectos de detección. Se deshabilita mientras dispara el arma.
-Actor/AddonIndicator/CNCHighCommandPriority=<c val="ffff00"> </c>
-Actor/AddonIndicator/CNCLowCommandPriority=<c val="ffff00"> </c>
-Behavior/Name/CNCRepair=Reparación CNC
-Button/Name/CNCRepair=Reparar Estructura
-Button/Name/CNCSalvage=Desguazar
-Button/Tooltip/CNCRepair=Repara la estructura objetivo. Reparar una unidad desde 1 de salud hasta la salud máxima cuesta el 25% del costo total de la unidad. Lanzar repetidamente desactivará el comportamiento de reparación en la estructura objetivo.
-Button/Tooltip/CNCSalvage=Desguaza la estructura, eliminándola y devolviendo el 75% de su valor en minerales y gas. El desguace tarda <d time="5"/> en finalizar. Advertencia: una vez que se activa el Desguace, no se puede cancelar.
-Button/Name/CNCAutoRepairPassive1=Módulo de Reparación
-Button/Name/CNCAutoRepairPassive2=Módulo de Reparación x2
-Button/Name/CNCAutoRepairPassive3=Módulo de Reparación x3
-Button/Name/CNCAutoRepairPassive4=Módulo de Reparación x4
-Button/Tooltip/CNCAutoRepairPassive1=Esta unidad tiene cápsulas de reparación que restauran salud con el tiempo. Velocidad de reparación: 1 PV/seg.
-Button/Tooltip/CNCAutoRepairPassive2=Esta unidad tiene cápsulas de reparación dobles que restauran salud con el tiempo. Velocidad de reparación: 2 PV/seg.
-Button/Tooltip/CNCAutoRepairPassive3=Esta unidad tiene cápsulas de reparación triples que restauran salud con el tiempo. Velocidad de reparación: 3 PV/seg.
-Button/Tooltip/CNCAutoRepairPassive4=Esta unidad tiene cápsulas de reparación máximas que restauran salud con el tiempo. Velocidad de reparación: 4 PV/seg.
-Button/Tooltip/CNCAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Button/Tooltip/CNCAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Button/Tooltip/CNCAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Button/Tooltip/CNCAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Behavior/Rank/RtsVeterancy0=Rookie
-Behavior/Rank/RtsVeterancy1=Veteran
-Behavior/Rank/RtsVeterancy2=Elite
-Behavior/Rank/RtsVeterancy3=Heroic
-UI/RtsSuperweapons/Ready=Ready
+Behavior/Name/RTSPowerShortage=Power Shortage
+Behavior/Tooltip/RTSPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
+Button/Name/RTSEngineerCapture=Sabotaje
+Button/Name/RTSEngineerRestoreHusk=Restaurar Cáscara
+Button/Tooltip/RTSEngineerCapture=Capturar estructura enemiga, reparar estructura amiga o restos de mechas, incluidos el Juggernaut, Avatar y Trípode Aniquilador.
+Button/Tooltip/RTSEngineerRestoreHusk=Capturar y reparar la cáscara, dejada por una unidad mecánica masiva.
+Abil/Name/RTSDeployable=Desplegable CNC
+Behavior/Name/RTSDeployable=Desplegando
+Behavior/Tooltip/RTSDeployable=Esta unidad está siendo materializada.
+Button/Name/RTSBuildingPage=Menú de Estructuras Primarias
+Button/Name/RTSHaltPrimary=Detener estructura primaria
+Button/Name/RTSHaltSupport=Detener estructura de apoyo
+Button/Name/RTSSupportPage=Menú de Estructuras de Apoyo
+Button/Tooltip/RTSBuildingPage=Las opciones de construcción contienen opciones de construcción de producción y tecnología.
+Button/Tooltip/RTSHaltPrimary=Cancelar estructura primaria preparada. Reembolsa los recursos gastados.
+Button/Tooltip/RTSHaltSupport=Cancelar estructura de apoyo preparada. Reembolsa los recursos gastados.
+Button/Tooltip/RTSSupportPage=Las opciones de construcción contienen opciones de construcción de apoyo y defensa. Las estructuras y unidades de apoyo tienen una cola de producción independiente y se pueden construir simultáneamente con una estructura primaria.
+Behavior/Name/RTSPowerShutdown=Power Shutdown
+Behavior/Name/RTSPowerShutdownCooldown=Power Shutdown Cooldown
+Behavior/Tooltip/RTSPowerShutdown=Power consumption and all production, weapons, detection, and any technologies it provides is stopped.
+Behavior/Tooltip/RTSPowerShutdownCooldown=Cannot be powered on for a short duration.
+Button/Name/RTSPowerShutdown=Power Shutdown
+Button/Tooltip/RTSPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
+Button/Name/RTSMaintenanceDroneRepairAir=Reparar aeronave
+Button/Name/RTSMaintenanceDroneRepairGround=Reparar vehículos
+Button/Tooltip/RTSMaintenanceDroneRepairAir=Envía todos los drones de reparación adheridos a la unidad de aeronave mecánica objetivo.
+Button/Tooltip/RTSMaintenanceDroneRepairGround=Envía todos los drones de reparación adheridos al vehículo mecánico objetivo.
+Button/Name/RTSUnstableCloak=Capa Inestable
+Button/Tooltip/RTSUnstableCloak=Esta unidad está oculta y solo puede ser vista por unidades o efectos de detección. Se deshabilita mientras dispara el arma.
+Actor/AddonIndicator/RTSHighCommandPriority=<c val="ffff00"> </c>
+Actor/AddonIndicator/RTSLowCommandPriority=<c val="ffff00"> </c>
+Behavior/Name/RTSRepair=Reparación CNC
+Button/Name/RTSRepair=Reparar Estructura
+Button/Name/RTSSalvage=Desguazar
+Button/Tooltip/RTSRepair=Repara la estructura objetivo. Reparar una unidad desde 1 de salud hasta la salud máxima cuesta el 25% del costo total de la unidad. Lanzar repetidamente desactivará el comportamiento de reparación en la estructura objetivo.
+Button/Tooltip/RTSSalvage=Desguaza la estructura, eliminándola y devolviendo el 75% de su valor en minerales y gas. El desguace tarda <d time="5"/> en finalizar. Advertencia: una vez que se activa el Desguace, no se puede cancelar.
+Button/Name/RTSAutoRepairPassive1=Módulo de Reparación
+Button/Name/RTSAutoRepairPassive2=Módulo de Reparación x2
+Button/Name/RTSAutoRepairPassive3=Módulo de Reparación x3
+Button/Name/RTSAutoRepairPassive4=Módulo de Reparación x4
+Button/Tooltip/RTSAutoRepairPassive1=Esta unidad tiene cápsulas de reparación que restauran salud con el tiempo. Velocidad de reparación: 1 PV/seg.
+Button/Tooltip/RTSAutoRepairPassive2=Esta unidad tiene cápsulas de reparación dobles que restauran salud con el tiempo. Velocidad de reparación: 2 PV/seg.
+Button/Tooltip/RTSAutoRepairPassive3=Esta unidad tiene cápsulas de reparación triples que restauran salud con el tiempo. Velocidad de reparación: 3 PV/seg.
+Button/Tooltip/RTSAutoRepairPassive4=Esta unidad tiene cápsulas de reparación máximas que restauran salud con el tiempo. Velocidad de reparación: 4 PV/seg.
+Button/Tooltip/RTSAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/RTSAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/RTSAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/RTSAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Behavior/Rank/RTSVeterancy0=Rookie
+Behavior/Rank/RTSVeterancy1=Veteran
+Behavior/Rank/RTSVeterancy2=Elite
+Behavior/Rank/RTSVeterancy3=Heroic
+UI/RTSSuperweapons/Ready=Ready

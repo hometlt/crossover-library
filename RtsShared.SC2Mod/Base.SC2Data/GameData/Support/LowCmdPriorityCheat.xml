@@ -5,23 +5,23 @@
         <FinalEffect value="Kill"/>
         <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>
-    <CAbilBuild id="CNCCommandPriority">
+    <CAbilBuild id="RTSCommandPriority">
         <Type value="AddOn"/>
         <FlagArray index="InstantPlacement" value="1"/>
-        <InfoArray index="Build1" Unit="CNCLowCommandPriorityCheat" AddOnParentCmdPriority="-1"/>
-        <InfoArray index="Build2" Unit="CNCHighCommandPriorityCheat" AddOnParentCmdPriority="1"/>
+        <InfoArray index="Build1" Unit="RTSLowCommandPriorityCheat" AddOnParentCmdPriority="-1"/>
+        <InfoArray index="Build2" Unit="RTSHighCommandPriorityCheat" AddOnParentCmdPriority="1"/>
     </CAbilBuild>
-    <CActorUnit id="CNCLowCommandPriorityCheat" parent="TerranBuildingEx" unitName="CNCLowCommandPriorityCheat">
+    <CActorUnit id="RTSLowCommandPriorityCheat" parent="TerranBuildingEx" unitName="RTSLowCommandPriorityCheat">
         <Model value="Invisible"/>
         <!-- <Model value="TechLab"/> -->
-        <AddonIndicator value="Actor/AddonIndicator/CNCLowCommandPriority"/>
+        <AddonIndicator value="Actor/AddonIndicator/RTSLowCommandPriority"/>
     </CActorUnit>
-    <CActorUnit id="CNCHighCommandPriorityCheat" parent="TerranBuildingEx" unitName="CNCHighCommandPriorityCheat">
+    <CActorUnit id="RTSHighCommandPriorityCheat" parent="TerranBuildingEx" unitName="RTSHighCommandPriorityCheat">
         <Model value="Invisible"/>
         <!-- <Model value="Reactor"/> -->
-        <AddonIndicator value="Actor/AddonIndicator/CNCHighCommandPriority"/>
+        <AddonIndicator value="Actor/AddonIndicator/RTSHighCommandPriority"/>
     </CActorUnit>
-    <CUnit id="CNCLowCommandPriorityCheat">
+    <CUnit id="RTSLowCommandPriorityCheat">
         <DeathRevealRadius value="0"/>
         <DeathRevealDuration value="0"/>
         <Response value="Nothing"/>
@@ -42,7 +42,7 @@
         <FlagArray index="NoDraw" value="1"/>
         <MinimapRadius value="0"/>
     </CUnit>
-    <CUnit id="CNCHighCommandPriorityCheat">
+    <CUnit id="RTSHighCommandPriorityCheat">
         <DeathRevealRadius value="0"/>
         <DeathRevealDuration value="0"/>
         <Response value="Nothing"/>
@@ -63,10 +63,10 @@
         <FlagArray index="NoScore" value="1"/>
         <MinimapRadius value="0"/>
     </CUnit>
-    <CBehaviorBuff id="CNCLowCommandPriority">
+    <CBehaviorBuff id="RTSLowCommandPriority">
         <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>
-    <CBehaviorBuff id="CNCHighCommandPriority">
+    <CBehaviorBuff id="RTSHighCommandPriority">
         <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>
 </Catalog>

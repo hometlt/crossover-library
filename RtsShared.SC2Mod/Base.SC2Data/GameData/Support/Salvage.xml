@@ -1,53 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <CButton id="CNCSalvage">
+    <CButton id="RTSSalvage">
         <Icon value="Assets\Icons\abilities\btn-cnc-ability-sell.dds"/>
         <TintRacially value="1"/>
     </CButton>
-    <CAbilEffectTarget id="CNCSalvageTarget">
+    <CAbilEffectTarget id="RTSSalvageTarget">
         <EditorCategories value="Race:Nod,AbilityorEffectType:Units"/>
         <TargetFilters value="Structure,Visible;Enemy,Ally,Summoned,Stasis,Dead,Hidden,Invulnerable"/>
         <Range value="500"/>
         <Arc value="360"/>
-        <CmdButtonArray index="Execute" DefaultButtonFace="CNCSalvage"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="RTSSalvage"/>
     </CAbilEffectTarget>
-    <CEffectApplyBehavior id="CNCSalvageTarget">
+    <CEffectApplyBehavior id="RTSSalvageTarget">
         <WhichUnit Value="Target"/>
-        <Behavior value="CNCSalvage"/>
+        <Behavior value="RTSSalvage"/>
         <ValidatorArray value="HasNoCargo"/>
     </CEffectApplyBehavior>
-    <CEffectSet id="CNCSalvage@Set">
+    <CEffectSet id="RTSSalvage@Set">
        <EffectArray value="CNCAirportDeathResponse"/>
-       <EffectArray value="CNCSalvageDeath"/>
+       <EffectArray value="RTSSalvageDeath"/>
     </CEffectSet>
-    <CEffectDamage id="CNCSalvageDeath">
+    <CEffectDamage id="RTSSalvageDeath">
         <EditorCategories value="Race:Terran"/>
         <ImpactLocation Value="SourceUnit"/>
         <Flags index="Kill" value="1"/>
         <Death value="Salvage"/>
     </CEffectDamage>
-    <CAbilBehavior id="CNCSalvage">
+    <CAbilBehavior id="RTSSalvage">
         <EditorCategories value="Race:Nod,AbilityorEffectType:Structures"/>
-        <CmdButtonArray index="On" DefaultButtonFace="CNCSalvage">
+        <CmdButtonArray index="On" DefaultButtonFace="RTSSalvage">
             <Flags index="ToSelection" value="1"/>
         </CmdButtonArray>
         <Flags index="BestUnit" value="1"/>
         <Flags index="Transient" value="1"/>
-        <BehaviorArray value="CNCSalvage"/>
+        <BehaviorArray value="RTSSalvage"/>
         <ValidatorArray value="HasNoCargo"/>
     </CAbilBehavior>
-    <CEffectApplyBehavior id="CNCSalvaged">
+    <CEffectApplyBehavior id="RTSSalvaged">
         <WhichUnit Value="Target"/>
-        <Behavior value="CNCSalvaged"/>
+        <Behavior value="RTSSalvaged"/>
     </CEffectApplyBehavior>
-    <CBehaviorBuff id="CNCSalvaged">
+    <CBehaviorBuff id="RTSSalvaged">
         <InfoFlags index="Hidden" value="1"/>
-        <InitialEffect value="CNCSalvage@Set"/>
+        <InitialEffect value="RTSSalvage@Set"/>
     </CBehaviorBuff>
-    <CBehaviorBuff id="CNCSalvage">
+    <CBehaviorBuff id="RTSSalvage">
         <EditorCategories value="Race:Terran,AbilityorEffectType:Structures"/>
         <Duration value="5"/>
-        <ExpireEffect value="CNCSalvaged"/>
+        <ExpireEffect value="RTSSalvaged"/>
         <InfoFlags index="Hidden" value="1"/>
         <DisplayDuration index="Self" value="1"/>
         <DisplayDuration index="Ally" value="1"/>

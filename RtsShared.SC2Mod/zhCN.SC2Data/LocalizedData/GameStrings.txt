@@ -1,69 +1,69 @@
-﻿Abil/Name/CNCAirplaneRetreat=返回机场
-Abil/Name/CNCAirplaneTakeOff=机场-飞机起飞
-Behavior/Name/CNCAirplaneDocked=机场-着陆
-Behavior/Name/CNCAirplaneTakingOff=机场 - 起飞
-Button/Name/CNCAirplaneRetreat=返回机场
-Button/Tooltip/CNCAirplaneRetreat=返回机场进行维修和重新武装。
-Button/Name/CNCAirplaneTakeOff=起飞
-Button/Name/CNCAirplaneTargetAirport=降落在目标机场
-Button/Tooltip/CNCAirplaneTakeOff=命令飞机离开机场
-Button/Tooltip/CNCAirplaneTargetAirport=降落在目标机场进行修理和重新装弹
+﻿Abil/Name/RTSAirplaneRetreat=返回机场
+Abil/Name/RTSAirplaneTakeOff=机场-飞机起飞
+Behavior/Name/RTSAirplaneDocked=机场-着陆
+Behavior/Name/RTSAirplaneTakingOff=机场 - 起飞
+Button/Name/RTSAirplaneRetreat=返回机场
+Button/Tooltip/RTSAirplaneRetreat=返回机场进行维修和重新武装。
+Button/Name/RTSAirplaneTakeOff=起飞
+Button/Name/RTSAirplaneTargetAirport=降落在目标机场
+Button/Tooltip/RTSAirplaneTakeOff=命令飞机离开机场
+Button/Tooltip/RTSAirplaneTargetAirport=降落在目标机场进行修理和重新装弹
 Behavior/Name/GenetronPowerBalance005On=5点能量
 Behavior/Name/GenetronPowerBalance025On=25点能量
 Behavior/Name/GenetronPowerBalance050On=50点能量
 Behavior/Name/GenetronPowerBalance075On=75点能量
 Behavior/Name/GenetronPowerBalance100On=100点能量
 Behavior/Name/GenetronPowerBalance150On=150点能量
-Behavior/Name/CNCPowerShortage=Power Shortage
-Behavior/Tooltip/CNCPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
-Button/Name/CNCEngineerCapture=破坏
-Button/Name/CNCEngineerRestoreHusk=修复并占领残骸
-Button/Tooltip/CNCEngineerCapture=占领敌方建筑，维修友方建筑或机甲残骸。包括巨兽、圣灵和歼灭者三足机甲。
-Button/Tooltip/CNCEngineerRestoreHusk=对遗留的巨型机械机甲残骸进行抢修与重新覆盖控制权。
-Abil/Name/CNCDeployable=CNCDeployable
-Behavior/Name/CNCDeployable=部署中
-Behavior/Tooltip/CNCDeployable=该单位正在被实体化。
-Button/Name/CNCBuildingPage=主要建筑菜单
-Button/Name/CNCHaltPrimary=暂停主要建筑
-Button/Name/CNCHaltSupport=暂停支援建筑
-Button/Name/CNCSupportPage=支援建筑菜单
-Button/Tooltip/CNCBuildingPage=建造选项包含生产和科技建造选项。
-Button/Tooltip/CNCHaltPrimary=取消准备的主要建筑。退还已花费的资源。
-Button/Tooltip/CNCHaltSupport=取消准备的支援建筑。退还已花费的资源。
-Button/Tooltip/CNCSupportPage=建造选项包含支援和防御建造选项。支援建筑和单位有一个独立的生产队列，可以与主要建筑同时建造。
-Behavior/Name/CNCPowerShutdown=Power Shutdown
-Behavior/Name/CNCPowerShutdownCooldown=Power Shutdown Cooldown
-Behavior/Tooltip/CNCPowerShutdown=Power consumption and all production, weapons, detection, and any technologies it provides is stopped.
-Behavior/Tooltip/CNCPowerShutdownCooldown=Cannot be powered on for a short duration.
-Button/Name/CNCPowerShutdown=Power Shutdown
-Button/Tooltip/CNCPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
-Button/Name/CNCMaintenanceDroneRepairAir=修理飞行器
-Button/Name/CNCMaintenanceDroneRepairGround=修理载具
-Button/Tooltip/CNCMaintenanceDroneRepairAir=将所有附属的维修无人机派往目标机械飞行器单位
-Button/Tooltip/CNCMaintenanceDroneRepairGround=将所有附属的维修无人机派往目标机械载具单位
-Button/Name/CNCUnstableCloak=不稳定隐形
-Button/Tooltip/CNCUnstableCloak=该单位已隐形，只能被探测单位或探测效果发现。开火时禁用。
-Actor/AddonIndicator/CNCHighCommandPriority=<c val="ffff00"> </c>
-Actor/AddonIndicator/CNCLowCommandPriority=<c val="ffff00"> </c>
-Behavior/Name/CNCRepair=CNCRepair
-Button/Name/CNCRepair=维修建筑
-Button/Name/CNCSalvage=拆除
-Button/Tooltip/CNCRepair=维修目标建筑。将单位从1点生命值维修至最大生命值需要花费该单位总成本的25%。重复施法将停用目标建筑上的维修行为。
-Button/Tooltip/CNCSalvage=拆除该建筑，将其移除并返还75%的矿物和瓦斯价值。拆除需要<d time="5"/>才能完成。警告：一旦触发拆除，无法取消。
-Button/Name/CNCAutoRepairPassive1=修理模块
-Button/Name/CNCAutoRepairPassive2=修理模块 x2
-Button/Name/CNCAutoRepairPassive3=修理模块 x3
-Button/Name/CNCAutoRepairPassive4=修理模块 x4
-Button/Tooltip/CNCAutoRepairPassive1=该单位拥有随时间恢复生命值的修理吊舱。修理速率：1生命/秒。
-Button/Tooltip/CNCAutoRepairPassive2=该单位拥有双倍修理吊舱，可随时间恢复生命值。修理速率：2生命/秒。
-Button/Tooltip/CNCAutoRepairPassive3=该单位拥有三倍修理吊舱，可随时间恢复生命值。修理速率：3生命/秒。
-Button/Tooltip/CNCAutoRepairPassive4=该单位拥有最大修理吊舱，可随时间恢复生命值。修理速率：4生命/秒。
-Button/Tooltip/CNCAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Button/Tooltip/CNCAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Button/Tooltip/CNCAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Button/Tooltip/CNCAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
-Behavior/Rank/RtsVeterancy0=Rookie
-Behavior/Rank/RtsVeterancy1=Veteran
-Behavior/Rank/RtsVeterancy2=Elite
-Behavior/Rank/RtsVeterancy3=Heroic
-UI/RtsSuperweapons/Ready=Ready
+Behavior/Name/RTSPowerShortage=Power Shortage
+Behavior/Tooltip/RTSPowerShortage=Structure has not enough Power to operate. All Functionality of this structure is slowed down by 50%.
+Button/Name/RTSEngineerCapture=破坏
+Button/Name/RTSEngineerRestoreHusk=修复并占领残骸
+Button/Tooltip/RTSEngineerCapture=占领敌方建筑，维修友方建筑或机甲残骸。包括巨兽、圣灵和歼灭者三足机甲。
+Button/Tooltip/RTSEngineerRestoreHusk=对遗留的巨型机械机甲残骸进行抢修与重新覆盖控制权。
+Abil/Name/RTSDeployable=RTSDeployable
+Behavior/Name/RTSDeployable=部署中
+Behavior/Tooltip/RTSDeployable=该单位正在被实体化。
+Button/Name/RTSBuildingPage=主要建筑菜单
+Button/Name/RTSHaltPrimary=暂停主要建筑
+Button/Name/RTSHaltSupport=暂停支援建筑
+Button/Name/RTSSupportPage=支援建筑菜单
+Button/Tooltip/RTSBuildingPage=建造选项包含生产和科技建造选项。
+Button/Tooltip/RTSHaltPrimary=取消准备的主要建筑。退还已花费的资源。
+Button/Tooltip/RTSHaltSupport=取消准备的支援建筑。退还已花费的资源。
+Button/Tooltip/RTSSupportPage=建造选项包含支援和防御建造选项。支援建筑和单位有一个独立的生产队列，可以与主要建筑同时建造。
+Behavior/Name/RTSPowerShutdown=Power Shutdown
+Behavior/Name/RTSPowerShutdownCooldown=Power Shutdown Cooldown
+Behavior/Tooltip/RTSPowerShutdown=Power consumption and all production, weapons, detection, and any technologies it provides is stopped.
+Behavior/Tooltip/RTSPowerShutdownCooldown=Cannot be powered on for a short duration.
+Button/Name/RTSPowerShutdown=Power Shutdown
+Button/Tooltip/RTSPowerShutdown=Disables the power consumption of the target building, halting all production, attacks, detection, and any technologies it provides.
+Button/Name/RTSMaintenanceDroneRepairAir=修理飞行器
+Button/Name/RTSMaintenanceDroneRepairGround=修理载具
+Button/Tooltip/RTSMaintenanceDroneRepairAir=将所有附属的维修无人机派往目标机械飞行器单位
+Button/Tooltip/RTSMaintenanceDroneRepairGround=将所有附属的维修无人机派往目标机械载具单位
+Button/Name/RTSUnstableCloak=不稳定隐形
+Button/Tooltip/RTSUnstableCloak=该单位已隐形，只能被探测单位或探测效果发现。开火时禁用。
+Actor/AddonIndicator/RTSHighCommandPriority=<c val="ffff00"> </c>
+Actor/AddonIndicator/RTSLowCommandPriority=<c val="ffff00"> </c>
+Behavior/Name/RTSRepair=RTSRepair
+Button/Name/RTSRepair=维修建筑
+Button/Name/RTSSalvage=拆除
+Button/Tooltip/RTSRepair=维修目标建筑。将单位从1点生命值维修至最大生命值需要花费该单位总成本的25%。重复施法将停用目标建筑上的维修行为。
+Button/Tooltip/RTSSalvage=拆除该建筑，将其移除并返还75%的矿物和瓦斯价值。拆除需要<d time="5"/>才能完成。警告：一旦触发拆除，无法取消。
+Button/Name/RTSAutoRepairPassive1=修理模块
+Button/Name/RTSAutoRepairPassive2=修理模块 x2
+Button/Name/RTSAutoRepairPassive3=修理模块 x3
+Button/Name/RTSAutoRepairPassive4=修理模块 x4
+Button/Tooltip/RTSAutoRepairPassive1=该单位拥有随时间恢复生命值的修理吊舱。修理速率：1生命/秒。
+Button/Tooltip/RTSAutoRepairPassive2=该单位拥有双倍修理吊舱，可随时间恢复生命值。修理速率：2生命/秒。
+Button/Tooltip/RTSAutoRepairPassive3=该单位拥有三倍修理吊舱，可随时间恢复生命值。修理速率：3生命/秒。
+Button/Tooltip/RTSAutoRepairPassive4=该单位拥有最大修理吊舱，可随时间恢复生命值。修理速率：4生命/秒。
+Button/Tooltip/RTSAutomatedRefineryTextKicker10=<s val="Kicker_Refinery">+10 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/RTSAutomatedRefineryTextKicker4=<s val="Kicker_Refinery">+4 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/RTSAutomatedRefineryTextKicker5=<s val="Kicker_Refinery">+5 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Button/Tooltip/RTSAutomatedRefineryTextKicker8=<s val="Kicker_Refinery">+8 </s><IMG path="Assets\Textures\icon-gas-terran.dds" height="28" width="28"/>
+Behavior/Rank/RTSVeterancy0=Rookie
+Behavior/Rank/RTSVeterancy1=Veteran
+Behavior/Rank/RTSVeterancy2=Elite
+Behavior/Rank/RTSVeterancy3=Heroic
+UI/RTSSuperweapons/Ready=Ready
