@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <!-- Power panel icons per race (RtsShared LibRPUI): instance id = race id, [Default] for the others.
+    <!-- Power panel icons per race (RTSShared LibRPUI): instance id = race id, [Default] for the others.
          Icon: reserve bar; Generation: power plants; Production: production and other buildings; Defense: defenses; Boost: production boost. -->
     <CUser id="RTSPowerUI">
         <Fields Id="Icon" Type="Image" EditorColumn="1"/>

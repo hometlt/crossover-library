@@ -1,7 +1,7 @@
-# RtsShared — общая зависимость RTS-модов
+# RTSShared — общая зависимость RTS-модов
 
-`RtsShared.SC2Mod` — мод-зависимость SC2 с общими механиками RTS-модов в `Mods/`.
-Подключается зависимостью `file:Mods/crossover-library/RtsShared.SC2Mod` (DocumentInfo и двоичный DocumentHeader).
+`RTSShared.SC2Mod` — мод-зависимость SC2 с общими механиками RTS-модов в `Mods/`.
+Подключается зависимостью `file:Mods/crossover-library/RTSShared.SC2Mod` (DocumentInfo и двоичный DocumentHeader).
 
 ## Состав (этап 1, 18.11.2026)
 
@@ -42,7 +42,7 @@
 
 Озвучка «мало энергии» и панель энергии (подсказка) остаются в `LibTIBW`: они слушают события пула.
 
-Пул используют также Generals и Emperor (18.11.2026): их моды данных зависят от RtsShared, свои энергосети кормят
+Пул используют также Generals и Emperor (18.11.2026): их моды данных зависят от RTSShared, свои энергосети кормят
 пул стеками, дефицит — `RTSPowerShortage` пула. Generals: шаг сборки `crossover-generals/tools/fix/power-pool.mjs`
 (6 стеков на единицу энергии Generals), Emperor: `modkit-extensions-ea/emperor/tools/power-pool-rts.mjs`
 (0,3 стека на единицу Emperor, ветряк 100 = электростанция GDI). Если карта не подключает `LibRPWR`, его подключает
@@ -106,9 +106,9 @@
 
 Подключение: `libRENG_InitLib(); libRHRV_InitLib(); libRCON_InitLib();` при инициализации карты (мод, вызывающий их из своей
 библиотеки, подключает её `include "Lib<L>"`; прототип `void lib<L>_InitLib ();` не писать: редактор собирает один скрипт
-из всех библиотек, RtsShared идёт первой, и прототип после определения даёт «функция уже определена» — карта не сохраняется).
+из всех библиотек, RTSShared идёт первой, и прототип после определения даёт «функция уже определена» — карта не сохраняется).
 Триггеры харвестеров созданы выключенными — мод включает их, когда начинается партия (`TriggerEnable(libRHRV_gt_CarryMinerals, true)` и т. д.).
-Актёры стоковых минеральных полей получают макрос `RTSMineral` во всех модах, зависящих от RtsShared.
+Актёры стоковых минеральных полей получают макрос `RTSMineral` во всех модах, зависящих от RTSShared.
 
 ## Этап 4: ремонт, дроны, продажа, невидимость, приоритет команд, классы юнитов (19.11.2026)
 
@@ -144,7 +144,7 @@
 
 | CUser | Экземпляр | Поля |
 | --- | --- | --- |
-| `RTSAnnouncer` | id расы (`PlayerRace`); раса без экземпляра берёт экземпляр `Default`, без него — `[Default]` (зависимый мод не может заполнить `[Default]` RtsShared: проверено в игре 19.11.2026) | звуки (`GameLink Sound`): `Repairing`, `StructureSold`, `SuperweaponDetected`, `SuperweaponLaunched`, `LowPower`, `PowerRestored`, `ConstructionStarted`, `ConstructionCompleted`, `ConstructionCanceled`, `TrainingStarted`, `UnitReady`, `TrainingCanceled`, `NewConstructionOptions`, `NewRallyPoint`, `UnitLost`, `UnitUnderAttack`, `BaseUnderAttack`, `HarvesterUnderAttack`, `AllyUnderAttack`, `AllyDefeated`, `EnemyDefeated`, `UnitPromoted`; пустое поле — без звука |
+| `RTSAnnouncer` | id расы (`PlayerRace`); раса без экземпляра берёт экземпляр `Default`, без него — `[Default]` (зависимый мод не может заполнить `[Default]` RTSShared: проверено в игре 19.11.2026) | звуки (`GameLink Sound`): `Repairing`, `StructureSold`, `SuperweaponDetected`, `SuperweaponLaunched`, `LowPower`, `PowerRestored`, `ConstructionStarted`, `ConstructionCompleted`, `ConstructionCanceled`, `TrainingStarted`, `UnitReady`, `TrainingCanceled`, `NewConstructionOptions`, `NewRallyPoint`, `UnitLost`, `UnitUnderAttack`, `BaseUnderAttack`, `HarvesterUnderAttack`, `AllyUnderAttack`, `AllyDefeated`, `EnemyDefeated`, `UnitPromoted`; пустое поле — без звука |
 | `RTSSuperweapons` | любое имя | `Structure` (юнит), `LaunchAbility` (`GameLink Abil`), `LaunchEffect` (`GameLink Effect`), `ChargeBehavior` (`GameLink Behavior`, скрытый бафф зарядки) |
 
 Когда звучит: `Repairing` — здание игрока получает бафф `RTSRepair`; `StructureSold` — бафф `RTSSalvaged`;
@@ -197,7 +197,7 @@
 | --- | --- | --- |
 | `RTSVeterancy` | id расы; без экземпляра — `Default`, без него — `[Default]` | `XP1`–`XP3` — пороги рангов `RTSVeterancy` для игроков расы (0 — как в поведении; пишутся в каталог игрока на 0-й секунде, наследников не меняют); `Rank1`–`Rank3` — значок над юнитом с этим рангом (виден всем, где виден юнит); `LevelUpActor` — актёр при повышении; `KillXPPerCost` / `KillXPPerLife` — опыт убийце врага за единицу цены (минералы + газ) / максимума жизни и щитов |
 
-`[Default]` RtsShared — стоковые значки Core `ui_battlenet_glue_coop_mutators_badges_rank1–3`. Подключение: `libRVET_InitLib();`
+`[Default]` RTSShared — стоковые значки Core `ui_battlenet_glue_coop_mutators_badges_rank1–3`. Подключение: `libRVET_InitLib();`
 (`include "LibRVET"`); Tiberium подключает, Generals пока использует только данные. Проверено в игре 20.11.2026: повышение ранга, значок,
 порог из CUser, опыт за убийство по цене (стрелок 30 → +30), строка диктора `UnitPromoted`.
 
@@ -244,13 +244,19 @@
 
 ## Префикс RTS (20.11.2026)
 
-Все имена RtsShared с префиксами `CNC` и `Rts` переименованы в `RTS`: около 500 id и все ссылки на них в tib-data, greygoo-data,
+Все имена RTSShared с префиксами `CNC` и `Rts` переименованы в `RTS`: около 500 id и все ссылки на них в tib-data, greygoo-data,
 generals-data и scion-data (данные, строки Galaxy и Triggers, строки локализации, лейауты, `Preload.xml`, `PreloadAssetDB.txt`), а также
-имена, которые Galaxy собирает на лету (`"RTSHarvest" + n`, `"RTS" + очередь + "QueueOccupied"`, слоты аэродромов). Не менялись: имя мода
-`RtsShared.SC2Mod`, коды библиотек (`RANN`, `RVET`, `RPWR`…), id tib-data с собственным префиксом `CNC` и id, где `CNC` стоит не в
+имена, которые Galaxy собирает на лету (`"RTSHarvest" + n`, `"RTS" + очередь + "QueueOccupied"`, слоты аэродромов). Не менялись: коды
+библиотек (`RANN`, `RVET`, `RPWR`…), id tib-data с собственным префиксом `CNC` и id, где `CNC` стоит не в
 начале. Шаблон уровней энергии Scion `CNCPowerGeneration` стал `RTSPowerGenerationLevel` (имя `RTSPowerGeneration` занято стеком пула),
 его уровни — `RTSPowerGeneration045` и т. д. Требование-шаблон `CNC` стало `RTS`. Имя, которое шаблон собирает через `##токен##`, переименовано вместе со всеми записями,
-на которые оно разворачивается; `CNCSlotHeight##height##@AB` остался, так как разворачивается в записи tib-data `CNCSlotHeight31@AB`/`15@AB`.
+на которые оно разворачивается.
+
+Затем папка мода переименована в `RTSShared.SC2Mod` (зависимости `file:Mods/crossover-library/RTSShared.SC2Mod` в DocumentInfo и
+DocumentHeader модов данных), лейаут — в `UI/Layout/RTSPowerPanel.SC2Layout`. Флаги высоты слотов аэродромов `CNCSlotHeight##height##@AB`
+стали `RTSSlotHeight##height##@AB` и перенесены из tib-data в `Support/AirportSlots.xml` вместе с баффами `RTSSlotHeight31/15`. Эти записи
+и в tib-data были закомментированы и остаются выключенными: высоту посадки задаёт LibCAIR по `CUser Airports.SlotsHeight`, а
+`RTS@DescendSwitch`, который читал бы флаги, никто не вызывает. Ссылка `RTSAirport@InitSlot` на них по-прежнему никуда не ведёт.
 
 Проверка: разрешённые данные четырёх модов (24 666, 4 601, 5 645 и 1 012 сущностей) совпали со старыми с точностью до переименования;
 идентификаторы Galaxy во всех 25 файлах не изменились; игровые данные юнитов и способностей (1 918 и 9 485) совпали.

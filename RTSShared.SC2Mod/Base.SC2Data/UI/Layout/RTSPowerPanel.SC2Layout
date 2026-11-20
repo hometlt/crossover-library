@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <Desc>
-    <!-- RtsShared power panel, based on Scion's ScionResourcePanel/ScionGameUI (Scion Custom Races 1.136).
+    <!-- RTSShared power panel, based on Scion's ScionResourcePanel/ScionGameUI (Scion Custom Races 1.136).
          The reserve bar reads the player's GenetronPowerSupplyDummy by unit tag; tags, the category line and the race icon
          are published per player by LibRPUI (libRPUI_gv_tag#, summary#, icon#). The player shown is the local player,
          or in observer mode the selection owner (one panel) or the two active players (versus). Icons: CUser RTSPowerUI. -->

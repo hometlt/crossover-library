@@ -20,6 +20,13 @@
     <CEffectModifyUnit id="RTSSlotHeight31"><ImpactUnit Value="Target"/><Height value="3.1"/><HeightTime value="0"/></CEffectModifyUnit>
     <CEffectModifyUnit id="RTSSlotHeight15"><ImpactUnit Value="Target"/><Height value="1.5"/><HeightTime value="0"/></CEffectModifyUnit>
     <CEffectModifyUnit id="RTSSlotHeight01"><ImpactUnit Value="Target"/><Height value="0.1"/><HeightTime value="0"/></CEffectModifyUnit>
+    <!-- Slot height flags (RTSAirport@InitSlot, height token): a hidden buff on the slot marker. Disabled since tib-data;
+         nothing reads them today (RTS@DescendSwitch is not called; LibCAIR takes the slot height from CUser Airports.SlotsHeight),
+         so RTSSlotHeight##height##@AB names no entry.
+    <CBehaviorBuff id="RTSSlotHeight31"><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSSlotHeight15"><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
+    <CEffectApplyBehavior id="RTSSlotHeight31@AB"><WhichUnit Value="Caster"/><Behavior value="RTSSlotHeight31"/></CEffectApplyBehavior>
+    <CEffectApplyBehavior id="RTSSlotHeight15@AB"><WhichUnit Value="Caster"/><Behavior value="RTSSlotHeight15"/></CEffectApplyBehavior> -->
     <CUnit id="RTSAirportSlotMarker">
         <Facing value="0"/>
         <FlagArray index="Unselectable" value="1"/>
@@ -36,7 +43,7 @@
     <CEffectSet id="RTSAirport@InitSlot" default="1">
         <?token id="facing"?>
         <?token id="height"?>
-        <EffectArray value="CNCSlotHeight##height##@AB"/>
+        <EffectArray value="RTSSlotHeight##height##@AB"/>
         <EffectArray value="RTSAirport@MarkerFacing##facing##"/>
         <EffectArray value="RTSAirplaneTargetAirpadIO"/>
     </CEffectSet>
