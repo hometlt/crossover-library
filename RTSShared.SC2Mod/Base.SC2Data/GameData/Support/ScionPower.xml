@@ -179,4 +179,102 @@
     <CEffectEnumTrackedUnits id="RTSPowerETU015" parent="RTSPowerETU" level="015"/>
     <CEffectEnumTrackedUnits id="RTSPowerETU030" parent="RTSPowerETU" level="030"/>
     <CEffectEnumTrackedUnits id="RTSPowerETU045" parent="RTSPowerETU" level="045"/>
+    <!-- Moved from tib-data (21.11.2026): empty templates and the max-power family; race power supplies are added by the race mods -->
+    <CEffectModifyUnit id="RTSMU" default="1"/>
+    <CEffectEnumTrackedUnits id="RTSETU" default="1"/>
+    <CAccumulatorConstant id="RTSConstant" default="1"/>
+    <CAccumulatorVitals id="RTSVitals" default="1"/>
+    <CAccumulatorArithmetic id="RTSArithmetic" default="1"/>
+    <CBehaviorUnitTracker id="RTSTracker" default="1">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorUnitTracker>
+    <CEffectSet id="RTSSet" default="1"/>
+    <CEffectSwitch id="RTSSwitch" default="1"/>
+    <CEffectCreateUnit id="RTSCU" default="1"/>
+    <CEffectEnumArea id="RTSEA" default="1"/>
+    <CEffectCreatePersistent id="RTSCP" default="1"/>
+    <CEffectAddTrackedUnit id="RTSATU" default="1"/>
+    <CRequirementCountUnit id="RTSRCU" default="1"/>
+    <CRequirementCountUnit id="RTSRN" default="1"/>
+    <CAccumulatorUserData parent="RTSUD" id="DefaultDataAdd"/>
+    <CBehaviorBuff id="MaximumPowerRTS" default="1">
+        <DisableValidatorArray value="CasterNotLockedDown"/>
+        <DisableValidatorArray value="CasterIsNotUnderConstruction"/>
+        <DisableValidatorArray value="CasterIsNotHidden"/>
+        <DisableValidatorArray value="NotHidden"/>
+        <RemoveValidatorArray value="CasterNotDead"/>
+        <RemoveValidatorArray value="GenetronUnitOwnerNotChanged"/>
+        <MaxStackCount value="0"/>
+        <Modification>
+            <VitalMaxIncreaseAffectsCurrentArray index="Energy" value="0"/>
+        </Modification>
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CEffectUserData id="MirrorGenetronPowerSupplyRTSData" default="1">
+        <?token id="level"?>
+        <Amount value="0">
+            <AccumulatorArray value="MaximumPowerRTS##level##Arith"/>
+        </Amount>
+        <Operation value="Set"/>
+        <ValidateMax value="500000"/>
+        <EffectSuccess value="MirrorGenetronPowerSupplyRTS##level##AB"/>
+        <EffectFailure value="MirrorGenetronPowerSupplyRTS##level##RBSet"/>
+    </CEffectUserData>
+    <CEffectApplyBehavior id="MirrorGenetronPowerSupplyRTSAB" default="1">
+        <?token id="level"?>
+        <WhichUnit Value="Caster"/>
+        <Behavior value="MaximumPowerRTS##level##"/>
+        <Count value="0">
+            <AccumulatorArray value="DefaultDataAdd"/>
+        </Count>
+    </CEffectApplyBehavior>
+    <CEffectSet id="MirrorGenetronPowerSupplyRTSRBSet" default="1">
+        <?token id="level"?>
+        <EffectArray value="MirrorGenetronPowerSupplyRTS##level##RB"/>
+        <EffectArray value="MirrorGenetronPowerSupplyRTS##level##Data"/>
+    </CEffectSet>
+    <CEffectRemoveBehavior id="MirrorGenetronPowerSupplyRTSRB" default="1">
+        <?token id="level"?>
+        <WhichUnit Value="Caster"/>
+        <BehaviorLink value="MaximumPowerRTS##level##"/>
+    </CEffectRemoveBehavior>
+    <CAccumulatorArithmetic id="MaximumPowerRTSArith" default="1">
+        <?token id="level"?>
+        <Parameters value="0">
+            <AccumulatorArray value="MaximumPowerRTS##level##StackTarget"/>
+        </Parameters>
+        <Parameters value="0">
+            <AccumulatorArray value="MaximumPowerRTS##level##StackCaster"/>
+        </Parameters>
+        <Operation value="Subtract"/>
+    </CAccumulatorArithmetic>
+    <CEffectUserData id="MirrorGenetronPowerSupplyRTS25Data" parent="MirrorGenetronPowerSupplyRTSData" level="25"/>
+    <CEffectApplyBehavior id="MirrorGenetronPowerSupplyRTS25AB" level="25" parent="MirrorGenetronPowerSupplyRTSAB"/>
+    <CEffectSet id="MirrorGenetronPowerSupplyRTS25RBSet" level="25" parent="MirrorGenetronPowerSupplyRTSRBSet"/>
+    <CEffectRemoveBehavior id="MirrorGenetronPowerSupplyRTS25RB" level="25" parent="MirrorGenetronPowerSupplyRTSRB"/>
+    <CBehaviorBuff id="MaximumPowerRTS25" parent="MaximumPowerRTS"><Modification><VitalMaxArray index="Energy" value="25"/></Modification></CBehaviorBuff>
+    <CAccumulatorArithmetic id="MaximumPowerRTS25Arith" parent="MaximumPowerRTSArith" level="25"/>
+    <CAccumulatorBehavior id="MaximumPowerRTS25StackTarget"><Behavior value="MaximumPowerRTS25"/><UnitSource Value="Target"/></CAccumulatorBehavior>
+    <CAccumulatorBehavior id="MaximumPowerRTS25StackCaster"><Behavior value="MaximumPowerRTS25"/></CAccumulatorBehavior>
+    <CEffectApplyBehavior id="TrackGenetronPowerSupplyRTS25AB"><Behavior value="MaximumPowerRTS25"/></CEffectApplyBehavior>
+    <CEffectUserData id="MirrorGenetronPowerSupplyRTS100Data" parent="MirrorGenetronPowerSupplyRTSData" level="100"/>
+    <CEffectApplyBehavior id="MirrorGenetronPowerSupplyRTS100AB" level="100" parent="MirrorGenetronPowerSupplyRTSAB"/>
+    <CEffectSet id="MirrorGenetronPowerSupplyRTS100RBSet" level="100" parent="MirrorGenetronPowerSupplyRTSRBSet"/>
+    <CEffectRemoveBehavior id="MirrorGenetronPowerSupplyRTS100RB" level="100" parent="MirrorGenetronPowerSupplyRTSRB"/>
+    <CBehaviorBuff id="MaximumPowerRTS100" parent="MaximumPowerRTS"><Modification><VitalMaxArray index="Energy" value="100"/></Modification></CBehaviorBuff>
+    <CAccumulatorArithmetic id="MaximumPowerRTS100Arith" parent="MaximumPowerRTSArith" level="100"/>
+    <CAccumulatorBehavior id="MaximumPowerRTS100StackTarget"><Behavior value="RTSPowerCapacity100Pool"/><UnitSource Value="Target"/></CAccumulatorBehavior>
+    <CAccumulatorBehavior id="MaximumPowerRTS100StackCaster"><Behavior value="MaximumPowerRTS100"/></CAccumulatorBehavior>
+    <CEffectApplyBehavior id="TrackGenetronPowerSupplyRTS100AB"><WhichUnit Value="Caster"/><Behavior value="RTSPowerCapacity100"/></CEffectApplyBehavior>
+    <CEffectCreateHealer id="RTSEnergyDrainPowerEnumPowerRate30" parent="RTSEnergyDrainPowerEnumPowerRate">
+        <RechargeVitalRate value="1.4296"/>
+    </CEffectCreateHealer>
+    <CEffectCreateHealer id="RTSEnergyDrainPowerEnumPowerRate45" parent="RTSEnergyDrainPowerEnumPowerRate">
+        <RechargeVitalRate value="2.1445"/>
+    </CEffectCreateHealer>
+    <CValidatorCombine id="HasRTSPowerSupply100">
+    </CValidatorCombine>
+    <CValidatorCombine id="HasRTSPowerSupply25">
+        <!-- <CombineArray value="CasterIsNodConstructionYard"/> -->
+    </CValidatorCombine>
 </Catalog>

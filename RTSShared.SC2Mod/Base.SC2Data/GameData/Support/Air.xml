@@ -401,9 +401,9 @@
     </CBehaviorBuff>
     <CBehaviorBuff id="RTSAirport">
         <InfoFlags index="Hidden" value="1"/>
-        <!-- <DamageResponse Fatal="1" Handled="RTSAirportDeathResponse">
+        <DamageResponse Fatal="1" Handled="RTSAirportDeathResponse">
             <Chance value="1"/>
-        </DamageResponse> -->
+        </DamageResponse>
     </CBehaviorBuff>
     <CAbilEffectTarget id="RTSAirplaneTargetAirport">
         <Range value="500"/>

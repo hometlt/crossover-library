@@ -290,5 +290,19 @@ DocumentHeader модов данных), лейаут — в `UI/Layout/RTSPower
 (снят 27.09 как черновик, вызов в LibCAIR ничего не делает), `RTSAirplaneMove` и `RTSAirplaneTargetAirpadSlot1–4` (только в комментариях и
 выключенных действиях) и звук `Obelisk_TimeWarpImpact`.
 
+Аэродром, уничтоженный противником (21.11.2026): ответ на смертельный урон баффа `RTSAirport` (`DamageResponse Fatal`, раньше
+закомментирован) вызывает тот же `RTSAirportDeathResponse`, что и продажа, — самолёты в слотах взлетают. Проверено в игре: Soviet Airfield
+с пристыкованным MiG добивают морпехи — самолёт снимается со стоянки и взлетает; без ответа он остаётся «пристыкованным» к обломкам.
+Подсветка энергии проверена в игре на зданиях Nod: без электростанций (`RTSPowerShortage`) они синеватые и тусклее, при отключении
+(`RTSPowerShutdown`) и диверсии шпиона Allied — тёмные, с электростанциями — обычные. Круг `RTSDeployZoneVisual` в игре не проверен:
+режим постройки через API недоступен, а отдельным актёром модели в кадре круга нет.
+
+Шаблоны энергии ScionPower (21.11.2026) перенесены из tib-data в `Support/ScionPower.xml` и получили префикс `RTS`: пустые шаблоны
+`RTSMU`, `RTSETU`, `RTSConstant`, `RTSVitals`, `RTSArithmetic`, `RTSTracker`, `RTSSet`, `RTSSwitch`, `RTSCU`, `RTSEA`, `RTSCP`,
+`RTSATU`, `RTSRCU`, `RTSRN` (бывшие `CNC…`), накопитель `DefaultDataAdd`, семейство предельной энергии `MaximumPowerRTS`,
+`MaximumPowerRTSArith`, `MirrorGenetronPowerSupplyRTSData/AB/RBSet/RB` с уровнями 25 и 100 (баффы, накопители, `TrackGenetronPowerSupplyRTS25/100AB`),
+`RTSEnergyDrainPowerEnumPowerRate30/45` и проверки `HasRTSPowerSupply25/100`. Расовые проверки электростанций в `HasRTSPowerSupply100`
+добавляет tib-data тем же id. Разрешённые данные RTSShared + tib-data (24 879 сущностей) совпали с прежними с точностью до переименования.
+
 Проверка: разрешённые данные четырёх модов (24 666, 4 601, 5 645 и 1 012 сущностей) совпали со старыми с точностью до переименования;
 идентификаторы Galaxy во всех 25 файлах не изменились; игровые данные юнитов и способностей (1 918 и 9 485) совпали.
