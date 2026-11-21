@@ -86,7 +86,7 @@
         <Universal value="1"/>
     </CButton>
     <CModel id="RTSDeployZoneVisual" parent="UIFeedback">
-        <Model value="Assets\models\RTSNodRadius.m3"/>
+        <Model value="Assets\models\CNCNodRadius.m3"/>
         <ScaleMax value="2.100000,2.100000,2.100000"/>
         <ScaleMin value="2.100000,2.100000,2.100000"/>
     </CModel>

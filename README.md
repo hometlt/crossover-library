@@ -235,7 +235,7 @@
   способности `RTSAbilEffectInstant`, `RTSAbilEffectTarget`, `RTSAbilBehavior`.
 
 В шаблонах только общие строки: стандартные звуки, анимации и модели SC2. Строки фракции (иконки, портреты, пути моделей, категории
-редактора, механики мода вроде `CNCUnpoweredAnim`) остаются в шаблонах фракции, например `<CUnit id="SovietInfantry" parent="RTSInfantry">`.
+редактора, механики мода вроде `RTSUnpoweredAnim`) остаются в шаблонах фракции, например `<CUnit id="SovietInfantry" parent="RTSInfantry">`.
 Поле переносится в общий шаблон только целиком: массивы актёра (`On`, `Macros`, `SoundArray`) сливаются по позиции, и часть записей
 в родителе изменила бы их порядок.
 
@@ -267,6 +267,18 @@ DocumentHeader модов данных), лейаут — в `UI/Layout/RTSPower
 редактора `ObjectFamily:CNC`. Ссылки, которые и раньше никуда не вели, остались такими же под новыми именами: `RTSAirplaneCircling`,
 `RTSAirplaneMove`, `RTSAirplaneTargetAirpadSlot1–4`, `RTSAirportDeathResponse`, `RTSAirportLocked`, `RTSNodRadius`, `RTSRepairControllerABTarget`,
 `RTSAirplaneAutoTakeOff@RB`, звук `Obelisk_TimeWarpImpact`.
+
+Там же (21.11.2026) из tib-data перенесены шаблоны требований `UC`, `UQ`, `UN`, `UNC`, `UCU`, `UQU`, `UNU`, `RC`, `RQ`, `RN`, `NB`, `ReqNot` и их
+экземпляры по имени (`UC_##unit##` и т. д., `RequirementNodeData.xml`; без значения токена по умолчанию `CBaseNod`), мелкие помощники
+(`Support/Common.xml`: `UBN`, `RBC`, `RTSCCRB`, `RTSCPRB`, `RTSIsGroundUnit`, `RTSTargetStructureIsWorking/NotWorking`, двигатели `RTSFleetAir`,
+`RTSFleetSubmarine`, `RTSAirbombMover`), подсветка энергии `RTSUnpoweredAnim` и `RTSPowerShutdownAnim`, проверки `RTSStructureNotSabotaged`,
+`RTSPoweredRestoreAllowed`, `RTSNotSabotagedPowered/Unpowered`, `HasNoPowerShortage`, требования `RTSPowerPlant`/`NoRTSPowerPlant`
+(`Support/Power.xml`) и неиспользуемая цепочка `RTSPowerETU###` → `RTSPowerHealer###` (`Support/ScionPower.xml`). RTSShared не знает рас:
+у записи с расовыми частями здесь только общая часть, а мод расы объявляет тот же id ещё раз со своими элементами (массивы
+добавляются): tib-data добавляет в подсветку строки диверсии шпиона Allied, шиноби Empire и турелей Nod, в `RTSStructureNotSabotaged` —
+свои проверки диверсии, в `RTSPowerPlant` — `UC_NodPowerPlantAny`, в цепочку лечения — проверки Genetron. Без таких дополнений
+`RTSStructureNotSabotaged` — пустое «и», `RTSPowerPlant` — пустое «или». Путь модели `Assets\models\CNCNodRadius.m3` — имя файла, оно
+возвращено (модель есть только в резервной копии `crossover-tiberium/.backups`, поэтому круг зоны развёртывания не виден ни до, ни после).
 
 Проверка: разрешённые данные четырёх модов (24 666, 4 601, 5 645 и 1 012 сущностей) совпали со старыми с точностью до переименования;
 идентификаторы Galaxy во всех 25 файлах не изменились; игровые данные юнитов и способностей (1 918 и 9 485) совпали.

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Includes>
     <Catalog path="GameData/TemplateData.xml"/>
+    <Catalog path="GameData/Support/Common.xml"/>
     <Catalog path="GameData/Support/ScionPower.xml"/>
     <Catalog path="GameData/Support/Power.xml"/>
     <Catalog path="GameData/Support/PowerPool.xml"/>

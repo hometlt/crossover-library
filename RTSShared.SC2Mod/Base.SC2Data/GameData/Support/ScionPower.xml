@@ -150,4 +150,33 @@
     <CValidatorCombine id="RTSPowerShutdownViableTargets">
         <CombineArray value="RTSEnergyDrain@TargetHas"/>
     </CValidatorCombine>
+    <!-- Moved from tib-data (21.11.2026): power healer chain (unused); its validators are added by the race mods -->
+    <CEffectCreateHealer id="RTSPowerHealer" default="1">
+        <Flags index="Channeled" value="0"/>
+        <Flags index="ContinueWhenFull" value="1"/>
+        <RechargeVital value="Energy"/>
+        <InitialEffect value="DataDefaultSet1"/>
+        <FinalEffect value="DataDefaultSet0"/>
+    </CEffectCreateHealer>
+    <CEffectCreateHealer id="RTSPowerHealer005" parent="RTSPowerHealer">
+        <RechargeVitalRate value="0.2383"/>
+    </CEffectCreateHealer>
+    <CEffectCreateHealer id="RTSPowerHealer015" parent="RTSPowerHealer">
+        <RechargeVitalRate value="0.7148"/>
+    </CEffectCreateHealer>
+    <CEffectCreateHealer id="RTSPowerHealer030" parent="RTSPowerHealer">
+        <RechargeVitalRate value="1.4298"/>
+    </CEffectCreateHealer>
+    <CEffectCreateHealer id="RTSPowerHealer045" parent="RTSPowerHealer">
+        <RechargeVitalRate value="2.1445"/>
+    </CEffectCreateHealer>
+    <CEffectEnumTrackedUnits id="RTSPowerETU" default="1">
+        <?token id="level"?>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <Effect value="RTSPowerHealer##level##"/>
+    </CEffectEnumTrackedUnits>
+    <CEffectEnumTrackedUnits id="RTSPowerETU005" parent="RTSPowerETU" level="005"/>
+    <CEffectEnumTrackedUnits id="RTSPowerETU015" parent="RTSPowerETU" level="015"/>
+    <CEffectEnumTrackedUnits id="RTSPowerETU030" parent="RTSPowerETU" level="030"/>
+    <CEffectEnumTrackedUnits id="RTSPowerETU045" parent="RTSPowerETU" level="045"/>
 </Catalog>

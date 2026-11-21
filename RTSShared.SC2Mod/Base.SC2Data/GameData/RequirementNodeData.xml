@@ -18,4 +18,64 @@
     </CRequirementCountBehavior>
     <!-- Moved from tib-data (20.11.2026): built only on RTSShared behaviors -->
     <CRequirementCountBehavior parent="CBU" id="CBU_RTSUnstableCloak" behavior="RTSUnstableCloak"/>
+    <!-- Requirement templates moved from tib-data (21.11.2026) -->
+    <CRequirementCountUnit default="1" id="UC">
+        <?token id="unit" type="CUnitLink"?>
+        <Count Link="##unit##" State="CompleteOnly"/>
+    </CRequirementCountUnit>
+    <CRequirementCountUnit default="1" id="UQ">
+        <?token id="unit" type="CUnitLink"?>
+        <Count Link="##unit##" State="QueuedOrBetter"/>
+    </CRequirementCountUnit>
+    <CRequirementEq default="1" id="UN">
+        <?token id="unit" type="CUnitLink"?>
+        <OperandArray index="0" value="UQ_##unit##"/>
+        <OperandArray index="1" value="0"/>
+    </CRequirementEq>
+    <CRequirementNot default="1" id="UNC">
+        <?token id="unit" type="CUnitLink"?>
+        <OperandArray index="0" value="UC_##unit##"/>
+    </CRequirementNot>
+    <CRequirementNot id="NB" default="1" >
+        <?token id="behavior" type="CBehaviorLink" value="##id##"?>
+        <OperandArray index="0" value="CB_##behavior##"/>
+    </CRequirementNot>
+    <CRequirementCountUnit default="1" id="UCU">
+        <?token id="unit" type="CUnitLink"?>
+        <Count Link="##unit##" State="CompleteOnlyAtUnit"/>
+    </CRequirementCountUnit>
+    <CRequirementCountUnit default="1" id="UQU">
+        <?token id="unit" type="CUnitLink"?>
+        <Count Link="##unit##" State="QueuedOrBetterAtUnit"/>
+    </CRequirementCountUnit>
+    <CRequirementEq default="1" id="UNU">
+        <?token id="unit" type="CUnitLink"?>
+        <OperandArray index="0" value="UQU_##unit##"/>
+        <OperandArray index="1" value="0"/>
+    </CRequirementEq>
+    <CRequirementCountUpgrade default="1" id="RC">
+        <?token id="upgrade" type="CUpgradeLink"?>
+        <Count Link="##upgrade##" State="CompleteOnly"/>
+    </CRequirementCountUpgrade>
+    <CRequirementCountUpgrade default="1" id="RQ">
+        <?token id="upgrade" type="CUpgradeLink"?>
+        <Count Link="##upgrade##" State="QueuedOrBetter"/>
+    </CRequirementCountUpgrade>
+    <CRequirementNot default="1" id="RN">
+        <?token id="upgrade" type="CUpgradeLink"?>
+        <OperandArray index="0" value="RQ_##upgrade##"/>
+    </CRequirementNot>
+    <CRequirementNot id="ReqNot" default="1" >
+        <?token id="requirement" type="CBehaviorLink" value="##id##"?>
+        <OperandArray index="0" value="##requirement##"/>
+    </CRequirementNot>
+    <CRequirementCountUnit parent="UQ" default="1" id="UQ_##unit##"/>
+    <CRequirementCountUnit parent="UC" default="1" id="UC_##unit##"/>
+    <CRequirementCountBehavior parent="CB" default="1" id="CB_##behavior##"/>
+    <CRequirementCountUnit parent="UQU" default="1" id="UQU_##unit##"/>
+    <CRequirementCountUpgrade parent="RQ" default="1" id="RQ_##upgrade##"/>
+    <CRequirementNot parent="RN" default="1" id="RN_##upgrade##"/>
+    <CRequirementCountUpgrade parent="RC" default="1" id="RC_##upgrade##"/>
+    <CRequirementAnd default="1" id="##use##"/>
+    <CRequirementAnd default="1" id="##requirement##"/>
 </Catalog>

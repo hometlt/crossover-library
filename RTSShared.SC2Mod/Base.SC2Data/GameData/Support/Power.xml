@@ -215,4 +215,52 @@
         <On Terms="BehaviorLevel.RTSPowerShutdown.Start; Level 1" Send="Create"/>
         <Host Subject="_Unit"/>
     </CActorSound>
+    <!-- Moved from tib-data (21.11.2026): power state tints and validators; race items are added by the race mods -->
+    <CActorEventMacro id="RTSUnpoweredAnim">
+        <On Terms="Behavior.RTSPowerShortage.On; ValidateUnit RTSStructureNotSabotaged" Send="SetTintColor 150,150,200 1.000000"/>
+        <On Terms="Behavior.RTSPowerShortage.On; ValidateUnit RTSStructureNotSabotaged" Send="SetTintColor 150,150,200 "/>
+        <On Terms="Behavior.RTSPowerShortage.Off; ValidateUnit RTSPoweredRestoreAllowed" Send="SetTintColor 255,255,255 1.000000"/>
+        <On Terms="Behavior.RTSPowerShortage.Off; ValidateUnit RTSPoweredRestoreAllowed" Send="SetTintColor 255,255,255"/>
+    </CActorEventMacro>
+    <CActorEventMacro id="RTSPowerShutdownAnim">
+        <On Terms="Behavior.RTSPowerShutdown.On" Send="SetTintColor 60,60,60 1.000000"/>
+        <On Terms="Behavior.RTSPowerShutdown.On" Send="SetTintColor 60,60,60"/>
+        <On Terms="Behavior.RTSPowerShutdown.Off; ValidateUnit IsNotRTSPowerShutdown" Send="SetTintColor 255,255,255 1.000000"/>
+        <On Terms="Behavior.RTSPowerShutdown.Off; ValidateUnit IsNotRTSPowerShutdown" Send="SetTintColor 255,255,255"/>
+
+        
+        
+        <On Terms="Behavior.RTSRepairDrone@PowerShutdown.On" Send="SetTintColor 60,60,60 1.000000"/>
+        <On Terms="Behavior.RTSRepairDrone@PowerShutdown.On" Send="SetTintColor 60,60,60"/>
+        <On Terms="Behavior.RTSRepairDrone@PowerShutdown.Off" Send="SetTintColor 255,255,255 1.000000"/>
+        <On Terms="Behavior.RTSRepairDrone@PowerShutdown.Off" Send="SetTintColor 255,255,255"/>
+    </CActorEventMacro>
+    <CValidatorCombine id="RTSStructureNotSabotaged">
+        <Type value="And"/>
+    </CValidatorCombine>
+    <CRequirementOr id="RTSPowerPlant">
+        <!--has any power plant-->
+    </CRequirementOr>
+    <CRequirementNot id="NoRTSPowerPlant">
+        <!--no power plant-->
+        <OperandArray index="0" value="RTSPowerPlant"/>
+    </CRequirementNot>
+    <CValidatorCombine id="RTSPoweredRestoreAllowed">
+        <Type value="And"/>
+        <CombineArray value="IsNotRTSPowerShutdown"/>
+        <CombineArray value="RTSStructureNotSabotaged"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="RTSNotSabotagedPowered">
+        <Type value="And"/>
+        <CombineArray value="RTSStructureNotSabotaged"/>
+        <CombineArray value="HasNoPowerShortage"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="RTSNotSabotagedUnpowered">
+        <Type value="And"/>
+        <CombineArray value="RTSStructureNotSabotaged"/>
+        <CombineArray value="HasPowerShortage"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="HasNoPowerShortage">
+        <Behavior value="RTSPowerShortage"/>
+    </CValidatorUnitCompareBehaviorCount>
 </Catalog>
