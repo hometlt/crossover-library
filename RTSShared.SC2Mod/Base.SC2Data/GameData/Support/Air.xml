@@ -270,6 +270,20 @@
     <CEffectIssueOrder id="RTSAirportLockAirplaneSlot2IO" parent="RTSAirportLockAirplaneSlotIO" slot="2"/>
     <CEffectIssueOrder id="RTSAirportLockAirplaneSlot3IO" parent="RTSAirportLockAirplaneSlotIO" slot="3"/>
     <CEffectIssueOrder id="RTSAirportLockAirplaneSlot4IO" parent="RTSAirportLockAirplaneSlotIO" slot="4"/>
+    <!-- Airport sold (RTSSalvage@Set): each docked plane (airport slot trackers) takes off with its normal ability, which cleans up the
+         slot, removes the docked buff and lifts the plane. -->
+    <CEffectSet id="RTSAirportDeathResponse">
+        <EffectArray value="RTSAirportDeathResponseSlot1"/>
+        <EffectArray value="RTSAirportDeathResponseSlot2"/>
+        <EffectArray value="RTSAirportDeathResponseSlot3"/>
+        <EffectArray value="RTSAirportDeathResponseSlot4"/>
+    </CEffectSet>
+    <CEffectEnumTrackedUnits id="RTSAirportDeathResponseSlot" default="1"><?token id="slot"?><BehaviorLink value="RTSAirportDockedTrackerSlot##slot##"/><TrackerUnit Value="Caster"/><Effect value="RTSAirplaneTakeOffIOT"/></CEffectEnumTrackedUnits>
+    <CEffectEnumTrackedUnits id="RTSAirportDeathResponseSlot1" parent="RTSAirportDeathResponseSlot" slot="1"/>
+    <CEffectEnumTrackedUnits id="RTSAirportDeathResponseSlot2" parent="RTSAirportDeathResponseSlot" slot="2"/>
+    <CEffectEnumTrackedUnits id="RTSAirportDeathResponseSlot3" parent="RTSAirportDeathResponseSlot" slot="3"/>
+    <CEffectEnumTrackedUnits id="RTSAirportDeathResponseSlot4" parent="RTSAirportDeathResponseSlot" slot="4"/>
+    <CEffectIssueOrder id="RTSAirplaneTakeOffIOT"><Abil value="RTSAirplaneTakeOff"/><AbilCmdIndex value="0"/><CmdFlags index="IsOrder" value="1"/><WhichUnit Value="Target"/></CEffectIssueOrder>
     <CEffectSet id="RTSAirplaneTakeOffMaster">
         <EffectArray value="RTSAirplaneAutoTakeOff@RB"/>
         <!-- 1. Clean up airport slot (Docked[N] + Locked[N]) -->
@@ -303,6 +317,7 @@
     <CValidatorCombine id="RTSAirplaneCasterGrounded"><CombineArray value="RTSAirplaneCasterDocked"/><CombineArray value="RTSAirplaneCasterTakingOff"/><CombineArray value="RTSAirplaneCasterLanding"/><Type value="Or"/></CValidatorCombine>
     <CValidatorCombine id="RTSAirplaneCasterAirborne"><CombineArray value="RTSAirplaneCasterGrounded"/><Negate value="1"/></CValidatorCombine>
     <CEffectRemoveBehavior id="RTSAirplaneDockedRB"><WhichUnit Value="Caster"/><BehaviorLink value="RTSAirplaneDocked"/></CEffectRemoveBehavior>
+    <CEffectRemoveBehavior id="RTSAirplaneAutoTakeOff@RB"><WhichUnit Value="Caster"/><BehaviorLink value="RTSAirplaneAutoTakeOff"/></CEffectRemoveBehavior>
     <CEffectApplyBehavior id="RTSAirplaneTakingOffAB"><WhichUnit Value="Target"/><Behavior value="RTSAirplaneTakingOff"/></CEffectApplyBehavior>
     <CAbilEffectInstant id="RTSAirplaneTakeOff">
         <EditorCategories value="AbilityorEffectType:Units"/>

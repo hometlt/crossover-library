@@ -52,6 +52,10 @@
         <BehaviorLink value="RTSRepairController"/>
         <Count value="1"/>
     </CEffectRemoveBehavior>
+    <CEffectApplyBehavior id="RTSRepairControllerABTarget">
+        <WhichUnit Effect="RTSRepairCP"/>
+        <Behavior value="RTSRepair"/>
+    </CEffectApplyBehavior>
     <CEffectRemoveBehavior id="RTSRepairControllerRBTarget">
         <WhichUnit Effect="RTSRepairCP"/>
         <BehaviorLink value="RTSRepair"/>

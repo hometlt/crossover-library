@@ -280,5 +280,15 @@ DocumentHeader модов данных), лейаут — в `UI/Layout/RTSPower
 `RTSStructureNotSabotaged` — пустое «и», `RTSPowerPlant` — пустое «или». Путь модели `Assets\models\CNCNodRadius.m3` — имя файла, оно
 возвращено (модель есть только в резервной копии `crossover-tiberium/.backups`, поэтому круг зоны развёртывания не виден ни до, ни после).
 
+Потерянные записи восстановлены (21.11.2026, по записям старого `PreloadAssetDB.txt`): `RTSAirportDeathResponse` — при продаже аэродрома
+(`RTSSalvage@Set`) каждый самолёт в слотах `RTSAirportDockedTrackerSlot1–4` получает приказ `RTSAirplaneTakeOff` (раньше самолёт оставался
+«пристыкованным» к проданному аэродрому; проверено в игре: Soviet Airfield + MiG); `RTSAirplaneAutoTakeOff@RB` — снятие таймера
+автовзлёта при взлёте (повторного взлёта в игре не было и без него); `RTSRepairControllerABTarget` — пара к `…RBTarget` (вся цепочка
+`RTSRepairCP` → `RTSRepairController` сейчас ничем не вызывается). Модель `CNCNodRadius.m3` и её текстуры `pylon_mp_warp_11red.dds`,
+`storm_targetingcursor3_tcred.dds` лежат в `Base.SC2Assets` мода (`PylonRadius_MP1.dds` — стоковая); визуал `RTSDeployZoneVisual` к
+поведению пока не подключён (`VisualArray` в `Support/Construction.xml` закомментирован). Без определения остаются `RTSAirplaneCircling`
+(снят 27.09 как черновик, вызов в LibCAIR ничего не делает), `RTSAirplaneMove` и `RTSAirplaneTargetAirpadSlot1–4` (только в комментариях и
+выключенных действиях) и звук `Obelisk_TimeWarpImpact`.
+
 Проверка: разрешённые данные четырёх модов (24 666, 4 601, 5 645 и 1 012 сущностей) совпали со старыми с точностью до переименования;
 идентификаторы Galaxy во всех 25 файлах не изменились; игровые данные юнитов и способностей (1 918 и 9 485) совпали.
