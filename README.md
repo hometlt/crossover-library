@@ -285,8 +285,8 @@ DocumentHeader модов данных), лейаут — в `UI/Layout/RTSPower
 «пристыкованным» к проданному аэродрому; проверено в игре: Soviet Airfield + MiG); `RTSAirplaneAutoTakeOff@RB` — снятие таймера
 автовзлёта при взлёте (повторного взлёта в игре не было и без него); `RTSRepairControllerABTarget` — пара к `…RBTarget` (вся цепочка
 `RTSRepairCP` → `RTSRepairController` сейчас ничем не вызывается). Модель `CNCNodRadius.m3` и её текстуры `pylon_mp_warp_11red.dds`,
-`storm_targetingcursor3_tcred.dds` лежат в `Base.SC2Assets` мода (`PylonRadius_MP1.dds` — стоковая); визуал `RTSDeployZoneVisual` к
-поведению пока не подключён (`VisualArray` в `Support/Construction.xml` закомментирован). Без определения остаются `RTSAirplaneCircling`
+`storm_targetingcursor3_tcred.dds` лежат в `Base.SC2Assets` мода (`PylonRadius_MP1.dds` — стоковая); визуал `RTSDeployZoneVisual` включён
+в `RTSPowerMedium` рядом с кругом `RTSDeployZoneMedium` (слой энергии виден при постройке здания). Без определения остаются `RTSAirplaneCircling`
 (снят 27.09 как черновик, вызов в LibCAIR ничего не делает), `RTSAirplaneMove` и `RTSAirplaneTargetAirpadSlot1–4` (только в комментариях и
 выключенных действиях) и звук `Obelisk_TimeWarpImpact`.
 

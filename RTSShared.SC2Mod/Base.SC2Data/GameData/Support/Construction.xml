@@ -117,7 +117,7 @@
         <On Terms="Behavior.RTSConstructionRadiusMedium.Destroy" Send="Destroy"/>
         <PowerSource value="RTSConstructionRadius"/>
         <VisualArray value=""/>
-        <!--        <VisualArray value="RTSDeployZoneVisual"/>-->
+        <VisualArray value="RTSDeployZoneVisual"/>
         <!--        <VisualArray value="RTSDeployZoneMedium"/>-->
         <VisualArray value="RTSDeployZoneMedium"/>
     </CActorPower>
