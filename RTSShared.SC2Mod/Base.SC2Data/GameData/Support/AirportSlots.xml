@@ -37,7 +37,7 @@
         <Collide index="Ground" value="0"/>
         <Collide index="Structure" value="0"/>
         <Height value="0"/>
-        <!-- <BehaviorArray Link="CNCAirportSlotMarkerDuration"/> -->
+        <!-- <BehaviorArray Link="RTSAirportSlotMarkerDuration"/> -->
     </CUnit>
     <CActorUnit id="RTSAirportSlotMarker" unitName="RTSAirportSlotMarker"/>
     <CEffectSet id="RTSAirport@InitSlot" default="1">
@@ -129,4 +129,13 @@
         </Instances>
 
     </CUser>
+    <!-- Airport slot dispatch (airport type -> its @CreateSlot effect): template and slots here, the cases are added by the mod that
+         owns the airports (tib-data). Not called today: LibCAIR places the slots from CUser Airports. -->
+    <CEffectSwitch id="RTSAirport@CreateSlot" default="1">
+        <?token id="slot"?>
+    </CEffectSwitch>
+    <CEffectSwitch id="RTSAirport@CreateSlot1" parent="RTSAirport@CreateSlot" slot="1"/>
+    <CEffectSwitch id="RTSAirport@CreateSlot2" parent="RTSAirport@CreateSlot" slot="2"/>
+    <CEffectSwitch id="RTSAirport@CreateSlot3" parent="RTSAirport@CreateSlot" slot="3"/>
+    <CEffectSwitch id="RTSAirport@CreateSlot4" parent="RTSAirport@CreateSlot" slot="4"/>
 </Catalog>

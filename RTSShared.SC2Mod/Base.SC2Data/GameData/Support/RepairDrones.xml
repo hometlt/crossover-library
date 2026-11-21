@@ -170,11 +170,11 @@
     </CEffectModifyUnit>
     <CEffectSet id="RTSMaintenanceDroneRepair@Set">
         <EffectArray value="RTSMaintenanceDroneGroundRepair@HeightStart"/>
-        <!-- <EffectArray value="CNCMaintenanceDroneRepairing@AB"/> -->
+        <!-- <EffectArray value="RTSMaintenanceDroneRepairing@AB"/> -->
     </CEffectSet>
     <CEffectSet id="RTSMaintenanceDroneRepair@FinalSet">
         <EffectArray value="RTSRepairDroneHeightRestore"/>
-        <!-- <EffectArray value="CNCMaintenanceDroneRepairing@RB"/> -->
+        <!-- <EffectArray value="RTSMaintenanceDroneRepairing@RB"/> -->
     </CEffectSet>
     <CEffectCreateHealer id="RTSMaintenanceDroneRepairAir" parent="RTSMaintenanceDroneRepair">
         <ValidatorArray value="IsRepairDroneAirTarget"/>
@@ -190,11 +190,11 @@
     </CValidatorUnitFilters>
     <CValidatorCombine id="IsRepairDroneGroundTarget">
         <CombineArray value="IsMechanicalGroundUnit"/>
-        <CombineArray value="HasNoCNCAirplaneDocked"/>
+        <CombineArray value="HasNoRTSAirplaneDocked"/>
     </CValidatorCombine>
     <CValidatorCombine id="IsRepairDroneAirTarget">
         <CombineArray value="IsMechanicalAirUnit"/>
-        <CombineArray value="HasCNCAirplaneDocked"/>
+        <CombineArray value="HasRTSAirplaneDocked"/>
     </CValidatorCombine>
     <CEffectSet id="RTSRepairDroneAir@CreateSet">
         <EffectArray value="NodRepairDrone@LinkSearch"/>
@@ -430,7 +430,7 @@
         <Effect value="RTSStructureRepairCommand@IOGround"/>
        <!--  <ValidatorArray value="TargetHasNoRepairOrder"/>
         <ValidatorArray value="TargetHasNoRepairOrderAir"/> -->
-        <!-- <ValidatorArray value="CNCMaintenanceDroneRepairing@TargetHasNot"/> -->
+        <!-- <ValidatorArray value="RTSMaintenanceDroneRepairing@TargetHasNot"/> -->
     </CEffectEnumTrackedUnits>
     <CEffectEnumTrackedUnits id="RTSStructureRepairCommandAir@ETU">
         <BehaviorLink value="RTSStructureDroneTracker"/>
@@ -439,7 +439,7 @@
         <!-- <ValidatorArray value="TargetHasNoRepairOrder"/>
         <ValidatorArray value="TargetHasNoRepairOrderAir"/>
         <ValidatorArray value="TargetHasNoRepairOrderGround"/> -->
-        <!-- <ValidatorArray value="CNCMaintenanceDroneRepairing@TargetHasNot"/> -->
+        <!-- <ValidatorArray value="RTSMaintenanceDroneRepairing@TargetHasNot"/> -->
     </CEffectEnumTrackedUnits>
     <CValidatorUnitCompareOrderCount id="TargetHasNoRepairOrder">
         <WhichUnit Value="Target"/>

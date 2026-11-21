@@ -238,7 +238,7 @@ void libRHRV_gt_CarryTiberiumMinerals_Init () {
     TriggerAddEventUnitBehaviorChange(libRHRV_gt_CarryTiberiumMinerals, null, "CarryTiberiumFieldMinerals", c_unitBehaviorChangeCreate);
 }
 
-bool libRHRV_gt_CNCHarvestersDropoff_Func (bool testConds, bool runActions) {
+bool libRHRV_gt_RTSHarvestersDropoff_Func (bool testConds, bool runActions) {
     // Variable Declarations
     unit lv_unit;
     // Automatic Variable Declarations
@@ -260,14 +260,14 @@ bool libRHRV_gt_CNCHarvestersDropoff_Func (bool testConds, bool runActions) {
     return true;
 }
 
-void libRHRV_gt_CNCHarvestersDropoff_Init () {
-    libRHRV_gt_CNCHarvestersDropoff = TriggerCreate("libRHRV_gt_CNCHarvestersDropoff_Func");
-    TriggerEnable(libRHRV_gt_CNCHarvestersDropoff, false);
-    TriggerAddEventUnitAbility(libRHRV_gt_CNCHarvestersDropoff, null, AbilityCommand("RTSHarvest", 1), c_abilHarvestStageDropOff, false);
-    TriggerAddEventUnitAbility(libRHRV_gt_CNCHarvestersDropoff, null, AbilityCommand("RTSHarvest15", 1), c_abilHarvestStageDropOff, false);
-    TriggerAddEventUnitAbility(libRHRV_gt_CNCHarvestersDropoff, null, AbilityCommand("RTSHarvest17", 1), c_abilHarvestStageDropOff, false);
-    TriggerAddEventUnitAbility(libRHRV_gt_CNCHarvestersDropoff, null, AbilityCommand("RTSHarvest19", 1), c_abilHarvestStageDropOff, false);
-    TriggerAddEventUnitAbility(libRHRV_gt_CNCHarvestersDropoff, null, AbilityCommand("RTSHarvest21", 1), c_abilHarvestStageDropOff, false);
+void libRHRV_gt_RTSHarvestersDropoff_Init () {
+    libRHRV_gt_RTSHarvestersDropoff = TriggerCreate("libRHRV_gt_RTSHarvestersDropoff_Func");
+    TriggerEnable(libRHRV_gt_RTSHarvestersDropoff, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_RTSHarvestersDropoff, null, AbilityCommand("RTSHarvest", 1), c_abilHarvestStageDropOff, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_RTSHarvestersDropoff, null, AbilityCommand("RTSHarvest15", 1), c_abilHarvestStageDropOff, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_RTSHarvestersDropoff, null, AbilityCommand("RTSHarvest17", 1), c_abilHarvestStageDropOff, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_RTSHarvestersDropoff, null, AbilityCommand("RTSHarvest19", 1), c_abilHarvestStageDropOff, false);
+    TriggerAddEventUnitAbility(libRHRV_gt_RTSHarvestersDropoff, null, AbilityCommand("RTSHarvest21", 1), c_abilHarvestStageDropOff, false);
 }
 
 void libRHRV_InitTriggers () {
@@ -277,7 +277,7 @@ void libRHRV_InitTriggers () {
     libRHRV_gt_CarryMinerals_Init();
     libRHRV_gt_CarryHYMinerals_Init();
     libRHRV_gt_CarryTiberiumMinerals_Init();
-    libRHRV_gt_CNCHarvestersDropoff_Init();
+    libRHRV_gt_RTSHarvestersDropoff_Init();
 }
 
 bool libRHRV_InitLib_completed = false;

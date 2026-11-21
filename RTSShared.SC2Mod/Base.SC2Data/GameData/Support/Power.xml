@@ -74,15 +74,15 @@
         <TintRacially value="1"/>
     </CButton>
     <CEffectSwitch id="RTSPowerShutdownSwitch">
-        <CaseArray Validator="IsNotCNCPowerShutdown" Effect="RTSPowerShutdownAB"/>
-        <CaseArray Validator="IsCNCPowerShutdown" Effect="RTSPowerShutdownRB"/>
+        <CaseArray Validator="IsNotRTSPowerShutdown" Effect="RTSPowerShutdownAB"/>
+        <CaseArray Validator="IsRTSPowerShutdown" Effect="RTSPowerShutdownRB"/>
     </CEffectSwitch>
     <CEffectApplyBehavior id="RTSPowerShutdownAB">
         <Behavior value="RTSPowerShutdown"/>
         <ValidatorArray value="RTSPowerShutdownTargetFilters"/>
     </CEffectApplyBehavior>
     <CEffectRemoveBehavior id="RTSPowerShutdownRB">
-        <ValidatorArray value="NotCNCPowerShutdownCooldown"/>
+        <ValidatorArray value="NotRTSPowerShutdownCooldown"/>
         <BehaviorLink value="RTSPowerShutdown"/>
         <Count value="1"/>
     </CEffectRemoveBehavior>
@@ -137,7 +137,7 @@
         <InitialEffect value="RTSPowerShutdownInitialSet"/>
     </CBehaviorBuff>
     <CEffectSet id="RTSPowerShutdownInitialSet">
-        <!-- <EffectArray value="CNCPowerShutdownCooldownAB"/> -->
+        <!-- <EffectArray value="RTSPowerShutdownCooldownAB"/> -->
     </CEffectSet>
     <CBehaviorBuff id="RTSPowerShutdownCooldown">
         <InfoIcon value="Assets\icons\ui\icon-power-nobg.dds"/>
@@ -159,20 +159,20 @@
     <CValidatorCombine id="RTSPowerShutdownTargetFilters">
         <CombineArray value="RTSPowerShutdownViableTargets"/>
         <CombineArray value="NotDeadOrConstruction"/>
-        <CombineArray value="NotCNCPowerShutdownCooldown"/>
+        <CombineArray value="NotRTSPowerShutdownCooldown"/>
         <ResultFailed value="CantTargetThatUnit"/>
         <Type value="And"/>
     </CValidatorCombine>
-    <CValidatorUnitCompareBehaviorCount id="NotCNCPowerShutdownCooldown">
+    <CValidatorUnitCompareBehaviorCount id="NotRTSPowerShutdownCooldown">
         <Behavior value="RTSPowerShutdownCooldown"/>
         <Value value="0"/>
         <ResultFailed value="Error,Error/CooldownActive"/>
     </CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="IsNotCNCPowerShutdown">
+    <CValidatorUnitCompareBehaviorCount id="IsNotRTSPowerShutdown">
         <ResultFailed value="Error,Error/AlreadyShutdown"/>
         <Behavior value="RTSPowerShutdown"/>
     </CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="IsCNCPowerShutdown">
+    <CValidatorUnitCompareBehaviorCount id="IsRTSPowerShutdown">
         <ResultFailed value="Error,Error/AlreadyShutdown"/>
         <Behavior value="RTSPowerShutdown"/>
         <Value value="1"/>
@@ -182,4 +182,37 @@
         <Behavior value="RTSPowerShutdown"/>
         <WhichUnit Value="Target"/>
     </CValidatorUnitCompareBehaviorCount>
+    <!-- Moved from tib-data (20.11.2026): built only on RTSShared behaviors -->
+    <CValidatorUnitCompareBehaviorCount id="HasRTSPowerGeneration">
+        <Behavior value="RTSPowerGenerationLevel"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSPowerGeneration005">
+        <Behavior value="RTSPowerGeneration005"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSPowerGeneration015">
+        <Behavior value="RTSPowerGeneration015"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSPowerGeneration030">
+        <Behavior value="RTSPowerGeneration030"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSPowerGeneration045">
+        <Behavior value="RTSPowerGeneration045"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CEffectRemoveBehavior id="RTSPowerShutdownCancelRepair">
+        <BehaviorLink value="RTSRepair"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CEffectApplyBehavior id="RTSPowerShutdownCooldownAB">
+        <Behavior value="RTSPowerShutdownCooldown"/>
+    </CEffectApplyBehavior>
+    <CActorSound id="RTSPowerShutdownImpactSound" parent="SoundOneShot">
+        <Sound value="Obelisk_TimeWarpImpact"/>
+        <On Terms="BehaviorLevel.RTSPowerShutdown.Start; Level 1" Send="Create"/>
+        <Host Subject="_Unit"/>
+    </CActorSound>
 </Catalog>

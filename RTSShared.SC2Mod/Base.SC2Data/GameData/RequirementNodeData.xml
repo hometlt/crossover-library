@@ -16,4 +16,6 @@
         <?token id="behavior" type="CBehaviorLink" value="##id##"?>
         <Count Link="##behavior##" State="CompleteOnly"/>
     </CRequirementCountBehavior>
+    <!-- Moved from tib-data (20.11.2026): built only on RTSShared behaviors -->
+    <CRequirementCountBehavior parent="CBU" id="CBU_RTSUnstableCloak" behavior="RTSUnstableCloak"/>
 </Catalog>

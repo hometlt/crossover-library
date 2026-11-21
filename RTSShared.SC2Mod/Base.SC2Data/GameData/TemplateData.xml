@@ -30,8 +30,8 @@
 <!--        <BehaviorArray Link="DisablestopautoandattackinVanguardmovementcommand"/>-->
 <!--        <BehaviorArray Link="StopautocirclingdisabledinPeacekeeperbomberattackcommand"/>-->
 <!--        <BehaviorArray Link="Theaircraftiscirclingtheactor"/>-->
-<!--        <AbilArray Link="CNCAirportPlaneLanding"/>-->
-        <!-- <BehaviorArray Link="CNCAirplaneIsTrackingAirport"/>         -->
+<!--        <AbilArray Link="RTSAirportPlaneLanding"/>-->
+        <!-- <BehaviorArray Link="RTSAirplaneIsTrackingAirport"/>         -->
         <!-- <BehaviorArray Link="MyAirportTrackerHasNoUnitTest"/>         -->
         <CardLayouts>
 
@@ -40,14 +40,14 @@
             <LayoutButtons Face="Attack" Type="AbilCmd" AbilCmd="attack,Execute" Row="0" Column="4"/>
             <LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="move,Move" Row="0" Column="0"/>
 
-            <!-- <LayoutButtons Face="MovePatrol" Type="AbilCmd" AbilCmd="CNCAirplaneMove,Patrol" Row="0" Column="3"/>
-            <LayoutButtons Face="MoveHoldPosition" Type="AbilCmd" AbilCmd="CNCAirplaneMove,HoldPos" Row="0" Column="2"/>
+            <!-- <LayoutButtons Face="MovePatrol" Type="AbilCmd" AbilCmd="RTSAirplaneMove,Patrol" Row="0" Column="3"/>
+            <LayoutButtons Face="MoveHoldPosition" Type="AbilCmd" AbilCmd="RTSAirplaneMove,HoldPos" Row="0" Column="2"/>
             <LayoutButtons Face="Attack" Type="AbilCmd" AbilCmd="CNCAirplaneAttack,Execute" Row="0" Column="4"/>
-            <LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="CNCAirplaneMove,Move" Row="0" Column="0"/> -->
+            <LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="RTSAirplaneMove,Move" Row="0" Column="0"/> -->
             
             <LayoutButtons Face="Stop" Type="AbilCmd" AbilCmd="stop,Stop" Row="0" Column="1"/>
             <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="RTSAirplaneTakeOff,255" Row="0" Column="4"/>-->
-            <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="CNCAirplaneTargetAirpadDummy,Execute" Row="2" Column="2"/>-->
+            <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="RTSAirplaneTargetAirpadDummy,Execute" Row="2" Column="2"/>-->
             <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="RTSAirplaneTargetAirpad,Execute" Row="2" Column="3"/>-->
             <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="ReloadingDummy,Execute" Row="2" Column="4"/>-->
             <LayoutButtons Face="RTSAirplaneRetreat" Type="AbilCmd" AbilCmd="RTSAirplaneRetreat,Execute" Row="2" Column="4"/>
@@ -110,7 +110,7 @@
         <!--        <AbilArray Link="##id##Sell"/>-->
         <!--        <BehaviorArray Link="RTSDeployable"/>-->
 
-        <!--        <AbilArray Link="CNCStructureSalvageRefund"/>-->
+        <!--        <AbilArray Link="RTSStructureSalvageRefund"/>-->
         <!--        <AbilArray Link="RTSSalvage"/>-->
         <Footprint value="Footprint3x3Contour"/>
         <PlacementFootprint value="Footprint3x3"/>

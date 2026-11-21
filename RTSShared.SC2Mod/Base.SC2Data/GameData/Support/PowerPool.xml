@@ -246,15 +246,15 @@
         <NodeArray index="Use" Link="RTSPowerAnyGeneration"/>
     </CRequirement>
     <CRequirementOr id="RTSPowerAnyGeneration">
-        <OperandArray value="CountBehaviorCNCPowerGeneration015CompleteOnly"/>
-        <OperandArray value="CountBehaviorCNCPowerGeneration030CompleteOnly"/>
-        <OperandArray value="CountBehaviorCNCPowerGeneration045CompleteOnly"/>
-        <OperandArray value="CountBehaviorRtsPowerGenerationCompleteOnly"/>
+        <OperandArray value="CountBehaviorRTSPowerGeneration015CompleteOnly"/>
+        <OperandArray value="CountBehaviorRTSPowerGeneration030CompleteOnly"/>
+        <OperandArray value="CountBehaviorRTSPowerGeneration045CompleteOnly"/>
+        <OperandArray value="CountBehaviorRTSPowerGenerationCompleteOnly"/>
     </CRequirementOr>
-    <CRequirementCountBehavior id="CountBehaviorCNCPowerGeneration015CompleteOnly" parent="CB" behavior="RTSPowerGeneration015"/>
-    <CRequirementCountBehavior id="CountBehaviorCNCPowerGeneration030CompleteOnly" parent="CB" behavior="RTSPowerGeneration030"/>
-    <CRequirementCountBehavior id="CountBehaviorCNCPowerGeneration045CompleteOnly" parent="CB" behavior="RTSPowerGeneration045"/>
-    <CRequirementCountBehavior id="CountBehaviorRtsPowerGenerationCompleteOnly" parent="CB" behavior="RTSPowerGeneration"/>
+    <CRequirementCountBehavior id="CountBehaviorRTSPowerGeneration015CompleteOnly" parent="CB" behavior="RTSPowerGeneration015"/>
+    <CRequirementCountBehavior id="CountBehaviorRTSPowerGeneration030CompleteOnly" parent="CB" behavior="RTSPowerGeneration030"/>
+    <CRequirementCountBehavior id="CountBehaviorRTSPowerGeneration045CompleteOnly" parent="CB" behavior="RTSPowerGeneration045"/>
+    <CRequirementCountBehavior id="CountBehaviorRTSPowerGenerationCompleteOnly" parent="CB" behavior="RTSPowerGeneration"/>
     <CValidatorCombine id="RTSPowerOwnerNotChanged">
         <Type value="And"/>
         <CombineArray value="GenetronUnitOwnerNotChanged1"/>

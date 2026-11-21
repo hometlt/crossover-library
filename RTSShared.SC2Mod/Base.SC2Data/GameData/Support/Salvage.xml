@@ -17,7 +17,7 @@
         <ValidatorArray value="HasNoCargo"/>
     </CEffectApplyBehavior>
     <CEffectSet id="RTSSalvage@Set">
-       <EffectArray value="CNCAirportDeathResponse"/>
+       <EffectArray value="RTSAirportDeathResponse"/>
        <EffectArray value="RTSSalvageDeath"/>
     </CEffectSet>
     <CEffectDamage id="RTSSalvageDeath">
@@ -60,7 +60,7 @@
             <StateFlags index="SuppressDetection" value="1"/>
             <StateFlags index="SuppressRadar" value="1"/>
 <!--            <AbilLinkEnableArray value="##id##"/>-->
-<!--            <AbilLinkEnableArray value="CNCStructureSalvageRefund"/>-->
+<!--            <AbilLinkEnableArray value="RTSStructureSalvageRefund"/>-->
         </Modification>
         <!--            <BehaviorLinkDisableArray value="SensorTowerRadar"/>-->
         <Name value="Behavior/Name/Salvage"/>

@@ -86,7 +86,7 @@
         <Universal value="1"/>
     </CButton>
     <CModel id="RTSDeployZoneVisual" parent="UIFeedback">
-        <Model value="Assets\models\CNCNodRadius.m3"/>
+        <Model value="Assets\models\RTSNodRadius.m3"/>
         <ScaleMax value="2.100000,2.100000,2.100000"/>
         <ScaleMin value="2.100000,2.100000,2.100000"/>
     </CModel>
@@ -508,7 +508,7 @@
         <?token id="unit" type="CUnitLink"?>
         <CanBeSuppressed index="Use" value="0"/>
         <NodeArray index="Use" Link="##unit##@Build"/>
-        <!-- <NodeArray index="Show" Link="CNCSupportQueueNotOccupiedAndNotPowerShutdown"/> -->
+        <!-- <NodeArray index="Show" Link="RTSSupportQueueNotOccupiedAndNotPowerShutdown"/> -->
         <NodeArray index="Show" Link="RTSSupportQueueNotOccupied"/>
     </CRequirement>
     <CRequirement id="RTSDiscardConstructionPrimary">
@@ -567,10 +567,10 @@
     <CRequirementCountBehavior parent="CBU" id="RTSPowerShutdown" behavior="RTSPowerShutdown"/>
     <CRequirementNot id="RTSPrimaryQueueNotOccupied"><OperandArray index="0" value="RTSPrimaryQueueOccupied"/></CRequirementNot>
     <CRequirementNot id="RTSSupportQueueNotOccupied"><OperandArray index="0" value="RTSSupportQueueOccupied"/></CRequirementNot>
-    <CRequirementNot id="NotCNCPowerShutdown"><OperandArray index="0" value="RTSPowerShutdown"/></CRequirementNot>
+    <CRequirementNot id="NotRTSPowerShutdown"><OperandArray index="0" value="RTSPowerShutdown"/></CRequirementNot>
     <CRequirementAnd id="RTSPrimaryQueueNotOccupiedAndNotPowerShutdown">
         <OperandArray value="RTSPrimaryQueueNotOccupied"/>
-        <OperandArray value="NotCNCPowerShutdown"/>
+        <OperandArray value="NotRTSPowerShutdown"/>
     </CRequirementAnd>
     <CBehaviorBuff id="RTSPrimaryQueueOccupied">
        <InfoFlags index="Hidden" value="1"/>

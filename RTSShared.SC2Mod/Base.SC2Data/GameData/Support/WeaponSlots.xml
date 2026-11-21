@@ -12,25 +12,25 @@
     <CButton id="RTSAutoRepairPassive4" >
         <Icon value="Assets\textures\btn-upgrade-tychus-tankhealth.dds"/>
     </CButton>
-    <CRequirement id="HasCNCAutoRepairLevel1"><NodeArray index="Show" Link="CBU_CNCAutoRepair1"/></CRequirement>
-    <CRequirement id="HasCNCAutoRepairLevel2"><NodeArray index="Show" Link="CBU_CNCAutoRepair2"/></CRequirement>
-    <CRequirement id="HasCNCAutoRepairLevel3"><NodeArray index="Show" Link="CBU_CNCAutoRepair3"/></CRequirement>
-    <CRequirement id="HasCNCAutoRepairLevel4"><NodeArray index="Show" Link="CBU_CNCAutoRepair4"/></CRequirement>
-    <CRequirementCountBehavior parent="CBU"  id="CBU_CNCAutoRepair" behavior="RTSAutoRepair"/>
-    <CRequirementEq id="CBU_CNCAutoRepair1">
-        <OperandArray index="0" value="CBU_CNCAutoRepair"/>
+    <CRequirement id="HasRTSAutoRepairLevel1"><NodeArray index="Show" Link="CBU_RTSAutoRepair1"/></CRequirement>
+    <CRequirement id="HasRTSAutoRepairLevel2"><NodeArray index="Show" Link="CBU_RTSAutoRepair2"/></CRequirement>
+    <CRequirement id="HasRTSAutoRepairLevel3"><NodeArray index="Show" Link="CBU_RTSAutoRepair3"/></CRequirement>
+    <CRequirement id="HasRTSAutoRepairLevel4"><NodeArray index="Show" Link="CBU_RTSAutoRepair4"/></CRequirement>
+    <CRequirementCountBehavior parent="CBU"  id="CBU_RTSAutoRepair" behavior="RTSAutoRepair"/>
+    <CRequirementEq id="CBU_RTSAutoRepair1">
+        <OperandArray index="0" value="CBU_RTSAutoRepair"/>
         <OperandArray index="1" value="1"/>
     </CRequirementEq>
-    <CRequirementEq id="CBU_CNCAutoRepair2">
-        <OperandArray index="0" value="CBU_CNCAutoRepair"/>
+    <CRequirementEq id="CBU_RTSAutoRepair2">
+        <OperandArray index="0" value="CBU_RTSAutoRepair"/>
         <OperandArray index="1" value="2"/>
     </CRequirementEq>
-    <CRequirementEq id="CBU_CNCAutoRepair3">
-        <OperandArray index="0" value="CBU_CNCAutoRepair"/>
+    <CRequirementEq id="CBU_RTSAutoRepair3">
+        <OperandArray index="0" value="CBU_RTSAutoRepair"/>
         <OperandArray index="1" value="3"/>
     </CRequirementEq>
-    <CRequirementEq id="CBU_CNCAutoRepair4">
-        <OperandArray index="0" value="CBU_CNCAutoRepair"/>
+    <CRequirementEq id="CBU_RTSAutoRepair4">
+        <OperandArray index="0" value="CBU_RTSAutoRepair"/>
         <OperandArray index="1" value="4"/>
     </CRequirementEq>
     <CBehaviorBuff id="RTSAutoRepair">
@@ -46,19 +46,19 @@
     <CBehaviorBuff id="RTSWeaponSlot1" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
     <CBehaviorBuff id="RTSWeaponSlot2" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
     <CBehaviorBuff id="RTSWeaponSlot3" ><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
-    <CValidatorUnitCompareBehaviorCount id="IsCNCWeaponSlot1">
+    <CValidatorUnitCompareBehaviorCount id="IsRTSWeaponSlot1">
         <WhichUnit Value="Caster"/>
         <Behavior value="RTSWeaponSlot1"/>
         <Compare value="GE"/>
         <Value value="1"/>
     </CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="IsCNCWeaponSlot2">
+    <CValidatorUnitCompareBehaviorCount id="IsRTSWeaponSlot2">
         <WhichUnit Value="Caster"/>
         <Behavior value="RTSWeaponSlot2"/>
         <Compare value="GE"/>
         <Value value="1"/>
     </CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="IsCNCWeaponSlot3">
+    <CValidatorUnitCompareBehaviorCount id="IsRTSWeaponSlot3">
         <WhichUnit Value="Caster"/>
         <Behavior value="RTSWeaponSlot3"/>
         <Compare value="GE"/>

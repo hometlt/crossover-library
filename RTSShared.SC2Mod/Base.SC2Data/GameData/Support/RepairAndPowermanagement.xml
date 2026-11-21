@@ -22,8 +22,8 @@
         <PeriodicPeriod value="0.5"/>
     </CEffectCreateHealer>
     <CEffectSwitch id="RTSRepairSwitch">
-        <CaseArray Validator="IsNotCNCRepairing" Effect="RTSRepairAB"/>
-        <CaseArray Validator="IsCNCRepairing" Effect="RTSRepairRB"/>
+        <CaseArray Validator="IsNotRTSRepairing" Effect="RTSRepairAB"/>
+        <CaseArray Validator="IsRTSRepairing" Effect="RTSRepairRB"/>
     </CEffectSwitch>
     <CEffectCreatePersistent id="RTSRepairCP">
         <WhichLocation Value="TargetUnit"/>
@@ -62,7 +62,7 @@
         <WhichUnit Value="Caster"/>
         <Abil value="RTSRepair"/>
         <Target Value="CasterUnit"/>
-        <ValidatorArray value="IsNotCNCRepairing"/>
+        <ValidatorArray value="IsNotRTSRepairing"/>
         <ValidatorArray value="RTSRepairPreviousTargetIsDead"/>
     </CEffectIssueOrder>
     <CAbilEffectTarget id="RTSRepair">
@@ -81,7 +81,7 @@
         <AutoCastFilters value="Ground,Structure;Ally,Neutral,Enemy,Missile,Stasis,Dead,Hidden"/>
         <AutoCastRange value="500"/>
         <AutoCastValidatorArray value="LifeNotFull"/>
-        <AutoCastValidatorArray value="IsNotCNCRepairing"/>
+        <AutoCastValidatorArray value="IsNotRTSRepairing"/>
         <AutoCastValidatorArray value="NotWarpingIn"/>
         <AutoCastValidatorArray value="NotUnderConstruction"/>
         <AutoCastValidatorArray value="NotStasis"/>
@@ -93,19 +93,19 @@
     <CValidatorCombine id="RTSRepairTargetFilters">
         <CombineArray value="LifeNotFull"/>
         <CombineArray value="NotDeadOrConstruction"/>
-        <CombineArray value="NotTargetedByCNCPowerShutdown"/>
+        <CombineArray value="NotTargetedByRTSPowerShutdown"/>
         <ResultFailed value="CantTargetThatUnit"/>
         <Type value="And"/>
     </CValidatorCombine>
-    <CValidatorUnitCompareBehaviorCount id="NotTargetedByCNCPowerShutdown">
+    <CValidatorUnitCompareBehaviorCount id="NotTargetedByRTSPowerShutdown">
         <Behavior value="RTSPowerShutdown"/>
         <Value value="0"/>
     </CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="IsNotCNCRepairing">
+    <CValidatorUnitCompareBehaviorCount id="IsNotRTSRepairing">
         <ResultFailed value="Error,Error/AlreadyRepairing"/>
         <Behavior value="RTSRepair"/>
     </CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="IsCNCRepairing">
+    <CValidatorUnitCompareBehaviorCount id="IsRTSRepairing">
         <ResultFailed value="Error,Error/AlreadyRepairing"/>
         <Behavior value="RTSRepair"/>
         <Value value="1"/>
@@ -226,7 +226,7 @@
     </CBehaviorBuff>
     <CBehaviorBuff id="RTSRepairController">
         <InfoFlags index="Hidden" value="1"/>
-        <InitialEffect value="CNCRepairControllerABTarget"/>
+        <InitialEffect value="RTSRepairControllerABTarget"/>
         <FinalEffect value="RTSRepairControllerRBTarget"/>
         <Period value="0.5"/>
         <PeriodicEffect value="RTSRepairControllerIssueOrderSelf"/>

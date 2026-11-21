@@ -116,8 +116,8 @@
 
 | Что | Данные | Galaxy |
 | --- | --- | --- |
-| Ремонт зданий и управление энергией | `Support/RepairAndPowermanagement.xml`: `RTSRepair*`, знаки и звуки нехватки энергии, `NotTargetedByCNCPowerShutdown` | — (озвучка — `RANN`, ниже) |
-| Авторемонт и слоты оружия | `Support/WeaponSlots.xml`: `RTSAutoRepair*`, `HasCNCAutoRepairLevel1–4`, `RTSWeaponSlot0–3` и их валидаторы/эффекты | — |
+| Ремонт зданий и управление энергией | `Support/RepairAndPowermanagement.xml`: `RTSRepair*`, знаки и звуки нехватки энергии, `NotTargetedByRTSPowerShutdown` | — (озвучка — `RANN`, ниже) |
+| Авторемонт и слоты оружия | `Support/WeaponSlots.xml`: `RTSAutoRepair*`, `HasRTSAutoRepairLevel1–4`, `RTSWeaponSlot0–3` и их валидаторы/эффекты | — |
 | Ремонтные дроны | `Support/RepairDrones.xml`: `CNCMaintenance*`, `NodRepairDrone*` | `RDRN`: высота дрона при ремонте и возврат |
 | Продажа | `Support/Salvage.xml`: `RTSSalvage*` | `RSLV`: при баффе `RTSSalvaged` возвращает стоимость юнита × (доля здоровья + 0,75), с округлением вверх |
 | Невидимость с раскрытием | `Support/Stealth.xml`: `RTSUnstableCloak` (эффект и бафф), `StealthExposure*`, `HasNoStealthExposure` | — |
@@ -257,6 +257,16 @@ DocumentHeader модов данных), лейаут — в `UI/Layout/RTSPower
 стали `RTSSlotHeight##height##@AB` и перенесены из tib-data в `Support/AirportSlots.xml` вместе с баффами `RTSSlotHeight31/15`. Эти записи
 и в tib-data были закомментированы и остаются выключенными: высоту посадки задаёт LibCAIR по `CUser Airports.SlotsHeight`, а
 `RTS@DescendSwitch`, который читал бы флаги, никто не вызывает. Ссылка `RTSAirport@InitSlot` на них по-прежнему никуда не ведёт.
+
+21.11.2026: префикс `RTS` получили и имена, где `CNC` или `Rts` стояли внутри (около 90: `CBU_RTSAirplaneDocked`, `HasRTSAirplaneDocked*`,
+`IsRTSPowerShutdown`, `CountBehaviorRTSPowerGenerationCompleteOnly`, триггер `libRHRV_gt_RTSHarvestersDropoff` и другие), во всех модах, картах
+и в `tools/ai`. Из tib-data перенесены помощники, построенные только на механиках RTSShared: `HasRTSPowerGeneration` и
+`HasRTSPowerGeneration005/015/030/045`, `RTSPowerShutdownCancelRepair`, `RTSPowerShutdownCooldownAB`, `RTSPowerShutdownImpactSound`
+(`Support/Power.xml`), `CBU_RTSUnstableCloak` (`RequirementNodeData.xml`), шаблон `RTSAirport@CreateSlot` со слотами 1–4
+(`Support/AirportSlots.xml`; варианты со своими аэродромами добавляет tib-data). Не менялись видимые строки («CNC Airplane…») и категория
+редактора `ObjectFamily:CNC`. Ссылки, которые и раньше никуда не вели, остались такими же под новыми именами: `RTSAirplaneCircling`,
+`RTSAirplaneMove`, `RTSAirplaneTargetAirpadSlot1–4`, `RTSAirportDeathResponse`, `RTSAirportLocked`, `RTSNodRadius`, `RTSRepairControllerABTarget`,
+`RTSAirplaneAutoTakeOff@RB`, звук `Obelisk_TimeWarpImpact`.
 
 Проверка: разрешённые данные четырёх модов (24 666, 4 601, 5 645 и 1 012 сущностей) совпали со старыми с точностью до переименования;
 идентификаторы Galaxy во всех 25 файлах не изменились; игровые данные юнитов и способностей (1 918 и 9 485) совпали.

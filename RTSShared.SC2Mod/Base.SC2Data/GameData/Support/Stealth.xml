@@ -12,7 +12,7 @@
         <Alignment value="Positive"/>
         <InfoIcon value="Assets\Textures\btn-ability-terran-cloak.dds"/>
         <DisableValidatorArray value="HasNoStealthExposure"/>
-        <DisableValidatorArray value="CasterHasNoCNCHusk"/>
+        <DisableValidatorArray value="CasterHasNoRTSHusk"/>
         <Modification>
             <StateFlags index="Cloak" value="1"/>
         </Modification>
@@ -20,7 +20,7 @@
     <CValidatorUnitCompareBehaviorCount id="HasNoStealthExposure">
         <Behavior value="StealthExposure"/>
     </CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="CasterHasNoCNCHusk">
+    <CValidatorUnitCompareBehaviorCount id="CasterHasNoRTSHusk">
         <Behavior value="RTSHusk"/>
         <Value value="0"/>
         <Compare value="Eq"/>

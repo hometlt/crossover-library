@@ -7,22 +7,22 @@
     <CEffectAddTrackedUnit id="RTSAirplaneAirportTracker@ATU"><BehaviorLink value="RTSAirplaneAirportTracker"/><TrackerUnit Value="Caster"/><TrackedUnit Value="Target"/></CEffectAddTrackedUnit>
     <CEffectRemoveTrackedUnit id="RTSAirplaneAirportTracker@RTU"><BehaviorLink value="RTSAirplaneAirportTracker"/><TrackerUnit Value="Caster"/><TrackedUnit Value="Target"/></CEffectRemoveTrackedUnit>
     <CEffectEnumTrackedUnits id="RTSAirplaneAirportTracker@RTUETU"><BehaviorLink value="RTSAirplaneAirportTracker"/><Effect value="RTSAirplaneAirportTracker@RTU"/></CEffectEnumTrackedUnits>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneDockedSlot1"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneDockedSlot1"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneDockedSlot2"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneDockedSlot2"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneDockedSlot3"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneDockedSlot3"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneDockedSlot4"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneDockedSlot4"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneLockedSlot1"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneLockedSlot1"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneLockedSlot2"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneLockedSlot2"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneLockedSlot3"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneLockedSlot3"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneLockedSlot4"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneLockedSlot4"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorCombine id="HasNoCNCAirplaneDockedSlot1"><CombineArray value="HasCNCAirplaneDockedSlot1"/><Negate value="1"/></CValidatorCombine>
-    <CValidatorCombine id="HasNoCNCAirplaneDockedSlot2"><CombineArray value="HasCNCAirplaneDockedSlot2"/><Negate value="1"/></CValidatorCombine>
-    <CValidatorCombine id="HasNoCNCAirplaneDockedSlot3"><CombineArray value="HasCNCAirplaneDockedSlot3"/><Negate value="1"/></CValidatorCombine>
-    <CValidatorCombine id="HasNoCNCAirplaneDockedSlot4"><CombineArray value="HasCNCAirplaneDockedSlot4"/><Negate value="1"/></CValidatorCombine>
-    <CValidatorCombine id="HasNoCNCAirplaneLockedSlot1"><CombineArray value="HasCNCAirplaneLockedSlot1"/><Negate value="1"/></CValidatorCombine>
-    <CValidatorCombine id="HasNoCNCAirplaneLockedSlot2"><CombineArray value="HasCNCAirplaneLockedSlot2"/><Negate value="1"/></CValidatorCombine>
-    <CValidatorCombine id="HasNoCNCAirplaneLockedSlot3"><CombineArray value="HasCNCAirplaneLockedSlot3"/><Negate value="1"/></CValidatorCombine>
-    <CValidatorCombine id="HasNoCNCAirplaneLockedSlot4"><CombineArray value="HasCNCAirplaneLockedSlot4"/><Negate value="1"/></CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneDockedSlot1"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneDockedSlot1"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneDockedSlot2"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneDockedSlot2"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneDockedSlot3"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneDockedSlot3"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneDockedSlot4"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneDockedSlot4"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneLockedSlot1"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneLockedSlot1"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneLockedSlot2"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneLockedSlot2"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneLockedSlot3"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneLockedSlot3"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneLockedSlot4"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneLockedSlot4"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorCombine id="HasNoRTSAirplaneDockedSlot1"><CombineArray value="HasRTSAirplaneDockedSlot1"/><Negate value="1"/></CValidatorCombine>
+    <CValidatorCombine id="HasNoRTSAirplaneDockedSlot2"><CombineArray value="HasRTSAirplaneDockedSlot2"/><Negate value="1"/></CValidatorCombine>
+    <CValidatorCombine id="HasNoRTSAirplaneDockedSlot3"><CombineArray value="HasRTSAirplaneDockedSlot3"/><Negate value="1"/></CValidatorCombine>
+    <CValidatorCombine id="HasNoRTSAirplaneDockedSlot4"><CombineArray value="HasRTSAirplaneDockedSlot4"/><Negate value="1"/></CValidatorCombine>
+    <CValidatorCombine id="HasNoRTSAirplaneLockedSlot1"><CombineArray value="HasRTSAirplaneLockedSlot1"/><Negate value="1"/></CValidatorCombine>
+    <CValidatorCombine id="HasNoRTSAirplaneLockedSlot2"><CombineArray value="HasRTSAirplaneLockedSlot2"/><Negate value="1"/></CValidatorCombine>
+    <CValidatorCombine id="HasNoRTSAirplaneLockedSlot3"><CombineArray value="HasRTSAirplaneLockedSlot3"/><Negate value="1"/></CValidatorCombine>
+    <CValidatorCombine id="HasNoRTSAirplaneLockedSlot4"><CombineArray value="HasRTSAirplaneLockedSlot4"/><Negate value="1"/></CValidatorCombine>
     <CEffectRemoveBehavior id="RTSAirportDockedSlot1RB"><BehaviorLink value="RTSAirportDockedSlot1"/></CEffectRemoveBehavior>
     <CEffectRemoveBehavior id="RTSAirportDockedSlot2RB"><BehaviorLink value="RTSAirportDockedSlot2"/></CEffectRemoveBehavior>
     <CEffectRemoveBehavior id="RTSAirportDockedSlot3RB"><BehaviorLink value="RTSAirportDockedSlot3"/></CEffectRemoveBehavior>
@@ -40,20 +40,20 @@
     <CEffectEnumTrackedUnits id="RTSAirportLockedSlot3@RBETU"><BehaviorLink value="RTSAirplaneAirportTracker"/><TrackerUnit Value="Caster"/><Effect value="RTSAirportLockedSlot3RB"/></CEffectEnumTrackedUnits>
     <CEffectEnumTrackedUnits id="RTSAirportLockedSlot4@RBETU"><BehaviorLink value="RTSAirplaneAirportTracker"/><TrackerUnit Value="Caster"/><Effect value="RTSAirportLockedSlot4RB"/></CEffectEnumTrackedUnits>
     <CEffectSwitch id="RTSAirplaneTakeOffCleanupSwitch">
-        <CaseArray Validator="HasCNCAirplaneDockedSlot1" Effect="RTSAirplaneTakeOffCleanupSlot1"/>
-        <CaseArray Validator="HasCNCAirplaneDockedSlot2" Effect="RTSAirplaneTakeOffCleanupSlot2"/>
-        <CaseArray Validator="HasCNCAirplaneDockedSlot3" Effect="RTSAirplaneTakeOffCleanupSlot3"/>
-        <CaseArray Validator="HasCNCAirplaneDockedSlot4" Effect="RTSAirplaneTakeOffCleanupSlot4"/>
+        <CaseArray Validator="HasRTSAirplaneDockedSlot1" Effect="RTSAirplaneTakeOffCleanupSlot1"/>
+        <CaseArray Validator="HasRTSAirplaneDockedSlot2" Effect="RTSAirplaneTakeOffCleanupSlot2"/>
+        <CaseArray Validator="HasRTSAirplaneDockedSlot3" Effect="RTSAirplaneTakeOffCleanupSlot3"/>
+        <CaseArray Validator="HasRTSAirplaneDockedSlot4" Effect="RTSAirplaneTakeOffCleanupSlot4"/>
     </CEffectSwitch>
     <CEffectSet id="RTSAirplaneTakeOffCleanupSlot1"><EffectArray value="RTSAirportDockedSlot1@RBETU"/><EffectArray value="RTSAirportLockedSlot1@RBETU"/><EffectArray value="RTSAirplaneDockedSlot1@RB"/></CEffectSet>
     <CEffectSet id="RTSAirplaneTakeOffCleanupSlot2"><EffectArray value="RTSAirportDockedSlot2@RBETU"/><EffectArray value="RTSAirportLockedSlot2@RBETU"/><EffectArray value="RTSAirplaneDockedSlot2@RB"/></CEffectSet>
     <CEffectSet id="RTSAirplaneTakeOffCleanupSlot3"><EffectArray value="RTSAirportDockedSlot3@RBETU"/><EffectArray value="RTSAirportLockedSlot3@RBETU"/><EffectArray value="RTSAirplaneDockedSlot3@RB"/></CEffectSet>
     <CEffectSet id="RTSAirplaneTakeOffCleanupSlot4"><EffectArray value="RTSAirportDockedSlot4@RBETU"/><EffectArray value="RTSAirportLockedSlot4@RBETU"/><EffectArray value="RTSAirplaneDockedSlot4@RB"/></CEffectSet>
     <CEffectSwitch id="RTSAirplaneLockedCleanup">
-        <CaseArray Validator="HasCNCAirplaneLockedSlot1" Effect="RTSAirplaneLockedCleanupSlot1"/>
-        <CaseArray Validator="HasCNCAirplaneLockedSlot2" Effect="RTSAirplaneLockedCleanupSlot2"/>
-        <CaseArray Validator="HasCNCAirplaneLockedSlot3" Effect="RTSAirplaneLockedCleanupSlot3"/>
-        <CaseArray Validator="HasCNCAirplaneLockedSlot4" Effect="RTSAirplaneLockedCleanupSlot4"/>
+        <CaseArray Validator="HasRTSAirplaneLockedSlot1" Effect="RTSAirplaneLockedCleanupSlot1"/>
+        <CaseArray Validator="HasRTSAirplaneLockedSlot2" Effect="RTSAirplaneLockedCleanupSlot2"/>
+        <CaseArray Validator="HasRTSAirplaneLockedSlot3" Effect="RTSAirplaneLockedCleanupSlot3"/>
+        <CaseArray Validator="HasRTSAirplaneLockedSlot4" Effect="RTSAirplaneLockedCleanupSlot4"/>
     </CEffectSwitch>
     <CEffectSet id="RTSAirplaneLockedCleanupSlot1"><EffectArray value="RTSAirportLockedSlot1@RBETU"/><EffectArray value="RTSAirplaneLockedSlot1@RB"/></CEffectSet>
     <CEffectSet id="RTSAirplaneLockedCleanupSlot2"><EffectArray value="RTSAirportLockedSlot2@RBETU"/><EffectArray value="RTSAirplaneLockedSlot2@RB"/></CEffectSet>
@@ -173,14 +173,14 @@
         <EditorCategories value="AbilityorEffectType:Units"/>
         <DisableValidatorArray value="RTSAirportIsFull"/>
         <Modification>
-            <!-- <AbilLinkDisableArray value="CNCAirplaneLandAbility"/> -->
+            <!-- <AbilLinkDisableArray value="RTSAirplaneLandAbility"/> -->
         </Modification>
     </CBehaviorBuff>
     <CEffectSet id="RTSAirplaneLockAirportSlot"  default="1">
         <?token id="slot"?>
         <EffectArray value="RTSAirplaneAirportTracker@ATU"/>
         <EffectArray value="RTSAirportDockedTrackerSlot##slot##@ATUT"/>
-        <!-- <EffectArray value="CNCAirplaneIsTrackingAirportApply"/> -->
+        <!-- <EffectArray value="RTSAirplaneIsTrackingAirportApply"/> -->
         <EffectArray value="RTSAirportLockedSlot##slot##@ABT"/>
         <EffectArray value="RTSAirportLockAirplaneSlot##slot##IO"/>
         <!-- <EffectArray value="RTSAirplaneLockedSlot##slot##@ABC"/> -->
@@ -271,11 +271,11 @@
     <CEffectIssueOrder id="RTSAirportLockAirplaneSlot3IO" parent="RTSAirportLockAirplaneSlotIO" slot="3"/>
     <CEffectIssueOrder id="RTSAirportLockAirplaneSlot4IO" parent="RTSAirportLockAirplaneSlotIO" slot="4"/>
     <CEffectSet id="RTSAirplaneTakeOffMaster">
-        <EffectArray value="CNCAirplaneAutoTakeOff@RB"/>
+        <EffectArray value="RTSAirplaneAutoTakeOff@RB"/>
         <!-- 1. Clean up airport slot (Docked[N] + Locked[N]) -->
         <EffectArray value="RTSAirplaneTakeOffCleanupSwitch"/>
         <!-- 2. Remove airplane from airport's tracker -->
-        <!-- <EffectArray value="CNCAirplaneDockedTrackerRemoveViaMyAirport"/> -->
+        <!-- <EffectArray value="RTSAirplaneDockedTrackerRemoveViaMyAirport"/> -->
         <!-- 3. Remove airport reference from airplane -->
         <EffectArray value="RTSAirplaneAirportTracker@RTUETU"/>
         <!-- 4. Remove docked state from airplane -->
@@ -288,15 +288,15 @@
         <!-- 1. Clean up airport slot (Docked[N] + Locked[N]) -->
         <EffectArray value="RTSAirplaneLockedCleanup"/>
         <!-- 2. Remove airplane from airport's tracker -->
-        <!-- <EffectArray value="CNCAirplaneDockedTrackerRemoveViaMyAirport"/> -->
+        <!-- <EffectArray value="RTSAirplaneDockedTrackerRemoveViaMyAirport"/> -->
         <!-- 3. Remove airport reference from airplane -->
         <EffectArray value="RTSAirplaneAirportTracker@RTUETU"/>
         <!-- 4. Remove docked state from airplane -->
         <EffectArray value="RTSAirplaneDockedRB"/>
     </CEffectSet>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneDocked"><WhichUnit Value="Target"/><Value value="1"/><Behavior value="RTSAirplaneDocked"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneLocked"><WhichUnit Value="Target"/><Value value="1"/><Behavior value="RTSAirplaneLocked"/></CValidatorUnitCompareBehaviorCount>
-    <CValidatorCombine id="HasNoCNCAirplaneDocked"><CombineArray value="HasCNCAirplaneDocked"/><Negate value="1"/></CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneDocked"><WhichUnit Value="Target"/><Value value="1"/><Behavior value="RTSAirplaneDocked"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneLocked"><WhichUnit Value="Target"/><Value value="1"/><Behavior value="RTSAirplaneLocked"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorCombine id="HasNoRTSAirplaneDocked"><CombineArray value="HasRTSAirplaneDocked"/><Negate value="1"/></CValidatorCombine>
     <CValidatorUnitCompareBehaviorCount id="RTSAirplaneCasterDocked"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneDocked"/><Value value="1"/><Compare value="GE"/></CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="RTSAirplaneCasterTakingOff"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneTakingOff"/><Value value="1"/><Compare value="GE"/></CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="RTSAirplaneCasterLanding"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneLanding"/><Value value="1"/><Compare value="GE"/></CValidatorUnitCompareBehaviorCount>
@@ -386,7 +386,7 @@
     </CBehaviorBuff>
     <CBehaviorBuff id="RTSAirport">
         <InfoFlags index="Hidden" value="1"/>
-        <!-- <DamageResponse Fatal="1" Handled="CNCAirportDeathResponse">
+        <!-- <DamageResponse Fatal="1" Handled="RTSAirportDeathResponse">
             <Chance value="1"/>
         </DamageResponse> -->
     </CBehaviorBuff>
@@ -397,12 +397,12 @@
         <Flags index="Smart" value="1"/>
         <TargetFilters value="Structure,Ground,Visible;Self,Ally,Neutral,Enemy,Missile,Dead,Hidden"/>
         <SmartPriority value="15"/>
-        <SmartValidatorArray value="IsCNCAirport"/>
+        <SmartValidatorArray value="IsRTSAirport"/>
         <Effect index="0" value="RTSAirplaneTargetAirport"/>
     </CAbilEffectTarget>
     <CEffectSwitch id="RTSAirplaneTargetAirport">
-        <ValidatorArray value="IsCNCAirport"/>
-        <!-- <ValidatorArray value="CNCAirplaneNotDockedAtTargetAirport"/> -->
+        <ValidatorArray value="IsRTSAirport"/>
+        <!-- <ValidatorArray value="RTSAirplaneNotDockedAtTargetAirport"/> -->
         <CaseArray Validator="RTSAirportIsNotFull" Effect="RTSAirplaneLandAtAirport"/>
         <CaseDefault value="RTSAirplaneSearchAirportNearTargetAirport"/>
     </CEffectSwitch>
@@ -414,7 +414,7 @@
         <MaxCount value="1"/>
     </CEffectEnumArea>
     <CEffectSet id="RTSAirplaneLandAtAirport">
-        <ValidatorArray value="IsCNCAirport"/>
+        <ValidatorArray value="IsRTSAirport"/>
         <ValidatorArray value="RTSAirportIsNotFull"/>
         <EffectArray value="RTSAirplaneLandingCancelMaster"/>
         <EffectArray value="RTSAirplaneLandAtAirportSlotSwitch"/>
@@ -430,7 +430,7 @@
         <EffectArray value="RTSAirplaneLockAirportSlot##slot##"/>
         <!-- TODO CREATE SLOT -->
         <!-- <EffectArray value="RTSAirplaneLocked@ABC"/>   -->
-        <!-- <EffectArray value="CNCAirport@CreateSlot##slot##"/> -->
+        <!-- <EffectArray value="RTSAirport@CreateSlot##slot##"/> -->
     </CEffectSet>
     <CEffectSet id="RTSAirplaneLandAtAirportSlot1" parent="RTSAirplaneLandAtAirportSlot" slot="1"/>
     <CEffectSet id="RTSAirplaneLandAtAirportSlot2" parent="RTSAirplaneLandAtAirportSlot" slot="2"/>
@@ -534,12 +534,12 @@
         <Effect value="RTS@DockSlotSwitch"/>
     </CEffectEnumTrackedUnits>
     <CEffectSwitch id="RTS@DockSlotSwitch">
-        <CaseArray Validator="HasCNCAirplaneLockedSlot1" Effect="RTSAirplaneDockAirportSlot1"/>
-        <CaseArray Validator="HasCNCAirplaneLockedSlot2" Effect="RTSAirplaneDockAirportSlot2"/>
-        <CaseArray Validator="HasCNCAirplaneLockedSlot3" Effect="RTSAirplaneDockAirportSlot3"/>
-        <CaseArray Validator="HasCNCAirplaneLockedSlot4" Effect="RTSAirplaneDockAirportSlot4"/>
+        <CaseArray Validator="HasRTSAirplaneLockedSlot1" Effect="RTSAirplaneDockAirportSlot1"/>
+        <CaseArray Validator="HasRTSAirplaneLockedSlot2" Effect="RTSAirplaneDockAirportSlot2"/>
+        <CaseArray Validator="HasRTSAirplaneLockedSlot3" Effect="RTSAirplaneDockAirportSlot3"/>
+        <CaseArray Validator="HasRTSAirplaneLockedSlot4" Effect="RTSAirplaneDockAirportSlot4"/>
     </CEffectSwitch>
-    <CValidatorUnitCompareBehaviorCount id="IsCNCAirport">
+    <CValidatorUnitCompareBehaviorCount id="IsRTSAirport">
         <Compare value="GT"/>
         <WhichUnit Value="Target"/>
         <Behavior value="RTSAirport"/>
@@ -548,19 +548,19 @@
     <CButton id="RTSAirplaneTargetAirpad"><Icon value="Assets\Icons\abilities\btn-cnc-ability-capture.dds"/></CButton>
     <CButton id="RTSAirplaneTargetAirport"><Icon value="Assets\Icons\abilities\btn-cnc-ability-capture.dds"/></CButton>
     <CButton id="RTSAirplaneRetreat"><Icon value="Assets\Icons\abilities\btn-cnc-ability-capture.dds"/></CButton>
-    <CRequirementCountBehavior parent="CBU"  id="CBU_CNCAirplaneTakingOff" behavior="RTSAirplaneTakingOff"/>
-    <CRequirementCountBehavior parent="CBU"  id="CBU_CNCAirplaneLanding" behavior="RTSAirplaneLanding"/>
-    <CRequirementCountBehavior parent="CBU"  id="CBU_CNCAirplaneDocked" behavior="RTSAirplaneDocked"/>
-    <CRequirementNot parent="NBU"  id="NBU_CNCAirplaneTakingOff" behavior="RTSAirplaneTakingOff"/>
-    <CRequirementNot parent="NBU"  id="NBU_CNCAirplaneLanding" behavior="RTSAirplaneLanding"/>
-    <CRequirementNot parent="NBU"  id="NBU_CNCAirplaneDocked" behavior="RTSAirplaneDocked"/>
+    <CRequirementCountBehavior parent="CBU"  id="CBU_RTSAirplaneTakingOff" behavior="RTSAirplaneTakingOff"/>
+    <CRequirementCountBehavior parent="CBU"  id="CBU_RTSAirplaneLanding" behavior="RTSAirplaneLanding"/>
+    <CRequirementCountBehavior parent="CBU"  id="CBU_RTSAirplaneDocked" behavior="RTSAirplaneDocked"/>
+    <CRequirementNot parent="NBU"  id="NBU_RTSAirplaneTakingOff" behavior="RTSAirplaneTakingOff"/>
+    <CRequirementNot parent="NBU"  id="NBU_RTSAirplaneLanding" behavior="RTSAirplaneLanding"/>
+    <CRequirementNot parent="NBU"  id="NBU_RTSAirplaneDocked" behavior="RTSAirplaneDocked"/>
     <CRequirement id="LandOnly">
         <EditorCategories value="Race:Terran,TechType:Unit"/>
-        <NodeArray index="Use" Link="CBU_CNCAirplaneDocked"/>
-        <NodeArray index="Show" Link="CBU_CNCAirplaneDocked"/>
+        <NodeArray index="Use" Link="CBU_RTSAirplaneDocked"/>
+        <NodeArray index="Show" Link="CBU_RTSAirplaneDocked"/>
     </CRequirement>
     <CRequirement id="RTSAirplaneDocked">
-        <NodeArray index="Use" Link="CBU_CNCAirplaneDocked"/>
+        <NodeArray index="Use" Link="CBU_RTSAirplaneDocked"/>
     </CRequirement>
     <CAbilEffectInstant id="RTSAirplaneRetreat">
         <Flags index="AutoCast" value="1"/>
@@ -570,15 +570,15 @@
         <Cost>
             <Cooldown Link="Reinforce" Location="Unit"/>
         </Cost>
-        <AutoCastValidatorArray value="HasCNCAirplaneRetreatOneShot"/>
+        <AutoCastValidatorArray value="HasRTSAirplaneRetreatOneShot"/>
         <CmdButtonArray index="Execute" DefaultButtonFace="RTSAirplaneRetreat" Requirements="RTSAirplaneDocked@NBU"/>
     </CAbilEffectInstant>
     <CRequirement id="RTSAirplaneDocked@NBU">
         <EditorCategories value="Race:Terran,TechType:Unit"/>
-        <NodeArray index="Use" Link="NBU_CNCAirplaneDocked"/>
-        <NodeArray index="Show" Link="NBU_CNCAirplaneDocked"/>
+        <NodeArray index="Use" Link="NBU_RTSAirplaneDocked"/>
+        <NodeArray index="Show" Link="NBU_RTSAirplaneDocked"/>
     </CRequirement>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCAirplaneRetreatOneShot"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneRetreatOneShot"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSAirplaneRetreatOneShot"><WhichUnit Value="Caster"/><Behavior value="RTSAirplaneRetreatOneShot"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
     <CEffectEnumArea id="RTSAirplaneRetreat">
         <LaunchLocation Value="SourcePoint"/>
         <ImpactLocation Value="SourcePoint"/>

@@ -136,7 +136,7 @@
         </Element>
         <Element Type="Param" Id="0743FCA8">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="3F2584C8" />
-            <Value>CNCAirplaneMove</Value>
+            <Value>RTSAirplaneMove</Value>
             <ValueType Type="abilcmd" />
         </Element>
         <Element Type="FunctionCall" Id="3AC38EFB">
@@ -1526,7 +1526,7 @@
         </Element>
         <Element Type="Param" Id="E326B7D6">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="6FB1C942" />
-            <Value>CNCAirplaneTargetAirpadSlot1</Value>
+            <Value>RTSAirplaneTargetAirpadSlot1</Value>
             <ValueType Type="gamelink" />
             <ValueGameType Type="Effect" />
         </Element>
@@ -1542,7 +1542,7 @@
         </Element>
         <Element Type="Param" Id="8D1B6CC8">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="6FB1C942" />
-            <Value>CNCAirplaneTargetAirpadSlot2</Value>
+            <Value>RTSAirplaneTargetAirpadSlot2</Value>
             <ValueType Type="gamelink" />
             <ValueGameType Type="Effect" />
         </Element>
@@ -1558,7 +1558,7 @@
         </Element>
         <Element Type="Param" Id="7062AF65">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="6FB1C942" />
-            <Value>CNCAirplaneTargetAirpadSlot3</Value>
+            <Value>RTSAirplaneTargetAirpadSlot3</Value>
             <ValueType Type="gamelink" />
             <ValueGameType Type="Effect" />
         </Element>
@@ -1574,7 +1574,7 @@
         </Element>
         <Element Type="Param" Id="14D92F2E">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="6FB1C942" />
-            <Value>CNCAirplaneTargetAirpadSlot4</Value>
+            <Value>RTSAirplaneTargetAirpadSlot4</Value>
             <ValueType Type="gamelink" />
             <ValueGameType Type="Effect" />
         </Element>
@@ -4285,7 +4285,7 @@
         <Element Type="Param" Id="6AF245E6">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="8CF68742" />
             <ExpressionType Type="string" />
-            <ExpressionText>CNCAirportLocked~A~</ExpressionText>
+            <ExpressionText>RTSAirportLocked~A~</ExpressionText>
             <ExpressionParam Type="Param" Library="CAIR" Id="8C70FD3B" />
         </Element>
         <Element Type="Param" Id="8C70FD3B">
@@ -12177,7 +12177,7 @@
         </Element>
         <Element Type="Param" Id="B618B55B">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="9A6B09E3" />
-            <Value>CNCAirplaneCircling</Value>
+            <Value>RTSAirplaneCircling</Value>
             <ValueType Type="gamelink" />
             <ValueGameType Type="Behavior" />
         </Element>
@@ -12279,7 +12279,7 @@
         </Element>
         <Element Type="Param" Id="6D400B67">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="9A6B09E3" />
-            <Value>CNCAirplaneCircling</Value>
+            <Value>RTSAirplaneCircling</Value>
             <ValueType Type="gamelink" />
             <ValueGameType Type="Behavior" />
         </Element>
@@ -12393,7 +12393,7 @@
         </Element>
         <Element Type="Param" Id="44FAEF84">
             <ParameterDef Type="ParamDef" Library="Ntve" Id="9A6B09E3" />
-            <Value>CNCAirplaneCircling</Value>
+            <Value>RTSAirplaneCircling</Value>
             <ValueType Type="gamelink" />
             <ValueGameType Type="Behavior" />
         </Element>
@@ -21597,7 +21597,7 @@
             <Variable Type="Variable" Library="RHRV" Id="A0000269" />
         </Element>
         <Element Type="Trigger" Id="A0000006">
-            <Identifier>CNCHarvestersDropoff</Identifier>
+            <Identifier>RTSHarvestersDropoff</Identifier>
             <InitOff />
             <Event Type="FunctionCall" Library="RHRV" Id="A00002E9" />
             <Event Type="FunctionCall" Library="RHRV" Id="A00002F1" />

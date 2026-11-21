@@ -30,7 +30,7 @@
     </CAbilEffectTarget>
     <CEffectSet id="RTSEngineerRestoreHusk">
         <TargetLocationType value="Unknown"/>
-        <ValidatorArray value="IsCNCHusk"/>
+        <ValidatorArray value="IsRTSHusk"/>
         <ValidatorArray value="RTSHuskNotReborning"/>
         <EffectArray value="RTSEngineerCaptureHeal"/>
         <EffectArray value="RTSCaptureHuskSet"/>
@@ -40,7 +40,7 @@
         <EffectArray value="RTSCaptureHuskSet"/>
     </CEffectSet>
     <CEffectSet id="RTSCaptureHuskSet">
-        <ValidatorArray value="IsCNCHusk"/>
+        <ValidatorArray value="IsRTSHusk"/>
         <ValidatorArray value="RTSHuskNotReborning"/>
         <EffectArray value="RTSEngineerCaptureChangeOwner"/>
         <EffectArray value="RTSEnterBuildingApply"/>
@@ -55,7 +55,7 @@
     </CEffectRemoveBehavior>
     <CBehaviorBuff id="RTSHuskRestored">
         <Alignment value="Positive"/>
-        <RemoveValidatorArray value="IsCNCHusk"/>
+        <RemoveValidatorArray value="IsRTSHusk"/>
         <!-- <InfoFlags index="Hidden" value="1"/> -->
     </CBehaviorBuff>
     <CValidatorCombine id="RTSHuskNotReborning">
@@ -67,14 +67,14 @@
         <Value value="0"/>
         <Compare value="Eq"/>
     </CValidatorUnitCompareBehaviorCount>
-    <CValidatorUnitCompareBehaviorCount id="IsCNCHusk" parent="UBC" behavior="RTSHusk">
+    <CValidatorUnitCompareBehaviorCount id="IsRTSHusk" parent="UBC" behavior="RTSHusk">
         <WhichUnit Value="Target"/>
     </CValidatorUnitCompareBehaviorCount>
-    <CRequirement id="HasCNCHuskRestored">
-        <NodeArray index="Use" Link="CBU_CNCHuskRestored"/>
+    <CRequirement id="HasRTSHuskRestored">
+        <NodeArray index="Use" Link="CBU_RTSHuskRestored"/>
     </CRequirement>
-    <CRequirementCountBehavior parent="CBU" id="CBU_CNCHuskRestored" behavior="RTSHuskRestored"/>
-    <CValidatorUnitCompareBehaviorCount id="HasCNCHuskRestoredBehavior" parent="UBC" behavior="RTSHuskRestored"/>
+    <CRequirementCountBehavior parent="CBU" id="CBU_RTSHuskRestored" behavior="RTSHuskRestored"/>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSHuskRestoredBehavior" parent="UBC" behavior="RTSHuskRestored"/>
     <CAbilEffectTarget id="RTSEngineerCapture">
         <Effect index="0" value="RTSEngineerCaptureSwitch"/>
         <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
@@ -91,7 +91,7 @@
         <TargetFilters value="Ground,Structure;Neutral,User1,Stasis,Invulnerable,MapBoss"/>
     </CAbilEffectTarget>
     <CEffectSwitch id="RTSEngineerCaptureSwitch">
-        <CaseArray Validator="IsCNCHusk" Effect="RTSCaptureHuskIO"/>
+        <CaseArray Validator="IsRTSHusk" Effect="RTSCaptureHuskIO"/>
         <CaseArray Validator="IsEnemyOrNeutral" Effect="RTSEngineerCaptureChannelInitialSet"/>
         <CaseDefault value="RTSEngineerCapture"/>
     </CEffectSwitch>
@@ -189,7 +189,7 @@
     </CActorSound>
     <CValidatorCombine id="RTSEngineerCaptureChannelValidators">
         <Type value="And"/>
-        <!--        <CombineArray value="CNCEngineerCaptureChannelBehaviorValidator"/>-->
+        <!--        <CombineArray value="RTSEngineerCaptureChannelBehaviorValidator"/>-->
         <CombineArray value="RTSEngineerCaptureChannelCasterFilters"/>
         <CombineArray value="RTSEngineerCaptureChannelTargetFilters"/>
         <CombineArray value="RTSEngineerCaptureChannelRange"/>

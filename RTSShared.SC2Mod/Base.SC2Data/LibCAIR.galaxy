@@ -445,7 +445,7 @@ bool auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_TriggerFunc (bool testConds
     // Variable Initialization
 
     // Implementation
-    UnitBehaviorAdd(lp_attackingunit, "CNCAirplaneCircling", lp_attackingunit, 1);
+    UnitBehaviorAdd(lp_attackingunit, "RTSAirplaneCircling", lp_attackingunit, 1);
     lv_movetargetpoint = libCAIR_gf_SurroundAttackAcquisitionPoint(lp_attackingunit, lp_centerpoint, 10.0);
     libCAIR_gf_Continuemovingtotargetpoint(lp_attackingunit, lv_movetargetpoint, 0.2);
     return true;
