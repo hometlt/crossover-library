@@ -1846,6 +1846,9 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
                 for (at = player * 30; at < player * 30 + n; at += 1) {
                     if (libCCAI_OptOn[at] || libCCAI_OptMaker[at] != type || libCCAI_OptFails[at] >= 3 || now < libCCAI_OptBlocked[at]) { continue; }
                     if (libCCAI_FxSupport[player] && libCCAI_gf_ConfigIsSupport(player, libCCAI_OptType[at])) { continue; }
+                    // A unit that does not hit is support and keeps its ratio here too (Nod against Terran Hard: 36 repair drones,
+                    // the cheapest thing its makers had, beside some forty fighters at 25 minutes, 24.11.2026).
+                    if (!libCCAI_port_TypeAttacks(libCCAI_OptType[at]) && libCCAI_OptHave[at] * libCCAI_ARMY_SupportRatio >= libCCAI_ArmyCount[player]) { continue; }
                     if (money < libCCAI_OptCostA[at] || (libCCAI_OptCostB[at] > 0 && gas < libCCAI_OptCostB[at]) || room < libCCAI_OptSupply[at]) { continue; }
                     if (!libCCAI_gf_TechCan(player, u, type, libCCAI_OptEntry[at])) { continue; }
                     if (best < 0 || libCCAI_OptCostA[at] + 2 * libCCAI_OptCostB[at] < libCCAI_OptCostA[best] + 2 * libCCAI_OptCostB[best]) { best = at; }
