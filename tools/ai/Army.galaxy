@@ -358,6 +358,11 @@ int[16] libCCAI_ArmyRetreats;
 int[16] libCCAI_ArmyFirstAttack;
 int[16] libCCAI_ArmyFirstRetreat;
 int[16] libCCAI_ArmyCalmUntil;
+// What the army was worth when it last turned back outmatched (0: not since it last went): it goes again only a third
+// stronger, or near the supply cap (HWHuman against Terran Hard: five attacks, four back outmatched by the same siege
+// tanks and bunker 25 s after each other, the army spent piecemeal while it was worth six times what the enemy showed).
+int[16] libCCAI_ArmyBackOwn;
+const int libCCAI_ARMY_BackGrowth = 130;
 // The group's point and when it last moved; the worth of the army that stood by it; how often it
 // moved on and how often it waited. Where an attack goes. When an enemy fighting unit was last
 // seen; the unit sent to look before an attack, since when, when the last look ended, how many.
@@ -1012,6 +1017,7 @@ void libCCAI_gf_ArmyBegin(int player) {
     libCCAI_ArmyFirstAttack[player] = 0;
     libCCAI_ArmyFirstRetreat[player] = 0;
     libCCAI_ArmyCalmUntil[player] = 0;
+    libCCAI_ArmyBackOwn[player] = 0;
     libCCAI_ArmyLogged[player] = 0;
     libCCAI_ArmyGroupSet[player] = false;
     libCCAI_ArmyGroupAt[player] = 0;
@@ -2695,11 +2701,13 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
         // 118 and 4160 minerals unspent, and the army stood by its hall: the user), so it goes unless clearly outmatched.
         else if (libCCAI_ArmyPowerKnown[player] < libCCAI_ARMY_Edge && !(libCCAI_port_Stock(player, 0) > libCCAI_ARMY_Surplus && libCCAI_ArmyPowerKnown[player] >= libCCAI_ARMY_EdgeRich) && !((libCCAI_port_SupplyUsed(player) >= 170 || libCCAI_port_Stock(player, 0) > 3000) && libCCAI_ArmyPowerKnown[player] >= 60)) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Weaker; }
         else if (now < libCCAI_ArmyCalmUntil[player]) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Calm; }
+        else if (libCCAI_ArmyBackOwn[player] > 0 && libCCAI_OwnValue[player] * 100 < libCCAI_ArmyBackOwn[player] * libCCAI_ARMY_BackGrowth && libCCAI_port_SupplyUsed(player) < 170) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Calm; }
         else if (!libCCAI_gf_ArmyLooked(player, count, true)) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Scouting; }
         else {
             libCCAI_ArmyPlan[player] = libCCAI_ARMY_Attack;
             libCCAI_ArmyGroupSet[player] = false;
             libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Going;
+            libCCAI_ArmyBackOwn[player] = 0;
             libCCAI_ArmyAttacks[player] = libCCAI_ArmyAttacks[player] + 1;
             libCCAI_gf_ArmyNote(player, libCCAI_WAIT_Going, libCCAI_FoeValue[player]);
             if (libCCAI_ArmyFirstAttack[player] == 0) { libCCAI_ArmyFirstAttack[player] = now; }
@@ -2713,6 +2721,7 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
             libCCAI_ArmyPlan[player] = libCCAI_ARMY_Gather;
             libCCAI_ArmyRetreats[player] = libCCAI_ArmyRetreats[player] + 1;
             libCCAI_gf_ArmyNote(player, libCCAI_ArmyWhyNot[player], foes);
+            if (libCCAI_ArmyWhyNot[player] == libCCAI_WAIT_Outmatched) { libCCAI_ArmyBackOwn[player] = libCCAI_OwnValue[player]; }
             libCCAI_ArmyCalmUntil[player] = now + libCCAI_ARMY_Calm;
             libCCAI_ArmyRetreatUntil[player] = now + libCCAI_ARMY_RetreatTime;
             if (libCCAI_ArmyFirstRetreat[player] == 0) { libCCAI_ArmyFirstRetreat[player] = now; }
