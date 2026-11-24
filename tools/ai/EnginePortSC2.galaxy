@@ -1468,6 +1468,20 @@ bool libCCAI_port_OrderCarrier(int uid, int m, fixed x, fixed y) {
     if (libCCAI_port_Give(u, Order(AbilityCommand(libCCAI_port_MakeAbil[m], libCCAI_port_MakeCommand[m])))) { libCCAI_port_StatCarrierTrain += 1; return true; }
     return false;
 }
+// A carrier maker's structure whose core already stands (a crawler the maker trained): deploying it costs nothing, the core was paid for when it
+// was trained, so the economy does not ask for the structure's price a second time (a CABAL crawler stood 50 seconds until 400 minerals lay by).
+bool libCCAI_port_CoreStands(int player, int builderType, int product) {
+    int m;
+    int count;
+    int i;
+    m = libCCAI_port_MakeFind(builderType, product, libCCAI_MAKE_Build);
+    if (m < 0 || libCCAI_port_MakeCarrierOf[m] == 0) { return false; }
+    count = libCCAI_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        if (libCCAI_port_UnitType(libCCAI_port_UnitAt(player, i)) == libCCAI_port_MakeCarrierOf[m] && libCCAI_port_UnitReady(libCCAI_port_UnitAt(player, i))) { return true; }
+    }
+    return false;
+}
 // The order goes to the spot the engine itself names for the place asked: Fits accepts a place
 // when such a spot lies within 0.75 of it, and the engine refuses an order aimed beside the spot
 // (seen with the Dragons: every build order at the asked point itself was refused).

@@ -1195,7 +1195,7 @@ void libCCAI_gf_ArmyStructure(int player, int role, int builder, int entry, int 
         if (have >= 2 && have >= k) { return; }
     }
     libCCAI_gf_ModelPoint(player, role, builder, entry);
-    if (!libCCAI_gf_EcoAfford(player, role, keep)) { return; }
+    if (!libCCAI_port_CoreStands(player, builder, product) && !libCCAI_gf_EcoAfford(player, role, keep)) { return; }
     // At home, or where the strategy asks (defences at the front base).
     site = libCCAI_EcoHome[player] - 1;
     if (libCCAI_ArmyPlaceSite[player] >= 0) { site = libCCAI_ArmyPlaceSite[player]; }
@@ -1372,7 +1372,8 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
         }
         if (missing) { continue; }
         if (action == libCCAI_TECH_None) { return false; }
-        if (libCCAI_gf_ArmyMoney(player, keep) < libCCAI_port_MakeCost(type, entry, 0) || libCCAI_port_Stock(player, 1) < libCCAI_port_MakeCost(type, entry, 1)) {
+        // A carrier core that already stands deploys for nothing: its price was paid when it was trained.
+        if (!(action == libCCAI_TECH_Build && libCCAI_port_CoreStands(player, type, libCCAI_port_MakeProduct(type, entry))) && (libCCAI_gf_ArmyMoney(player, keep) < libCCAI_port_MakeCost(type, entry, 0) || libCCAI_port_Stock(player, 1) < libCCAI_port_MakeCost(type, entry, 1))) {
             libCCAI_TechWantA[player] = libCCAI_port_MakeCost(type, entry, 0);
             libCCAI_TechWantB[player] = libCCAI_port_MakeCost(type, entry, 1);
             if (action == libCCAI_TECH_Build) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoMoney); }
