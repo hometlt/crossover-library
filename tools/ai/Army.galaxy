@@ -440,6 +440,13 @@ fixed libCCAI_gf_GroupRadius(int player) {
     if (libCCAI_ArmyCount[player] > 30 && libCCAI_FoeValue[player] == 0) { r += IntToFixed(MinI(libCCAI_ArmyCount[player] - 30, 60)) / 5.0; }
     return r;
 }
+// The wait at a group point: a big army against a known enemy keeps its radius of 8 and so never gathers three quarters
+// within it; at 20 s a step its point went 0.4 a second and the army never reached the enemy's bases in 25 minutes (UED
+// against Terran Hard, 90 units at x 50-100 against bases at x 163, 24.11.2026): half the wait past 30 units.
+int libCCAI_gf_GroupPatience(int player) {
+    if (libCCAI_ArmyCount[player] > 30) { return libCCAI_ARMY_Patience / 2; }
+    return libCCAI_ARMY_Patience;
+}
 int[16] libCCAI_ArmyPlan;
 int[16] libCCAI_ArmyMode;
 int[16] libCCAI_ArmyStamp;
@@ -788,6 +795,15 @@ void libCCAI_gf_ArmyOffer(int player, int type, int maker, int entry, int struct
     libCCAI_OptFails[at] = 0;
 }
 // Which of the player's options a type is; -1 when it is none.
+// A fighter that is none of the options (a kind set aside, made by a structure the options do not know, given at the start):
+// it hits, takes supply, makes nothing, gathers nothing and is no structure (UED and ZOCOM against Terran Hard: 45 of 72 and
+// 55 of 62 fighters stood idle at the rally, the army counted as few, 24.11.2026). A walking production structure makes
+// things and stays out (the Dragons).
+bool libCCAI_gf_ArmyFighter(int player, int type) {
+    if (type <= 0 || type == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker] || libCCAI_port_TypeIsStructure(type)) { return false; }
+    if (!libCCAI_port_TypeAttacks(type) || libCCAI_port_TypeFood(type) >= 0 || libCCAI_port_TypeMakes(type) > 0 || libCCAI_port_TypeHarvests(type)) { return false; }
+    return libCCAI_port_TypeDeploysInto(type) == 0;
+}
 int libCCAI_gf_ArmyOptionOf(int player, int type) {
     int i;
     for (i = 0; i < libCCAI_OptCount[player]; i += 1) {
@@ -2833,7 +2849,7 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
         // The batch on its way: joins the army near its point, else moves on like the army does.
         if (libCCAI_ArmyBatchWave[player] != 0) {
             if (libCCAI_port_Distance(libCCAI_ArmyBatchX[player], libCCAI_ArmyBatchY[player], libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player]) <= libCCAI_ARMY_Final || libCCAI_ArmyBatchValue[player] == 0) { joining = true; }
-            else if (libCCAI_ArmyBatchGathered[player] * 100 >= libCCAI_ArmyBatchValue[player] * libCCAI_ARMY_Gathered || now - libCCAI_ArmyBatchAt[player] >= libCCAI_ARMY_Patience) {
+            else if (libCCAI_ArmyBatchGathered[player] * 100 >= libCCAI_ArmyBatchValue[player] * libCCAI_ARMY_Gathered || now - libCCAI_ArmyBatchAt[player] >= libCCAI_gf_GroupPatience(player)) {
                 libCCAI_gf_ArmyAdvance(player, libCCAI_ArmyBatchX[player], libCCAI_ArmyBatchY[player], libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player]);
                 libCCAI_ArmyBatchX[player] = libCCAI_ArmyStepX;
                 libCCAI_ArmyBatchY[player] = libCCAI_ArmyStepY;
@@ -2862,7 +2878,7 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
             moved = true;
         }
         if (!final && !engaged && !moved) {
-            if (libCCAI_ArmyGathered[player] * 100 >= libCCAI_ArmyMainValue[player] * libCCAI_ARMY_Gathered || now - libCCAI_ArmyGroupAt[player] >= libCCAI_ARMY_Patience) {
+            if (libCCAI_ArmyGathered[player] * 100 >= libCCAI_ArmyMainValue[player] * libCCAI_ARMY_Gathered || now - libCCAI_ArmyGroupAt[player] >= libCCAI_gf_GroupPatience(player)) {
                 libCCAI_gf_ArmyAdvance(player, libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player], tx, ty);
                 libCCAI_ArmyGroupX[player] = libCCAI_ArmyStepX;
                 libCCAI_ArmyGroupY[player] = libCCAI_ArmyStepY;
@@ -2912,7 +2928,7 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
         type = libCCAI_port_UnitType(u);
         // Only the army's own units (its options) are commanded: other things that can fight are not its to move
         // (the Dragons' production structures can walk and fight, and walked off to the rally).
-        if (libCCAI_gf_ArmyOptionOf(player, type) < 0 || libCCAI_UnitJob[u] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(u)) { continue; }
+        if ((libCCAI_gf_ArmyOptionOf(player, type) < 0 && !libCCAI_gf_ArmyFighter(player, type)) || libCCAI_UnitJob[u] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(u)) { continue; }
         helper = libCCAI_gf_ConfigIsSupport(player, type);
         if (helper) {
             // Support stays by the bases: at the rally, or with the defence.

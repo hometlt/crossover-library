@@ -950,8 +950,8 @@ bool ck_Check_Func(bool testConds, bool runActions) {
     ck_Put(496, libCCAI_port_DbgWarpState);
     ck_Put(497, libCCAI_port_DbgWarpCharges);
     // 498-499: where warp-in orders stop (705-708 hold the held type's name, 500-547 the enemy names).
-    ck_Put(498, MinI(libCCAI_port_StatWarpMaker, 9999) * 10000 + MinI(libCCAI_port_StatWarpMatched, 9999));
-    ck_Put(499, MinI(libCCAI_port_StatWarpStarved, 999) * 1000000 + MinI(libCCAI_port_StatWarpBusy, 999) * 1000 + MinI(libCCAI_port_StatWarpNoSpot, 999));
+    ck_Put(498, FloorI(libCCAI_ArmyTargetX[p]) * 1000 + FloorI(libCCAI_ArmyTargetY[p]));
+    ck_Put(499, FloorI(libCCAI_ArmyGroupX[p]) * 1000 + FloorI(libCCAI_ArmyGroupY[p]));
     // 600-623: ground walk cost from our home hall to each site (-1 none), 624-647: site owner * 10 + set aside by a
     // strike that could not get there, 660-683: site position x * 1000 + y.
     for (i = 0; i < 24 && i < libCCAI_SiteCount; i += 1) {
