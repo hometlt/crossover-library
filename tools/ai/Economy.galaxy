@@ -725,6 +725,33 @@ void libCCAI_gf_EcoCall(int player) {
     }
 }
 // Order a role's structure at a place (on a node when node >= 0) and remember it as pending.
+// A role's builder that is trained, not a worker, and of which fewer than two are about (Undead: the acolyte, whom the
+// necropolis trains; the army no longer trains builders as fighters): one more from a structure that is making nothing.
+void libCCAI_gf_EcoTrainBuilder(int player, int role) {
+    int k;
+    int b;
+    int i;
+    int u;
+    int have;
+    int count;
+    count = libCCAI_port_UnitCount(player);
+    for (k = 0; k < 4; k += 1) {
+        b = libCCAI_ModelMaker[(player * 8 + role) * 4 + k];
+        if (b == 0 || b == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker] || libCCAI_port_TypeIsStructure(b)) { continue; }
+        if (libCCAI_port_Stock(player, 0) < libCCAI_port_TypeCost(b, 0) || libCCAI_port_Stock(player, 1) < libCCAI_port_TypeCost(b, 1)) { return; }
+        have = 0;
+        for (i = 0; i < count; i += 1) {
+            u = libCCAI_port_UnitAt(player, i);
+            if (libCCAI_port_UnitType(u) == b) { have += 1; }
+        }
+        if (have >= 2) { continue; }
+        for (i = 0; i < count; i += 1) {
+            u = libCCAI_port_UnitAt(player, i);
+            if (!libCCAI_port_UnitReady(u) || libCCAI_port_UnitQueue(u) > 0 || libCCAI_port_MakeFind(libCCAI_port_UnitType(u), b, libCCAI_MAKE_Train) < 0) { continue; }
+            if (libCCAI_port_OrderTrain(u, b)) { return; }
+        }
+    }
+}
 bool libCCAI_gf_EcoBuild(int player, int role, fixed x, fixed y, int node) {
     int u;
     int until;
@@ -733,6 +760,7 @@ bool libCCAI_gf_EcoBuild(int player, int role, fixed x, fixed y, int node) {
     if (libCCAI_gf_EcoPendingCount(player, 0) == 0) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoSlot); return false; }
     u = libCCAI_gf_EcoMaker(player, role, x, y);
     if (u < 0) {
+        libCCAI_gf_EcoTrainBuilder(player, role);
         if (libCCAI_CfgCalled[player] != 0 && libCCAI_gf_ModelIsMaker(player, role, libCCAI_CfgCalled[player])) { libCCAI_gf_EcoCall(player); }
         libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoMaker);
         return false;
