@@ -134,13 +134,18 @@ const EXTRA = racesArg !== undefined ? racesArg.split(',').filter(Boolean) : [..
 const walkGalaxy = directory => existsSync(directory) ? readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walkGalaxy(path.join(directory, entry.name)) : entry.name.toLowerCase().endsWith('.galaxy') ? [path.join(directory, entry.name)] : []) : []
 const NATIVE = new Map()
 for (const modDir of new Set([...allRacesMods, ...everyMod])) {
+  // Native means the race's own mod: the AI file and the race (CRace) in the same mod. An AI-only mod (All Races' AllRaces2-AI) and the
+  // switch's own outputs (UniversalAISwitch, ViseAI: their files are renamed ...Native) do not count.
+  if (/^(UniversalAISwitch|ViseAI.*)\.sc2mod$/iu.test(path.basename(modDir))) continue
+  const ownRaces = new Set(walkXml(path.join(modDir, 'Base.SC2Data', 'GameData')).flatMap(raceIdsIn))
+  if (ownRaces.size === 0) continue
   const libs = path.join(modDir, 'Base.SC2Data', 'TriggerLibs')
   for (const galaxy of walkGalaxy(libs)) {
     if (path.dirname(galaxy) === libs) continue
     const text = readFileSync(galaxy, 'utf8')
     for (const match of text.matchAll(/^void AIMelee([A-Za-z][A-Za-z0-9]*) \(int player\) \{/gmu)) {
       const race = match[1]
-      if (RACES.some(([, stock]) => stock === race) || NATIVE.has(race)) continue
+      if (!ownRaces.has(race) || RACES.some(([, stock]) => stock === race) || NATIVE.has(race)) continue
       NATIVE.set(race, { relative: path.relative(path.join(modDir, 'Base.SC2Data'), galaxy).replaceAll('\\', '/'), text, mod: path.basename(modDir) })
     }
   }
