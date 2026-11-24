@@ -1,0 +1,165 @@
+// Zerg overlords: a race unit script of the universal AI (game build only).
+//
+//   - Creep from the air: a unit with a toggled creep source of its own (an ability CAbilBehavior
+//     whose behavior is a CBehaviorCreepSource: the overlord's GenerateCreep, from Lair on) turns it
+//     on where there is no creep under it, and off where there is creep under it and all round it.
+//     Read from the catalog, by type, so any unit of any race that has such a toggle does it.
+//   - Looking for the creep: where the tumors cannot go on for ground out of sight (ZergCreep asks:
+//     zc_Blind*), a fighter of the army within zo_FighterReach walks there when the army is not
+//     attacking; else an overlord flies there (the core's scout excepted) and drops creep there
+//     itself (above), so the tumors find creep and sight beyond a ramp or a cliff.
+//
+// Woken by "VISE START Zerg" like the other Zerg scripts; acts for every player the AI plays.
+// ponytail: one looker at a time per player; an overlord sent is not kept away from danger.
+
+const fixed libVISE_zo_Around = 6.0;
+const fixed libVISE_zo_FighterReach = 25.0;
+// Seconds a looker is kept away from its job.
+const int libVISE_zo_LookTime = 45;
+trigger libVISE_zo_Start;
+trigger libVISE_zo_Tick;
+// A type's creep toggle and its behavior ("" none), read once a type.
+string[2048] libVISE_zo_Abil;
+string[2048] libVISE_zo_Behavior;
+bool[2048] libVISE_zo_Known;
+// The looker sent (null none), since when, and its job before.
+unit[16] libVISE_zo_Looker;
+int[16] libVISE_zo_LookerSince;
+int[16] libVISE_zo_LookerJob;
+int[16] libVISE_zo_On;
+int[16] libVISE_zo_Off;
+// One switch-on at a time, seen to work on the next tick; held off when it did not.
+const int libVISE_zo_Hold = 30;
+unit[16] libVISE_zo_Tried;
+int[16] libVISE_zo_HoldUntil;
+int[16] libVISE_zo_Tries;
+int[16] libVISE_zo_SentAir;
+int[16] libVISE_zo_SentGround;
+
+void libVISE_zo_Learn(int type, string name) {
+    int k;
+    int n;
+    string abil;
+    string beh;
+    libVISE_zo_Known[type] = true;
+    n = CatalogFieldValueCount(c_gameCatalogUnit, name, "AbilArray", c_playerAny);
+    for (k = 0; k < n; k += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, name, "AbilArray[" + IntToString(k) + "].Link", c_playerAny);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilBehavior) { continue; }
+        beh = CatalogFieldValueGet(c_gameCatalogAbil, abil, "BehaviorArray[0]", c_playerAny);
+        if (beh == null || beh == "" || !CatalogEntryIsValid(c_gameCatalogBehavior, beh) || CatalogEntryClass(c_gameCatalogBehavior, beh) != c_classIdCBehaviorCreepSource) { continue; }
+        libVISE_zo_Abil[type] = abil;
+        libVISE_zo_Behavior[type] = beh;
+        return;
+    }
+}
+// Creep under a place and all round it.
+bool libVISE_zo_Crept(point at) {
+    int k;
+    if (!CreepIsPresent(at)) { return false; }
+    for (k = 0; k < 4; k += 1) {
+        if (!CreepIsPresent(PointWithOffsetPolar(at, libVISE_zo_Around, IntToFixed(k * 90)))) { return false; }
+    }
+    return true;
+}
+void libVISE_zo_Player(int p) {
+    unitgroup all;
+    unit u;
+    unit best;
+    int i;
+    int k;
+    int type;
+    int uid;
+    bool on;
+    bool air;
+    fixed d;
+    fixed bestD;
+    point blind;
+    all = UnitGroup(null, p, RegionEntireMap(), UnitFilter(0, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0);
+    // Creep from the air.
+    if (libVISE_zo_Tried[p] != null && !UnitIsAlive(libVISE_zo_Tried[p])) { libVISE_zo_Tried[p] = null; }
+    for (i = 1; i <= UnitGroupCount(all, c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(all, i);
+        type = libVISE_port_TypeOf(UnitGetType(u));
+        if (type <= 0 || type >= 2048) { continue; }
+        if (!libVISE_zo_Known[type]) { libVISE_zo_Learn(type, UnitGetType(u)); }
+        if (libVISE_zo_Abil[type] == "") { continue; }
+        on = UnitHasBehavior2(u, libVISE_zo_Behavior[type]);
+        // The last one switched on: on now, or the toggle is not allowed yet (its requirement, a
+        // lair: the order is taken all the same) and waits zo_Hold seconds.
+        if (u == libVISE_zo_Tried[p]) {
+            libVISE_zo_Tried[p] = null;
+            if (on) { libVISE_zo_On[p] += 1; }
+            else { libVISE_zo_HoldUntil[p] = libVISE_port_Time() + libVISE_zo_Hold; }
+        }
+        if (!on && !CreepIsPresent(UnitGetPosition(u))) {
+            if (libVISE_port_Time() < libVISE_zo_HoldUntil[p] || libVISE_zo_Tried[p] != null) { continue; }
+            if (UnitIssueOrder(u, Order(AbilityCommand(libVISE_zo_Abil[type], 0)), c_orderQueueAddToFront)) {
+                libVISE_zo_Tried[p] = u;
+                libVISE_zo_Tries[p] += 1;
+            }
+        }
+        else if (on && libVISE_zo_Crept(UnitGetPosition(u))) {
+            if (UnitIssueOrder(u, Order(AbilityCommand(libVISE_zo_Abil[type], 1)), c_orderQueueAddToFront)) { libVISE_zo_Off[p] += 1; }
+        }
+    }
+    // A looker out: back to its job when its time is up, or it is gone.
+    u = libVISE_zo_Looker[p];
+    if (u != null) {
+        uid = libVISE_port_UnitId(u);
+        if (UnitIsAlive(u) && libVISE_port_Time() - libVISE_zo_LookerSince[p] < libVISE_zo_LookTime) { return; }
+        if (uid >= 0 && UnitIsAlive(u)) { libVISE_UnitJob[uid] = libVISE_zo_LookerJob[p]; }
+        libVISE_zo_Looker[p] = null;
+    }
+    // Ground out of sight the tumors asked about lately, still out of sight: a looker.
+    if (libVISE_zc_BlindAt[p] == 0 || libVISE_port_Time() - libVISE_zc_BlindAt[p] > 10) { return; }
+    blind = Point(libVISE_zc_BlindX[p], libVISE_zc_BlindY[p]);
+    if (VisIsVisibleForPlayer(p, blind)) { return; }
+    best = null;
+    bestD = 0.0;
+    air = false;
+    for (k = 0; k < 2 && best == null; k += 1) {
+        for (i = 1; i <= UnitGroupCount(all, c_unitCountAll); i += 1) {
+            u = UnitGroupUnit(all, i);
+            uid = libVISE_port_UnitId(u);
+            if (uid < 0 || libVISE_UnitJob[uid] == libVISE_JOB_Away || libVISE_UnitJob[uid] == libVISE_JOB_Build || !libVISE_port_UnitReady(uid)) { continue; }
+            if (libVISE_ScoutUnit[p] == uid + 1) { continue; }
+            type = libVISE_port_UnitType(uid);
+            d = DistanceBetweenPoints(UnitGetPosition(u), blind);
+            // First a fighter of the army nearby, while the army is not attacking.
+            if (k == 0 && (libVISE_ArmyMode[p] == libVISE_ARMY_Attack || d > libVISE_zo_FighterReach || libVISE_gf_ArmyOptionOf(p, type) < 0 || libVISE_gf_ConfigIsSupport(p, type))) { continue; }
+            // Then a unit with the creep toggle (an overlord), idle.
+            if (k == 1 && (type >= 2048 || libVISE_zo_Abil[type] == "" || UnitOrderCount(u) > 0)) { continue; }
+            if (best == null || d < bestD) { best = u; bestD = d; air = k == 1; }
+        }
+    }
+    if (best == null) { return; }
+    uid = libVISE_port_UnitId(best);
+    if (!UnitIssueOrder(best, OrderTargetingPoint(AbilityCommand("move", 0), blind), c_orderQueueReplace)) { return; }
+    libVISE_zo_Looker[p] = best;
+    libVISE_zo_LookerSince[p] = libVISE_port_Time();
+    libVISE_zo_LookerJob[p] = libVISE_UnitJob[uid];
+    libVISE_UnitJob[uid] = libVISE_JOB_Away;
+    if (air) { libVISE_zo_SentAir[p] += 1; }
+    else { libVISE_zo_SentGround[p] += 1; }
+}
+bool libVISE_zo_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p] && PlayerRace(p) == "Zerg") { libVISE_zo_Player(p); }
+    }
+    return true;
+}
+bool libVISE_zo_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libVISE_zo_Tick == null) {
+        libVISE_zo_Tick = TriggerCreate("libVISE_zo_Tick_Func");
+        TriggerAddEventTimePeriodic(libVISE_zo_Tick, 2.0, c_timeGame);
+    }
+    return true;
+}
+void libVISE_zo_Init() {
+    libVISE_zo_Start = TriggerCreate("libVISE_zo_Start_Func");
+    TriggerAddEventGeneric(libVISE_zo_Start, "VISE START Zerg");
+}

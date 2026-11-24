@@ -1,0 +1,72 @@
+<Catalog>
+  <CUser id="UniversalAI">
+    <Fields index="0" Id="Race" Type="GameLink" Count="1">
+      <Flags index="Modifiable" value="1" />
+      <GameLinkType value="Race" />
+    </Fields>
+    <Fields index="1" Id="Unit" Type="Unit" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Fields index="2" Id="AddRoles" Type="Int" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Fields index="3" Id="RemoveRoles" Type="Int" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Fields index="4" Id="Ability" Type="AbilCmd" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Fields index="5" Id="Capability" Type="String" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Fields index="6" Id="Tactic" Type="String" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Instances Id="Fixture">
+      <GameLink GameLink="Terr">
+        <Field Id="Race" />
+      </GameLink>
+      <Unit Unit="Marine">
+        <Field Id="Unit" />
+      </Unit>
+      <Int Int="2048">
+        <Field Id="AddRoles" />
+      </Int>
+      <Int Int="64">
+        <Field Id="RemoveRoles" />
+      </Int>
+      <String String="fixture.move">
+        <Field Id="Capability" />
+      </String>
+      <String String="ambush">
+        <Field Id="Tactic" />
+      </String>
+    </Instances>
+  </CUser>
+  <CUser id="AI">
+    <Fields index="0" Id="Race" Type="GameLink">
+      <GameLinkType value="Race" />
+    </Fields>
+    <Fields index="1" Id="Unit Worker" Type="Unit" />
+    <Fields index="2" Id="Unit TownHall" Type="Unit" />
+    <Fields index="3" Id="Unit DropOff" Type="Unit" />
+    <Fields index="4" Id="Unit MCV" Type="Int" />
+    <Instances Id="LegacyFixture">
+      <GameLink GameLink="Prot">
+        <Field Id="Race" />
+      </GameLink>
+      <Unit Unit="Marine">
+        <Field Id="Unit Worker" />
+      </Unit>
+      <Unit Unit="CommandCenter">
+        <Field Id="Unit TownHall" />
+      </Unit>
+      <Unit Unit="Refinery">
+        <Field Id="Unit DropOff" />
+      </Unit>
+      <Int Int="1">
+        <Field Id="Unit MCV" />
+      </Int>
+    </Instances>
+  </CUser>
+</Catalog>

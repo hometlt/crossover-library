@@ -1,0 +1,149 @@
+// Static defence: a tactics script of the universal AI (game build only), for any race.
+//
+// Defence structures where a base is weakest (the user): against the air by the workers, against
+// the ground where the enemy comes in. The types come from the catalog: of the structures the
+// player can build (TechKnown) one that attacks and hits the air (a missile turret, a spore
+// crawler, a photon cannon) and one that hits the ground (a cannon, a spine crawler; a race
+// with none, the Terran, simply gets none: its bunker does not hit by itself).
+//   - against the air: tu_AirEach by every base with a ready hall, between the hall and its
+//     minerals (where the workers are), once the enemy is known to fly (FoeAirWorth) or from
+//     tu_AirFrom seconds on;
+//   - against the ground: tu_GroundFront at the front base's hold spot (the rally, the way in), from
+//     tu_GroundFrom seconds on.
+// One order every tu_Every seconds a player, by a worker of that base (port OrderBuild), when the
+// money is there beyond what the economy keeps; an order not seen built in tu_Wait seconds is
+// asked again.
+// ponytail: no more than that; no look at where the enemy's air came from.
+
+const int libCCAI_tu_AirFrom = 480;
+const int libCCAI_tu_GroundFrom = 360;
+const int libCCAI_tu_AirEach = 1;
+const int libCCAI_tu_GroundFront = 2;
+const int libCCAI_tu_Every = 10;
+const int libCCAI_tu_Wait = 40;
+trigger libCCAI_tu_Tick;
+int[16] libCCAI_tu_Air;
+int[16] libCCAI_tu_Ground;
+int[16] libCCAI_tu_At;
+// When an order was given for a site and kind (site * 2 + 0 air, 1 ground).
+int[2048] libCCAI_tu_AskedAt;
+int[16] libCCAI_tu_Built;
+
+void libCCAI_tu_Types(int p) {
+    int i;
+    int e;
+    int t;
+    int makes;
+    int hits;
+    libCCAI_tu_Air[p] = 0;
+    libCCAI_tu_Ground[p] = 0;
+    for (i = 0; i < libCCAI_TechKnownCount[p]; i += 1) {
+        t = libCCAI_TechKnown[p * 64 + i];
+        if (!libCCAI_port_TypeIsStructure(t) || !libCCAI_port_TypeAttacks(t)) { continue; }
+        // Built by the worker (not a morph of something else).
+        makes = libCCAI_port_TypeMakes(libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker]);
+        hits = 0;
+        for (e = 0; e < makes; e += 1) {
+            if (libCCAI_port_MakeKind(libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker], e) == libCCAI_MAKE_Build && libCCAI_port_MakeProduct(libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker], e) == t) { hits = 1; }
+        }
+        if (hits == 0) { continue; }
+        hits = libCCAI_port_TypeHits(t);
+        if ((hits / 2) % 2 == 1 && libCCAI_tu_Air[p] == 0) { libCCAI_tu_Air[p] = t; }
+        if (hits % 2 == 1 && libCCAI_tu_Ground[p] == 0) { libCCAI_tu_Ground[p] = t; }
+    }
+}
+// Defences of a type within 8 of a place.
+int libCCAI_tu_Count(int p, int type, point at) {
+    return UnitGroupCount(UnitGroup(libCCAI_port_TypeName[type], p, RegionCircle(at, 8.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll);
+}
+// Order one of a type at a place by a worker of the site; true when given.
+bool libCCAI_tu_Order(int p, int site, int kind, int type, point at) {
+    int i;
+    int u;
+    int count;
+    int worker;
+    point spot;
+    if (libCCAI_port_Time() - libCCAI_tu_AskedAt[site * 2 + kind] < libCCAI_tu_Wait) { return false; }
+    if (libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) < libCCAI_port_TypeCost(type, 0) || libCCAI_port_Stock(p, 1) < libCCAI_port_TypeCost(type, 1)) { return false; }
+    spot = UnitTypePlacementFromPoint(libCCAI_port_TypeName[type], p, at, 5.0);
+    if (spot == null) { return false; }
+    worker = libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker];
+    count = libCCAI_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (libCCAI_port_UnitType(u) != worker || libCCAI_UnitJob[u] != libCCAI_JOB_Gather) { continue; }
+        if (libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_SiteX[site], libCCAI_SiteY[site]) > 14.0) { continue; }
+        if (!libCCAI_port_OrderBuild(u, type, PointGetX(spot), PointGetY(spot))) { continue; }
+        libCCAI_tu_AskedAt[site * 2 + kind] = libCCAI_port_Time();
+        libCCAI_tu_Built[p] += 1;
+        return true;
+    }
+    return false;
+}
+// Minerals piling up (the user): one more of each a place, and from tu_RichFrom seconds on even with
+// no enemy air known.
+int libCCAI_tu_Rich(int p) {
+    if (libCCAI_port_Stock(p, 0) > libCCAI_ARMY_Surplus) { return 1; }
+    return 0;
+}
+void libCCAI_tu_Player(int p) {
+    int s;
+    int n;
+    int k2;
+    int now;
+    fixed rx;
+    fixed ry;
+    point at;
+    now = libCCAI_port_Time();
+    if (now < libCCAI_tu_GroundFrom || now < libCCAI_tu_At[p]) { return; }
+    libCCAI_tu_At[p] = now + libCCAI_tu_Every;
+    libCCAI_tu_Types(p);
+    // Against the ground at the front's way in.
+    s = libCCAI_StratFront[p];
+    if (libCCAI_tu_Ground[p] > 0 && s >= 0 && libCCAI_SiteOwner[s] == p + 1 && libCCAI_SiteHallReady[s] && libCCAI_ArmyRallySet[p]) {
+        at = Point(libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]);
+        if (libCCAI_tu_Count(p, libCCAI_tu_Ground[p], at) < libCCAI_tu_GroundFront + libCCAI_tu_Rich(p) && libCCAI_tu_Order(p, s, 1, libCCAI_tu_Ground[p], at)) { return; }
+    }
+    // Against the ground at every other base too, on its way in (towards the enemy's start), once
+    // the base has stood a while (tu_GroundFrom) or the minerals pile up.
+    if (libCCAI_tu_Ground[p] > 0) {
+        for (s = 0; s < libCCAI_SiteCount && s < 64; s += 1) {
+            if (libCCAI_SiteOwner[s] != p + 1 || !libCCAI_SiteHallReady[s] || s == libCCAI_StratFront[p]) { continue; }
+            rx = libCCAI_ArmyEnemyX[p] - libCCAI_SiteX[s];
+            ry = libCCAI_ArmyEnemyY[p] - libCCAI_SiteY[s];
+            n = FixedToInt(SquareRoot(rx * rx + ry * ry));
+            if (n < 2) { continue; }
+            at = Point(libCCAI_SiteX[s] + rx * 10.0 / IntToFixed(n), libCCAI_SiteY[s] + ry * 10.0 / IntToFixed(n));
+            if (libCCAI_tu_Count(p, libCCAI_tu_Ground[p], at) < 1 + libCCAI_tu_Rich(p) && libCCAI_tu_Order(p, s, 1, libCCAI_tu_Ground[p], at)) { return; }
+        }
+    }
+    // Against the air by every base's workers.
+    if (libCCAI_tu_Air[p] == 0 || (libCCAI_FoeAirWorth[p] == 0 && now < libCCAI_tu_AirFrom && libCCAI_tu_Rich(p) == 0)) { return; }
+    for (s = 0; s < libCCAI_SiteCount && s < 64; s += 1) {
+        if (libCCAI_SiteOwner[s] != p + 1 || !libCCAI_SiteHallReady[s]) { continue; }
+        rx = 0.0;
+        ry = 0.0;
+        n = 0;
+        for (k2 = 0; k2 < libCCAI_SiteResourceCount; k2 += 1) {
+            if (libCCAI_SiteResourceSite[k2] != s + 1 || libCCAI_SiteResourceGas[k2]) { continue; }
+            rx += libCCAI_SiteResourceX[k2];
+            ry += libCCAI_SiteResourceY[k2];
+            n += 1;
+        }
+        if (n == 0) { continue; }
+        at = Point((libCCAI_SiteX[s] + rx / IntToFixed(n)) / 2.0, (libCCAI_SiteY[s] + ry / IntToFixed(n)) / 2.0);
+        if (libCCAI_tu_Count(p, libCCAI_tu_Air[p], at) < libCCAI_tu_AirEach + libCCAI_tu_Rich(p) && libCCAI_tu_Order(p, s, 0, libCCAI_tu_Air[p], at)) { return; }
+    }
+}
+bool libCCAI_tu_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p]) { libCCAI_tu_Player(p); }
+    }
+    return true;
+}
+void libCCAI_tu_Init() {
+    libCCAI_tu_Tick = TriggerCreate("libCCAI_tu_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_tu_Tick, 2.0, c_timeGame);
+}

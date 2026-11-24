@@ -1,0 +1,121 @@
+// Demand-driven technology prerequisites share ProductionDemands and the
+// existing requirement evaluator. No unit IDs, second queue, parser or timer.
+int[16] libCCAI_TechRevision;
+int[16] libCCAI_TechRequests;
+bool libCCAI_gf_TechStart(int p) {
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_TaskNotifying || libCCAI_ProductionRevision[p] != libCCAI_Revision[p]) { return false; }
+    if (libCCAI_TechRevision[p] == libCCAI_Revision[p]) { return true; }
+    libCCAI_TechRevision[p] = libCCAI_Revision[p];
+    libCCAI_TechRequests[p] = 0;
+    return true;
+}
+// -1=budget deferred,0=obsolete/cyclic,1=live path to an explicit/economic goal.
+int libCCAI_gf_TechParentActive(int p, int index) {
+    int depth;
+    for (depth = 0; depth < 16; depth += 1) {
+        if (index < 0 || index >= libCCAI_ProductionDemandCount[p]) { return 0; }
+        if (!libCCAI_gf_TrySpendScan(p)) { return -1; }
+        if (libCCAI_ProductionDemands[p][index].desired <= TechTreeUnitCount(p, libCCAI_ProductionDemands[p][index].product, c_techCountQueuedOrBetter)) { return 0; }
+        if (libCCAI_ProductionDemands[p][index].policy != 2) { return 1; }
+        if (libCCAI_ProductionDemands[p][index].parent == null || libCCAI_ProductionDemands[p][index].parent == "") { return 0; }
+        index = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, libCCAI_ProductionDemands[p][index].parent)) - 1;
+    }
+    return 0;
+}
+bool libCCAI_gf_TechSetDemand(int p, string product, int desired, int priority, string parent) {
+    int index;
+    int active;
+    int version;
+    if (parent == product || !libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_TechRevision[p] != libCCAI_Revision[p] || !libCCAI_Busy || libCCAI_CurrentPlayer != p || libCCAI_TaskNotifying) { return false; }
+    index = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+    if (index >= 0 && index < libCCAI_ProductionDemandCount[p]) {
+        if (libCCAI_ProductionDemands[p][index].policy == 0 || libCCAI_ProductionDemands[p][index].policy == 1) { return false; }
+        // Different roots share completed units; keep one live claim at a time.
+        if (libCCAI_ProductionDemands[p][index].parent != parent) {
+            active = libCCAI_gf_TechParentActive(p, index);
+            if (active < 0 || (active == 1 && libCCAI_ProductionDemands[p][index].priority >= priority)) { return false; }
+        }
+    }
+    version = libCCAI_ProductionDemandVersion[p];
+    if (!libCCAI_gf_ProductionSetDemand(p, product, desired, priority)) { return false; }
+    index = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+    libCCAI_ProductionDemands[p][index].policy = 2;
+    libCCAI_ProductionDemands[p][index].parent = parent;
+    if (version != libCCAI_ProductionDemandVersion[p]) { libCCAI_TechRequests[p] += 1; }
+    return true;
+}
+void libCCAI_gf_TechWork(int p) {
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_TechRevision[p] != libCCAI_Revision[p]) { return; }
+    libCCAI_gf_RequirementWork(p);
+}
+// False defers this recipe only; callers keep visiting other build/train rows.
+bool libCCAI_gf_TechObserveRecipe(int p, unit producer, int edge) {
+    int node;
+    int ability;
+    int demand;
+    int active;
+    int requirement;
+    int root;
+    int cached;
+    int hint;
+    int wanted;
+    int child;
+    int queued;
+    int concreteQueued;
+    int i;
+    string product;
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    if (libCCAI_TechRevision[p] == 0 || libCCAI_TechRevision[p] != libCCAI_Revision[p]) { return true; }
+    if (!libCCAI_Enabled[p] || !libCCAI_Busy || libCCAI_CurrentPlayer != p || libCCAI_TaskNotifying || !UnitIsAlive(producer) || UnitGetOwner(producer) != p) { return false; }
+    if (edge < 1 || edge > libCCAI_CatalogEdgeCount || libCCAI_CatalogEdges[edge].kind != 1) { return true; }
+    node = libCCAI_CatalogEdges[edge].child;
+    if (libCCAI_CatalogNodes[node].catalog != c_gameCatalogUnit) { return true; }
+    product = libCCAI_CatalogNodes[node].id;
+    demand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+    if (demand < 0 || demand >= libCCAI_ProductionDemandCount[p]) { return true; }
+    if (libCCAI_ProductionDemands[p][demand].policy == 2) {
+        active = libCCAI_gf_TechParentActive(p, demand);
+        if (active < 0) { return false; }
+        if (active == 0) {
+            libCCAI_gf_TechSetDemand(p, product, 0, 0, libCCAI_ProductionDemands[p][demand].parent);
+            return true;
+        }
+    }
+    if (!libCCAI_gf_TrySpendScan(p)) { return false; }
+    if (libCCAI_ProductionDemands[p][demand].desired <= TechTreeUnitCount(p, product, c_techCountQueuedOrBetter)) { return true; }
+    ability = libCCAI_CatalogEdges[edge].parent;
+    libCCAI_gf_CatalogAdvance(p, ability, 1);
+    if (!libCCAI_CatalogNodes[ability].scanned) { return false; }
+    requirement = libCCAI_gf_CatalogRequirementHead(ability, libCCAI_CatalogEdges[edge].command);
+    if (requirement == 0) { return true; }
+    libCCAI_gf_CatalogAdvance(p, requirement, 1);
+    if (!libCCAI_CatalogNodes[requirement].scanned) { return false; }
+    root = libCCAI_gf_CatalogRequirementUseHead(requirement);
+    if (root == 0) { return true; }
+    cached = libCCAI_gf_RequirementCached(p, root) - 1;
+    if (cached < 0) {
+        if (libCCAI_gf_RequirementStatus(p) != 1) { libCCAI_gf_RequirementBegin(p, root); }
+        return false;
+    }
+    // Unknown conditions stay engine-owned, rather than pretending they are false.
+    if (libCCAI_RequirementResults[p][cached].state != 2 || libCCAI_RequirementResults[p][cached].value != 0) { return true; }
+    hint = libCCAI_RequirementResults[p][cached].hint;
+    wanted = libCCAI_RequirementResults[p][cached].desired;
+    if (hint < 1 || wanted < 1 || !libCCAI_gf_TrySpendScan(p)) { return false; }
+    queued = libCCAI_gf_RequirementUnitCount(p, hint, c_techCountQueuedOrBetter);
+    if (queued >= wanted) { return false; }
+    edge = libCCAI_CatalogNodes[hint].outgoing;
+    for (i = 0; i < 8 && edge > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        child = libCCAI_CatalogEdges[edge].child;
+        if (libCCAI_CatalogEdges[edge].kind == 4 && libCCAI_CatalogNodes[child].catalog == c_gameCatalogUnit) {
+            libCCAI_gf_CatalogAdvance(p, child, 1);
+            if (libCCAI_CatalogNodes[child].phase == 0 || libCCAI_gf_SettingsStatus(p) == 1) { return false; }
+            if ((libCCAI_gf_SettingsApplyRoles(p, libCCAI_CatalogNodes[child].id, libCCAI_gf_CatalogBaseRoles(libCCAI_CatalogNodes[child].id)) & libCCAI_ROLE_Ignored) != 0) { return false; }
+            concreteQueued = TechTreeUnitCount(p, libCCAI_CatalogNodes[child].id, c_techCountQueuedOrBetter);
+            libCCAI_gf_TechSetDemand(p, libCCAI_CatalogNodes[child].id, MinI(1000000, concreteQueued + wanted - queued), MinI(699, libCCAI_ProductionDemands[p][demand].priority + 1), product);
+            return false;
+        }
+        edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+    }
+    return false;
+}

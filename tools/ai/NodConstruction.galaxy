@@ -1,0 +1,324 @@
+int libCAI1_gf_NodDefenseExisting(int p);
+// Bounded CNC construction jobs. Called by the existing player's Sense/Macro hooks.
+// Demand policy belongs to the economy/tactical planner; one task owns BOTH queues.
+const int libCAI1_NodConstructionJob = 7001;
+// Sparse sidecar metadata belongs to the existing task slot/serial. Allocate
+// only for live builders, rather than duplicating the full8192-task capacity.
+string libCAI1_gf_NodConstructionKey(int slot, int channel, string field) {
+    return "libCAI1_NodConstruction/" + IntToString(slot) + "/" + IntToString(channel) + "/" + field;
+}
+int[16][20] libCAI1_NodDesired;
+int[16][20] libCAI1_NodPriority;
+int[16][20] libCAI1_NodPending;
+int[16][20] libCAI1_NodKnownCount;
+int[16][20] libCAI1_NodRetryAt;
+int[16] libCAI1_NodCountCursor;
+int[16] libCAI1_NodConstructionRevision;
+int[16] libCAI1_NodBlueprintsAccepted;
+int[16] libCAI1_NodPlacementsStarted;
+int[16] libCAI1_NodAdoptedBlueprints;
+int[16] libCAI1_NodPlacementProbes;
+point[16] libCAI1_NodCorridorEntry;
+point[16] libCAI1_NodCorridorExit;
+fixed[16] libCAI1_NodCorridorHalfWidth;
+unit[16] libCAI1_NodConstructionGeyser;
+trigger libCAI1_gt_NodConstructionCleanup;
+trigger libCAI1_gt_NodConstructionCreated;
+trigger libCAI1_gt_NodConstructionOwner;
+
+bool libCAI1_gf_NodSetConstructionDemand(int p, int index, int desired, int priority) {
+    if (!libCAI2_gf_ValidPlayer(p) || index < 0 || index >= 20 || desired < 0 || desired > 1024 || priority < 0 || priority > 1000000) { return false; }
+    if (!libCAI2_Enabled[p] || libCAI2_TaskNotifying || libCAI1_NodConstructionRevision[p] != libCAI2_Revision[p]) { return false; }
+    libCAI1_NodDesired[p][index] = desired;
+    libCAI1_NodPriority[p][index] = priority;
+    return true;
+}
+bool libCAI1_gf_NodSetConstructionCorridor(int p, point entry, point exit, fixed halfWidth) {
+    if (!libCAI2_gf_ValidPlayer(p) || entry == null || exit == null || halfWidth < 0.0 || halfWidth > 32.0 || libCAI2_TaskNotifying) { return false; }
+    if (DistanceBetweenPoints(entry, exit) < 1.0 || DistanceBetweenPoints(entry, exit) > 8192.0) { return false; }
+    libCAI1_NodCorridorEntry[p] = entry;
+    libCAI1_NodCorridorExit[p] = exit;
+    libCAI1_NodCorridorHalfWidth[p] = halfWidth;
+    return true;
+}
+void libCAI1_gf_NodReleaseChannel(int slot, int channel) {
+    int index;
+    int p;
+    index = (DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "binding")) - 1);
+    p = libCAI2_Tasks[slot].owner;
+    if (index >= 0) { libCAI1_NodPending[p][index] -= 1; }
+    DataTableValueRemove(true, libCAI1_gf_NodConstructionKey(slot, channel, "binding"));
+    DataTableValueRemove(true, libCAI1_gf_NodConstructionKey(slot, channel, "phase"));
+    DataTableValueRemove(true, libCAI1_gf_NodConstructionKey(slot, channel, "candidate"));
+    DataTableValueRemove(true, libCAI1_gf_NodConstructionKey(slot, channel, "issuedAt"));
+    DataTableValueRemove(true, libCAI1_gf_NodConstructionKey(slot, channel, "charge"));
+}
+bool libCAI1_gt_NodConstructionCleanup_Func(bool testConds, bool runActions) {
+    int slot;
+    if (!runActions) { return true; }
+    slot = libCAI2_CurrentTask;
+    if (libCAI2_Tasks[slot].job != libCAI1_NodConstructionJob || DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial")) != libCAI2_Tasks[slot].serial) { return true; }
+    libCAI1_gf_NodReleaseChannel(slot, 0);
+    libCAI1_gf_NodReleaseChannel(slot, 1);
+    DataTableValueRemove(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial"));
+    DataTableValueRemove(true, libCAI1_gf_NodConstructionKey(slot, 0, "channel"));
+    DataTableValueRemove(true, libCAI1_gf_NodConstructionKey(slot, 0, "probe"));
+    DataTableValueRemove(true, libCAI1_gf_NodConstructionKey(slot, 0, "metric"));
+    return true;
+}
+void libCAI1_gf_NodConstructionInit() {
+    if (libCAI1_gt_NodConstructionCleanup == null) {
+        libCAI1_gt_NodConstructionCleanup = TriggerCreate("libCAI1_gt_NodConstructionCleanup_Func");
+        libCAI1_gt_NodConstructionCreated = TriggerCreate("libCAI1_gt_NodConstructionCreated_Func");
+        TriggerAddEventUnitCreated(libCAI1_gt_NodConstructionCreated, null, null, null);
+        libCAI1_gt_NodConstructionOwner = TriggerCreate("libCAI1_gt_NodConstructionOwner_Func");
+        TriggerAddEventUnitChangeOwner(libCAI1_gt_NodConstructionOwner, null);
+    }
+}
+// Call after Configure/Attach. Existing tasks finish before a profile is replaced.
+// Initial native builder snapshots occur once, never once per event or per frame.
+bool libCAI1_gf_NodConstructionStart(int p) {
+    int i;
+    unitgroup group;
+    unit u;
+    if (!libCAI2_gf_ValidPlayer(p) || !libCAI2_Enabled[p] || libCAI2_TaskNotifying || libCAI2_TaskOwnerCount[p] != 0) { return false; }
+    libCAI1_gf_NodProductionInit();
+    libCAI1_gf_NodConstructionInit();
+    if (!libCAI2_gf_RegisterTaskCleanup(libCAI1_NodConstructionJob, libCAI1_gt_NodConstructionCleanup)) { return false; }
+    libCAI1_NodConstructionRevision[p] = libCAI2_Revision[p];
+    libCAI1_NodBlueprintsAccepted[p] = 0;
+    libCAI1_NodPlacementsStarted[p] = 0;
+    libCAI1_NodAdoptedBlueprints[p] = 0;
+    libCAI1_NodPlacementProbes[p] = 0;
+    libCAI1_NodCountCursor[p] = 0;
+    libCAI1_NodCorridorEntry[p] = null;
+    libCAI1_NodCorridorExit[p] = null;
+    libCAI1_NodConstructionGeyser[p] = null;
+    for (i = 0; i < 20; i += 1) {
+        libCAI1_NodDesired[p][i] = 0;
+        libCAI1_NodPriority[p][i] = 0;
+        libCAI1_NodPending[p][i] = 0;
+        libCAI1_NodKnownCount[p][i] = 0;
+        libCAI1_NodRetryAt[p][i] = 0;
+    }
+    group = UnitGroup("NodConstructionYard", p, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 0);
+    UnitGroupAddUnitGroup(group, UnitGroup("NodCrane", p, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 0));
+    for (i = 1; i <= UnitGroupCount(group, c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(group, i);
+        libCAI1_gf_NodRegisterBuilder(p, u);
+    }
+    return true;
+}
+// Sense may publish other observations independently. At most four native counts.
+void libCAI1_gf_NodConstructionSense(int p) {
+    int i;
+    int index;
+    if (!libCAI2_gf_ValidPlayer(p) || libCAI1_NodConstructionRevision[p] != libCAI2_Revision[p]) { return; }
+    for (i = 0; i < 4; i += 1) {
+        if (!libCAI2_gf_TrySpendScan(p)) { return; }
+        index = libCAI1_NodCountCursor[p];
+        libCAI1_NodCountCursor[p] = ModI(index + 1, 20);
+        libCAI1_NodKnownCount[p][index] = TechTreeUnitCount(p, libCAI1_NodProduct[index], c_techCountInProgressOrBetter);
+        if (index == 11) { libCAI1_NodKnownCount[p][index] = MaxI(libCAI1_NodKnownCount[p][index], libCAI1_gf_NodDefenseExisting(p)); }
+    }
+}
+int libCAI1_gf_NodPickConstruction(int p, bool primaryFree, bool supportFree) {
+    int i;
+    int selected;
+    selected = -1;
+    for (i = 0; i < 20; i += 1) {
+        if (libCAI1_NodRetryAt[p][i] > libCAI2_Clock || !libCAI1_gf_NodQueueFree(i, !primaryFree, !supportFree)) { continue; }
+        if (libCAI1_NodDesired[p][i] <= libCAI1_NodKnownCount[p][i] + libCAI1_NodPending[p][i]) { continue; }
+        if (selected < 0 || libCAI1_NodPriority[p][i] > libCAI1_NodPriority[p][selected]) { selected = i; }
+    }
+    return selected;
+}
+void libCAI1_gf_NodConstructionProgress(int p, unit builder, int slot, fixed amount) {
+    DataTableSetFixed(true, libCAI1_gf_NodConstructionKey(slot, 0, "metric"), DataTableGetFixed(true, libCAI1_gf_NodConstructionKey(slot, 0, "metric")) + amount);
+    libCAI2_gf_TaskProgress(p, builder, DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial")), DataTableGetFixed(true, libCAI1_gf_NodConstructionKey(slot, 0, "metric")));
+}
+point libCAI1_gf_NodConstructionCandidate(int p, unit builder, int index, int candidate) {
+    point target;
+    point origin;
+    fixed clearance;
+    fixed direction;
+    fixed radius;
+    unit site;
+    unit dropoff;
+    origin = UnitGetPosition(builder);
+    site = null;
+    direction = 0.0;
+    radius = 6.0 + IntToFixed(candidate / 16);
+    if (libCAI2_HarvestSites[p] != null && UnitGroupCount(libCAI2_HarvestSites[p], c_unitCountAll) > 0) {
+        site = UnitGroupUnit(libCAI2_HarvestSites[p], 1);
+        if (site != null && UnitIsAlive(site)) { direction = AngleBetweenPoints(origin, UnitGetPosition(site)); }
+    }
+    if (index == 11 && libCAI2_HarvestBases[p] != null && UnitGroupCount(libCAI2_HarvestBases[p], c_unitCountAll) > 0) {
+        dropoff = UnitGroupUnit(libCAI2_HarvestBases[p], 1);
+        if (dropoff != null && UnitIsAlive(dropoff) && UnitGetOwner(dropoff) == p) {
+            // Protect the actual economic building, with hubs on its flanks.
+            origin = UnitGetPosition(dropoff);
+            if (site != null && UnitIsAlive(site)) { direction = AngleBetweenPoints(origin, UnitGetPosition(site)); }
+            direction += 90.0;
+            radius = 3.5 + IntToFixed(candidate / 16) * 0.5;
+        }
+    }
+    else if (index == 0) { radius = 5.0 + IntToFixed(candidate / 16); }
+    // Refineries and defense face the resource approach; utilities use the rear.
+    if (index != 0 && index != 11) { direction += 180.0; }
+    target = PointWithOffsetPolar(origin, radius, direction + IntToFixed(ModI(candidate, 16)) * 22.5);
+    target = UnitTypePlacementFromPoint(libCAI1_NodProduct[index], p, target, 1.0);
+    if (target == null) { return null; }
+    clearance = MaxF(2.0, libNtve_gf_CatalogFieldValueGetAsReal(c_gameCatalogUnit, libCAI1_NodProduct[index], "Radius", p) * 2.0);
+    if (libCAI1_NodCorridorEntry[p] != null && !libCAI2_gf_PlacementClearCorridor(target, clearance, libCAI1_NodCorridorEntry[p], libCAI1_NodCorridorExit[p], libCAI1_NodCorridorHalfWidth[p])) { return null; }
+    return target;
+}
+// One producer and one channel visit; no while/Wait or nested producer scan.
+bool libCAI1_gf_NodConstructionWork(int p) {
+    unit builder;
+    int slot;
+    int serial;
+    int channel;
+    int index;
+    int probe;
+    fixed charge;
+    point target;
+    bool primaryFree;
+    bool supportFree;
+    bool accepted;
+    bool reserved;
+    bool critical;
+    int floorRevision;
+    int floorMinerals;
+    int floorVespene;
+    fixed floorSupply;
+    if (!libCAI2_gf_ValidPlayer(p) || libCAI1_NodConstructionRevision[p] != libCAI2_Revision[p]) { return false; }
+    builder = libCAI1_gf_NodNextBuilder(p);
+    if (builder == null) { return false; }
+    primaryFree = !UnitHasBehavior2(builder, "RTSPrimaryQueueOccupied");
+    supportFree = !UnitHasBehavior2(builder, "RTSSupportQueueOccupied");
+    slot = libCAI2_gf_TaskSlot(builder);
+    if (slot > 0 && (libCAI2_Tasks[slot].job != libCAI1_NodConstructionJob || !libCAI2_gf_TaskMatches(p, builder, DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial"))))) { return false; }
+    if (slot == 0) {
+        if (primaryFree && supportFree && libCAI1_gf_NodPickConstruction(p, true, true) < 0) { return false; }
+        serial = libCAI2_gf_TaskAssign(p, builder, libCAI1_NodConstructionJob, 0, 1200, null, 0.0);
+        if (serial == 0) { return false; }
+        slot = libCAI2_gf_TaskSlot(builder);
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial"), serial);
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "channel"), 0);
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "probe"), 0);
+        DataTableSetFixed(true, libCAI1_gf_NodConstructionKey(slot, 0, "metric"), 0.0);
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "binding"), (-1) + 1);
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, 1, "binding"), (-1) + 1);
+    }
+    channel = DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "channel"));
+    DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "channel"), 1 - channel);
+    index = (DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "binding")) - 1);
+    if (index < 0) {
+        if (!libCAI2_gf_TrySpendScan(p)) { return false; }
+        probe = DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "probe"));
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "probe"), ModI(probe + 1, 20));
+        if (libCAI1_gf_NodHasBlueprint(builder, probe)) {
+            if (libCAI1_NodSupport[probe]) { channel = 1; } else { channel = 0; }
+            if ((DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "binding")) - 1) < 0) {
+                DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "binding"), (probe) + 1);
+                DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "phase"), 1);
+                DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "candidate"), 0);
+                DataTableSetFixed(true, libCAI1_gf_NodConstructionKey(slot, channel, "charge"), 10000.0);
+                libCAI1_NodPending[p][probe] += 1;
+                libCAI1_NodAdoptedBlueprints[p] += 1;
+            }
+            return false;
+        }
+        index = libCAI1_gf_NodPickConstruction(p, primaryFree && channel == 0, supportFree && channel == 1);
+        if (index < 0 || !libCAI2_gf_TrySpendScan(p)) { return false; }
+        libCAI1_NodKnownCount[p][index] = TechTreeUnitCount(p, libCAI1_NodProduct[index], c_techCountInProgressOrBetter);
+        if (index == 11) { libCAI1_NodKnownCount[p][index] = MaxI(libCAI1_NodKnownCount[p][index], libCAI1_gf_NodDefenseExisting(p)); }
+        if (libCAI1_NodDesired[p][index] <= libCAI1_NodKnownCount[p][index] + libCAI1_NodPending[p][index]) { return false; }
+        if (!UnitOrderIsValid(builder, Order(AbilityCommand(libCAI1_NodBuildAbility[index], index)))) { libCAI1_NodRetryAt[p][index] = libCAI2_Clock + 8; return false; }
+        floorRevision = libCAI2_Revision[p];
+        critical = index == 0 && libCAI1_NodKnownCount[p][0] == 0;
+        floorMinerals = libCAI2_ResourceFloorMinerals[p]; floorVespene = libCAI2_ResourceFloorVespene[p]; floorSupply = libCAI2_ResourceFloorSupply[p];
+        if (critical && !libCAI2_gf_ResourceSetFloor(p, floorRevision, 0, 0, 0.0)) { return false; }
+        reserved = libCAI2_gf_TaskReserve(p, builder, DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial")), libCAI1_NodMinerals[index], libCAI1_NodVespene[index], 0.0);
+        accepted = false;
+        if (reserved) {
+            accepted = libCAI1_gf_NodTryBlueprintReserved(p, builder, index, DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial")));
+            libCAI2_gf_TaskReserve(p, builder, DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial")), 0, 0, 0.0);
+        }
+        if (critical) { libCAI2_gf_ResourceSetFloor(p, floorRevision, floorMinerals, floorVespene, floorSupply); }
+        if (!accepted) { return false; }
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "binding"), (index) + 1);
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "phase"), 1);
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "candidate"), 0);
+        DataTableSetFixed(true, libCAI1_gf_NodConstructionKey(slot, channel, "charge"), 10000.0);
+        libCAI1_NodPending[p][index] += 1;
+        libCAI1_NodBlueprintsAccepted[p] += 1;
+        libCAI1_gf_NodConstructionProgress(p, builder, slot, 1.0);
+        return true;
+    }
+    if (!libCAI2_gf_TrySpendScan(p)) { return false; }
+    if (DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "phase")) == 2) {
+        if (libCAI2_Clock - DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "issuedAt")) < 16) { return false; }
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "phase"), 1);
+    }
+    if (UnitHasBehavior2(builder, libCAI1_NodProduct[index] + "@ConstructionInProgress")) {
+        charge = UnitGetChargeRegen(builder, "Build" + IntToString(index + 1));
+        if (charge < DataTableGetFixed(true, libCAI1_gf_NodConstructionKey(slot, channel, "charge"))) { libCAI1_gf_NodConstructionProgress(p, builder, slot, 1.0); }
+        DataTableSetFixed(true, libCAI1_gf_NodConstructionKey(slot, channel, "charge"), charge);
+        return false;
+    }
+    if (!UnitHasBehavior2(builder, libCAI1_NodProduct[index] + "@ConstructionCompleted")) {
+        libCAI1_gf_NodReleaseChannel(slot, channel);
+        return false;
+    }
+    target = null;
+    if (index != 2 && index != 19) {
+        libCAI1_NodPlacementProbes[p] += 1;
+        target = libCAI1_gf_NodConstructionCandidate(p, builder, index, DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "candidate")));
+        DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "candidate"), ModI(DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "candidate")) + 1, 64));
+        if (target == null) { return false; }
+    }
+    DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "phase"), 2);
+    DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "issuedAt"), libCAI2_Clock);
+    accepted = libCAI1_gf_NodTryPlace(p, builder, index, target, libCAI1_NodConstructionGeyser[p]);
+    if (!accepted) { DataTableSetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "phase"), 1); }
+    return accepted;
+}
+// The existing TIBW creation handler releases native queue/charge state. This
+// handler observes the real producer+created unit, never a mere accepted order.
+bool libCAI1_gt_NodConstructionCreated_Func(bool testConds, bool runActions) {
+    unit builder;
+    unit created;
+    int p;
+    int slot;
+    int channel;
+    int index;
+    if (!runActions) { return true; }
+    created = EventUnitCreatedUnit();
+    if (created == null) { return true; }
+    p = UnitGetOwner(created);
+    if (libCAI2_gf_ValidPlayer(p) && libCAI1_NodConstructionRevision[p] == libCAI2_Revision[p]) { libCAI1_gf_NodRegisterBuilder(p, created); }
+    builder = EventUnit();
+    slot = libCAI2_gf_TaskSlot(builder);
+    if (slot == 0 || libCAI2_Tasks[slot].job != libCAI1_NodConstructionJob || DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial")) != libCAI2_Tasks[slot].serial) { return true; }
+    p = libCAI2_Tasks[slot].owner;
+    if (!libCAI2_gf_TaskMatches(p, builder, DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial"))) || UnitGetOwner(created) != p) { return true; }
+    for (channel = 0; channel < 2; channel += 1) {
+        index = (DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, channel, "binding")) - 1);
+        if (index >= 0 && libCAI1_NodProduct[index] == UnitGetType(created) && (EventUnitCreatedAbil() == "NodConstructionYardPlaceGroup" || EventUnitCreatedAbil() == "NodConstructionYardTrain")) {
+            libCAI1_NodKnownCount[p][index] += 1;
+            libCAI1_NodPlacementsStarted[p] += 1;
+            libCAI1_gf_NodReleaseChannel(slot, channel);
+            libCAI1_gf_NodConstructionProgress(p, builder, slot, 1.0);
+        }
+    }
+    if ((DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "binding")) - 1) < 0 && (DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 1, "binding")) - 1) < 0) { libCAI2_gf_TaskFinish(p, builder, DataTableGetInt(true, libCAI1_gf_NodConstructionKey(slot, 0, "serial")), true); }
+    return true;
+}
+bool libCAI1_gt_NodConstructionOwner_Func(bool testConds, bool runActions) {
+    if (runActions) {
+        libCAI1_gf_NodReclassifyBuilder(EventUnit(), EventUnitOwnerOld());
+    }
+    return true;
+}

@@ -1,0 +1,347 @@
+include "TriggerLibs/NativeLib"
+include "LibCAI2"
+include "LibCAI1_h"
+void libCAI1_InitLibraries () {
+    libNtve_InitVariables();
+    libCAI2_InitVariables();
+}
+
+bool libCAI1_InitVariables_completed = false;
+void libCAI1_InitVariables () {
+    if (libCAI1_InitVariables_completed) {
+        return;
+    }
+    libCAI1_InitVariables_completed = true;
+}
+
+bool libCAI1_InitLib_completed = false;
+void libCAI1_InitLib () {
+    if (libCAI1_InitLib_completed) {
+        return;
+    }
+    libCAI1_InitLib_completed = true;
+    libCAI1_InitLibraries();
+    libCAI1_InitVariables();
+}
+
+
+
+void libCAI1_gf_NodUnregisterBuilder (int lp_p, unit lp_u) {
+    // Automatic Variable Declarations
+    // Implementation
+    if (((!((libCAI2_gf_ValidPlayer(lp_p)))) || (lp_u == null))) {
+        return;
+    }
+    if ((libCAI1_gv_NodBuilders[lp_p] != null)) {
+        UnitGroupRemove(libCAI1_gv_NodBuilders[lp_p], lp_u);
+    }
+    if ((libCAI1_gv_NodIssuedBuilders[lp_p] != null)) {
+        UnitGroupRemove(libCAI1_gv_NodIssuedBuilders[lp_p], lp_u);
+    }
+}
+
+
+bool libCAI1_gf_NodTryBlueprint (int lp_p, unit lp_builder, int lp_index) {
+    // Variable Declarations
+    string lv_product;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    // Implementation
+    if (((!((libCAI2_gf_ValidPlayer(lp_p)))) || (lp_builder == null) || (lp_index < 0) || (lp_index >= 20))) {
+        return false;
+    }
+    if (((!((libCAI2_gv_Busy == true))) || (libCAI2_gv_CurrentPlayer != lp_p) || (!((libCAI2_gv_Enabled[lp_p] == true))))) {
+        return false;
+    }
+    if (((!((UnitIsAlive(lp_builder)))) || (UnitGetOwner(lp_builder) != lp_p) || (!((libCAI1_gf_NodBuilderType(UnitGetType(lp_builder))))))) {
+        return false;
+    }
+    if ((libCAI1_gv_NodIssuedBuilders[lp_p] != null) && (libCAI1_gv_NodIssuedSlice[lp_p] == libCAI2_gv_SlicesServed[lp_p]) && (UnitGroupHasUnit(libCAI1_gv_NodIssuedBuilders[lp_p], lp_builder))) {
+        return false;
+    }
+    if ((!((libCAI1_gf_NodQueueFree(lp_index, UnitHasBehavior2(lp_builder, "RTSPrimaryQueueOccupied"), UnitHasBehavior2(lp_builder, "RTSSupportQueueOccupied")))))) {
+        return false;
+    }
+    lv_product = libCAI1_gv_NodProduct[lp_index];
+    if (((UnitHasBehavior2(lp_builder, (lv_product + "@ConstructionInProgress"))) || (UnitHasBehavior2(lp_builder, (lv_product + "@ConstructionCompleted"))))) {
+        return false;
+    }
+    if (((PlayerGetPropertyInt(lp_p, c_playerPropMinerals) < libCAI1_gv_NodMinerals[lp_index]) || (PlayerGetPropertyInt(lp_p, c_playerPropVespene) < libCAI1_gv_NodVespene[lp_index]))) {
+        return false;
+    }
+    // Transient construction uses the matching channel without replacing another.
+    if ((!((libCAI2_gf_TryAbility(lp_p, lp_builder, Order(AbilityCommand(libCAI1_gv_NodBuildAbility[lp_index], lp_index)), true, c_orderQueueAddToFront))))) {
+        return false;
+    }
+    if (((libCAI1_gv_NodIssuedBuilders[lp_p] == null) || (libCAI1_gv_NodIssuedSlice[lp_p] != libCAI2_gv_SlicesServed[lp_p]))) {
+        libCAI1_gv_NodIssuedBuilders[lp_p] = UnitGroupEmpty();
+        libCAI1_gv_NodIssuedSlice[lp_p] = libCAI2_gv_SlicesServed[lp_p];
+    }
+    UnitGroupAdd(libCAI1_gv_NodIssuedBuilders[lp_p], lp_builder);
+    return true;
+}
+
+
+bool libCAI1_gf_NodHasBlueprint (unit lp_builder, int lp_index) {
+    // Automatic Variable Declarations
+    // Implementation
+    if (((lp_builder == null) || (lp_index < 0) || (lp_index >= 20))) {
+        return false;
+    }
+    if (((!((UnitIsAlive(lp_builder)))) || (!((libCAI1_gf_NodBuilderType(UnitGetType(lp_builder))))))) {
+        return false;
+    }
+    return ((UnitHasBehavior2(lp_builder, (libCAI1_gv_NodProduct[lp_index] + "@ConstructionInProgress"))) || (UnitHasBehavior2(lp_builder, (libCAI1_gv_NodProduct[lp_index] + "@ConstructionCompleted"))));
+}
+
+
+bool libCAI1_gf_NodBuilderType (string lp_kind) {
+    // Automatic Variable Declarations
+    // Implementation
+    return ((lp_kind == "NodConstructionYard") || (lp_kind == "NodCrane"));
+}
+
+
+bool libCAI1_gf_NodTryPlace (int lp_p, unit lp_builder, int lp_index, point lp_destination, unit lp_geyser) {
+    // Variable Declarations
+    order lv_command;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    // Implementation
+    if (((!((libCAI2_gf_ValidPlayer(lp_p)))) || (lp_builder == null) || (lp_index < 0) || (lp_index >= 20))) {
+        return false;
+    }
+    if (((!((libCAI2_gv_Busy == true))) || (libCAI2_gv_CurrentPlayer != lp_p) || (!((libCAI2_gv_Enabled[lp_p] == true))))) {
+        return false;
+    }
+    if (((!((UnitIsAlive(lp_builder)))) || (UnitGetOwner(lp_builder) != lp_p) || (!((libCAI1_gf_NodBuilderType(UnitGetType(lp_builder))))))) {
+        return false;
+    }
+    if ((!((UnitHasBehavior2(lp_builder, (libCAI1_gv_NodProduct[lp_index] + "@ConstructionCompleted")))))) {
+        return false;
+    }
+    if ((lp_index == 19)) {
+        lv_command = Order(AbilityCommand("NodConstructionYardTrain", 19));
+    } else {
+        if ((lp_index == 2)) {
+            if (((lp_geyser == null) || (!((UnitIsAlive(lp_geyser)))))) {
+                return false;
+            }
+            lv_command = OrderTargetingUnit(AbilityCommand("NodConstructionYardPlaceGroup", lp_index), lp_geyser);
+        } else {
+            if ((lp_destination == null)) {
+                return false;
+            }
+            lv_command = OrderTargetingPoint(AbilityCommand("NodConstructionYardPlaceGroup", lp_index), lp_destination);
+        }
+    }
+    return libCAI2_gf_TryAbility(lp_p, lp_builder, lv_command, true, c_orderQueueAddToFront);
+}
+
+
+bool libCAI1_gf_NodConstructionStep (int lp_p, int lp_index, bool lp_requested, point lp_destination, unit lp_geyser) {
+    // Variable Declarations
+    unit lv_builder;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    // Implementation
+    if (((lp_index < 0) || (lp_index >= 20))) {
+        return false;
+    }
+    lv_builder = libCAI1_gf_NodNextBuilder(lp_p);
+    if ((lv_builder == null)) {
+        return false;
+    }
+    if ((libCAI1_gf_NodTryPlace(lp_p, lv_builder, lp_index, lp_destination, lp_geyser))) {
+        return true;
+    }
+    if ((!((lp_requested == true)))) {
+        return false;
+    }
+    return libCAI1_gf_NodTryBlueprint(lp_p, lv_builder, lp_index);
+}
+
+
+bool libCAI1_gf_NodQueueFree (int lp_index, bool lp_primaryBusy, bool lp_supportBusy) {
+    // Automatic Variable Declarations
+    // Implementation
+    if (((lp_index < 0) || (lp_index >= 20))) {
+        return false;
+    }
+    if ((libCAI1_gv_NodSupport[lp_index] == true)) {
+        return (!((lp_supportBusy == true)));
+    }
+    return (!((lp_primaryBusy == true)));
+}
+
+
+void libCAI1_gf_NodProductionInit () {
+    // Automatic Variable Declarations
+    // Implementation
+    libCAI1_gv_NodProduct[0] = "NodTiberiumRefinery";
+    libCAI1_gv_NodBuildAbility[0] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[0] = false;
+    libCAI1_gv_NodMinerals[0] = 300;
+    libCAI1_gv_NodVespene[0] = 0;
+    libCAI1_gv_NodProduct[1] = "NodPowerPlant";
+    libCAI1_gv_NodBuildAbility[1] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[1] = false;
+    libCAI1_gv_NodMinerals[1] = 100;
+    libCAI1_gv_NodVespene[1] = 0;
+    libCAI1_gv_NodProduct[2] = "NodVespeneRefinery";
+    libCAI1_gv_NodBuildAbility[2] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[2] = true;
+    libCAI1_gv_NodMinerals[2] = 75;
+    libCAI1_gv_NodVespene[2] = 0;
+    libCAI1_gv_NodProduct[3] = "NodHand";
+    libCAI1_gv_NodBuildAbility[3] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[3] = false;
+    libCAI1_gv_NodMinerals[3] = 150;
+    libCAI1_gv_NodVespene[3] = 0;
+    libCAI1_gv_NodProduct[4] = "NodWarFactory";
+    libCAI1_gv_NodBuildAbility[4] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[4] = false;
+    libCAI1_gv_NodMinerals[4] = 150;
+    libCAI1_gv_NodVespene[4] = 100;
+    libCAI1_gv_NodProduct[5] = "NodOperationsCenter";
+    libCAI1_gv_NodBuildAbility[5] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[5] = false;
+    libCAI1_gv_NodMinerals[5] = 150;
+    libCAI1_gv_NodVespene[5] = 0;
+    libCAI1_gv_NodProduct[6] = "NodAirTower";
+    libCAI1_gv_NodBuildAbility[6] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[6] = false;
+    libCAI1_gv_NodMinerals[6] = 150;
+    libCAI1_gv_NodVespene[6] = 100;
+    libCAI1_gv_NodProduct[7] = "NodShrine";
+    libCAI1_gv_NodBuildAbility[7] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[7] = false;
+    libCAI1_gv_NodMinerals[7] = 150;
+    libCAI1_gv_NodVespene[7] = 100;
+    libCAI1_gv_NodProduct[8] = "NodTechLab";
+    libCAI1_gv_NodBuildAbility[8] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[8] = false;
+    libCAI1_gv_NodMinerals[8] = 150;
+    libCAI1_gv_NodVespene[8] = 100;
+    libCAI1_gv_NodProduct[9] = "NodChemicalPlant";
+    libCAI1_gv_NodBuildAbility[9] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[9] = false;
+    libCAI1_gv_NodMinerals[9] = 150;
+    libCAI1_gv_NodVespene[9] = 150;
+    libCAI1_gv_NodProduct[10] = "NodCrane";
+    libCAI1_gv_NodBuildAbility[10] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[10] = false;
+    libCAI1_gv_NodMinerals[10] = 100;
+    libCAI1_gv_NodVespene[10] = 0;
+    libCAI1_gv_NodProduct[11] = "NodTurretsHub";
+    libCAI1_gv_NodBuildAbility[11] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[11] = true;
+    libCAI1_gv_NodMinerals[11] = 150;
+    libCAI1_gv_NodVespene[11] = 0;
+    libCAI1_gv_NodProduct[12] = "NodObelisk";
+    libCAI1_gv_NodBuildAbility[12] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[12] = true;
+    libCAI1_gv_NodMinerals[12] = 150;
+    libCAI1_gv_NodVespene[12] = 150;
+    libCAI1_gv_NodProduct[13] = "NodDisruptionTower";
+    libCAI1_gv_NodBuildAbility[13] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[13] = true;
+    libCAI1_gv_NodMinerals[13] = 100;
+    libCAI1_gv_NodVespene[13] = 150;
+    libCAI1_gv_NodProduct[14] = "NodVoiceOfKane";
+    libCAI1_gv_NodBuildAbility[14] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[14] = true;
+    libCAI1_gv_NodMinerals[14] = 100;
+    libCAI1_gv_NodVespene[14] = 150;
+    libCAI1_gv_NodProduct[15] = "NodTemple";
+    libCAI1_gv_NodBuildAbility[15] = "NodConstructionYardBuildAdvanced";
+    libCAI1_gv_NodSupport[15] = true;
+    libCAI1_gv_NodMinerals[15] = 300;
+    libCAI1_gv_NodVespene[15] = 300;
+    libCAI1_gv_NodProduct[16] = "NodAirSupport";
+    libCAI1_gv_NodBuildAbility[16] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[16] = true;
+    libCAI1_gv_NodMinerals[16] = 150;
+    libCAI1_gv_NodVespene[16] = 100;
+    libCAI1_gv_NodProduct[17] = "NodTiberiumSilo";
+    libCAI1_gv_NodBuildAbility[17] = "NodConstructionYardBuild";
+    libCAI1_gv_NodSupport[17] = true;
+    libCAI1_gv_NodMinerals[17] = 100;
+    libCAI1_gv_NodVespene[17] = 0;
+    libCAI1_gv_NodProduct[18] = "NodRedeemerFacility";
+    libCAI1_gv_NodBuildAbility[18] = "NodConstructionYardBuildAdvanced";
+    libCAI1_gv_NodSupport[18] = false;
+    libCAI1_gv_NodMinerals[18] = 200;
+    libCAI1_gv_NodVespene[18] = 150;
+    libCAI1_gv_NodProduct[19] = "NodEmissary";
+    libCAI1_gv_NodBuildAbility[19] = "NodConstructionYardBuildAdvanced";
+    libCAI1_gv_NodSupport[19] = true;
+    libCAI1_gv_NodMinerals[19] = 50;
+    libCAI1_gv_NodVespene[19] = 0;
+}
+
+
+void libCAI1_gf_NodReclassifyBuilder (unit lp_u, int lp_oldOwner) {
+    // Variable Declarations
+    int lv_p;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    // Implementation
+    libCAI1_gf_NodUnregisterBuilder(lp_oldOwner, lp_u);
+    if (((lp_u == null) || (!((UnitIsAlive(lp_u)))))) {
+        return;
+    }
+    lv_p = UnitGetOwner(lp_u);
+    libCAI1_gf_NodRegisterBuilder(lv_p, lp_u);
+}
+
+
+bool libCAI1_gf_NodRegisterBuilder (int lp_p, unit lp_u) {
+    // Automatic Variable Declarations
+    // Implementation
+    if (((!((libCAI2_gf_ValidPlayer(lp_p)))) || (lp_u == null))) {
+        return false;
+    }
+    if (((!((libCAI2_gv_Enabled[lp_p] == true))) || (!((UnitIsAlive(lp_u)))) || (UnitGetOwner(lp_u) != lp_p))) {
+        return false;
+    }
+    if ((!((libCAI1_gf_NodBuilderType(UnitGetType(lp_u)))))) {
+        return false;
+    }
+    if ((libCAI1_gv_NodRegistryRevision[lp_p] != libCAI2_gv_Revision[lp_p])) {
+        libCAI1_gv_NodBuilders[lp_p] = UnitGroupEmpty();
+        libCAI1_gv_NodRegistryRevision[lp_p] = libCAI2_gv_Revision[lp_p];
+        libCAI1_gv_NodBuilderCursor[lp_p] = 0;
+        libCAI1_gv_NodIssuedBuilders[lp_p] = null;
+    }
+    UnitGroupAdd(libCAI1_gv_NodBuilders[lp_p], lp_u);
+    return true;
+}
+
+
+unit libCAI1_gf_NodNextBuilder (int lp_p) {
+    // Variable Declarations
+    int lv_count;
+    unit lv_u;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    // Implementation
+    if (((!((libCAI2_gf_ValidPlayer(lp_p)))) || (!((libCAI2_gv_Enabled[lp_p] == true))))) {
+        return null;
+    }
+    if (((libCAI1_gv_NodRegistryRevision[lp_p] != libCAI2_gv_Revision[lp_p]) || (libCAI1_gv_NodBuilders[lp_p] == null))) {
+        return null;
+    }
+    lv_count = UnitGroupCount(libCAI1_gv_NodBuilders[lp_p], c_unitCountAll);
+    if (((lv_count == 0) || (!((libCAI2_gf_TrySpendScan(lp_p)))))) {
+        return null;
+    }
+    libCAI1_gv_NodBuilderCursor[lp_p] = (ModI(libCAI1_gv_NodBuilderCursor[lp_p], lv_count) + 1);
+    lv_u = UnitGroupUnit(libCAI1_gv_NodBuilders[lp_p], libCAI1_gv_NodBuilderCursor[lp_p]);
+    if (((lv_u == null) || (!((UnitIsAlive(lv_u)))) || (UnitGetOwner(lv_u) != lp_p) || (!((libCAI1_gf_NodBuilderType(UnitGetType(lv_u))))))) {
+        libCAI1_gf_NodUnregisterBuilder(lp_p, lv_u);
+        return null;
+    }
+    return lv_u;
+}
+

@@ -1,0 +1,1274 @@
+// Map script of the engine port check: the last part of a melee map's MapScript.galaxy, after
+// the AI's game build (PortRoles, EnginePortSC2, MapSites, MapAreas, MapRoutes, UnitModel,
+// Economy) and the faction prelude (PortCheckPrelude.galaxy, or the one written for a mod's race). It runs the port and the core for player 1 in the real engine and reports plain
+// numbers, which game/run-port-check.mjs reads through the SC2 API and judges.
+//
+// How the numbers get out: when the check is done (or after ck_Deadline game seconds, should the
+// check have died on the way) a second trigger stops player 1's units, so that nothing is
+// delivered any more (twice: a worker inside a gas structure misses the first order), and ten
+// seconds after the first stop shows the numbers one by one in player 1's
+// resources: gas 100000 + index, minerals 500000 + value. Until then the resources are its own.
+// The meaning of every index is in run-port-check.mjs.
+const int ck_EconomySeconds = 420;
+const fixed ck_Deadline = 600.0;
+
+int[720] ck_Value;
+int ck_Count;
+int ck_ArmyMost;
+int ck_YardPreparing;
+int ck_YardHolding;
+int ck_YardReady;
+int ck_YardHeldType;
+int ck_YardMarks;
+int ck_Cursor;
+bool ck_Done;
+// The game second from which the numbers are shown; 0 until the units were stopped.
+fixed ck_ShowFrom;
+trigger ck_Melee;
+trigger ck_Check;
+trigger ck_Publish;
+trigger ck_Window;
+// What the army did to the enemy and how the towers were held (every second, player 1):
+// seconds an own unit stood by a tower on its level, seconds the tower's sight showed a place
+// beyond any unit's own sight, enemy workers / structures / halls that died.
+trigger ck_Watch;
+trigger ck_Foes;
+trigger ck_Dmg;
+trigger ck_Opp;
+trigger ck_Died;
+int[4] ck_TowerHeld;
+int[4] ck_TowerSight;
+int ck_KilledWorkers;
+int ck_KilledStructures;
+int ck_KilledHalls;
+
+// Every top-level statement of ck_Check_Func that publishes is its own writer (ck_Block, counted up
+// before it); a number written by two writers is a collision: counted at 196, the first such
+// number at 197 (both written last, by no writer). 199 is the stage marker, written on purpose by many.
+int ck_Block;
+// The indexes written, in the order first written: the publisher shows only these (shown 720 numbers of which some 450 were
+// used, and the runner read each three times: ten minutes of observations after every game).
+int[720] ck_Used;
+bool[720] ck_Seen;
+int ck_UsedCount;
+int[720] ck_Writer;
+int ck_Collisions;
+int ck_FirstCollision = -1;
+void ck_Put(int index, int value) {
+    if (index < 0 || index >= 720) { return; }
+    if (index != 199 && ck_Block != 0 && ck_Writer[index] != 0 && ck_Writer[index] != ck_Block) {
+        ck_Collisions += 1;
+        if (ck_FirstCollision < 0) { ck_FirstCollision = index; }
+    }
+    if (ck_Block != 0) { ck_Writer[index] = ck_Block; }
+    if (!ck_Seen[index]) { ck_Seen[index] = true; ck_Used[ck_UsedCount] = index; ck_UsedCount += 1; }
+    ck_Value[index] = value;
+    if (index >= ck_Count) { ck_Count = index + 1; }
+}
+// A type's id, twelve letters of it, as four numbers (three letters each, 64 a letter).
+void ck_PutName(int index, int type) {
+    int i;
+    int j;
+    int v;
+    int c;
+    string name;
+    name = "";
+    if (type > 0 && libCCAI_port_TypeKnown(type)) { name = libCCAI_port_TypeName[type]; }
+    for (i = 0; i < 4; i += 1) {
+        v = 0;
+        for (j = 1; j <= 3; j += 1) {
+            c = 0;
+            if (i * 3 + j <= StringLength(name)) { c = StringFind("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_", StringSub(name, i * 3 + j, i * 3 + j), c_stringCase); }
+            if (c < 0) { c = 0; }
+            v = v * 64 + c;
+        }
+        ck_Put(index + i, v);
+    }
+}
+int ck_B(bool value) {
+    if (value) { return 1; }
+    return 0;
+}
+// Ready workers of the player standing with nothing to do.
+int ck_IdleWorkers(int p) {
+    int count;
+    int i;
+    int u;
+    int idle;
+    idle = 0;
+    count = libCCAI_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (libCCAI_port_UnitType(u) == libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker] && libCCAI_port_UnitReady(u) && libCCAI_port_UnitIdle(u) && libCCAI_UnitJob[u] != libCCAI_JOB_Away) { idle += 1; }
+    }
+    return idle;
+}
+// Stop everything the player has: a stopped worker delivers nothing more.
+void ck_StopAll(int p) {
+    unitgroup group;
+    int i;
+    int count;
+    group = UnitGroup(null, p, RegionEntireMap(), UnitFilter(0, 0, 1 << c_targetFilterMissile, 1 << (c_targetFilterDead - 32)), 0);
+    count = UnitGroupCount(group, c_unitCountAll);
+    for (i = 1; i <= count; i += 1) { UnitIssueOrder(UnitGroupUnit(group, i), Order(AbilityCommand("stop", 0)), c_orderQueueReplace); }
+}
+// Tell the races in the game that it has begun. A faction mod keeps its own triggers asleep until
+// it hears "GAME START" and "GAME START <its race>"; in an All Races game the host says so (trigger
+// Common Triggers of LibARMP in AllRaces3-Extension), once per race present. This map is the host
+// here, so it says the same, in the same order. The AI itself never wakes a faction's triggers.
+void ck_AnnounceRaces() {
+    string races;
+    playergroup everyone;
+    int p;
+    races = " ";
+    TriggerSendEvent("GAME START");
+    everyone = PlayerGroupAll();
+    p = -1;
+    while (true) {
+        p = PlayerGroupNextPlayer(everyone, p);
+        if (p < 0) { break; }
+        if (StringFind(races, PlayerRace(p), c_stringCase) < 1) {
+            races = races + PlayerRace(p) + " ";
+            TriggerSendEvent("GAME START " + PlayerRace(p));
+        }
+    }
+}
+// Probe: the SCV's TacticalAIThink of players 1 and 2 counts the calls of the engine by owner.
+int[16] ck_ProbeCalls;
+int ck_ProbeScript;
+int ck_ProbeOff;
+int ck_ProbeUnits;
+trigger ck_ProbeT;
+void ck_ProbeThink(int player, unit aiUnit, unitgroup scanGroup) {
+    if (player >= 0 && player < 16) { ck_ProbeCalls[player] += 1; }
+}
+bool ck_ProbeT_Func(bool testConds, bool runActions) {
+    unitgroup all;
+    unit u;
+    int i;
+    if (!runActions) { return true; }
+    all = UnitGroup(null, 1, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    ck_ProbeScript = 0;
+    ck_ProbeOff = 0;
+    ck_ProbeUnits = UnitGroupCount(all, c_unitCountAll);
+    for (i = 1; i <= ck_ProbeUnits; i += 1) {
+        u = UnitGroupUnit(all, i);
+        if (AIIsScriptControlled(u)) { ck_ProbeScript += 1; }
+        if (AIIsTacticalDisabled(u)) { ck_ProbeOff += 1; }
+        if ((ck_Probe / 4) % 2 == 1) {
+            AISetUnitScriptControlled(u, false);
+            AISetUnitTacticalDisabled(u, false);
+        }
+    }
+    return true;
+}
+// The two sides are enemies, whatever a mod's own map-init trigger did: the Tiberium mod's test trigger (LibCCUT, offline games) allies players 1 and 2
+// with shared vision, gives them its own races and difficulty 7, and then nobody fights and nobody sees the other. Set again every second.
+int ck_P2Lobby;
+int ck_RaceCode(string race) {
+    if (race == "Terr") { return 1; }
+    if (race == "Zerg") { return 2; }
+    if (race == "Prot") { return 3; }
+    if (race == "Luxoria") { return 5; }
+    if (race == "LuxoriaCoop") { return 6; }
+    return 4;
+}
+void ck_FoesSet() {
+    PlayerSetAlliance(1, c_allianceIdPassive, 2, false);
+    PlayerSetAlliance(2, c_allianceIdPassive, 1, false);
+    PlayerSetAlliance(1, c_allianceIdVision, 2, false);
+    PlayerSetAlliance(2, c_allianceIdVision, 1, false);
+    PlayerSetAlliance(1, c_allianceIdControl, 2, false);
+    PlayerSetAlliance(2, c_allianceIdControl, 1, false);
+}
+bool ck_Foes_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    ck_FoesSet();
+    return true;
+}
+// Damage probe (a mod race only): one fighter of the race and one enemy marine side by side at 30 s, left to fight 25 s; published 549 / 550: the
+// marine's / the fighter's life afterwards (-1 dead). Both alive and the marine hurt or dead says the race's weapon works against stock Terran.
+bool ck_Dmg_Func(bool testConds, bool runActions) {
+    unit a;
+    unit b;
+    point at;
+    if (!runActions) { return true; }
+    if (ck_Race != "Nod") { return true; }
+    at = PointWithOffset(PlayerStartLocation(1), 16.0, 16.0);
+    UnitCreate(1, "NodMilitant", 0, 1, at, 0.0);
+    a = UnitLastCreated();
+    UnitCreate(1, "Marine", 0, 2, PointWithOffset(at, 2.0, 0.0), 180.0);
+    b = UnitLastCreated();
+    UnitIssueOrder(a, OrderTargetingUnit(AbilityCommand("attack", 0), b), c_orderQueueReplace);
+    Wait(25.0, c_timeGame);
+    ck_Put(549, -1);
+    ck_Put(550, -1);
+    if (UnitIsAlive(b)) { ck_Put(549, FloorI(UnitGetPropertyFixed(b, c_unitPropLife, c_unitPropCurrent))); }
+    if (UnitIsAlive(a)) { ck_Put(550, FloorI(UnitGetPropertyFixed(a, c_unitPropLife, c_unitPropCurrent))); }
+    return true;
+}
+bool ck_Melee_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    CatalogFieldValueSet(c_gameCatalogUnit, "SCV", "TacticalAIThink", 1, "ck_ProbeThink");
+    CatalogFieldValueSet(c_gameCatalogUnit, "SCV", "TacticalAIThink", 2, "ck_ProbeThink");
+    if (ck_Probe % 2 == 1) { PlayerSetDifficulty(1, 7); }
+    // The race the lobby gave player 2 (a Random slot), before the script turns it into another: published as 555.
+    ck_P2Lobby = ck_RaceCode(PlayerRace(2));
+    // A mod's race: player 1 becomes it before the melee start hands out units and resources.
+    if (ck_Race != "") { PlayerSetRace(1, ck_Race); }
+    // Observer mode: player 1 is a computer's slot run by the universal AI (the native AI off for it).
+    if (ck_Observer) {
+        DataTableSetInt(true, "UniversalAI/Mode/1", 2);
+        if (ck_Race == "" && ck_P1Race != "") { PlayerSetRace(1, ck_P1Race); }
+    }
+    // The opponent's difficulty the test asked for (the game does not take it from CreateGame on
+    // these maps: Medium always). Its race: the stock game loads the melee AI scripts of the races
+    // the lobby gave out only, and a computer turned into another race does nothing (seen: an Elite
+    // Terran and an Elite Protoss that never built a thing). With the All Races AI mod (its
+    // TriggerLibs/Computer.galaxy carries every race's AI and picks by PlayerRace) the script sets
+    // it (ck_OppSet); without it the runner picks a seed that gives the race wanted.
+    if (ck_OppDifficulty > 0) { PlayerSetDifficulty(2, ck_OppDifficulty); }
+    if (ck_OppSet && ck_OppRace != "") { PlayerSetRace(2, ck_OppRace); }
+    // Who plays the opponent: the switch's computer script reads this (without the mod, nothing does).
+    DataTableSetInt(true, "UniversalAI/Mode/2", ck_OppMode);
+    ck_AnnounceRaces();
+    MeleeInitResources();
+    MeleeInitUnits();
+    // A test topology (Scenarios.galaxy), before the AI reads the map.
+    ck_Scenario();
+    MeleeInitAI();
+    if ((ck_Probe / 2) % 2 == 1) { AIForceTacticalDelay(1, 0); }
+    MeleeInitOptions();
+    // The check ends by itself, so nobody is judged. With the melee rules on, a race that starts
+    // without a hall (a C&C one: vehicle, refinery, harvesters) ends the game in its first
+    // half second: seen with the Tiberium mod, everyone reported as the winner at loop 8.
+    // A game played to its end keeps the melee rules (a stock race only).
+    if (ck_ToEnd && ck_Race == "") { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        MeleeSetOption(p, c_meleeOptionReveal, false);
+        MeleeSetOption(p, c_meleeOptionDefeat, false);
+        MeleeSetOption(p, c_meleeOptionVictory, false);
+        MeleeSetOption(p, c_meleeOptionStalemate, false);
+    }
+    return true;
+}
+// For the test window only. The window of a stepped game shows the minimap in a strip on the left
+// and the picture beside it, laid out by the game's own minimap frame. The Tiberium mod switches
+// its slim interface on for C&C players a second into the game ("SlimUI_On"), which moves and
+// shrinks that frame: the minimap came out squeezed into a corner and the picture shifted left.
+// The slim interface is switched back off here, after the mod has switched it on. A game without
+// that interface does not know the event and nothing happens.
+bool ck_Window_Func(bool testConds, bool runActions) {
+    int panel;
+    if (!runActions) { return true; }
+    panel = DialogControlHookupStandard(c_triggerControlTypePanel, "UIContainer/ConsoleUIContainer");
+    DialogControlSendAnimationEvent(panel, PlayerGroupAll(), "SlimUI_Off");
+    return true;
+}
+bool ck_Check_Func(bool testConds, bool runActions) {
+    int p;
+    int role;
+    int slot;
+    int type;
+    int count;
+    int i;
+    int u;
+    int steps;
+    int site;
+    int valid;
+    int home;
+    int node;
+    int hall;
+    int worker;
+    int workers;
+    int idle;
+    int a;
+    int b;
+    int t;
+    unit u2;
+    fixed sx;
+    fixed sy;
+    fixed ex;
+    fixed ey;
+    ck_Block += 1;
+    if (!runActions) { return true; }
+    p = 1;
+    ck_Block += 1;
+    ck_Put(0, 4242);
+    ck_Block += 1;
+    ck_Put(199, 0);
+    // 1. Own units and the unit model worked out from the catalog.
+    ck_Block += 1;
+    ck_Put(1, libCCAI_port_UnitCount(p));
+    libCCAI_cfg_Apply(p);
+    ck_Block += 1;
+    ck_Put(2, ck_B(libCCAI_gf_ModelBegin(p)));
+    ck_Block += 1;
+    ck_Put(3, libCCAI_port_TypeCount());
+    ck_Block += 1;
+    for (role = 1; role <= 4; role += 1) {
+        slot = p * 8 + role;
+        type = libCCAI_ModelType[slot];
+        ck_Put(role * 10, type);
+        ck_Put(role * 10 + 1, libCCAI_ModelCostA[slot]);
+        ck_Put(role * 10 + 2, libCCAI_ModelCostB[slot]);
+        ck_Put(role * 10 + 3, libCCAI_ModelSupply[slot]);
+        ck_Put(role * 10 + 4, libCCAI_ModelProvides[slot]);
+        ck_Put(role * 10 + 5, libCCAI_ModelTime[slot]);
+        ck_Put(role * 10 + 6, libCCAI_ModelKind[slot]);
+        ck_Put(role * 10 + 7, ck_B(libCCAI_ModelConsumes[slot]));
+        ck_Put(role * 10 + 8, libCCAI_ModelMaker[slot * 4]);
+        // How many finished units of the chosen type the player has: tells which type it is.
+        if (type > 0) { ck_Put(role * 10 + 9, TechTreeUnitCount(p, libCCAI_port_TypeName[type], c_techCountCompleteOnly)); }
+    }
+    type = libCCAI_ModelType[p * 8 + libCCAI_ROLE_Hall];
+    ck_Block += 1;
+    if (type > 0) { libCCAI_port_Configure(libCCAI_port_TypeName[type], p); }
+    ck_Block += 1;
+    ck_Put(199, 1);
+    // 2. The map through the port.
+    sx = libCCAI_port_StartX(1);
+    sy = libCCAI_port_StartY(1);
+    ex = libCCAI_port_StartX(2);
+    ey = libCCAI_port_StartY(2);
+    ck_Block += 1;
+    ck_Put(50, libCCAI_port_ResourceCount());
+    count = 0;
+    ck_Block += 1;
+    for (i = 0; i < libCCAI_port_ResourceCount(); i += 1) {
+        if (libCCAI_port_ResourceIsGas(i)) { count += 1; }
+    }
+    ck_Block += 1;
+    ck_Put(51, count);
+    ck_Block += 1;
+    ck_Put(52, FloorI(libCCAI_port_MapWidth()));
+    ck_Block += 1;
+    ck_Put(53, FloorI(libCCAI_port_MapHeight()));
+    ck_Block += 1;
+    ck_Put(54, ck_B(libCCAI_port_StartExists(1)) + 10 * ck_B(libCCAI_port_StartExists(2)) + 100 * ck_B(libCCAI_port_StartExists(3)));
+    ck_Block += 1;
+    ck_Put(55, FloorI(sx));
+    ck_Block += 1;
+    ck_Put(56, FloorI(sy));
+    ck_Block += 1;
+    ck_Put(57, FloorI(libCCAI_port_Ground(sx, sy) * 100.0));
+    ck_Block += 1;
+    ck_Put(58, libCCAI_port_PathCost(sx, sy - 5.0, ex, ey - 5.0));
+    ck_Block += 1;
+    ck_Put(59, FloorI(libCCAI_port_Distance(sx, sy, ex, ey)));
+    ck_Block += 1;
+    ck_Put(60, libCCAI_port_PathCost(sx, sy - 5.0, 1.0, 1.0));
+    ck_Block += 1;
+    ck_Put(61, ck_B(libCCAI_port_Connected(sx, sy - 5.0, ex, ey - 5.0)));
+    ck_Block += 1;
+    ck_Put(62, ck_B(libCCAI_port_Passable(sx, sy)));
+    ck_Block += 1;
+    ck_Put(63, ck_B(libCCAI_port_HallFits(sx, sy)));
+    ck_Block += 1;
+    ck_Put(64, ck_B(libCCAI_port_Passable(1.0, 1.0)));
+    ck_Block += 1;
+    ck_Put(65, libCCAI_port_PathCost(sx, sy - 5.0, sx, sy - 5.0));
+    ck_Block += 1;
+    ck_Put(66, ck_B(libCCAI_port_Connected(sx, sy - 5.0, 1.0, 1.0)));
+    ck_Block += 1;
+    ck_Put(67, ck_B(libCCAI_port_Passable(sx, sy - 5.0)));
+    ck_Block += 1;
+    ck_Put(68, libCCAI_port_PathCost(sx, sy, ex, ey));
+    ck_Block += 1;
+    ck_Put(199, 2);
+    // 3. Base sites, one resource group per step.
+    libCCAI_gf_SitesBegin();
+    steps = 0;
+    ck_Block += 1;
+    while (libCCAI_gf_SitesStep()) {
+        steps += 1;
+        ck_Put(70, steps);
+        Wait(0.0625, c_timeGame);
+    }
+    valid = 0;
+    home = -1;
+    ck_Block += 1;
+    for (site = 0; site < libCCAI_SiteCount; site += 1) {
+        if (libCCAI_SiteValid[site]) { valid += 1; }
+        if (libCCAI_SiteStart[site] == p) { home = site; }
+        if (site < 16) {
+            ck_Put(80 + site * 2, FloorI(libCCAI_SiteX[site]) * 1000 + FloorI(libCCAI_SiteY[site]));
+            ck_Put(81 + site * 2, ck_B(libCCAI_SiteValid[site]) * 10000 + libCCAI_SiteMinerals[site] * 100 + libCCAI_SiteGeysers[site] * 10 + libCCAI_SiteStart[site]);
+        }
+    }
+    ck_Block += 1;
+    ck_Put(71, libCCAI_SiteCount);
+    ck_Block += 1;
+    ck_Put(72, valid);
+    ck_Block += 1;
+    ck_Put(73, home);
+    // Ground at the first sites, to see what one cliff level is in the port's units.
+    ck_Block += 1;
+    for (site = 0; site < libCCAI_SiteCount && site < 8; site += 1) {
+        ck_Put(180 + site, FloorI(libCCAI_port_Ground(libCCAI_SiteX[site], libCCAI_SiteY[site]) * 100.0));
+    }
+    ck_Block += 1;
+    ck_Put(199, 3);
+    // 4. Areas: every step is one stage of the partition, the heaviest pieces of script there are.
+    libCCAI_gf_AreasBegin();
+    steps = 0;
+    ck_Block += 1;
+    while (libCCAI_gf_AreasStep()) {
+        steps += 1;
+        ck_Put(112, libCCAI_AreaStage);
+        ck_Put(113, steps);
+        Wait(0.0625, c_timeGame);
+    }
+    ck_Block += 1;
+    ck_Put(114, libCCAI_AreaCount);
+    ck_Block += 1;
+    ck_Put(115, libCCAI_BasinCount);
+    ck_Block += 1;
+    ck_Put(116, libCCAI_AreaGW);
+    ck_Block += 1;
+    ck_Put(117, libCCAI_AreaGH);
+    ck_Block += 1;
+    ck_Put(199, 4);
+    // 5. Passages and routes between the two starts.
+    libCCAI_gf_RoutesBegin();
+    steps = 0;
+    ck_Block += 1;
+    while (libCCAI_gf_RoutesStep()) {
+        steps += 1;
+        ck_Put(120, steps);
+        Wait(0.0625, c_timeGame);
+    }
+    ck_Block += 1;
+    ck_Put(121, libCCAI_LinkCount);
+    count = 0;
+    ck_Block += 1;
+    for (i = 1; i <= libCCAI_LinkCount; i += 1) {
+        if (libCCAI_gf_LinkIsChoke(i)) { count += 1; }
+    }
+    ck_Block += 1;
+    ck_Put(122, count);
+    a = libCCAI_gf_AreaAt(sx, sy);
+    b = libCCAI_gf_AreaAt(ex, ey);
+    ck_Block += 1;
+    ck_Put(123, libCCAI_gf_RouteFind(a, b, 0, p, 0));
+    ck_Block += 1;
+    ck_Put(124, FloorI(libCCAI_RouteCost));
+    ck_Block += 1;
+    ck_Put(125, libCCAI_gf_RouteFind(a, b, 12, p, 0));
+    ck_Block += 1;
+    ck_Put(126, FloorI(libCCAI_RouteCost));
+    ck_Block += 1;
+    ck_Put(127, a * 1000 + b);
+    ck_Block += 1;
+    ck_Put(199, 5);
+    // 6. Own units as the port shows them.
+    hall = -1;
+    worker = -1;
+    workers = 0;
+    idle = 0;
+    count = libCCAI_port_UnitCount(p);
+    ck_Block += 1;
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        role = libCCAI_gf_ModelRole(p, libCCAI_port_UnitType(u));
+        if (role == libCCAI_ROLE_Hall && hall < 0) { hall = u; }
+        if (role == libCCAI_ROLE_Worker) {
+            workers += 1;
+            if (libCCAI_port_UnitIdle(u)) { idle += 1; }
+            if (worker < 0) { worker = u; }
+        }
+    }
+    ck_Block += 1;
+    ck_Put(130, workers);
+    ck_Block += 1;
+    ck_Put(131, idle);
+    ck_Block += 1;
+    if (hall >= 0) {
+        ck_Put(132, ck_B(libCCAI_port_UnitReady(hall)));
+        ck_Put(133, ck_B(libCCAI_port_UnitIdle(hall)));
+        ck_Put(134, libCCAI_port_UnitQueue(hall));
+        ck_Put(135, libCCAI_port_UnitMaking(hall));
+        ck_Put(136, libCCAI_port_UnitRemaining(hall));
+        ck_Put(137, FloorI(libCCAI_port_UnitX(hall)) * 1000 + FloorI(libCCAI_port_UnitY(hall)));
+    }
+    ck_Block += 1;
+    ck_Put(138, hall);
+    ck_Block += 1;
+    ck_Put(139, worker);
+    // 7. Orders: one worker to a mineral node of the home base, one worker from its maker.
+    node = -1;
+    ck_Block += 1;
+    for (i = 0; i < libCCAI_SiteResourceCount && node < 0; i += 1) {
+        if (home >= 0 && libCCAI_SiteResourceSite[i] == home + 1 && !libCCAI_SiteResourceGas[i]) { node = i; }
+    }
+    ck_Block += 1;
+    ck_Put(140, node);
+    ck_Block += 1;
+    if (worker >= 0 && node >= 0) {
+        ck_Put(141, ck_B(libCCAI_port_OrderGather(worker, node)));
+        Wait(2.0, c_timeGame);
+        ck_Put(142, ck_B(libCCAI_port_UnitIdle(worker)));
+    }
+    ck_Block += 1;
+    ck_Put(143, libCCAI_port_Stock(p, 0));
+    // The maker of a worker: the hall, or (a race of larvae) the first idle maker.
+    t = -1;
+    count = libCCAI_port_UnitCount(p);
+    ck_Block += 1;
+    for (i = 0; i < count && t < 0; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (libCCAI_gf_ModelIsMaker(p, libCCAI_ROLE_Worker, libCCAI_port_UnitType(u)) && libCCAI_port_UnitQueue(u) == 0) { t = u; }
+    }
+    ck_Block += 1;
+    ck_Put(144, t);
+    ck_Block += 1;
+    if (t >= 0) {
+        ck_Put(145, ck_B(libCCAI_port_OrderTrain(t, libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker])));
+        Wait(1.0, c_timeGame);
+        ck_Put(146, libCCAI_port_Stock(p, 0));
+        ck_Put(147, libCCAI_port_UnitQueue(t));
+        ck_Put(148, ck_B(libCCAI_port_UnitMaking(t) == libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker]));
+        ck_Put(149, libCCAI_port_UnitRemaining(t));
+        ck_Put(150, libCCAI_port_UnitType(t));
+        ck_Put(151, ck_B(libCCAI_port_UnitIdle(t)));
+    }
+    // Is a maker that makes nothing also without an order? (A larva is not: it wanders.)
+    count = libCCAI_port_UnitCount(p);
+    a = 0;
+    b = 0;
+    ck_Block += 1;
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (!libCCAI_gf_ModelIsMaker(p, libCCAI_ROLE_Worker, libCCAI_port_UnitType(u)) || libCCAI_port_UnitQueue(u) > 0) { continue; }
+        a += 1;
+        if (libCCAI_port_UnitIdle(u)) { b += 1; }
+    }
+    ck_Block += 1;
+    ck_Put(156, a);
+    ck_Block += 1;
+    ck_Put(157, b);
+    ck_Block += 1;
+    ck_Put(152, libCCAI_port_SupplyUsed(p));
+    ck_Block += 1;
+    ck_Put(153, libCCAI_port_SupplyCap(p));
+    ck_Block += 1;
+    ck_Put(154, libCCAI_port_SupplyMax(p));
+    ck_Block += 1;
+    ck_Put(155, libCCAI_port_Time());
+    ck_Block += 1;
+    ck_Put(199, 6);
+    // 8. The economy itself, one step a game second.
+    libCCAI_gf_EcoBegin(p);
+    libCCAI_EcoGasWanted[p] = 1;
+    libCCAI_gf_ArmyBegin(p);
+    ck_Block += 1;
+    ck_Put(200, libCCAI_ArmyType[p]);
+    ck_Block += 1;
+    ck_Put(201, libCCAI_ArmyMaker[p]);
+    ck_Block += 1;
+    ck_Put(202, libCCAI_ModelType[p * 8 + libCCAI_ROLE_Factory]);
+    ck_Block += 1;
+    ck_Put(203, libCCAI_ModelType[p * 8 + libCCAI_ROLE_Tech]);
+    idle = 0;
+    a = 0;
+    ck_Block += 1;
+    for (t = 0; t < ck_EconomySeconds; t += 1) {
+        libCCAI_gf_EcoStep(p);
+        libCCAI_gf_ArmyStep(p);
+        // What the yard carries, second by second: 1 preparing, 2 holding a prepared structure.
+        if (libCCAI_ModelType[p * 8 + libCCAI_ROLE_Deployed] != 0) {
+            count = libCCAI_port_UnitCount(p);
+            for (i = 0; i < count; i += 1) {
+                u = libCCAI_port_UnitAt(p, i);
+                if (libCCAI_port_UnitType(u) != libCCAI_ModelType[p * 8 + libCCAI_ROLE_Deployed]) { continue; }
+                if (libCCAI_port_Carries(libCCAI_port_UnitBy(u), 1) != "") { ck_YardPreparing += 1; }
+                if (libCCAI_port_Carries(libCCAI_port_UnitBy(u), 2) != "") { ck_YardHolding += 1; }
+                if (libCCAI_port_UnitHolding(u) != 0) { ck_YardReady += 1; }
+                ck_YardHeldType = libCCAI_port_UnitHolding(u);
+                ck_YardMarks = UnitBehaviorCountAll(libCCAI_port_UnitBy(u));
+                break;
+            }
+        }
+        if (libCCAI_ArmyCount[p] > ck_ArmyMost) { ck_ArmyMost = libCCAI_ArmyCount[p]; }
+        idle += ck_IdleWorkers(p);
+        // A second at the supply cap while workers are still wanted.
+        if (libCCAI_port_SupplyUsed(p) >= libCCAI_port_SupplyCap(p) && libCCAI_EcoWorkers[p] + libCCAI_EcoQueued[p] < libCCAI_gf_EcoWorkerTarget(p)) { a += 1; }
+        ck_Put(160, t + 1);
+        ck_Put(167, idle);
+        ck_Put(175, a);
+        Wait(1.0, c_timeGame);
+    }
+    ck_Block += 1;
+    ck_Put(161, libCCAI_EcoWorkers[p]);
+    ck_Block += 1;
+    ck_Put(162, libCCAI_EcoHalls[p] * 10 + libCCAI_EcoHallsUnready[p]);
+    ck_Block += 1;
+    ck_Put(163, libCCAI_EcoCapacity[p]);
+    ck_Block += 1;
+    ck_Put(164, libCCAI_EcoIncome[p]);
+    ck_Block += 1;
+    ck_Put(165, libCCAI_port_Gathered(p, 0));
+    ck_Block += 1;
+    ck_Put(166, libCCAI_port_Gathered(p, 1));
+    ck_Block += 1;
+    ck_Put(168, libCCAI_EcoExtractors[p]);
+    ck_Block += 1;
+    ck_Put(169, libCCAI_port_SupplyUsed(p));
+    ck_Block += 1;
+    ck_Put(170, libCCAI_port_SupplyCap(p));
+    ck_Block += 1;
+    ck_Put(171, 8 - libCCAI_gf_EcoPendingCount(p, 0));
+    ck_Block += 1;
+    ck_Put(172, libCCAI_EcoHome[p]);
+    count = libCCAI_port_UnitCount(p);
+    a = 0;
+    b = 0;
+    ck_Block += 1;
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (libCCAI_port_UnitType(u) != libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker]) { continue; }
+        if (libCCAI_UnitJob[u] == libCCAI_JOB_Build) { a += 1; }
+        if (libCCAI_UnitJob[u] == libCCAI_JOB_Gather) { b += 1; }
+    }
+    ck_Block += 1;
+    ck_Put(216, a);
+    ck_Block += 1;
+    ck_Put(217, b);
+    ck_Block += 1;
+    ck_Put(218, libCCAI_port_StatPrepare);
+    ck_Block += 1;
+    ck_Put(219, libCCAI_port_StatPlace);
+    ck_Block += 1;
+    ck_Put(220, libCCAI_port_StatLetOut);
+    ck_Block += 1;
+    ck_Put(221, ck_YardPreparing);
+    ck_Block += 1;
+    ck_Put(222, ck_YardHolding);
+    ck_Block += 1;
+    ck_Put(223, ck_YardHeldType);
+    ck_Block += 1;
+    ck_Put(225, ck_YardReady);
+    ck_Block += 1;
+    ck_Put(226, libCCAI_ModelTime[p * 8 + libCCAI_ROLE_Supply]);
+    ck_Block += 1;
+    ck_Put(240, libCCAI_EcoGasWanted[p] * 100 + libCCAI_EcoExtractors[p] * 10 + libCCAI_EcoGasBias[p] + 5);
+    ck_Block += 1;
+    ck_Put(241, libCCAI_TechAttached[p] * 100 + libCCAI_TechResearched[p]);
+    ck_Block += 1;
+    ck_Put(242, libCCAI_TechKnownCount[p]);
+    ck_Block += 1;
+    ck_Put(243, libCCAI_EcoBaseLimit[p]);
+    ck_Block += 1;
+    ck_PutName(244, libCCAI_ModelType[p * 8 + libCCAI_ROLE_Tech]);
+    ck_Block += 1;
+    ck_PutName(248, libCCAI_TechLast[p]);
+    ck_Block += 1;
+    ck_PutName(252, libCCAI_TechStuck[p]);
+    b = 0;
+    ck_Block += 1;
+    for (i = 0; i < libCCAI_OptCount[p]; i += 1) {
+        if (libCCAI_OptOn[p * 30 + i] && !libCCAI_OptReady[p * 30 + i] && b == 0) { b = libCCAI_OptType[p * 30 + i]; }
+    }
+    ck_Block += 1;
+    ck_PutName(256, b);
+    ck_Block += 1;
+    for (i = 0; i < 10; i += 1) { ck_Put(260 + i, libCCAI_ArmyWhy[p * 10 + i]); }
+    ck_Block += 1;
+    for (i = 0; i < 4; i += 1) { ck_PutName(270 + i * 4, 0); }
+    a = 0;
+    // Cleared above, filled here: one writer (the detector counted 16 false collisions at 270).
+    for (i = 0; i < libCCAI_OptCount[p] && a < 4; i += 1) {
+        if (!libCCAI_OptOn[p * 30 + i]) { continue; }
+        ck_PutName(270 + a * 4, libCCAI_OptType[p * 30 + i]);
+        a += 1;
+    }
+    ck_Block += 1;
+    for (i = 0; i < 8; i += 1) {
+        ck_Put(300 + i, libCCAI_ArmyLog[p * 8 + i]);
+        ck_Put(308 + i, libCCAI_ArmyLogOwn[p * 8 + i] * 10000 + libCCAI_ArmyLogFoe[p * 8 + i]);
+    }
+    ck_Block += 1;
+    ck_Put(316, libCCAI_ArmyLogged[p]);
+    ck_Block += 1;
+    ck_Put(289, libCCAI_ArmyGasAddons[p]);
+    // Every option: fails * 100 + in use + 2 retired + 4 set aside now + 8 ready; and its name.
+    ck_Block += 1;
+    for (i = 0; i < 12; i += 1) {
+        if (i >= libCCAI_OptCount[p]) { ck_Put(340 + i, 0); ck_PutName(352 + i * 4, 0); continue; }
+        a = libCCAI_OptFails[p * 30 + i] * 100 + ck_B(libCCAI_OptOn[p * 30 + i]) + 2 * ck_B(libCCAI_OptRetired[p * 30 + i]) + 8 * ck_B(libCCAI_OptReady[p * 30 + i]);
+        if (libCCAI_port_Time() < libCCAI_OptBlocked[p * 30 + i]) { a += 4; }
+        ck_Put(340 + i, a + 1000);
+        ck_PutName(352 + i * 4, libCCAI_OptType[p * 30 + i]);
+    }
+    // The opponent as the game has it: difficulty * 10 + race (1 Terran, 2 Zerg, 3 Protoss, 0 other).
+    a = 0;
+    ck_Block += 1;
+    if (PlayerRace(2) == "Terr") { a = 1; }
+    ck_Block += 1;
+    if (PlayerRace(2) == "Zerg") { a = 2; }
+    ck_Block += 1;
+    if (PlayerRace(2) == "Prot") { a = 3; }
+    ck_Block += 1;
+    ck_Put(179, PlayerDifficulty(2) * 10 + a);
+    // Faction modules: Zerg queens (injects, tumors, heals, queens trained), Protoss warp gates.
+    ck_Block += 1;
+    ck_Put(4, libCCAI_zq_Injects[p]);
+    ck_Block += 1;
+    ck_Put(5, libCCAI_zq_Tumors[p]);
+    ck_Block += 1;
+    ck_Put(6, libCCAI_zq_Heals[p]);
+    ck_Block += 1;
+    ck_Put(7, libCCAI_zq_Trained[p]);
+    ck_Block += 1;
+    ck_Put(8, libCCAI_port_StatWarp);
+    ck_Block += 1;
+    // 400-405: looks that failed, attacks on what was known (no look), retreats ended back home /
+    // out of time, warp-ins seen to start / not seen to start.
+    ck_Put(400, libCCAI_ArmyLooksFailed[p]);
+    ck_Block += 1;
+    ck_Put(401, libCCAI_ArmyLookRisks[p]);
+    ck_Block += 1;
+    ck_Put(402, libCCAI_ArmyRetreatsDone[p]);
+    ck_Block += 1;
+    ck_Put(403, libCCAI_ArmyRetreatsTimedOut[p]);
+    ck_Block += 1;
+    ck_Put(404, libCCAI_port_StatWarpStarted);
+    ck_Block += 1;
+    ck_Put(405, libCCAI_port_StatWarpRejected);
+    ck_Block += 1;
+    ck_Put(406, libCCAI_ArmyStarted[p]);
+    ck_Block += 1;
+    ck_Put(407, libCCAI_zc_Spread[p]);
+    ck_Block += 1;
+    ck_Put(408, libCCAI_zc_NoPlace[p]);
+    ck_Block += 1;
+    // 409-410: bases that came into danger, workers that left one.
+    ck_Put(409, libCCAI_EcoDangers[p]);
+    ck_Block += 1;
+    ck_Put(410, libCCAI_EcoFled[p]);
+    ck_Block += 1;
+    ck_Put(411, libCCAI_EcoStepped[p]);
+    ck_Block += 1;
+    // 412-413: the battle estimate at the end (own army against the enemy known; own near the front
+    // against the enemy there), as the cost ratio meaning the same (100 even). 414-417 in the loop
+    // over the army kinds: damage a second against ground * 10 * 10000 + life with shields.
+    ck_Put(412, libCCAI_ArmyPowerKnown[p]);
+    ck_Block += 1;
+    ck_Put(413, libCCAI_ArmyPowerLocal[p]);
+    ck_Block += 1;
+    // 418-423: blockers on the map, blockers broken, base sites opened by it, mineral walls mined
+    // out, the blocker being broken at the end (+ 1), sites lying under a blocker.
+    ck_Put(418, FloorI(libCCAI_port_Blocker(-1, 0)));
+    ck_Block += 1;
+    ck_Put(419, libCCAI_ArmyClears[p]);
+    ck_Block += 1;
+    ck_Put(420, libCCAI_SitesOpened[p]);
+    ck_Block += 1;
+    ck_Put(421, libCCAI_WallsMined[p]);
+    ck_Block += 1;
+    ck_Put(422, libCCAI_ClearTarget[p]);
+    ck_Block += 1;
+    a = 0;
+    for (i = 0; i < libCCAI_SiteCount; i += 1) {
+        if (libCCAI_SiteBlocker[i] > 0) { a += 1; }
+    }
+    ck_Put(423, a);
+    ck_Block += 1;
+    // 424: defences that sent only part of the army (enough for what came).
+    ck_Put(424, libCCAI_ArmyDefendPart[p]);
+    ck_Block += 1;
+    // 672-676 (and 677-681): ferry state, transport + 1, worker + 1, trips, site asked for + 1.
+    ck_Put(672, libCCAI_fy_State[p]);
+    ck_Put(676, libCCAI_EcoFerrySite[p]);
+    ck_Put(677, libCCAI_fy_Log[p]);
+    ck_Put(678, libCCAI_fy_Type[p] * 10 + ck_B(libCCAI_EcoCanFerry[p]));
+    ck_Put(682, libCCAI_EcoWallWant[p]);
+    if (libCCAI_WallTarget[p] > 0) {
+        ck_Put(683, libCCAI_WallTarget[p] + 1000 * MinI(FloorI(libCCAI_port_ResourceAmount(libCCAI_WallTarget[p] - 1)), 9999));
+        ck_Put(680, FloorI(libCCAI_SiteResourceX[libCCAI_WallTarget[p] - 1]) * 1000 + FloorI(libCCAI_SiteResourceY[libCCAI_WallTarget[p] - 1]));
+    }
+    if (libCCAI_WallMiner[p * 2] > 0) { ck_Put(681, FloorI(libCCAI_port_UnitX(libCCAI_WallMiner[p * 2] - 1)) * 1000 + FloorI(libCCAI_port_UnitY(libCCAI_WallMiner[p * 2] - 1))); }
+    ck_Put(679, libCCAI_WallOrdOk * 1000 + MinI(libCCAI_WallOrdFail, 999));
+    ck_Put(674, libCCAI_WallLast);
+    if (libCCAI_WallMiner[p * 2] > 0) {
+        ck_Put(675, libCCAI_UnitJob[libCCAI_WallMiner[p * 2] - 1] * 1000 + UnitOrderCount(libCCAI_port_UnitBy(libCCAI_WallMiner[p * 2] - 1)) * 100 + ck_B(libCCAI_port_UnitIdle(libCCAI_WallMiner[p * 2] - 1)) * 10 + ck_B(UnitOrderCount(libCCAI_port_UnitBy(libCCAI_WallMiner[p * 2] - 1)) > 0 && AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(libCCAI_port_UnitBy(libCCAI_WallMiner[p * 2] - 1), 0))) == "move"));
+    }
+    ck_Block += 1;
+    // 425: tumors put higher up (a ramp); 426-427: creep toggled on/off from the air; 428-429:
+    // lookers sent to ground out of sight beyond the creep (air, ground).
+    ck_Put(425, libCCAI_zc_Climbs[p]);
+    ck_Put(426, libCCAI_zo_On[p]);
+    ck_Put(427, libCCAI_zo_Off[p]);
+    ck_Put(428, libCCAI_zo_SentAir[p]);
+    ck_Put(429, libCCAI_zo_SentGround[p]);
+    // 430-433: orbital morphs, MULEs, supply drops, scans; 434: proxy power sources built.
+    ck_Put(430, libCCAI_oc_Morphs[p]);
+    ck_Put(431, libCCAI_oc_Mules[p]);
+    ck_Put(432, libCCAI_oc_Drops[p]);
+    ck_Put(433, libCCAI_oc_Scans[p]);
+    ck_Put(434, libCCAI_pp_Built[p]);
+    // 435: creep toggles tried (426 counts those seen to work).
+    ck_Put(435, libCCAI_zo_Tries[p]);
+    // 436-437: structures lifted, landed again.
+    ck_Put(436, libCCAI_sl_Lifted[p]);
+    ck_Put(437, libCCAI_sl_Landed[p]);
+    // 438-439: rushes expected, when the first began (s).
+    ck_Put(438, libCCAI_StratRushes[p]);
+    ck_Put(439, libCCAI_StratRushAt[p]);
+    // 440-441: workers sent to fight, fights they joined.
+    ck_Put(440, libCCAI_wd_Pulled[p]);
+    ck_Put(441, libCCAI_wd_Fights[p]);
+    // 442-444: upgrades started for the army, their structures built, requirement chains asked.
+    ck_Put(442, libCCAI_ug_Started[p]);
+    ck_Put(443, libCCAI_ug_Built[p]);
+    ck_Put(444, libCCAI_ug_Chains[p]);
+    // 445: spells cast.
+    ck_Put(445, libCCAI_cs_Cast[p]);
+    // 446: form changes (siege, land, burrow...).
+    ck_Put(446, libCCAI_fm_Changes[p]);
+    // 447: add-ons ordered by the add-on script.
+    ck_Put(447, libCCAI_ad_Ordered[p]);
+    // 448-449: raids begun, attack orders on workers in raids.
+    ck_Put(448, libCCAI_rd_Raids[p]);
+    ck_Put(449, libCCAI_rd_Kills[p]);
+    // 450-451: targets switched to one worth more to kill, dear structures finished.
+    ck_Put(450, libCCAI_fc_Retargets[p]);
+    ck_Put(451, libCCAI_fc_Finishes[p]);
+    // 452: scouts that delivered their cargo first.
+    ck_Put(452, libCCAI_wd_Returned[p]);
+    // 453: rallies moved onto high flat ground.
+    ck_Put(453, libCCAI_hg_Moves[p]);
+    // 454-455: drops flown, drops turned back.
+    ck_Put(454, libCCAI_dr_Drops[p]);
+    ck_Put(455, libCCAI_dr_Backs[p]);
+    // 456-457: stims used, cloaks switched on.
+    ck_Put(456, libCCAI_st_Used[p]);
+    ck_Put(457, libCCAI_ck2_On[p]);
+    // 458-459: holders sent to hold spots, static defences ordered.
+    ck_Put(458, libCCAI_hd_Holding[p]);
+    ck_Put(459, libCCAI_tu_Built[p]);
+    // 460-461: units deployed by the siege script, packed up again.
+    ck_Put(460, libCCAI_sg_Deployed[p]);
+    ck_Put(461, libCCAI_sg_Packed[p]);
+    ck_Put(470, libCCAI_uf_Freed[p]);
+    // 471: worth of the enemy's siege-like units known (long ground range, nothing against air).
+    ck_Put(471, libCCAI_FoeSiege[p]);
+    // 472-473: strike detachments sent, enemy halls taken by them.
+    ck_Put(472, libCCAI_sk_Strikes[p]);
+    ck_Put(473, libCCAI_sk_Taken[p]);
+    // 474-477: enemy splash worth, its longest range (tenths), the army-first flag, enemy anti-light worth.
+    ck_Put(474, libCCAI_FoeSplash[p]);
+    ck_Put(475, libCCAI_FoeSplashRange[p]);
+    ck_Put(476, ck_B(libCCAI_EcoArmyFirst[p]));
+    ck_Put(477, libCCAI_FoeAntiLight[p]);
+    // 478-483: the options in use (type) and their weights, the first three.
+    ck_Put(478, libCCAI_OptWeight[p * 30 + 0]);
+    ck_Put(479, libCCAI_OptWeight[p * 30 + 1]);
+    ck_Put(480, libCCAI_OptWeight[p * 30 + 2]);
+    ck_Put(481, libCCAI_OptWeight[p * 30 + 3]);
+    ck_Put(482, libCCAI_OptWeight[p * 30 + 4]);
+    ck_Put(483, libCCAI_OptWeight[p * 30 + 5]);
+    // 484-494: economy: capacity, workers, extractors, gas wanted, claim ok, expansions decided, army mode, hall pending
+    // orders, hall why (last reason), pending hall count, free sites.
+    ck_Put(484, libCCAI_EcoCapacity[p]);
+    ck_Put(485, libCCAI_EcoWorkers[p]);
+    ck_Put(486, libCCAI_EcoExtractors[p]);
+    ck_Put(487, libCCAI_EcoGasWanted[p]);
+    ck_Put(488, ck_B(libCCAI_EcoClaimOk[p]));
+    ck_Put(489, libCCAI_StratExpansions[p]);
+    ck_Put(490, libCCAI_ArmyMode[p]);
+    ck_Put(491, libCCAI_gf_EcoPendingCount(p, libCCAI_ROLE_Hall));
+    ck_Put(492, libCCAI_EcoHallsUnready[p]);
+    ck_Put(493, libCCAI_EcoHalls[p]);
+    ck_Put(494, libCCAI_gf_EcoFreeSites(p));
+    // 495: commands left out because their button is not on the unit's command card.
+    ck_Put(495, libCCAI_port_ButtonsHidden);
+    // 700-704: the last warp-in taken as rejected (type, same type within 8, units within 2, placement ok there, place).
+    // 720 would be out; 650-657 serve the worker probe: yield, hold, army first, held, rush on, queued, target, priority.
+    // 685-692: what holds money back: tech chain minerals and gas, the economy's reserve, the saving for a hall, the army's keep, gas in stock, army money.
+    for (i = 0; i < 12; i += 1) { ck_Put(685 + i, libCCAI_DbgTrail[i + 3]); }
+    ck_Put(709, libCCAI_DbgPass[3]);
+    ck_Put(641, UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionEntireMap(), UnitFilter(1 << c_targetFilterVisible, 0, 1 << c_targetFilterMissile, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll));
+    ck_Put(642, ck_B(libCCAI_port_Visible(p, libCCAI_ArmyEnemyX[p], libCCAI_ArmyEnemyY[p])));
+    ck_Put(643, UnitGroupCount(UnitGroup(null, 2, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll));
+    ck_Put(644, FloorI(libCCAI_ArmyEnemyX[p]) * 1000 + FloorI(libCCAI_ArmyEnemyY[p]));
+    // 551: player 2's race (1 Terr, 2 Zerg, 3 Prot, 4 other) * 10 + its type (1 computer, 2 user, 0 other); 552: player 1's race the same way.
+    ck_Put(551, 10 * ck_RaceCode(PlayerRace(2)) + ck_B(PlayerType(2) == c_playerTypeComputer) + 2 * ck_B(PlayerType(2) == c_playerTypeUser));
+    ck_Put(552, 10 * ck_RaceCode(PlayerRace(p)) + ck_B(PlayerType(p) == c_playerTypeComputer) + 2 * ck_B(PlayerType(p) == c_playerTypeUser));
+    // 548: alliances between player p and 2: p passive to 2 * 1000 + 2 passive to p * 100 + p shares vision with 2 * 10 + p controls 2.
+    ck_Put(548, ck_B(PlayerGetAlliance(p, c_allianceIdPassive, 2)) * 1000 + ck_B(PlayerGetAlliance(2, c_allianceIdPassive, p)) * 100 + ck_B(PlayerGetAlliance(p, c_allianceIdVision, 2)) * 10 + ck_B(PlayerGetAlliance(p, c_allianceIdControl, 2)));
+    ck_Put(697, libCCAI_port_DbgSeenMax);
+    ck_Put(698, libCCAI_port_DbgSeenCalls);
+    ck_Put(650, libCCAI_port_DbgGroupMax);
+    a = 9999;
+    steps = 0;
+    site = 0;
+    valid = 0;
+    node = 0;
+    for (i = 0; i < libCCAI_port_UnitCount(p); i += 1) {
+        if (libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(libCCAI_port_UnitAt(p, i))) < 0) { continue; }
+        b = FloorI(libCCAI_port_Distance(libCCAI_port_UnitX(libCCAI_port_UnitAt(p, i)), libCCAI_port_UnitY(libCCAI_port_UnitAt(p, i)), libCCAI_ArmyEnemyX[p], libCCAI_ArmyEnemyY[p]));
+        if (b < a) { a = b; }
+        if (b <= 15) { steps += 1; }
+        else if (b <= 30) { site += 1; }
+        else { valid += 1; }
+        if (libCCAI_port_UnitIdle(libCCAI_port_UnitAt(p, i))) { node += 1; }
+    }
+    ck_Put(646, a);
+    ck_Put(648, steps);
+    ck_Put(699, site * 1000 + valid);
+    ck_Put(640, node);
+    u2 = UnitGroupUnit(UnitGroup("CommandCenter", 2, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 1), 1);
+    if (u2 != null) {
+        ck_Put(648, FloorI(DistanceBetweenPoints(UnitGetPosition(u2), Point(0.0, 0.0))));
+        ck_Put(649, ck_B(UnitFilterMatch(u2, p, UnitFilter(1 << c_targetFilterVisible, 0, 0, 0))) * 100 + ck_B(UnitTestState(u2, c_unitStateCloaked)) * 10 + ck_B(VisIsVisibleForPlayer(p, UnitGetPosition(u2))));
+    }
+    ck_Put(647, libCCAI_port_PathCost(libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p], libCCAI_ArmyEnemyX[p], libCCAI_ArmyEnemyY[p]));
+    ck_Put(658, libCCAI_port_PathCost(libCCAI_ArmyGroupX[p], libCCAI_ArmyGroupY[p], libCCAI_ArmyEnemyX[p], libCCAI_ArmyEnemyY[p]));
+    ck_Put(645, FloorI(PointGetX(UnitGetPosition(UnitGroupUnit(UnitGroup("CommandCenter", 2, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 1), 1)))) * 1000 + FloorI(PointGetY(UnitGetPosition(UnitGroupUnit(UnitGroup("CommandCenter", 2, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 1), 1)))));
+    ck_Put(651, ck_B(libCCAI_EcoHoldWorkers[p]));
+    ck_Put(652, ck_B(libCCAI_EcoArmyFirst[p]));
+    ck_Put(653, ck_B(libCCAI_StratHeld[p]));
+    ck_Put(654, ck_B(libCCAI_port_Time() < libCCAI_EcoRushUntil[p]));
+    ck_Put(655, libCCAI_EcoQueued[p]);
+    ck_Put(656, libCCAI_TechWantA[p]);
+    ck_Put(657, libCCAI_TechWantB[p]);
+    for (i = 0; i < 8; i += 1) { ck_Put(710 + i, libCCAI_EcoWhy[p * 8 + i] * 1000 + MinI(libCCAI_EcoWhyCount[p * 8 + i], 999)); }
+    ck_Put(718, FloorI(libCCAI_ArmyGroupX[p]) * 1000 + FloorI(libCCAI_ArmyGroupY[p]));
+    ck_Put(719, libCCAI_ArmyPlan[p]);
+    ck_Put(659, libCCAI_ArmyKeep[p]);
+    ck_Put(700, libCCAI_DbgHeldType);
+    ck_Put(701, libCCAI_DbgHeldFail);
+    ck_Put(702, libCCAI_DbgHeldOk);
+    ck_Put(703, libCCAI_DbgHeldRole);
+    ck_PutName(705, libCCAI_DbgHeldType);
+    ck_Put(704, libCCAI_port_DbgWarpType);
+    ck_Put(622, libCCAI_EcoLearnN[p]);
+    // 496-499: the last warp-in asked for: command state flags, charges left; the last one taken as rejected: placement
+    // ok * 100 + powered sources by it * 10 + passable, units of the type within 8 * 100 + own units within 2.
+    ck_Put(496, libCCAI_port_DbgWarpState);
+    ck_Put(497, libCCAI_port_DbgWarpCharges);
+    ck_Put(498, libCCAI_port_DbgWarpPlace * 100 + MinI(libCCAI_port_DbgWarpPowered, 9) * 10 + libCCAI_port_DbgWarpPassable);
+    ck_Put(499, MinI(libCCAI_port_DbgWarpNear, 99) * 100 + MinI(libCCAI_port_DbgWarpAny, 99));
+    // 600-623: ground walk cost from our home hall to each site (-1 none), 624-647: site owner * 10 + set aside by a
+    // strike that could not get there, 660-683: site position x * 1000 + y.
+    for (i = 0; i < 24 && i < libCCAI_SiteCount; i += 1) {
+        ck_Put(600 + i, libCCAI_port_PathCost(libCCAI_SiteX[libCCAI_EcoHome[p] - 1], libCCAI_SiteY[libCCAI_EcoHome[p] - 1], libCCAI_SiteX[i], libCCAI_SiteY[i]));
+        ck_Put(624 + i, libCCAI_SiteOwner[i] * 10 + ck_B(libCCAI_port_Time() < libCCAI_sk_Skip[p * 64 + i]));
+        ck_Put(660 + i, FloorI(libCCAI_SiteX[i]) * 1000 + FloorI(libCCAI_SiteY[i]));
+    }
+    // 500-523: the first six enemy types known (names), 524-541: their hits traits, range (tenths), dps vs ground (tenths).
+    for (i = 0; i < 12; i += 1) {
+        ck_PutName(500 + 4 * i, libCCAI_FoeType[p * 32 + i]);
+        ck_Put(560 + 3 * i, libCCAI_port_TypeHits(libCCAI_FoeType[p * 32 + i]));
+        ck_Put(561 + 3 * i, libCCAI_port_TypeFight(libCCAI_FoeType[p * 32 + i], 3));
+        ck_Put(562 + 3 * i, libCCAI_port_TypeFight(libCCAI_FoeType[p * 32 + i], 0));
+    }
+    // 462: 1 when the game's own tactical AI looks after the player's units (a computer slot), else 0.
+    ck_Put(462, ck_B(PlayerType(p) == c_playerTypeComputer));
+    // 463-470: probe: engine calls of the SCV think function for players 1 and 2; player 1's units,
+    // those script controlled, those with tactical off; the AI difficulty of players 1 and 2.
+    ck_Put(463, ck_ProbeCalls[1]);
+    ck_Put(464, ck_ProbeCalls[2]);
+    ck_Put(465, ck_ProbeUnits);
+    ck_Put(466, ck_ProbeScript);
+    ck_Put(467, ck_ProbeOff);
+    ck_Put(468, AIPlayerDifficulty(1));
+    ck_Put(469, AIPlayerDifficulty(2));
+    ck_Block += 1;
+    ck_Put(9, libCCAI_pw_Research[p]);
+    ck_Block += 1;
+    ck_Put(178, libCCAI_pw_Chrono[p]);
+    // Towers (the first two: spot x*1000+y, seconds held, seconds of tower sight) at 74-79; enemy
+    // workers / structures / halls that died at 118, 119, 128; attack aims moved onto workers at 129.
+    // Free numbers are few (10-49: the unit model by role, 80-111: sites, 235-238 and 320-323: the
+    // kinds in use, 352-399: option names); the collision count at 196 says when one was taken twice.
+    ck_Block += 1;
+    for (i = 0; i < 2; i += 1) {
+        ck_Put(74 + i * 3, 0);
+        ck_Put(75 + i * 3, 0);
+        ck_Put(76 + i * 3, 0);
+        if (i >= libCCAI_port_TowerCount()) { continue; }
+        ck_Put(74 + i * 3, FloorI(libCCAI_port_TowerX(i)) * 1000 + FloorI(libCCAI_port_TowerY(i)));
+        ck_Put(75 + i * 3, ck_TowerHeld[i]);
+        ck_Put(76 + i * 3, ck_TowerSight[i]);
+    }
+    ck_Block += 1;
+    ck_Put(118, ck_KilledWorkers);
+    ck_Block += 1;
+    ck_Put(119, ck_KilledStructures);
+    ck_Block += 1;
+    ck_Put(128, ck_KilledHalls);
+    ck_Block += 1;
+    ck_Put(129, libCCAI_ArmyAimWorkers[p]);
+    ck_Block += 1;
+    ck_Put(337, libCCAI_StratExpansions[p]);
+    ck_Block += 1;
+    ck_Put(338, libCCAI_StratDefences[p] * 10000 + libCCAI_StratDefType[p] + 1);
+    ck_Block += 1;
+    ck_Put(339, libCCAI_StratRecalls[p]);
+    ck_Block += 1;
+    ck_Put(330, libCCAI_WatchCount[p]);
+    ck_Block += 1;
+    ck_Put(331, libCCAI_WatchSent[p]);
+    ck_Block += 1;
+    ck_Put(332, libCCAI_WatchLost[p]);
+    ck_Block += 1;
+    ck_Put(333, libCCAI_WatchAlerts[p]);
+    ck_Block += 1;
+    ck_Put(334, libCCAI_WatchHalls[p]);
+    a = 0;
+    ck_Block += 1;
+    for (i = 0; i < libCCAI_WatchCount[p]; i += 1) {
+        if (libCCAI_WatchUnit[p * 8 + i] != 0) { a += 1; }
+    }
+    ck_Block += 1;
+    ck_Put(335, a);
+    ck_Block += 1;
+    ck_Put(336, libCCAI_WatchAlertAt[p]);
+    ck_Block += 1;
+    ck_Put(324, libCCAI_FoeArmored[p]);
+    ck_Block += 1;
+    ck_Put(325, libCCAI_FoeLight[p]);
+    ck_Block += 1;
+    ck_Put(326, libCCAI_FoeAirWorth[p]);
+    ck_Block += 1;
+    ck_Put(327, libCCAI_FoeCount[p]);
+    ck_Block += 1;
+    ck_Put(328, libCCAI_FoeAntiArmored[p]);
+    ck_Block += 1;
+    ck_Put(329, libCCAI_FoeAntiLight[p]);
+    ck_Block += 1;
+    ck_Put(286, libCCAI_ArmyBatches[p]);
+    ck_Block += 1;
+    ck_Put(287, libCCAI_ArmyJoined[p]);
+    ck_Block += 1;
+    ck_Put(288, libCCAI_ArmyWaiting[p]);
+    ck_Block += 1;
+    ck_Put(317, libCCAI_ArmyLooks[p]);
+    ck_Block += 1;
+    ck_Put(318, libCCAI_ArmyAdvances[p]);
+    ck_Block += 1;
+    ck_Put(319, libCCAI_ArmyWaits[p]);
+    ck_Block += 1;
+    ck_Put(290, libCCAI_OwnValue[p]);
+    ck_Block += 1;
+    ck_Put(291, libCCAI_FoeValue[p]);
+    ck_Block += 1;
+    ck_Put(292, libCCAI_FoeCount[p]);
+    ck_Block += 1;
+    ck_Put(293, libCCAI_ArmyAttacks[p]);
+    ck_Block += 1;
+    ck_Put(294, libCCAI_ArmyRetreats[p]);
+    ck_Block += 1;
+    ck_Put(295, libCCAI_ArmySupport[p]);
+    ck_Block += 1;
+    ck_Put(296, libCCAI_ArmyWhyNot[p]);
+    ck_Block += 1;
+    ck_Put(297, libCCAI_FoeFirstAt[p]);
+    ck_Block += 1;
+    ck_Put(298, libCCAI_ArmyFirstAttack[p]);
+    ck_Block += 1;
+    ck_Put(299, libCCAI_ArmyFirstRetreat[p]);
+    ck_Block += 1;
+    ck_Put(233, libCCAI_OptCount[p]);
+    ck_Block += 1;
+    ck_Put(234, libCCAI_ArmyOn[p]);
+    a = 0;
+    ck_Block += 1;
+    for (i = 0; i < libCCAI_OptCount[p]; i += 1) {
+        if (!libCCAI_OptOn[p * 30 + i] || a >= 4) { continue; }
+        ck_Put(235 + a, libCCAI_OptType[p * 30 + i] * 1000 + (libCCAI_OptHits[p * 30 + i] % 4) * 100 + libCCAI_OptHave[p * 30 + i]);
+        ck_Put(320 + a, libCCAI_OptHits[p * 30 + i] * 1000 + libCCAI_gf_ArmyFit(p, libCCAI_OptHits[p * 30 + i]) + 500);
+        ck_Put(414 + a, libCCAI_port_TypeFight(libCCAI_OptType[p * 30 + i], 0) * 10000 + libCCAI_port_TypeFight(libCCAI_OptType[p * 30 + i], 2));
+        a += 1;
+    }
+    ck_Block += 1;
+    ck_Put(239, libCCAI_EnemyAir[p] * 1000 + libCCAI_EnemyGround[p]);
+    ck_Block += 1;
+    ck_Put(227, libCCAI_ModelOutpost[p]);
+    ck_Block += 1;
+    ck_Put(232, libCCAI_EcoHalls[p] * 10 + libCCAI_EcoHallsUnready[p]);
+    ck_Block += 1;
+    ck_Put(228, libCCAI_port_TypeGatherers(libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker], false) * 10 + libCCAI_port_TypeGatherers(libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker], true));
+    ck_Block += 1;
+    ck_Put(229, libCCAI_port_TowerCount());
+    ck_Block += 1;
+    ck_Put(230, libCCAI_EcoExpandSite[p]);
+    ck_Block += 1;
+    ck_Put(231, libCCAI_EcoOutpostUnit[p]);
+    ck_Block += 1;
+    ck_Put(224, ck_YardMarks);
+    ck_Block += 1;
+    ck_Put(204, libCCAI_ArmyCount[p]);
+    ck_Block += 1;
+    ck_Put(205, ck_ArmyMost);
+    ck_Block += 1;
+    ck_Put(206, libCCAI_ArmyMode[p]);
+    ck_Block += 1;
+    ck_Put(207, FloorI(libCCAI_ArmyRallyX[p]) * 1000 + FloorI(libCCAI_ArmyRallyY[p]));
+    ck_Block += 1;
+    ck_Put(208, FloorI(libCCAI_ArmyEnemyX[p]) * 1000 + FloorI(libCCAI_ArmyEnemyY[p]));
+    ck_Block += 1;
+    ck_Put(209, libCCAI_ScoutLooked[p]);
+    ck_Block += 1;
+    ck_Put(210, libCCAI_KnownCount[p]);
+    ck_Block += 1;
+    if (libCCAI_ScoutUnit[p] > 0) { ck_Put(211, libCCAI_port_UnitType(libCCAI_ScoutUnit[p] - 1)); }
+    ck_Block += 1;
+    ck_Put(212, libCCAI_EcoWhy[p * 8 + libCCAI_ROLE_Factory]);
+    ck_Block += 1;
+    ck_Put(213, libCCAI_EcoWhyCount[p * 8 + libCCAI_ROLE_Factory]);
+    ck_Block += 1;
+    ck_Put(214, libCCAI_EcoWhy[p * 8 + libCCAI_ROLE_Tech]);
+    ck_Block += 1;
+    ck_Put(215, libCCAI_EcoWhyCount[p * 8 + libCCAI_ROLE_Tech]);
+    ck_Block += 1;
+    ck_Put(176, libCCAI_ModelType[p * 8 + libCCAI_ROLE_Deployed]);
+    ck_Block += 1;
+    ck_Put(177, libCCAI_ModelMaker[(p * 8 + libCCAI_ROLE_Deployed) * 4]);
+    ck_Block += 1;
+    for (role = libCCAI_ROLE_Hall; role <= libCCAI_ROLE_Deployed; role += 1) {
+        ck_Put(184 + role * 2, libCCAI_EcoWhy[p * 8 + role]);
+        ck_Put(185 + role * 2, libCCAI_EcoWhyCount[p * 8 + role]);
+    }
+    ck_Block += 1;
+    ck_Put(173, libCCAI_port_Time());
+    ck_Block += 1;
+    ck_Put(174, libCCAI_port_Stock(p, 0));
+    ck_Block = 0;
+    ck_Put(196, ck_Collisions);
+    ck_Put(197, ck_FirstCollision);
+    // 684: the switch's call counts, AIMelee for player 2 * 1000000 + AIMelee for player 1 * 1000 + AINewUnit for player 2 (each at most 999).
+    ck_Put(555, ck_P2Lobby);
+    // 553 / 554: the game AI's own main state of players 2 / 1 (the switch records it at each AIMelee call).
+    ck_Put(553, DataTableGetInt(true, "UniversalAI/State/2"));
+    ck_Put(554, DataTableGetInt(true, "UniversalAI/State/1"));
+    ck_Put(684, MinI(DataTableGetInt(true, "UniversalAI/Calls/AIMelee/2"), 999) * 1000000 + MinI(DataTableGetInt(true, "UniversalAI/Calls/AIMelee/1"), 999) * 1000 + MinI(DataTableGetInt(true, "UniversalAI/Calls/AINewUnit/2"), 999));
+    ck_Put(199, 7);
+    ck_Done = true;
+    return true;
+}
+bool ck_Publish_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (!ck_Done && GameGetMissionTime() < ck_Deadline) { return true; }
+    if (ck_ShowFrom == 0.0) {
+        ck_StopAll(1);
+        ck_ShowFrom = GameGetMissionTime() + 10.0;
+    }
+    if (GameGetMissionTime() < ck_ShowFrom) {
+        if (GameGetMissionTime() >= ck_ShowFrom - 6.0 && GameGetMissionTime() < ck_ShowFrom - 5.8) { ck_StopAll(1); }
+        return true;
+    }
+    if (ck_Count < 1) { ck_Put(0, -1); }
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 100000 + ck_Used[ck_Cursor]);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 500000 + ck_Value[ck_Used[ck_Cursor]]);
+    ck_Cursor += 1;
+    if (ck_Cursor >= ck_UsedCount) { ck_Cursor = 0; }
+    return true;
+}
+// The opponent played by the universal AI too (ck_OppMode 2: the game's AI stays off), once the
+// map is read (player 1's economy has begun), a step a game second to the end.
+bool ck_Opp_Func(bool testConds, bool runActions) {
+    int o;
+    if (!runActions) { return true; }
+    o = 2;
+    while (!libCCAI_EcoActive[1]) { Wait(1.0, c_timeGame); }
+    libCCAI_cfg_Apply(o);
+    if (!libCCAI_gf_ModelBegin(o)) { return true; }
+    libCCAI_gf_EcoBegin(o);
+    libCCAI_EcoGasWanted[o] = 1;
+    libCCAI_gf_ArmyBegin(o);
+    while (true) {
+        libCCAI_gf_EcoStep(o);
+        libCCAI_gf_ArmyStep(o);
+        Wait(1.0, c_timeGame);
+    }
+    return true;
+}
+bool ck_Watch_Func(bool testConds, bool runActions) {
+    int k;
+    int d;
+    point at;
+    point far;
+    unitgroup near;
+    int s1;
+    int s2;
+    if (!runActions || ck_ShowFrom > 0.0) { return true; }
+    // A mod race played to its end (the melee rules are off for it: see ck_Melee): the side with no structure left loses.
+    if (ck_ToEnd && ck_Race != "" && libCCAI_port_Time() > 180) {
+        s1 = UnitGroupCount(UnitGroup(null, 1, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll);
+        s2 = UnitGroupCount(UnitGroup(null, 2, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll);
+        if (s2 == 0 && s1 > 0) { GameOver(2, c_gameOverDefeat, false, false); GameOver(1, c_gameOverVictory, false, false); }
+        else if (s1 == 0 && s2 > 0) { GameOver(1, c_gameOverDefeat, false, false); GameOver(2, c_gameOverVictory, false, false); }
+    }
+    for (k = 0; k < libCCAI_port_TowerCount() && k < 4; k += 1) {
+        at = Point(libCCAI_port_TowerX(k), libCCAI_port_TowerY(k));
+        near = UnitGroup(null, 1, RegionCircle(at, 1.5), UnitFilter(1 << c_targetFilterGround, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 1);
+        if (UnitGroupCount(near, c_unitCountAll) > 0) { ck_TowerHeld[k] += 1; }
+        // A place 15 from the spot, seen with no own unit within 11 of it: farther than a unit
+        // standing at the spot sees, so the tower's sight (22) shows it.
+        for (d = 0; d < 4; d += 1) {
+            far = PointWithOffsetPolar(at, 15.0, IntToFixed(d * 90 + 45));
+            if (VisIsVisibleForPlayer(1, far) && UnitGroupCount(UnitGroup(null, 1, RegionCircle(far, 11.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) == 0) { ck_TowerSight[k] += 1; break; }
+        }
+    }
+    return true;
+}
+// Scenario B (Scenarios.galaxy, --grant): resources for player 1, not while the numbers are shown in them.
+bool ck_GrantT_Func(bool testConds, bool runActions) {
+    if (!runActions || ck_ShowFrom > 0.0) { return true; }
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperAdd, ck_GrantMinerals);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperAdd, ck_GrantGas);
+    return true;
+}
+bool ck_Died_Func(bool testConds, bool runActions) {
+    unit u;
+    int type;
+    if (!runActions || ck_ShowFrom > 0.0) { return true; }
+    u = EventUnit();
+    if (UnitGetOwner(u) != 2) { return true; }
+    type = libCCAI_port_TypeOf(UnitGetType(u));
+    if (type != 0 && libCCAI_port_TypeGathers(type)) { ck_KilledWorkers += 1; }
+    else if (UnitFilterMatch(u, 2, UnitFilter(1 << c_targetFilterStructure, 0, 0, 0))) {
+        ck_KilledStructures += 1;
+        if (type != 0 && libCCAI_port_TypeDropOff(type)) { ck_KilledHalls += 1; }
+    }
+    return true;
+}
+void InitMap() {
+    ck_InitLibs();
+    // The faction modules register for the start events the melee start sends.
+    libCCAI_fx_Init();
+    ck_ProbeT = TriggerCreate("ck_ProbeT_Func");
+    TriggerAddEventTimePeriodic(ck_ProbeT, 1.0, c_timeGame);
+    ck_Melee = TriggerCreate("ck_Melee_Func");
+    TriggerAddEventMapInit(ck_Melee);
+    ck_Dmg = TriggerCreate("ck_Dmg_Func");
+    TriggerAddEventTimeElapsed(ck_Dmg, 30.0, c_timeGame);
+    ck_Foes = TriggerCreate("ck_Foes_Func");
+    TriggerAddEventTimePeriodic(ck_Foes, 1.0, c_timeGame);
+    ck_Check = TriggerCreate("ck_Check_Func");
+    TriggerAddEventTimeElapsed(ck_Check, 1.0, c_timeGame);
+    ck_Window = TriggerCreate("ck_Window_Func");
+    TriggerAddEventTimeElapsed(ck_Window, 3.0, c_timeGame);
+    ck_Publish = TriggerCreate("ck_Publish_Func");
+    TriggerAddEventTimePeriodic(ck_Publish, 0.125, c_timeGame);
+    if (ck_OppMode == 2 && !ck_Dummy) {
+        ck_Opp = TriggerCreate("ck_Opp_Func");
+        TriggerAddEventTimeElapsed(ck_Opp, 1.0, c_timeGame);
+    }
+    if (ck_Dummy) {
+        ck_DummyT = TriggerCreate("ck_DummyT_Func");
+        TriggerAddEventTimePeriodic(ck_DummyT, 1.0, c_timeGame);
+    }
+    if (ck_GrantPeriod > 0) {
+        ck_GrantT = TriggerCreate("ck_GrantT_Func");
+        TriggerAddEventTimePeriodic(ck_GrantT, IntToFixed(ck_GrantPeriod), c_timeGame);
+    }
+    ck_Watch = TriggerCreate("ck_Watch_Func");
+    TriggerAddEventTimePeriodic(ck_Watch, 1.0, c_timeGame);
+    ck_Died = TriggerCreate("ck_Died_Func");
+    TriggerAddEventUnitDied(ck_Died, null);
+}

@@ -1,0 +1,122 @@
+// What the engine port and the AI core agree on, included before either twin of the port.
+// A role is what a unit type is to a player's economy, whatever the race calls it. The core
+// works roles out by itself from catalog facts (UnitModel.galaxy); the port only states facts.
+const int libCCAI_ROLE_None = 0;
+// Carries resources from a node to a drop-off.
+const int libCCAI_ROLE_Worker = 1;
+// The drop-off that also founds a base.
+const int libCCAI_ROLE_Hall = 2;
+// Raises the supply cap: a structure or a unit; a race without supply has none.
+const int libCCAI_ROLE_Supply = 3;
+// The structure a raw resource node needs before it can be gathered (a gas building).
+const int libCCAI_ROLE_Extractor = 4;
+const int libCCAI_ROLE_Count = 5;
+const int libCCAI_MAKE_Train = 1;
+const int libCCAI_MAKE_Build = 2;
+// Put down where it stands to become another type (the model's Deployed slot).
+const int libCCAI_MAKE_Deploy = 3;
+// A research: what the entry "makes" is an upgrade's number, not a unit type's.
+const int libCCAI_MAKE_Research = 4;
+// An add-on: a structure its maker builds onto itself, where it stands.
+const int libCCAI_MAKE_Attach = 5;
+// The kinds of thing a make entry can ask for (see the conditions in the game port).
+const int libCCAI_COND_Have = 1;
+const int libCCAI_COND_Attached = 2;
+const int libCCAI_COND_Upgrade = 3;
+const int libCCAI_COND_Behavior = 4;
+
+// The port, which both twins define (EnginePort.galaxy and sim/SimEconomy.galaxy for the
+// Runtime, EnginePortSC2.galaxy for the game). Units are ints below 4096; unit types are ints
+// 1..TypeCount, below 2048. A number may be given again to a new unit, but not before the old
+// one has been dead a while (the game twin: 60 s), and libCCAI_port_UnitBorn[uid] then changes:
+// the core drops whatever it kept under that number (UnitBornSeen in Army.galaxy).
+// Map: see EnginePort.galaxy (resources, starts, placement of a hall, pathing, ground).
+// Catalog facts: see EnginePort.galaxy (TypeCost, TypeFood, TypeDropOff, TypeHarvests,
+//   TypeResource, TypeMakes, MakeProduct, MakeTime, MakeKind, MakeRequires, MakeConsumes, MakeKeeps,
+//   MakeRange).
+// The player and its units:
+//   int  libCCAI_port_Time()                                  game seconds since the start
+//   int  libCCAI_port_Stock(int player, int kind)             kind 0: the main resource, 1: gas
+//   int  libCCAI_port_Gathered(int player, int kind)          gathered since the start
+//   int  libCCAI_port_SupplyUsed / SupplyCap / SupplyMax(int player)
+//   int  libCCAI_port_UnitCount(int player)                   own units, unfinished ones included
+//   int  libCCAI_port_UnitAt(int player, int index)           valid until the next UnitCount
+//   int  libCCAI_port_UnitType(int uid)
+//   bool libCCAI_port_UnitReady(int uid)                      finished building or training
+//   bool libCCAI_port_UnitIdle(int uid)                       has no order and makes nothing
+//        (a maker not idle with UnitQueue 0 is busy with an order of its own: turning into its
+//        other shape, lifting off, building an add-on - it takes no training then)
+//   int  libCCAI_port_UnitQueue(int uid)                      things it is making (production only: its queue, a warp-in)
+//   int  libCCAI_port_UnitMaking(int uid)                     the type it is making now, or 0
+//   int  libCCAI_port_UnitRemaining(int uid)                  seconds until it, or what it makes, is ready
+//   fixed libCCAI_port_UnitX / UnitY(int uid)
+//   int  libCCAI_port_TypeGatherers(int type, bool gas)       workers of this type one node keeps busy
+//   int  libCCAI_port_TowerCount(), fixed TowerX(int index), TowerY(int index)   the map's watchtowers
+//   bool libCCAI_port_Visible(int player, fixed x, fixed y)   the player sees the place now
+//   bool libCCAI_port_Fits(int player, int type, fixed x, fixed y)
+// Orders:
+//   bool libCCAI_port_OrderGather(int uid, int resource)
+//   bool libCCAI_port_OrderTrain(int uid, int type)           paid at once
+//   bool libCCAI_port_OrderBuild(int uid, int type, fixed x, fixed y)   may be paid on arrival
+//   bool libCCAI_port_OrderBuildOn(int uid, int type, int resource)
+//   bool libCCAI_port_OrderCall(int uid, int type, fixed x, fixed y)   a caller drops a builder of the type at a point
+//   int  libCCAI_port_TypeDeploysInto(int type)                        the type it turns into where it is put down (an MCV into a yard); 0 when it does not
+//   bool libCCAI_port_OrderDeploy(int uid, fixed x, fixed y)           put it down there
+// For the army and the scouts:
+//   int  libCCAI_port_MakeConds(int type, int entry)         how many things the entry asks for (4 at most)
+//   int  libCCAI_port_MakeCondKind(int type, int entry, int index)   libCCAI_COND_*
+//   int  libCCAI_port_MakeCondWhat(int type, int entry, int index)   the unit type (Have, Attached) or the upgrade (Upgrade); 0 unknown
+//   bool libCCAI_port_CondMet(int player, int uid, int type, int entry, int index)   met for the player and this maker (uid -1: no maker)
+//   int  libCCAI_port_MakeCost(int type, int entry, int kind)   what the entry costs (a research has its own price)
+//   int MakeCondForm(type, entry, index)  the very shape a "have" condition names (MakeCondWhat: the type it counts as)
+//   int MorphCost(from, form, kind), bool MorphBegun(player, form), bool OrderMorph(uid, form)  a unit changed into a dearer shape
+//   void libCCAI_port_UpgradeSkip(string id)  the race config names an upgrade never to research (game twin only)
+//   bool libCCAI_port_TypeGathers(int type)  the type gathers resources (a worker)
+//   bool libCCAI_port_AttachRoom(int player, int type, fixed x, fixed y)  the add-on a structure of this type builds fits beside it there
+//   fixed libCCAI_port_AttachZone(int type, int what)  the ground a structure of this type keeps for
+//     what it attaches (an add-on beside a barracks; a race whose attachments go on several sides
+//     has several zones): what = zone * 4 + 0 x offset, + 1 y offset, + 2 half size (0: no such
+//     zone), zones 0..3; what 16: the half size of the type's own footprint. 0 when unknown.
+//   void libCCAI_port_BuffGiver(string behavior, string giver)  the race config names who gives a behaviour (game twin only)
+//   bool libCCAI_port_UnitHasAddon(int uid), bool UpgradeDone(int player, int upgrade), bool UpgradeBegun(int player, int upgrade)
+//   bool libCCAI_port_OrderResearch(int uid, int upgrade), bool OrderAttach(int uid, int type)
+//   bool libCCAI_port_TypeAttacks(int type)                  it fights
+//   int  libCCAI_port_TypeHits(int type)                     a sum: 1 hits ground, 2 hits air, 4 bonus vs armoured, 8 bonus vs light, 16 splash, 32 armoured, 64 light, 128 massive, 512 moves in the air, 1024 casts spells on its own side (heal, shield), 2048 casts spells on the enemy
+//   bool libCCAI_port_SeenFlies(int index)                   that seen unit is in the air
+//   bool libCCAI_port_TypeIsStructure(int type)
+//   bool libCCAI_port_UnitAlive(int uid)
+//   bool libCCAI_port_UnitGathering(int uid)                 its order is to gather
+//   bool libCCAI_port_OrderMove(int uid, fixed x, fixed y)
+//   bool libCCAI_port_OrderAttackTo(int uid, fixed x, fixed y)   go there fighting what is met
+//   int  libCCAI_port_SeenRefresh(int player)                the enemy units the player sees now; then by index:
+//   fixed libCCAI_port_SeenX / SeenY(int index), int SeenType(int index), bool SeenStructure(int index)
+// A maker may have to prepare a structure before it places it (a construction yard): OrderBuild
+// starts the preparing, answers true while it runs, and places the structure once it is ready,
+// so the core just orders the same structure again until it stands.
+//   int libCCAI_port_UnitHolding(int uid)   the type of the structure it has prepared and can place now; 0 none
+//   bool libCCAI_port_OrderPlace(int uid, int type, fixed x, fixed y), OrderPlaceOn(int uid, int type, int resource),
+//   bool libCCAI_port_OrderRelease(int uid, int type)   let a held structure (unit) out; never start a preparation
+// A unit's type is the type it is counted as: a type in another shape (a structure that walks, a
+// hall upgraded) reads as the shape the AI met first.
+//   int libCCAI_port_TypeBase(int type)   that type for a type
+// A maker that puts what it makes down at a point (a warp gate: its train ability warps in at a
+// powered place, then waits out a cooldown) is ordered by OrderTrain like any other; it puts the
+// unit where the core wants units, and counts as busy (UnitQueue 1, not idle) while it cools down.
+// The core keeps that place here for every player (a defended place, the attacking army's point,
+// else the rally); a twin without such makers ignores it.
+// The generation of a unit number: changes every time the number is given to a new unit.
+int[4096] libCCAI_port_UnitBorn;
+// Blockers: neutral things in the way that can be destroyed (rocks, debris), read once.
+//   fixed libCCAI_port_Blocker(int i, int what)  i -1: how many; else what 0 x, 1 y, 2 radius,
+//     3 alive (1.0 or 0.0). A twin without them has none.
+//   bool libCCAI_port_OrderHit(int uid, int blocker)  attack that blocker.
+// How a type fights:
+//   int libCCAI_port_TypeFight(int type, int what)  what 0: damage a second against ground * 10,
+//     1: against air * 10 (the best of its weapons for each: one hit's damage times the hits of an
+//     attack, over the weapon's period), 2: life with shields, 3: the best weapon's range * 10,
+//     4: armour * 10, 5: one hit's damage * 10 (before armour). A twin that does not know gives 0
+//     and the core reckons by cost instead. (Per-type tables live in the port: the Runtime twin's
+//     memory budget has no room for them.)
+bool[16] libCCAI_port_WantSet;
+fixed[16] libCCAI_port_WantX;
+fixed[16] libCCAI_port_WantY;

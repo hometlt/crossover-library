@@ -1,0 +1,174 @@
+// Upgrades: a tactics script of the universal AI (game build only), for any race.
+//
+// The core researches only with money left over and takes whatever research comes first. This
+// script keeps the army's upgrades going from ug_From on (Elite had 11 upgrades to our 5 in the
+// games lost, matrix x2/x4):
+//   - an upgrade is worth the army units it affects (CUpgrade AffectedUnitArray, from the catalog):
+//     every free structure that can research one starts the one worth most, when the money is
+//     there beyond what the economy keeps (ArmyKeep) and its gas;
+//   - one whose requirement is missing (level 2 asks for an armory or a lair) has that got (the
+//     core's chain, TechDo), one at a time;
+//   - with ug_Halls halls, the structure whose research is worth most to the army (of the types
+//     the player can build) is built when there is none: a second one with one hall more.
+// Nothing is named: a forge, an engineering bay, an evolution chamber all come out of this.
+// ponytail: the worth counts units, not their supply or price; no wait for a better upgrade.
+
+// From 8:00 (was 3:30: two engineering bays and their upgrades stood at 4:00 and 5:00 while the army was 4 units at
+// 7:00 against the enemy's 14: the user, too early a move to tech), and not while the army is behind.
+const int libCCAI_ug_From = 480;
+const int libCCAI_ug_Halls = 2;
+const int libCCAI_ug_Planned = 6;
+trigger libCCAI_ug_Tick;
+// Units of each type the player has (fighters only), this step.
+int[2048] libCCAI_ug_Count;
+int[16] libCCAI_ug_Started;
+int[16] libCCAI_ug_Built;
+int[16] libCCAI_ug_Chains;
+int[16] libCCAI_ug_BuildAt;
+int[16] libCCAI_ug_ChainAt;
+
+// What an upgrade is worth now: the player's fighters it affects.
+int libCCAI_ug_Worth(int upgrade) {
+    int k;
+    int n;
+    int t;
+    int worth;
+    string name;
+    if (upgrade <= 0 || upgrade > libCCAI_port_UpgTotal) { return 0; }
+    name = libCCAI_port_UpgName[upgrade];
+    n = CatalogFieldValueCount(c_gameCatalogUpgrade, name, "AffectedUnitArray", c_playerAny);
+    worth = 0;
+    for (k = 0; k < n; k += 1) {
+        t = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogUpgrade, name, "AffectedUnitArray[" + IntToString(k) + "]", c_playerAny));
+        if (t > 0 && t < 2048) { worth += libCCAI_ug_Count[t]; }
+    }
+    return worth;
+}
+// The best research a structure type offers to the army (its worth), begun ones left out.
+int libCCAI_ug_TypeWorth(int p, int type) {
+    int e;
+    int w;
+    int best;
+    int makes;
+    int upgrade;
+    best = 0;
+    makes = libCCAI_port_TypeMakes(type);
+    for (e = 0; e < makes; e += 1) {
+        if (libCCAI_port_MakeKind(type, e) != libCCAI_MAKE_Research) { continue; }
+        upgrade = libCCAI_port_MakeProduct(type, e);
+        if (libCCAI_port_UpgradeBegun(p, upgrade)) { continue; }
+        w = libCCAI_ug_Worth(upgrade);
+        if (w > best) { best = w; }
+    }
+    return best;
+}
+void libCCAI_ug_Player(int p) {
+    int i;
+    int e;
+    int u;
+    int t;
+    int w;
+    int count;
+    int makes;
+    int upgrade;
+    int have;
+    int bestW;
+    int bestU;
+    int bestE;
+    int bestType;
+    int worker;
+    int now;
+    bool can;
+    bool counted;
+    now = libCCAI_port_Time();
+    if (now < libCCAI_ug_From || libCCAI_EcoHome[p] == 0 || libCCAI_EcoArmyFirst[p]) { return; }
+    worker = libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker];
+    count = libCCAI_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        t = libCCAI_port_UnitType(libCCAI_port_UnitAt(p, i));
+        if (t > 0 && t < 2048) { libCCAI_ug_Count[t] = 0; }
+    }
+    for (i = p * 30; i < p * 30 + libCCAI_OptCount[p]; i += 1) {
+        t = libCCAI_OptType[i];
+        if (t > 0 && t < 2048) { libCCAI_ug_Count[t] = 0; }
+    }
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        t = libCCAI_port_UnitType(u);
+        if (t <= 0 || t >= 2048 || t == worker || libCCAI_port_TypeIsStructure(t) || !libCCAI_port_TypeAttacks(t)) { continue; }
+        libCCAI_ug_Count[t] += 1;
+    }
+    // What the army is making counts too: every kind in use as ug_Planned units more (marines
+    // massed from two barracks deserve their weapons before they stand there).
+    for (i = p * 30; i < p * 30 + libCCAI_OptCount[p]; i += 1) {
+        t = libCCAI_OptType[i];
+        if (libCCAI_OptOn[i] && t > 0 && t < 2048) { libCCAI_ug_Count[t] += libCCAI_ug_Planned; }
+    }
+    // The research worth most, on a free structure (or one whose requirement is missing).
+    have = 0;
+    bestW = 0;
+    bestU = -1;
+    bestE = -1;
+    bestType = 0;
+    can = false;
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        t = libCCAI_port_UnitType(u);
+        makes = libCCAI_port_TypeMakes(t);
+        counted = false;
+        for (e = 0; e < makes; e += 1) {
+            if (libCCAI_port_MakeKind(t, e) != libCCAI_MAKE_Research) { continue; }
+            upgrade = libCCAI_port_MakeProduct(t, e);
+            w = libCCAI_ug_Worth(upgrade);
+            if (w <= 0) { continue; }
+            // A structure that researches for the army (built or going up).
+            if (!counted) { have += 1; counted = true; }
+            if (!libCCAI_port_UnitReady(u) || libCCAI_port_UnitQueue(u) > 0 || libCCAI_port_UpgradeBegun(p, upgrade)) { continue; }
+            if (w > bestW || (w == bestW && !can && libCCAI_gf_TechCan(p, u, t, e))) {
+                bestW = w;
+                bestU = u;
+                bestE = e;
+                bestType = t;
+                can = libCCAI_gf_TechCan(p, u, t, e);
+            }
+        }
+    }
+    if (bestU >= 0 && can) {
+        if (libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) >= libCCAI_port_MakeCost(bestType, bestE, 0) && libCCAI_port_Stock(p, 1) >= libCCAI_port_MakeCost(bestType, bestE, 1)) {
+            if (libCCAI_port_OrderResearch(bestU, libCCAI_port_MakeProduct(bestType, bestE))) { libCCAI_ug_Started[p] += 1; }
+        }
+    }
+    else if (bestU >= 0 && now >= libCCAI_ug_ChainAt[p]) {
+        // What the best one asks for (an armory, a lair): the core's chain.
+        libCCAI_ug_ChainAt[p] = now + 30;
+        if (libCCAI_gf_TechDo(p, bestType, bestE, bestU, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, false)) { libCCAI_ug_Chains[p] += 1; }
+    }
+    // A structure that researches for the army, one, a second with one hall more.
+    if (libCCAI_EcoHalls[p] < libCCAI_ug_Halls || now < libCCAI_ug_BuildAt[p]) { return; }
+    // Research structures: as many as halls (2 from the second hall, 3 from the third: the AI was
+    // behind the Elite's upgrades, the user), 3 at most.
+    if (have >= libCCAI_EcoHalls[p] || have >= 3) { return; }
+    libCCAI_ug_BuildAt[p] = now + 20;
+    bestW = 0;
+    bestType = 0;
+    for (i = 0; i < libCCAI_TechKnownCount[p]; i += 1) {
+        t = libCCAI_TechKnown[p * 64 + i];
+        if (!libCCAI_port_TypeIsStructure(t)) { continue; }
+        w = libCCAI_ug_TypeWorth(p, t);
+        if (w > bestW) { bestW = w; bestType = t; }
+    }
+    if (bestType == 0) { return; }
+    if (libCCAI_gf_TechDo(p, bestType, -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, have > 0)) { libCCAI_ug_Built[p] += 1; }
+}
+bool libCCAI_ug_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p]) { libCCAI_ug_Player(p); }
+    }
+    return true;
+}
+void libCCAI_ug_Init() {
+    libCCAI_ug_Tick = TriggerCreate("libCCAI_ug_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_ug_Tick, 3.0, c_timeGame);
+}

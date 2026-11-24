@@ -1,0 +1,143 @@
+// Structures that fly: a faction module of the universal AI (game build only), a unit script like
+// the Zerg queens' and tumors'. The core reserves room for add-ons when it places a maker
+// (EcoZoneFree), but a maker can still end up without room (built before the reservation, or the
+// ground taken by the enemy's or a map's things): the core then marks it (UnitNoAttach) and builds
+// no add-on on it. This module lifts such a maker, flies it to a place where it and every add-on it
+// can get fit (the core's own placement test, EcoFitsApart), lands it there, and clears the mark.
+//
+// Nothing here is Terran by name: a structure that can lift is one with a morph (CAbilMorph) into a
+// type that moves in the air, whose flying form has a placing morph (CAbilMorphPlacement) back. It
+// lives in the Terran folder because the stock Terran is the race that has them.
+//
+// Woken by "GAME START Terr" like any faction module; acts for every player the AI plays.
+// ponytail: one structure in the air at a time per player; the landing spot is searched in rings
+// round the home hall only.
+const string libCCAI_sl_Race = "Terr";
+// Seconds a flight may take before it is given up (the structure lands where it is).
+const int libCCAI_sl_FlightTime = 60;
+trigger libCCAI_sl_Start;
+trigger libCCAI_sl_Tick;
+// Per player: the structure in the air (null none), where it lands, since when.
+unit[16] libCCAI_sl_Unit;
+fixed[16] libCCAI_sl_X;
+fixed[16] libCCAI_sl_Y;
+int[16] libCCAI_sl_Since;
+int[16] libCCAI_sl_Lifted;
+int[16] libCCAI_sl_Landed;
+// Flights a structure has made, by unit id: one that still has no room after sl_MaxFlights stays.
+const int libCCAI_sl_MaxFlights = 2;
+int[4096] libCCAI_sl_Flights;
+
+// The command of an ability of a type, of a class, whose morph leads to a type that flies (want
+// true) or to any type (want false); null when it has none.
+abilcmd libCCAI_sl_Morph(string type, int abilClass, bool flying) {
+    int k;
+    int n;
+    string abil;
+    string into;
+    n = CatalogFieldValueCount(c_gameCatalogUnit, type, "AbilArray", c_playerAny);
+    for (k = 0; k < n; k += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, type, "AbilArray[" + IntToString(k) + "].Link", c_playerAny);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != abilClass) { continue; }
+        into = CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[0].Unit", c_playerAny);
+        if (into == null || into == "" || !CatalogEntryIsValid(c_gameCatalogUnit, into)) { continue; }
+        if (flying && StringToInt(CatalogFieldValueGet(c_gameCatalogUnit, into, "PlaneArray[Air]", c_playerAny)) == 0) { continue; }
+        return AbilityCommand(abil, 0);
+    }
+    return null;
+}
+// A spot round the home hall where the landed type and its add-ons fit; false when none.
+bool libCCAI_sl_Spot(int p, int type) {
+    int site;
+    int ring;
+    int dx;
+    int dy;
+    fixed hx;
+    fixed hy;
+    if (libCCAI_EcoHome[p] == 0) { return false; }
+    site = libCCAI_EcoHome[p] - 1;
+    hx = libCCAI_SiteX[site];
+    hy = libCCAI_SiteY[site];
+    for (ring = 6; ring <= 24; ring += 2) {
+        for (dy = -ring; dy <= ring; dy += 2) {
+            for (dx = -ring; dx <= ring; dx += 2) {
+                if (dx != ring && dx != -ring && dy != ring && dy != -ring) { continue; }
+                if (!libCCAI_gf_EcoFitsApart(p, type, hx + IntToFixed(dx), hy + IntToFixed(dy))) { continue; }
+                libCCAI_sl_X[p] = hx + IntToFixed(dx);
+                libCCAI_sl_Y[p] = hy + IntToFixed(dy);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+void libCCAI_sl_Player(int p) {
+    int i;
+    int uid;
+    int count;
+    int type;
+    unit u;
+    abilcmd lift;
+    abilcmd land;
+    // A structure in the air: landing, landed, or given up.
+    u = libCCAI_sl_Unit[p];
+    if (u != null) {
+        if (!UnitIsAlive(u)) { libCCAI_sl_Unit[p] = null; return; }
+        land = libCCAI_sl_Morph(UnitGetType(u), c_classIdCAbilMorphPlacement, false);
+        if (land == null) {
+            // Down again (its landed form has no placing morph): done.
+            uid = libCCAI_port_UnitId(u);
+            if (uid >= 0) { libCCAI_UnitNoAttach[uid] = false; libCCAI_UnitAttachAt[uid] = 0; }
+            libCCAI_sl_Landed[p] += 1;
+            libCCAI_sl_Unit[p] = null;
+            return;
+        }
+        if (UnitOrderCount(u) == 0) {
+            if (libCCAI_port_Time() - libCCAI_sl_Since[p] > libCCAI_sl_FlightTime) {
+                libCCAI_sl_X[p] = PointGetX(UnitGetPosition(u));
+                libCCAI_sl_Y[p] = PointGetY(UnitGetPosition(u));
+            }
+            UnitIssueOrder(u, OrderTargetingPoint(land, Point(libCCAI_sl_X[p], libCCAI_sl_Y[p])), c_orderQueueReplace);
+        }
+        return;
+    }
+    // A maker the core gave up on for want of room: lift it, if there is a place to go.
+    count = libCCAI_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        uid = libCCAI_port_UnitAt(p, i);
+        if (uid < 0 || uid >= 4096 || libCCAI_sl_Flights[uid] >= libCCAI_sl_MaxFlights) { continue; }
+        if (!libCCAI_UnitNoAttach[uid] || !libCCAI_port_UnitReady(uid) || !libCCAI_port_UnitIdle(uid) || libCCAI_port_UnitHasAddon(uid)) { continue; }
+        u = libCCAI_port_UnitBy(uid);
+        if (u == null) { continue; }
+        lift = libCCAI_sl_Morph(UnitGetType(u), c_classIdCAbilMorph, true);
+        if (lift == null) { continue; }
+        type = libCCAI_port_UnitType(uid);
+        if (!libCCAI_sl_Spot(p, type)) { continue; }
+        if (!UnitIssueOrder(u, Order(lift), c_orderQueueReplace)) { continue; }
+        libCCAI_sl_Unit[p] = u;
+        libCCAI_sl_Since[p] = libCCAI_port_Time();
+        libCCAI_sl_Lifted[p] += 1;
+        libCCAI_sl_Flights[uid] += 1;
+        return;
+    }
+}
+bool libCCAI_sl_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 0; p < 16; p += 1) {
+        if (libCCAI_EcoActive[p] && PlayerRace(p) == libCCAI_sl_Race) { libCCAI_sl_Player(p); }
+    }
+    return true;
+}
+bool libCCAI_sl_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libCCAI_sl_Tick == null) {
+        libCCAI_sl_Tick = TriggerCreate("libCCAI_sl_Tick_Func");
+        TriggerAddEventTimePeriodic(libCCAI_sl_Tick, 1.0, c_timeGame);
+    }
+    return true;
+}
+void libCCAI_sl_Init() {
+    libCCAI_sl_Start = TriggerCreate("libCCAI_sl_Start_Func");
+    TriggerAddEventGeneric(libCCAI_sl_Start, "GAME START " + libCCAI_sl_Race);
+}

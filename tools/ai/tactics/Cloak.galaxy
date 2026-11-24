@@ -1,0 +1,97 @@
+// Cloak: a tactics script of the universal AI (game build only), for any race.
+//
+// A unit that can switch on a cloak of its own (an ability CAbilBehavior whose behaviour makes it
+// cloaked: Modification.StateFlags[Cloaked], or of the cloak ability set "Clok"; from the catalog -
+// a banshee, a ghost) switches it on when an enemy within ck2_Near can hit it (a fighter that hits
+// its plane) and no enemy detector is within ck2_Detect (cloaked in sight of a detector only burns
+// energy); it switches it off after ck2_Calm seconds with no such enemy near (energy kept).
+// ponytail: detectors are known only when seen; scans are not foreseen.
+
+const fixed libCCAI_ck2_Near = 10.0;
+const fixed libCCAI_ck2_Detect = 13.0;
+const int libCCAI_ck2_Calm = 8;
+trigger libCCAI_ck2_Tick;
+// Per type: its cloak ability and behaviour ("" none), read once.
+string[2048] libCCAI_ck2_Abil;
+string[2048] libCCAI_ck2_Beh;
+bool[2048] libCCAI_ck2_Known;
+int[4096] libCCAI_ck2_SeenAt;
+int[16] libCCAI_ck2_On;
+
+void libCCAI_ck2_Learn(int type) {
+    int i;
+    int n;
+    string abil;
+    string beh;
+    libCCAI_ck2_Known[type] = true;
+    n = CatalogFieldValueCount(c_gameCatalogUnit, libCCAI_port_TypeName[type], "AbilArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[type], "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilBehavior) { continue; }
+        beh = CatalogFieldValueGet(c_gameCatalogAbil, abil, "BehaviorArray[0]", c_playerAny);
+        if (beh == null || beh == "" || !CatalogEntryIsValid(c_gameCatalogBehavior, beh)) { continue; }
+        if (CatalogFieldValueGet(c_gameCatalogAbil, abil, "AbilSetId", c_playerAny) != "Clok" && CatalogFieldValueGet(c_gameCatalogBehavior, beh, "Modification.StateFlags[Cloaked]", c_playerAny) != "1") { continue; }
+        libCCAI_ck2_Abil[type] = abil;
+        libCCAI_ck2_Beh[type] = beh;
+        return;
+    }
+}
+void libCCAI_ck2_Player(int p) {
+    int i;
+    int j;
+    int u;
+    int t;
+    int e;
+    int now;
+    int count;
+    unit w;
+    unit f;
+    unitgroup foes;
+    bool threat;
+    bool on;
+    bool air;
+    now = libCCAI_port_Time();
+    count = libCCAI_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        t = libCCAI_port_UnitType(u);
+        if (u < 0 || u >= 4096 || t <= 0 || t >= 2048 || !libCCAI_port_UnitReady(u)) { continue; }
+        if (libCCAI_fm_Stock(p, t)) { continue; }
+        if (!libCCAI_ck2_Known[t]) { libCCAI_ck2_Learn(t); }
+        if (libCCAI_ck2_Abil[t] == "") { continue; }
+        w = libCCAI_port_UnitBy(u);
+        if (w == null) { continue; }
+        on = UnitHasBehavior2(w, libCCAI_ck2_Beh[t]);
+        air = (libCCAI_port_TypeHits(t) / 512) % 2 == 1;
+        // An enemy near that can hit it?
+        threat = false;
+        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libCCAI_ck2_Near), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll) && !threat; j += 1) {
+            f = UnitGroupUnit(foes, j);
+            e = libCCAI_port_TypeOf(UnitGetType(f));
+            if (e <= 0 || UnitTestState(f, c_unitStateUnderConstruction)) { continue; }
+            if ((air && (libCCAI_port_TypeHits(e) / 2) % 2 == 1) || (!air && libCCAI_port_TypeHits(e) % 2 == 1)) { threat = true; }
+        }
+        if (threat) { libCCAI_ck2_SeenAt[u] = now; }
+        if (!on && threat) {
+            // Not where a detector sees it anyway.
+            if (UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libCCAI_ck2_Detect), UnitFilter(1 << c_targetFilterDetector, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { continue; }
+            if (UnitIssueOrder(w, Order(AbilityCommand(libCCAI_ck2_Abil[t], 0)), c_orderQueueAddToFront)) { libCCAI_ck2_On[p] += 1; }
+        }
+        else if (on && !threat && now - libCCAI_ck2_SeenAt[u] >= libCCAI_ck2_Calm) {
+            UnitIssueOrder(w, Order(AbilityCommand(libCCAI_ck2_Abil[t], 1)), c_orderQueueAddToFront);
+        }
+    }
+}
+bool libCCAI_ck2_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p]) { libCCAI_ck2_Player(p); }
+    }
+    return true;
+}
+void libCCAI_ck2_Init() {
+    libCCAI_ck2_Tick = TriggerCreate("libCCAI_ck2_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_ck2_Tick, 1.0, c_timeGame);
+}

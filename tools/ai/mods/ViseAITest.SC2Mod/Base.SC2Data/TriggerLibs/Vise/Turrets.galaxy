@@ -1,0 +1,149 @@
+// Static defence: a tactics script of the universal AI (game build only), for any race.
+//
+// Defence structures where a base is weakest (the user): against the air by the workers, against
+// the ground where the enemy comes in. The types come from the catalog: of the structures the
+// player can build (TechKnown) one that attacks and hits the air (a missile turret, a spore
+// crawler, a photon cannon) and one that hits the ground (a cannon, a spine crawler; a race
+// with none, the Terran, simply gets none: its bunker does not hit by itself).
+//   - against the air: tu_AirEach by every base with a ready hall, between the hall and its
+//     minerals (where the workers are), once the enemy is known to fly (FoeAirWorth) or from
+//     tu_AirFrom seconds on;
+//   - against the ground: tu_GroundFront at the front base's hold spot (the rally, the way in), from
+//     tu_GroundFrom seconds on.
+// One order every tu_Every seconds a player, by a worker of that base (port OrderBuild), when the
+// money is there beyond what the economy keeps; an order not seen built in tu_Wait seconds is
+// asked again.
+// ponytail: no more than that; no look at where the enemy's air came from.
+
+const int libVISE_tu_AirFrom = 480;
+const int libVISE_tu_GroundFrom = 360;
+const int libVISE_tu_AirEach = 1;
+const int libVISE_tu_GroundFront = 2;
+const int libVISE_tu_Every = 10;
+const int libVISE_tu_Wait = 40;
+trigger libVISE_tu_Tick;
+int[16] libVISE_tu_Air;
+int[16] libVISE_tu_Ground;
+int[16] libVISE_tu_At;
+// When an order was given for a site and kind (site * 2 + 0 air, 1 ground).
+int[2048] libVISE_tu_AskedAt;
+int[16] libVISE_tu_Built;
+
+void libVISE_tu_Types(int p) {
+    int i;
+    int e;
+    int t;
+    int makes;
+    int hits;
+    libVISE_tu_Air[p] = 0;
+    libVISE_tu_Ground[p] = 0;
+    for (i = 0; i < libVISE_TechKnownCount[p]; i += 1) {
+        t = libVISE_TechKnown[p * 64 + i];
+        if (!libVISE_port_TypeIsStructure(t) || !libVISE_port_TypeAttacks(t)) { continue; }
+        // Built by the worker (not a morph of something else).
+        makes = libVISE_port_TypeMakes(libVISE_ModelType[p * 8 + libVISE_ROLE_Worker]);
+        hits = 0;
+        for (e = 0; e < makes; e += 1) {
+            if (libVISE_port_MakeKind(libVISE_ModelType[p * 8 + libVISE_ROLE_Worker], e) == libVISE_MAKE_Build && libVISE_port_MakeProduct(libVISE_ModelType[p * 8 + libVISE_ROLE_Worker], e) == t) { hits = 1; }
+        }
+        if (hits == 0) { continue; }
+        hits = libVISE_port_TypeHits(t);
+        if ((hits / 2) % 2 == 1 && libVISE_tu_Air[p] == 0) { libVISE_tu_Air[p] = t; }
+        if (hits % 2 == 1 && libVISE_tu_Ground[p] == 0) { libVISE_tu_Ground[p] = t; }
+    }
+}
+// Defences of a type within 8 of a place.
+int libVISE_tu_Count(int p, int type, point at) {
+    return UnitGroupCount(UnitGroup(libVISE_port_TypeName[type], p, RegionCircle(at, 8.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll);
+}
+// Order one of a type at a place by a worker of the site; true when given.
+bool libVISE_tu_Order(int p, int site, int kind, int type, point at) {
+    int i;
+    int u;
+    int count;
+    int worker;
+    point spot;
+    if (libVISE_port_Time() - libVISE_tu_AskedAt[site * 2 + kind] < libVISE_tu_Wait) { return false; }
+    if (libVISE_gf_ArmyMoney(p, libVISE_ArmyKeep[p]) < libVISE_port_TypeCost(type, 0) || libVISE_port_Stock(p, 1) < libVISE_port_TypeCost(type, 1)) { return false; }
+    spot = UnitTypePlacementFromPoint(libVISE_port_TypeName[type], p, at, 5.0);
+    if (spot == null) { return false; }
+    worker = libVISE_ModelType[p * 8 + libVISE_ROLE_Worker];
+    count = libVISE_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (libVISE_port_UnitType(u) != worker || libVISE_UnitJob[u] != libVISE_JOB_Gather) { continue; }
+        if (libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_SiteX[site], libVISE_SiteY[site]) > 14.0) { continue; }
+        if (!libVISE_port_OrderBuild(u, type, PointGetX(spot), PointGetY(spot))) { continue; }
+        libVISE_tu_AskedAt[site * 2 + kind] = libVISE_port_Time();
+        libVISE_tu_Built[p] += 1;
+        return true;
+    }
+    return false;
+}
+// Minerals piling up (the user): one more of each a place, and from tu_RichFrom seconds on even with
+// no enemy air known.
+int libVISE_tu_Rich(int p) {
+    if (libVISE_port_Stock(p, 0) > libVISE_ARMY_Surplus) { return 1; }
+    return 0;
+}
+void libVISE_tu_Player(int p) {
+    int s;
+    int n;
+    int k2;
+    int now;
+    fixed rx;
+    fixed ry;
+    point at;
+    now = libVISE_port_Time();
+    if (now < libVISE_tu_GroundFrom || now < libVISE_tu_At[p]) { return; }
+    libVISE_tu_At[p] = now + libVISE_tu_Every;
+    libVISE_tu_Types(p);
+    // Against the ground at the front's way in.
+    s = libVISE_StratFront[p];
+    if (libVISE_tu_Ground[p] > 0 && s >= 0 && libVISE_SiteOwner[s] == p + 1 && libVISE_SiteHallReady[s] && libVISE_ArmyRallySet[p]) {
+        at = Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]);
+        if (libVISE_tu_Count(p, libVISE_tu_Ground[p], at) < libVISE_tu_GroundFront + libVISE_tu_Rich(p) && libVISE_tu_Order(p, s, 1, libVISE_tu_Ground[p], at)) { return; }
+    }
+    // Against the ground at every other base too, on its way in (towards the enemy's start), once
+    // the base has stood a while (tu_GroundFrom) or the minerals pile up.
+    if (libVISE_tu_Ground[p] > 0) {
+        for (s = 0; s < libVISE_SiteCount && s < 64; s += 1) {
+            if (libVISE_SiteOwner[s] != p + 1 || !libVISE_SiteHallReady[s] || s == libVISE_StratFront[p]) { continue; }
+            rx = libVISE_ArmyEnemyX[p] - libVISE_SiteX[s];
+            ry = libVISE_ArmyEnemyY[p] - libVISE_SiteY[s];
+            n = FixedToInt(SquareRoot(rx * rx + ry * ry));
+            if (n < 2) { continue; }
+            at = Point(libVISE_SiteX[s] + rx * 10.0 / IntToFixed(n), libVISE_SiteY[s] + ry * 10.0 / IntToFixed(n));
+            if (libVISE_tu_Count(p, libVISE_tu_Ground[p], at) < 1 + libVISE_tu_Rich(p) && libVISE_tu_Order(p, s, 1, libVISE_tu_Ground[p], at)) { return; }
+        }
+    }
+    // Against the air by every base's workers.
+    if (libVISE_tu_Air[p] == 0 || (libVISE_FoeAirWorth[p] == 0 && now < libVISE_tu_AirFrom && libVISE_tu_Rich(p) == 0)) { return; }
+    for (s = 0; s < libVISE_SiteCount && s < 64; s += 1) {
+        if (libVISE_SiteOwner[s] != p + 1 || !libVISE_SiteHallReady[s]) { continue; }
+        rx = 0.0;
+        ry = 0.0;
+        n = 0;
+        for (k2 = 0; k2 < libVISE_SiteResourceCount; k2 += 1) {
+            if (libVISE_SiteResourceSite[k2] != s + 1 || libVISE_SiteResourceGas[k2]) { continue; }
+            rx += libVISE_SiteResourceX[k2];
+            ry += libVISE_SiteResourceY[k2];
+            n += 1;
+        }
+        if (n == 0) { continue; }
+        at = Point((libVISE_SiteX[s] + rx / IntToFixed(n)) / 2.0, (libVISE_SiteY[s] + ry / IntToFixed(n)) / 2.0);
+        if (libVISE_tu_Count(p, libVISE_tu_Air[p], at) < libVISE_tu_AirEach + libVISE_tu_Rich(p) && libVISE_tu_Order(p, s, 0, libVISE_tu_Air[p], at)) { return; }
+    }
+}
+bool libVISE_tu_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p]) { libVISE_tu_Player(p); }
+    }
+    return true;
+}
+void libVISE_tu_Init() {
+    libVISE_tu_Tick = TriggerCreate("libVISE_tu_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_tu_Tick, 2.0, c_timeGame);
+}

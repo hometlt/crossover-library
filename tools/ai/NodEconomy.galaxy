@@ -1,0 +1,177 @@
+// CNC economy policy adapter. The shared core owns tasks, harvest, Train recipes,
+// budgets and army movement; only this adapter knows Nod products/blueprints.
+int[16] libCAI1_NodEconomyRevision;
+int[16] libCAI1_NodEconomyWorkers;
+int[16] libCAI1_NodEconomyArmy;
+int[16] libCAI1_NodEconomyPhase;
+int[16] libCAI1_NodEconomyWorkerGoal;
+int[16] libCAI1_NodEconomyArmyGoal;
+point[16] libCAI1_NodEconomyHome;
+bool[16] libCAI1_NodRecoveryReserveArmed;
+int[16] libCAI1_NodRecoveryReserveGoal;
+trigger libCAI1_gt_NodEconomySense;
+trigger libCAI1_gt_NodEconomyMacro;
+trigger libCAI1_gt_NodEconomyArmy;
+trigger libCAI1_gt_NodEconomyCreated;
+
+bool libCAI1_gt_NodEconomySense_Func(bool testConds, bool runActions) {
+    int p;
+    int workers;
+    int army;
+    int bases;
+    int freeSupply;
+    point refuge;
+    if (!runActions) { return true; }
+    p = libCAI2_CurrentPlayer;
+    if (libCAI1_NodEconomyRevision[p] != libCAI2_Revision[p]) { return true; }
+    libCAI2_gf_IntelSense(p);
+    if (libCAI2_IntelThreat[p] > 0 && libCAI2_IntelDanger[p] != null) {
+        refuge = PointWithOffsetPolar(libCAI1_NodEconomyHome[p], 10.0, AngleBetweenPoints(libCAI2_IntelDanger[p], libCAI1_NodEconomyHome[p]));
+        if (PointPathingPassable(refuge)) { libCAI2_gf_HarvestSetSafety(p, libCAI2_IntelDanger[p], refuge, 8); }
+    }
+    else { libCAI2_gf_HarvestSetSafety(p, null, null, 0); }
+
+    libCAI1_gf_NodConstructionSense(p);
+    if (!libCAI2_gf_TrySpendScan(p)) { return true; }
+    workers = TechTreeUnitCount(p, "NodHarvester", c_techCountCompleteOnly);
+    if (!libCAI2_gf_TrySpendScan(p)) { return true; }
+    army = TechTreeUnitCount(p, "NodMilitant", c_techCountCompleteOnly);
+    if (!libCAI2_gf_TrySpendScan(p)) { return true; }
+    army += TechTreeUnitCount(p, "NodMilitantRocket", c_techCountCompleteOnly);
+    if (!libCAI2_gf_TrySpendScan(p)) { return true; }
+    bases = TechTreeUnitCount(p, "NodConstructionYard", c_techCountCompleteOnly);
+    freeSupply = FloorI(PlayerGetPropertyFixed(p, c_playerPropSuppliesMade) - PlayerGetPropertyFixed(p, c_playerPropSuppliesUsed));
+    libCAI1_NodEconomyWorkers[p] = workers;
+    libCAI1_NodEconomyArmy[p] = army;
+    libCAI2_gf_Observe(p, libCAI2_Revision[p], workers, bases, army, libCAI2_IntelArmy[p], libCAI2_IntelThreat[p], freeSupply, 0, libCAI2_IntelTarget[p] != null, false);
+    libCAI2_gf_SetGoals(p, libCAI2_Revision[p], libCAI2_IntelTarget[p], libCAI2_IntelDefense[p]);
+    return true;
+}
+// Qualified Nod weapon data: rockets hit air and gain Armored damage; rifles
+// hit ground only. This policy belongs to the adapter, not the generic memory.
+int libCAI1_gf_NodRocketTarget(int total, int enemyArmy, int air, int armored, int light) {
+    int wanted;
+    if (total < 3 || total > 512 || enemyArmy < 0 || enemyArmy > 1000000 || air < 0 || air > enemyArmy || armored < 0 || armored > enemyArmy || light < 0 || light > enemyArmy) { return 0; }
+    wanted = total / 3;
+    if (enemyArmy == 0) { return wanted; }
+    if (air == enemyArmy) { return total; }
+    if (air > 0 || armored > light) { wanted = MaxI(wanted, MinI(total, air * 2 + armored)); }
+    else if (light > armored) { wanted = MaxI(2, total / 5); }
+    return wanted;
+}
+void libCAI1_gf_NodEconomyPolicy(int p) {
+    int workers;
+    int hand;
+    int refineries;
+    int power;
+    int workerGoal;
+    int powerGoal;
+    int supplyGoal;
+    int armyGoal;
+    int rocketGoal;
+    int rocketReserve;
+    workers = libCAI1_NodEconomyWorkers[p];
+    hand = libCAI1_NodKnownCount[p][3];
+    refineries = libCAI1_NodKnownCount[p][0];
+    power = libCAI1_NodKnownCount[p][1];
+    // Save the replacement dropoff plus one urgent hub/power response after
+    // the basic army exists. Critical recovery can consume its own stock.
+    if (refineries == 0) { libCAI1_NodRecoveryReserveArmed[p] = false; libCAI2_gf_ResourceSetFloor(p, libCAI2_Revision[p], libCAI1_NodMinerals[0], 0, 0.0); }
+    else {
+        if (!libCAI1_NodRecoveryReserveArmed[p] && workers >= libCAI1_NodEconomyWorkerGoal[p] && libCAI1_NodEconomyArmy[p] >= MaxI(4, libCAI1_NodEconomyArmyGoal[p] * 2 / 3) && libCAI2_gf_TrySpendScan(p) && libCAI2_gf_ResourceQuoteUnit(p, "NodMilitantRocket", 2)) {
+            rocketReserve = libCAI2_QuoteMinerals;
+            if (libCAI2_gf_TrySpendScan(p) && libCAI2_gf_ResourceQuoteUnit(p, "NodMilitant", 2)) {
+                libCAI1_NodRecoveryReserveGoal[p] = MinI(1000000, libCAI1_NodMinerals[0] + libCAI1_NodMinerals[11] + libCAI1_NodMinerals[1] + rocketReserve + libCAI2_QuoteMinerals);
+                libCAI1_NodRecoveryReserveArmed[p] = true;
+            }
+        }
+        if (libCAI1_NodRecoveryReserveArmed[p]) {
+            if (libCAI2_IntelThreat[p] > 0) { libCAI2_gf_ResourceSetFloor(p, libCAI2_Revision[p], libCAI1_NodMinerals[0], 0, 0.0); }
+            else { libCAI2_gf_ResourceSetFloor(p, libCAI2_Revision[p], libCAI1_NodRecoveryReserveGoal[p], 0, 0.0); }
+        }
+        else { libCAI2_gf_ResourceSetFloor(p, libCAI2_Revision[p], 0, 0, 0.0); }
+    }
+    powerGoal = MaxI(1, (refineries * 10 + hand * 5 + libCAI1_NodKnownCount[p][5] * 10 + libCAI1_NodKnownCount[p][11] * 5 + 14) / 15);
+    libCAI1_gf_NodSetConstructionDemand(p, 1, powerGoal, 100);
+    // A new economic building in the firing line is not a defense response.
+    if (refineries == 0 && libCAI2_IntelThreat[p] > 0) { libCAI1_gf_NodSetConstructionDemand(p, 0, 0, 1000); }
+    else { libCAI1_gf_NodSetConstructionDemand(p, 0, 1, 1000); }
+    if (workers >= 2) { libCAI1_gf_NodSetConstructionDemand(p, 3, 1, 90); }
+    if (hand > 0 && workers >= 4) {
+        libCAI1_gf_NodSetConstructionDemand(p, 5, 1, 88);
+        libCAI1_gf_NodSetConstructionDemand(p, 11, 1 + MinI(1, libCAI2_IntelAir[p]), 92);
+    }
+    // Grow supply before queuing more units; the native count includes blueprints.
+    supplyGoal = libCAI1_NodKnownCount[p][17];
+    if (libCAI2_FreeSupply[p] < libCAI2_SupplyBuffer[p]) { supplyGoal += 1; }
+    libCAI1_gf_NodSetConstructionDemand(p, 17, supplyGoal, 85);
+    workerGoal = MinI(libCAI1_NodEconomyWorkerGoal[p], MaxI(2, UnitGroupCount(libCAI2_HarvestSites[p], c_unitCountAll) * 2));
+    if (hand == 0) { workerGoal = MinI(workerGoal, 2); }
+    libCAI2_gf_ProductionSetDemand(p, "NodHarvester", workerGoal, 100);
+    if (hand > 0 && workers >= 2) {
+        armyGoal = MinI(512, MaxI(libCAI1_NodEconomyArmyGoal[p], libCAI2_IntelArmy[p] * libCAI2_AttackRatio[p] / 100 + 2));
+        if (libCAI1_NodDefenseReady[p] == 0 && libCAI2_IntelThreat[p] == 0 && libCAI2_Clock < libCAI1_NodDefenseHoldUntil[p]) { armyGoal = MinI(armyGoal, 4); }
+        rocketGoal = libCAI1_gf_NodRocketTarget(armyGoal, libCAI2_IntelArmy[p], libCAI2_IntelAir[p], libCAI2_IntelArmored[p], libCAI2_IntelLight[p]);
+        libCAI2_gf_ProductionSetDemand(p, "NodMilitantRocket", rocketGoal, 60);
+        libCAI2_gf_ProductionSetDemand(p, "NodMilitant", armyGoal - rocketGoal, 50);
+    }
+}
+bool libCAI1_gt_NodEconomyMacro_Func(bool testConds, bool runActions) {
+    int p;
+    int phase;
+    if (!runActions) { return true; }
+    p = libCAI2_CurrentPlayer;
+    if (libCAI1_NodEconomyRevision[p] != libCAI2_Revision[p]) { return true; }
+    libCAI1_gf_NodEconomyPolicy(p);
+    // Profiles may grant only2macro steps. Alternate all3owners fairly.
+    phase = libCAI1_NodEconomyPhase[p];
+    libCAI1_NodEconomyPhase[p] = ModI(phase + 1, 3);
+    if (phase != 0) { libCAI2_gf_HarvestWork(p); }
+    if (phase != 1) {
+        if (!libCAI1_gf_NodDefenseWork(p)) { libCAI1_gf_NodConstructionWork(p); }
+    }
+    if (phase != 2 && !(libCAI2_IntelAir[p] > 0 && libCAI1_NodKnownCount[p][11] < libCAI1_NodDesired[p][11]) && (libCAI1_NodKnownCount[p][3] > 0 || libCAI1_NodEconomyWorkers[p] < 2)) { libCAI2_gf_ProductionWork(p); }
+    return true;
+}
+bool libCAI1_gt_NodEconomyArmy_Func(bool testConds, bool runActions) { if (runActions) { libCAI2_gf_ScoutWork(libCAI2_CurrentPlayer); } return true; }
+bool libCAI1_gt_NodEconomyCreated_Func(bool testConds, bool runActions) {
+    unit u;
+    int p;
+    string type;
+    if (!runActions) { return true; }
+    u = EventUnitCreatedUnit();
+    if (u == null) { return true; }
+    p = UnitGetOwner(u);
+    if (!libCAI2_gf_ValidPlayer(p) || !libCAI2_Enabled[p] || libCAI1_NodEconomyRevision[p] != libCAI2_Revision[p]) { return true; }
+    libCAI1_gf_NodDefenseRegister(p, u);
+    type = UnitGetType(u);
+    if (type == "NodMilitant" || type == "NodMilitantRocket") { libCAI2_gf_RegisterCombat(p, u); }
+    return true;
+}
+// Call once after starting units and original mod mechanics have initialized.
+// The caller grants exclusive AI ownership; no legacy thread is stopped here.
+bool libCAI1_gf_NodEconomyStart(int p, point home, point exit, int workers, int army) {
+    if (!libCAI2_gf_ValidPlayer(p) || home == null || exit == null || workers < 2 || workers > 128 || army < 3 || army > 512) { return false; }
+    if (libCAI1_gt_NodEconomySense == null) {
+        libCAI1_gt_NodEconomySense = TriggerCreate("libCAI1_gt_NodEconomySense_Func");
+        libCAI1_gt_NodEconomyMacro = TriggerCreate("libCAI1_gt_NodEconomyMacro_Func");
+        libCAI1_gt_NodEconomyArmy = TriggerCreate("libCAI1_gt_NodEconomyArmy_Func");
+        libCAI1_gt_NodEconomyCreated = TriggerCreate("libCAI1_gt_NodEconomyCreated_Func");
+        TriggerAddEventUnitCreated(libCAI1_gt_NodEconomyCreated, null, null, null);
+    }
+    if (!libCAI2_gf_ConfigureNod(p)) { return false; }
+    libCAI2_WorkerTarget[p] = workers;
+    if (!libCAI2_gf_Attach(p, libCAI1_gt_NodEconomySense, libCAI1_gt_NodEconomyMacro, libCAI1_gt_NodEconomyArmy)) { return false; }
+    libCAI1_NodEconomyRevision[p] = libCAI2_Revision[p];
+    libCAI1_NodEconomyHome[p] = home;
+    libCAI1_NodEconomyWorkerGoal[p] = workers;
+    libCAI1_NodEconomyArmyGoal[p] = army;
+    libCAI1_NodEconomyPhase[p] = 0;
+    libCAI1_NodEconomyWorkers[p] = 0;
+    libCAI1_NodRecoveryReserveArmed[p] = false;
+    libCAI1_NodRecoveryReserveGoal[p] = 0;
+    libCAI1_NodEconomyArmy[p] = 0;
+    if (!libCAI1_gf_NodConstructionStart(p) || !libCAI1_gf_NodDefenseStart(p) || !libCAI2_gf_HarvestStart(p) || !libCAI2_gf_ProductionStart(p) || !libCAI2_gf_IntelStart(p, home) || !libCAI1_gf_NodSetConstructionCorridor(p, home, exit, 1.5)) { libCAI2_gf_Detach(p); return false; }
+    libCAI2_gf_SetGoals(p, libCAI2_Revision[p], null, home);
+    return true;
+}

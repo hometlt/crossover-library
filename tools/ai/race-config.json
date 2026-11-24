@@ -1,0 +1,47 @@
+{
+  "about": [
+    "Per-race corrections for the universal AI. The AI works a race out from the game data by itself;",
+    "a race is listed here only where the data does not tell enough, or to say who scouts.",
+    "Keys under 'races' are race ids as the game knows them (Terr, Zerg, Prot, UED, Dragon, Nod ...).",
+    "All names are unit and ability ids from the data editor. Every field is optional:",
+    "  note     - free text for people, the AI does not read it.",
+    "  scouts   - up to 4 unit ids that go scouting early, the first that exists is used first; when none exists",
+    "             the first one somebody can train is ordered. A race with no scouts listed sends a worker.",
+    "  roles    - name the type outright: hall, supply (what raises the supply cap), extractor (gas).",
+    "  builder  - the race's builder is not trained but called in: 'unit' is the builder,",
+    "             'calledBy' the unit that calls it, 'ability' the ability it uses (aimed at a point),",
+    "             'within' how far from the caller the builder may be dropped.",
+    "  buffs    - a unit asks its maker to carry a behaviour (a buff from a structure beside it): behaviour id ->",
+    "             the unit ids that give it. Without it a structure the maker builds whose id begins with the",
+    "             behaviour's id is taken.",
+    "  skipUpgrades - upgrade ids never to research (one that turns the makers into something the AI cannot use).",
+    "  support  - up to 8 unit ids that defend and help by the bases and are not sent to attack (Zerg queens).",
+    "After editing run: node game/race-config.mjs   (it checks the file and rewrites RaceConfig.galaxy;",
+    "the map builders run it by themselves)."
+  ],
+  "races": {
+    "Terr": { "scouts": ["SCV"] },
+    "Prot": {
+      "note": "Warp gates are run by the faction module races/protoss/units/ProtossWarp.galaxy (warp-in where units are needed).",
+      "scouts": ["Probe"]
+    },
+    "Zerg": { "scouts": ["Overlord", "Drone"], "support": ["Queen"] },
+    "UED": {
+      "note": "Structures are placed by a beacon; the headquarters drops beacons near itself with WarpUEDBeacon and a beacon walks to the site.",
+      "builder": { "unit": "BeaconUED", "calledBy": "OperationHeadquarters", "ability": "WarpUEDBeacon", "within": 10 },
+      "roles": { "supply": "Arsenal" },
+      "scouts": ["Salvager"]
+    },
+    "Dragon": {
+      "note": "The hall itself places supply (Razorback) and gas (Coagulator) within reach; a Razorback can uproot and walk.",
+      "buffs": { "AugmentationPit": ["AugmentationPitLesser", "AugmentationPitGreater", "AugmentationPitTowering", "AugmentationPitFrontier"] },
+      "scouts": ["RazorbackNoFootprint", "Plodder"]
+    },
+    "Nod": { "note": "Harvesters are dear and slow: the scout is an early emissary from the construction yard, as in the Nod AI.", "scouts": ["NodEmissary"] },
+    "GDI": { "scouts": ["GDISurveyor"] },
+    "Scrin": { "scouts": ["ScrinExplorer"] },
+    "Empire": { "note": "The construction yard trains nanocores (EmpireNanoCoreTrain); a core deploys (CAbilMorphPlacement) into its structure: the yard's train entries make those structures.", "carriers": ["EmpireConstructionYard"] },
+    "ZOCOM": { "note": "The command centre trains crawlers; a crawler deploys (CAbilMorphPlacement) into a structure that trains the army or defends: the centre's train entries make those structures.", "carriers": ["ZOCOMCommandCenter"] },
+    "CABAL": { "note": "As ZOCOM: the command centre trains crawlers that deploy into structures.", "carriers": ["CABALCommandCenter"] }
+  }
+}

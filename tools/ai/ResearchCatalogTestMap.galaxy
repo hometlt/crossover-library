@@ -1,0 +1,88 @@
+// Diagnostic catalog-only test. No research orders, funds, or ladder claims.
+int libCCAI_ResearchCatalogPassed;
+int libCCAI_ResearchCatalogFailed;
+trigger libCCAI_gt_ResearchCatalogRun;
+void libCCAI_gf_ResearchCatalogExpect(bool value) {
+    if (value) { libCCAI_ResearchCatalogPassed += 1; }
+    else { libCCAI_ResearchCatalogFailed += 1; }
+}
+void libCCAI_gf_ResearchCatalogReset() {
+    int i;
+    libCCAI_gf_CatalogReset();
+    for (i = 0; i < 4096 && libCCAI_gf_CatalogPending(); i += 1) {
+        libCCAI_gf_CatalogSlice(64);
+        if (ModI(i, 16) == 15) { Wait(0.0, c_timeGame); }
+    }
+}
+void libCCAI_gf_ResearchCatalogCase(string building) {
+    string ability;
+    string candidate;
+    string upgrade;
+    int count;
+    int node;
+    int i;
+    int command;
+    int edge;
+    int outputs;
+    bool earlyComplete;
+    bool correct;
+    libCCAI_gf_ResearchCatalogReset();
+    ability = "";
+    count = MinI(CatalogFieldValueCount(c_gameCatalogUnit, building, "AbilArray", c_playerAny), 64);
+    for (i = 0; i < count; i += 1) {
+        candidate = CatalogFieldValueGet(c_gameCatalogUnit, building, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (CatalogEntryClass(c_gameCatalogAbil, candidate) == c_classIdCAbilResearch) { ability = candidate; break; }
+    }
+    node = libCCAI_gf_CatalogRequest(c_gameCatalogAbil, ability);
+    libCCAI_gf_ResearchCatalogExpect(ability != "" && node > 0);
+    libCCAI_gf_ResearchCatalogExpect(node > 0 && !libCCAI_gf_CatalogRecipeComplete(node, 0));
+    earlyComplete = false;
+    if (node > 0) {
+        for (i = 0; i < 512 && libCCAI_CatalogNodes[node].rule < 2; i += 1) {
+            if (libCCAI_gf_CatalogRecipeComplete(node, 0)) { earlyComplete = true; }
+            libCCAI_gf_CatalogScanStep(node);
+        }
+    }
+    libCCAI_gf_ResearchCatalogExpect(node > 0 && !earlyComplete && libCCAI_CatalogNodes[node].rule == 2);
+    libCCAI_gf_ResearchCatalogExpect(node > 0 && !libCCAI_gf_CatalogRecipeComplete(node, 0));
+    if (node > 0) {
+        for (i = 0; i < 4096 && !libCCAI_CatalogNodes[node].scanned; i += 1) {
+            libCCAI_gf_CatalogScanStep(node);
+            if (ModI(i, 64) == 63) { Wait(0.0, c_timeGame); }
+        }
+    }
+    outputs = 0;
+    correct = node > 0;
+    count = MinI(CatalogFieldValueCount(c_gameCatalogAbil, ability, "InfoArray", c_playerAny), 1024);
+    for (command = 0; command < count; command += 1) {
+        upgrade = CatalogFieldValueGet(c_gameCatalogAbil, ability, "InfoArray[" + IntToString(command) + "].Upgrade", c_playerAny);
+        edge = libCCAI_gf_CatalogRecipeHead(node, command);
+        if (upgrade != null && upgrade != "") {
+            outputs += 1;
+            if (edge < 1 || !libCCAI_gf_CatalogRecipeComplete(node, command)) { correct = false; }
+            else if (libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].catalog != c_gameCatalogUpgrade || libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id != upgrade || libCCAI_CatalogEdges[edge].quantity != 1 || libCCAI_CatalogEdges[edge].nextRecipe != 0) { correct = false; }
+        }
+        else if (edge != 0) { correct = false; }
+    }
+    libCCAI_gf_ResearchCatalogExpect(node > 0 && libCCAI_CatalogNodes[node].scanned && outputs > 0 && correct);
+    libCCAI_gf_ResearchCatalogExpect(!libCCAI_gf_CatalogRecipeComplete(node, -1) && !libCCAI_gf_CatalogRecipeComplete(0, 0));
+}
+bool libCCAI_gt_ResearchCatalogRun_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    Wait(0.5, c_timeGame);
+    // IDs here are test data only; runtime uses catalog classes and links.
+    libCCAI_gf_ResearchCatalogCase("EngineeringBay");
+    libCCAI_gf_ResearchCatalogCase("Forge");
+    libCCAI_gf_ResearchCatalogCase("EvolutionChamber");
+    libCCAI_gf_ResearchCatalogReset();
+    libCCAI_gf_ResearchCatalogExpect(libCCAI_CatalogNodeCount == 0 && libCCAI_CatalogEdgeCount == 0 && !libCCAI_gf_CatalogPending());
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_ResearchCatalogPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_ResearchCatalogFailed);
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); }
+void InitTriggers() {
+    libCCAI_gt_ResearchCatalogRun = TriggerCreate("libCCAI_gt_ResearchCatalogRun_Func");
+    TriggerAddEventMapInit(libCCAI_gt_ResearchCatalogRun);
+}
+void InitMap() { InitLibs(); InitTriggers(); }

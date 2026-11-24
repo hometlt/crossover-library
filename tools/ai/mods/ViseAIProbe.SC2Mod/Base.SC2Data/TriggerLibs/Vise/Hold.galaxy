@@ -1,0 +1,159 @@
+// Holding ground: a tactics script of the universal AI (game build only), for any race.
+//
+// Units with a standing form (a morph into a form that cannot move: a siege tank sieged, a
+// liberator over the ground, a widow mine or a lurker burrowed; Forms reads them from the catalog)
+// hold the ways in to the bases (the user: defence was the weak side; siege units should hold the
+// narrow places between the enemy and the bases, on the high ground by the ramps):
+//   - a hold spot for every base of the player with a hall: hd_Out in front of the hall towards
+//     the enemy's start; for the front base the army's rally (its passage, on high ground);
+//   - at most hd_PerSpot holders a spot, and at most hd_Share hundredths of the player's units
+//     with a standing form (the rest go with the army);
+//   - a holder walks to its spot (taken out of the army: JOB_Away; Forms leaves it alone) and,
+//     there, takes its standing form (the morph; with a target point hd_Aim towards the enemy
+//     when the morph wants one: a liberator's zone);
+//   - a holder whose base is gone, or with the bases under attack elsewhere, is not moved: it
+//     holds; one whose spot is gone goes back to the army.
+// ponytail: no mines laid in front, no leapfrog, no look at the ground's narrowness itself.
+
+const fixed libVISE_hd_Out = 9.0;
+const fixed libVISE_hd_Aim = 5.0;
+const int libVISE_hd_PerSpot = 2;
+const int libVISE_hd_Share = 50;
+// While the army attacks only this share stays holding (the rest goes on with it: Siege packs them).
+const int libVISE_hd_ShareAttack = 20;
+const int libVISE_hd_From = 300;
+trigger libVISE_hd_Tick;
+// Per unit: the site it holds + 1 (0 none).
+int[4096] libVISE_hd_Site;
+int[16] libVISE_hd_Holding;
+int[16] libVISE_hd_Deployed;
+
+// The standing form a type morphs into (Forms' k index), -1 none.
+int libVISE_hd_Cur;
+int libVISE_hd_Standing(int type) {
+    int k;
+    if (type <= 0 || type >= 2048) { return -1; }
+    if (!libVISE_fm_Known[type]) { libVISE_fm_Learn(type); }
+    for (k = 0; k < 4; k += 1) {
+        if (libVISE_fm_To[type * 4 + k] == 0) { break; }
+        if (libVISE_fm_Speed[libVISE_fm_To[type * 4 + k]] <= 0.0) { return k; }
+    }
+    return -1;
+}
+// A hold spot of a site: in front of its hall towards the enemy; the rally for the front base.
+point libVISE_hd_Spot(int p, int site) {
+    fixed dx;
+    fixed dy;
+    fixed d;
+    if (site == libVISE_StratFront[p] && libVISE_ArmyRallySet[p]) { return Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]); }
+    dx = libVISE_ArmyEnemyX[p] - libVISE_SiteX[site];
+    dy = libVISE_ArmyEnemyY[p] - libVISE_SiteY[site];
+    d = SquareRoot(dx * dx + dy * dy);
+    if (d < 1.0) { return Point(libVISE_SiteX[site], libVISE_SiteY[site]); }
+    return Point(libVISE_SiteX[site] + dx * libVISE_hd_Out / d, libVISE_SiteY[site] + dy * libVISE_hd_Out / d);
+}
+void libVISE_hd_Player(int p) {
+    int i;
+    int k;
+    int u;
+    int t;
+    int s;
+    int now;
+    int count;
+    int positional;
+    int holders;
+    int[64] per;
+    unit w;
+    point at;
+    point aim;
+    fixed d;
+    libVISE_hd_Cur = p;
+    now = libVISE_port_Time();
+    if (now < libVISE_hd_From) { return; }
+    count = libVISE_port_UnitCount(p);
+    for (s = 0; s < 64; s += 1) { per[s] = 0; }
+    positional = 0;
+    holders = 0;
+    // The holders as they stand; those whose base is gone back to the army.
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (u < 0 || u >= 4096) { continue; }
+        t = libVISE_port_UnitType(u);
+        if (libVISE_hd_Site[u] > 0) {
+            s = libVISE_hd_Site[u] - 1;
+            if (libVISE_SiteOwner[s] != p + 1) {
+                libVISE_hd_Site[u] = 0;
+                if (libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+                continue;
+            }
+            per[s] += 1;
+            holders += 1;
+            positional += 1;
+            continue;
+        }
+        if (libVISE_gf_ArmyOptionOf(p, t) >= 0 && libVISE_hd_Standing(t) >= 0) { positional += 1; }
+    }
+    // During an attack the holders beyond the attack share are released to the army.
+    if (libVISE_ArmyMode[p] == libVISE_ARMY_Attack) {
+        for (i = 0; i < count && holders * 100 > positional * libVISE_hd_ShareAttack; i += 1) {
+            u = libVISE_port_UnitAt(p, i);
+            if (u < 0 || u >= 4096 || libVISE_hd_Site[u] == 0) { continue; }
+            per[libVISE_hd_Site[u] - 1] -= 1;
+            libVISE_hd_Site[u] = 0;
+            if (libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+            holders -= 1;
+        }
+    }
+    // New holders, while there is room and share (not during an attack: nothing new is held).
+    for (i = 0; i < count && libVISE_ArmyMode[p] != libVISE_ARMY_Attack && holders * 100 < positional * libVISE_hd_Share; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (u < 0 || u >= 4096 || libVISE_hd_Site[u] > 0) { continue; }
+        t = libVISE_port_UnitType(u);
+        if (libVISE_gf_ArmyOptionOf(p, t) < 0 || libVISE_hd_Standing(t) < 0 || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u)) { continue; }
+        // The site with fewest holders (the front first among equals).
+        k = -1;
+        for (s = 0; s < libVISE_SiteCount && s < 64; s += 1) {
+            if (libVISE_SiteOwner[s] != p + 1 || !libVISE_SiteHallReady[s] || per[s] >= libVISE_hd_PerSpot) { continue; }
+            if (k < 0 || per[s] < per[k] || (per[s] == per[k] && s == libVISE_StratFront[p])) { k = s; }
+        }
+        if (k < 0) { break; }
+        libVISE_hd_Site[u] = k + 1;
+        libVISE_UnitJob[u] = libVISE_JOB_Away;
+        per[k] += 1;
+        holders += 1;
+        libVISE_hd_Holding[p] += 1;
+    }
+    // Every holder: to its spot, and there into its standing form.
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (u < 0 || u >= 4096 || libVISE_hd_Site[u] == 0) { continue; }
+        t = libVISE_port_UnitType(u);
+        w = libVISE_port_UnitBy(u);
+        if (w == null) { continue; }
+        k = libVISE_hd_Standing(t);
+        if (k < 0) { continue; }
+        s = libVISE_hd_Site[u] - 1;
+        at = libVISE_hd_Spot(p, s);
+        d = DistanceBetweenPoints(UnitGetPosition(w), at);
+        if (d > 2.0) {
+            if (UnitOrderCount(w) == 0 || d > 6.0 && OrderGetAbilityCommand(UnitOrder(w, 0)) != AbilityCommand("move", 0)) { UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand("move", 0), at), c_orderQueueReplace); }
+            continue;
+        }
+        if (UnitOrderCount(w) > 0) { continue; }
+        aim = PointWithOffsetPolar(at, libVISE_hd_Aim, AngleBetweenPoints(at, Point(libVISE_ArmyEnemyX[p], libVISE_ArmyEnemyY[p])));
+        if (UnitIssueOrder(w, Order(AbilityCommand(libVISE_fm_Abil[t * 4 + k], 0)), c_orderQueueReplace)
+            || UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand(libVISE_fm_Abil[t * 4 + k], 0), aim), c_orderQueueReplace)) { libVISE_hd_Deployed[p] += 1; }
+    }
+}
+bool libVISE_hd_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p]) { libVISE_hd_Player(p); }
+    }
+    return true;
+}
+void libVISE_hd_Init() {
+    libVISE_hd_Tick = TriggerCreate("libVISE_hd_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_hd_Tick, 2.0, c_timeGame);
+}

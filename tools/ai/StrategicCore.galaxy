@@ -1,0 +1,564 @@
+// Shared strategy. Faction adapters supply observations and execute bounded work.
+// No unit IDs, resource names, stock build orders or faction abilities belong here.
+const int libCCAI_MODE_Recover = 0;
+const int libCCAI_MODE_Defend = 1;
+const int libCCAI_MODE_Rebuild = 2;
+const int libCCAI_MODE_Attack = 3;
+const int libCCAI_MODE_Develop = 4;
+
+bool[16] libCCAI_Enabled;
+bool[16] libCCAI_Ready;
+int[16] libCCAI_Revision;
+int[16] libCCAI_SnapshotRevision;
+int[16] libCCAI_LastServed;
+int[16] libCCAI_NextAttack;
+int[16] libCCAI_Mode;
+int[16] libCCAI_Workers;
+int[16] libCCAI_WorkerTarget;
+int[16] libCCAI_Bases;
+int[16] libCCAI_BaseTarget;
+int[16] libCCAI_Army;
+int[16] libCCAI_EnemyArmy;
+int[16] libCCAI_Threat;
+int[16] libCCAI_FreeSupply;
+int[16] libCCAI_SupplyBuffer;
+int[16] libCCAI_Power;
+int[16] libCCAI_AttackMinimum;
+int[16] libCCAI_AttackRatio;
+int[16] libCCAI_RetreatRatio;
+int[16] libCCAI_AttackDelay;
+int[16] libCCAI_OrderLimit;
+int[16] libCCAI_ScanLimit;
+int[16] libCCAI_MacroLimit;
+bool[16] libCCAI_UsesSupply;
+bool[16] libCCAI_UsesPower;
+bool[16] libCCAI_HasTarget;
+bool[16] libCCAI_CanExpand;
+bool[16] libCCAI_NeedWorkers;
+bool[16] libCCAI_NeedSupply;
+bool[16] libCCAI_NeedPower;
+bool[16] libCCAI_NeedExpansion;
+bool[16] libCCAI_NeedArmy;
+int[16] libCCAI_OrdersLeft;
+int[16] libCCAI_ScansLeft;
+int[16] libCCAI_MacroLeft;
+int[16] libCCAI_CoreAcceptedOrders;
+int[16] libCCAI_CoreTargetedOrders;
+int[16] libCCAI_PeakOrdersPerSlice;
+int[16] libCCAI_SlicesServed;
+trigger[16] libCCAI_SenseHook;
+trigger[16] libCCAI_MacroHook;
+trigger[16] libCCAI_ArmyHook;
+unitgroup[16] libCCAI_CombatUnits;
+int[16] libCCAI_ArmyCursor;
+point[16] libCCAI_AttackGoal;
+point[16] libCCAI_DefenseGoal;
+abilcmd[16] libCCAI_AttackCommand;
+abilcmd[16] libCCAI_MoveCommand;
+// Two fair slices plus one coalesced urgent slice per quarter game second.
+// These caps cover ALL adapters together, not an extra budget per unit.
+const int libCCAI_PULSE_NormalSlices = 2;
+const int libCCAI_PULSE_OrdersPerSlice = 16;
+const int libCCAI_PULSE_ScansPerSlice = 64;
+const int libCCAI_PULSE_MacroPerSlice = 4;
+bool[16] libCCAI_Urgent;
+int libCCAI_UrgentCursor = 0;
+int libCCAI_CurrentPlayer = 0;
+int libCCAI_Cursor = 0;
+int libCCAI_Clock = 0;
+bool libCCAI_Busy = false;
+trigger libCCAI_ServiceOwner;
+int[16] libCCAI_ServiceFaults;
+trigger libCCAI_gt_StrategicPulse;
+
+// Validate the slot before any indexing; player zero and observers are unmanaged.
+bool libCCAI_gf_ValidPlayer(int p) {
+    return p >= 1 && p <= 15;
+}
+
+// Runtime modules below share this budget owner.
+bool libCCAI_gf_TrySpendMacro(int p);
+void libCCAI_gf_RequirementInvalidate(int p);
+void libCCAI_gf_ArmyPolicyConsider(int p, unit u);
+bool libCCAI_gf_RegisterCombat(int p, unit u);
+void libCCAI_gf_UnregisterCombat(int p, unit u);
+
+// Called at configuration/load, never every frame. All limits are hard upper bounds.
+bool libCCAI_gf_Configure(int p, int workers, int bases, int supplyBuffer,
+                        bool usesSupply, bool usesPower, int attackMinimum,
+                        int attackRatio, int retreatRatio, int attackDelay,
+                        int orders, int scans, int macro) {
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_TaskNotifying) { return false; }
+    if (workers < 0 || bases < 1 || bases > 32 || supplyBuffer < 0) { return false; }
+    if (attackMinimum < 1 || attackRatio < 100 || attackRatio > 1000) { return false; }
+    if (retreatRatio < 1 || retreatRatio >= attackRatio) { return false; }
+    if (attackDelay < 1 || attackDelay > 86400) { return false; }
+    if (orders < 1 || orders > 64 || scans < 1 || scans > 256 || macro < 1 || macro > 16) { return false; }
+    libCCAI_Enabled[p] = false;
+    libCCAI_ResourceFloorMinerals[p] = 0;
+    libCCAI_ResourceFloorVespene[p] = 0;
+    libCCAI_ResourceFloorSupply[p] = 0.0;
+    libCCAI_Urgent[p] = false;
+    libCCAI_SenseHook[p] = null;
+    libCCAI_MacroHook[p] = null;
+    libCCAI_ArmyHook[p] = null;
+    libCCAI_TaskHook[p] = null;
+    libCCAI_CombatUnits[p] = null;
+    libCCAI_ArmyCursor[p] = 0;
+    libCCAI_AttackGoal[p] = null;
+    libCCAI_DefenseGoal[p] = null;
+    libCCAI_AttackCommand[p] = AbilityCommand("attack", 0);
+    libCCAI_MoveCommand[p] = AbilityCommand("move", 0);
+    libCCAI_CoreAcceptedOrders[p] = 0;
+    libCCAI_CoreTargetedOrders[p] = 0;
+    libCCAI_PeakOrdersPerSlice[p] = 0;
+    libCCAI_SlicesServed[p] = 0;
+    libCCAI_ServiceFaults[p] = 0;
+    libCCAI_LastServed[p] = -1;
+    libCCAI_WorkerTarget[p] = workers;
+    libCCAI_BaseTarget[p] = bases;
+    libCCAI_SupplyBuffer[p] = supplyBuffer;
+    libCCAI_UsesSupply[p] = usesSupply;
+    libCCAI_UsesPower[p] = usesPower;
+    libCCAI_AttackMinimum[p] = attackMinimum;
+    libCCAI_AttackRatio[p] = attackRatio;
+    libCCAI_RetreatRatio[p] = retreatRatio;
+    libCCAI_AttackDelay[p] = attackDelay;
+    libCCAI_OrderLimit[p] = orders;
+    libCCAI_ScanLimit[p] = scans;
+    libCCAI_MacroLimit[p] = macro;
+    libCCAI_gf_SettingsUnbind(p);
+    libCCAI_Revision[p] += 1;
+    libCCAI_Ready[p] = false;
+    libCCAI_Mode[p] = libCCAI_MODE_Recover;
+    return true;
+}
+
+// Hook triggers execute synchronously and MUST NOT Wait or start persistent loops.
+// CurrentPlayer is valid only while a hook runs. Hook bodies use TrySpend below.
+bool libCCAI_gf_Attach(int p, trigger sense, trigger macro, trigger army) {
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_TaskNotifying) { return false; }
+    if (libCCAI_Revision[p] == 0 || sense == null || macro == null || army == null) { return false; }
+    libCCAI_SenseHook[p] = sense;
+    libCCAI_MacroHook[p] = macro;
+    libCCAI_ArmyHook[p] = army;
+    libCCAI_Enabled[p] = true;
+    libCCAI_gf_CatalogStartPlayer(p);
+    if (libCCAI_SettingsPlayerType[p] == null) { libCCAI_gf_SettingsBindDefault(p); }
+    libCCAI_NextAttack[p] = libCCAI_Clock + libCCAI_AttackDelay[p];
+    return true;
+}
+
+void libCCAI_gf_Detach(int p) {
+    if (libCCAI_TaskNotifying) { return; }
+    if (!libCCAI_gf_ValidPlayer(p)) { return; }
+    libCCAI_Enabled[p] = false;
+    libCCAI_ResourceFloorMinerals[p] = 0;
+    libCCAI_ResourceFloorVespene[p] = 0;
+    libCCAI_ResourceFloorSupply[p] = 0.0;
+    libCCAI_gf_SettingsUnbind(p);
+    libCCAI_CatalogSeedUnits[p] = null;
+    libCCAI_Urgent[p] = false;
+    libCCAI_Ready[p] = false;
+    libCCAI_Revision[p] += 1;
+    libCCAI_SenseHook[p] = null;
+    libCCAI_MacroHook[p] = null;
+    libCCAI_ArmyHook[p] = null;
+    libCCAI_TaskHook[p] = null;
+    libCCAI_CombatUnits[p] = null;
+    libCCAI_ArmyCursor[p] = 0;
+}
+
+// A partial scan must not publish half an army as a complete strategic snapshot.
+// Revision rejects a delayed observation belonging to an older race/profile.
+bool libCCAI_gf_Observe(int p, int revision, int workers, int bases,
+                      int army, int enemyArmy, int threat, int freeSupply,
+                      int power, bool hasTarget, bool canExpand) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    if (revision != libCCAI_Revision[p] || revision == 0) { return false; }
+    if (workers < 0 || bases < 0 || army < 0 || enemyArmy < 0 || threat < 0) { return false; }
+    // Keep integer ratio products below Galaxy signed int overflow.
+    if (army > 1000000 || enemyArmy > 1000000 || threat > 1000000) { return false; }
+    libCCAI_Workers[p] = workers;
+    libCCAI_Bases[p] = bases;
+    libCCAI_Army[p] = army;
+    libCCAI_EnemyArmy[p] = enemyArmy;
+    libCCAI_Threat[p] = threat;
+    libCCAI_FreeSupply[p] = freeSupply;
+    libCCAI_Power[p] = power;
+    libCCAI_HasTarget[p] = hasTarget;
+    libCCAI_CanExpand[p] = canExpand;
+    libCCAI_SnapshotRevision[p] = revision;
+    libCCAI_Ready[p] = true;
+    return true;
+}
+
+// Pure decision step: shares priorities across worker, harvester and hero economies.
+void libCCAI_gf_Plan(int p) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return; }
+    libCCAI_NeedWorkers[p] = false;
+    libCCAI_NeedSupply[p] = false;
+    libCCAI_NeedPower[p] = false;
+    libCCAI_NeedExpansion[p] = false;
+    libCCAI_NeedArmy[p] = false;
+    if (!libCCAI_Ready[p] || libCCAI_SnapshotRevision[p] != libCCAI_Revision[p]) {
+        libCCAI_Mode[p] = libCCAI_MODE_Recover;
+        return;
+    }
+    libCCAI_NeedWorkers[p] = libCCAI_Workers[p] < libCCAI_WorkerTarget[p];
+    libCCAI_NeedSupply[p] = libCCAI_UsesSupply[p] && libCCAI_FreeSupply[p] < libCCAI_SupplyBuffer[p];
+    libCCAI_NeedPower[p] = libCCAI_UsesPower[p] && libCCAI_Power[p] < 0;
+    libCCAI_NeedArmy[p] = libCCAI_Army[p] < libCCAI_AttackMinimum[p] ||
+                         libCCAI_Army[p] * 100 < libCCAI_EnemyArmy[p] * libCCAI_AttackRatio[p];
+    if (libCCAI_Bases[p] == 0) {
+        libCCAI_Mode[p] = libCCAI_MODE_Recover;
+    }
+    else if (libCCAI_Threat[p] > 0) {
+        libCCAI_Mode[p] = libCCAI_MODE_Defend;
+    }
+    else if (libCCAI_Mode[p] == libCCAI_MODE_Attack && libCCAI_HasTarget[p] &&
+             libCCAI_Army[p] >= libCCAI_AttackMinimum[p] &&
+             libCCAI_Army[p] * 100 >= libCCAI_EnemyArmy[p] * libCCAI_RetreatRatio[p]) {
+        // Hysteresis: equal armies do not oscillate between attack and retreat.
+        libCCAI_Mode[p] = libCCAI_MODE_Attack;
+    }
+    else if (libCCAI_Army[p] < libCCAI_AttackMinimum[p] ||
+             libCCAI_Army[p] * 100 < libCCAI_EnemyArmy[p] * libCCAI_AttackRatio[p]) {
+        libCCAI_Mode[p] = libCCAI_MODE_Rebuild;
+    }
+    else if (libCCAI_HasTarget[p] && libCCAI_Clock >= libCCAI_NextAttack[p]) {
+        libCCAI_Mode[p] = libCCAI_MODE_Attack;
+    }
+    else {
+        libCCAI_Mode[p] = libCCAI_MODE_Develop;
+    }
+    // Army rebuilding alone must not prevent the economy needed to fund it.
+    libCCAI_NeedExpansion[p] = libCCAI_Mode[p] != libCCAI_MODE_Defend && libCCAI_Mode[p] != libCCAI_MODE_Recover &&
+                              libCCAI_CanExpand[p] && !libCCAI_NeedPower[p] && !libCCAI_NeedSupply[p] &&
+                              libCCAI_WorkerTarget[p] > 0 && libCCAI_Workers[p] * 100 >= libCCAI_WorkerTarget[p] * 85 &&
+                              libCCAI_Bases[p] < libCCAI_BaseTarget[p];
+}
+
+// Advance the cooldown only after an actual accepted attack order, not an intent.
+void libCCAI_gf_AttackAccepted(int p) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return; }
+    libCCAI_NextAttack[p] = libCCAI_Clock + libCCAI_AttackDelay[p];
+}
+
+bool libCCAI_gf_TrySpendOrder(int p) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    if (libCCAI_TaskNotifying || !libCCAI_Busy || p != libCCAI_CurrentPlayer || libCCAI_OrdersLeft[p] <= 0) { return false; }
+    libCCAI_OrdersLeft[p] -= 1;
+    return true;
+}
+
+bool libCCAI_gf_TrySpendScan(int p) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    if (libCCAI_TaskNotifying || !libCCAI_Busy || p != libCCAI_CurrentPlayer || libCCAI_ScansLeft[p] <= 0) { return false; }
+    libCCAI_ScansLeft[p] -= 1;
+    return true;
+}
+
+bool libCCAI_gf_TrySpendMacro(int p) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    if (libCCAI_TaskNotifying || !libCCAI_Busy || p != libCCAI_CurrentPlayer || libCCAI_MacroLeft[p] <= 0) { return false; }
+    libCCAI_MacroLeft[p] -= 1;
+    return true;
+}
+
+// All construction adapters use the same ownership, queue, engine-validity and
+// spending gate. The engine validates resource/tech/creep/placement requirements.
+// CNC blueprints, worker builds and production queues differ only in their order.
+// Queue-specific adapters do their native queue preflight before this shared gate.
+// This also serves placement/autocast/deploy without treating an unrelated queue as busy.
+bool libCCAI_gf_TryAbility(int p, unit caster, order command, bool macro, int queue) {
+    if (!libCCAI_gf_ValidPlayer(p) || caster == null || command == null) { return false; }
+    if (!libCCAI_Enabled[p] || !UnitIsAlive(caster) || UnitGetOwner(caster) != p) { return false; }
+    if (queue != c_orderQueueReplace && queue != c_orderQueueAddToFront) { return false; }
+    if (libCCAI_TaskNotifying || !libCCAI_Busy || p != libCCAI_CurrentPlayer) { return false; }
+    if (macro && libCCAI_MacroLeft[p] <= 0) { return false; }
+    if (!UnitOrderIsValid(caster, command) || !libCCAI_gf_TrySpendOrder(p)) { return false; }
+    if (macro) { libCCAI_MacroLeft[p] -= 1; }
+    if (!UnitIssueOrder(caster, command, queue)) { return false; }
+    libCCAI_CoreAcceptedOrders[p] += 1;
+    return true;
+}
+
+bool libCCAI_gf_TryProduction(int p, unit producer, order command) {
+    if (producer == null) { return false; }
+    if (UnitOrderCount(producer) != 0 || UnitQueueGetProperty(producer, c_unitQueuePropertyUsed) != 0) { return false; }
+    return libCCAI_gf_TryAbility(p, producer, command, true, c_orderQueueReplace);
+}
+
+// Shared SC2-host cost checks for train abilities, including multi-unit batches.
+// Use the requested product/player, never EventPlayer or another priority item.
+// Extra scripted currencies remain the adapter's atomic preflight responsibility.
+bool libCCAI_gf_TryTrainReserved(int p, unit producer, string product, abilcmd command, int quantity, int serial) {
+    if (producer == null || command == null || !libCCAI_gf_ResourceQuoteUnit(p, product, quantity)) { return false; }
+    if (UnitOrderCount(producer) != 0 || UnitQueueGetProperty(producer, c_unitQueuePropertyUsed) != 0) { return false; }
+    return libCCAI_gf_TryPaidAbility(p, producer, Order(command), libCCAI_QuoteMinerals, libCCAI_QuoteVespene, libCCAI_QuoteSupply, true, c_orderQueueReplace, serial);
+}
+bool libCCAI_gf_TryTrain(int p, unit producer, string product, abilcmd command, int quantity) {
+    return libCCAI_gf_TryTrainReserved(p, producer, product, command, quantity, 0);
+}
+
+// Adapters classify roles once at creation/morph/owner-change. They must never
+// register workers, structures, projectiles or units reserved for special control.
+bool libCCAI_gf_RegisterCombat(int p, unit u) {
+    if (!libCCAI_gf_ValidPlayer(p) || u == null) { return false; }
+    if (!libCCAI_Enabled[p] || !UnitIsAlive(u) || UnitGetOwner(u) != p) { return false; }
+    if (libCCAI_CombatUnits[p] == null) { libCCAI_CombatUnits[p] = UnitGroupEmpty(); }
+    UnitGroupAdd(libCCAI_CombatUnits[p], u);
+    return true;
+}
+
+void libCCAI_gf_UnregisterCombat(int p, unit u) {
+    if (!libCCAI_gf_ValidPlayer(p) || u == null) { return; }
+    if (libCCAI_CombatUnits[p] != null) { UnitGroupRemove(libCCAI_CombatUnits[p], u); }
+}
+
+// Only the current sensing adapter publishes goals from its own observed/memory
+// state. A null attack goal explicitly revokes an expired or invalid target.
+bool libCCAI_gf_SetGoals(int p, int revision, point attack, point defense) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    if (revision == 0 || revision != libCCAI_Revision[p]) { return false; }
+    libCCAI_AttackGoal[p] = attack;
+    libCCAI_DefenseGoal[p] = defense;
+    return true;
+}
+
+// Shared army movement is linear over the registered army, split across slices.
+// No entire-map unit query, per-unit thread, distance matrix or per-unit timer.
+void libCCAI_gf_ArmySlice(int p) {
+    int count;
+    int visited;
+    unit u;
+    unit target;
+    point goal;
+    order command;
+    abilcmd wanted;
+    abilcmd current;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_CombatUnits[p] == null) { return; }
+    if (libCCAI_Mode[p] == libCCAI_MODE_Attack) {
+        goal = libCCAI_AttackGoal[p];
+        wanted = libCCAI_AttackCommand[p];
+    }
+    else if (libCCAI_Mode[p] == libCCAI_MODE_Defend) {
+        goal = libCCAI_DefenseGoal[p];
+        wanted = libCCAI_AttackCommand[p];
+    }
+    else if (libCCAI_Mode[p] == libCCAI_MODE_Rebuild) {
+        goal = libCCAI_DefenseGoal[p];
+        wanted = libCCAI_MoveCommand[p];
+    }
+    else { return; }
+    if (goal == null) { return; }
+    count = UnitGroupCount(libCCAI_CombatUnits[p], c_unitCountAll);
+    visited = 0;
+    while (visited < count && libCCAI_OrdersLeft[p] > 0) {
+        if (!libCCAI_gf_TrySpendScan(p)) { return; }
+        libCCAI_ArmyCursor[p] = ModI(libCCAI_ArmyCursor[p], count) + 1;
+        u = UnitGroupUnit(libCCAI_CombatUnits[p], libCCAI_ArmyCursor[p]);
+        visited += 1;
+        if (u == null || !UnitIsAlive(u) || UnitGetOwner(u) != p) {
+            libCCAI_gf_UnregisterCombat(p, u);
+            return;
+        }
+        // Explicit jobs own this unit until completion, wake or failure.
+        if (libCCAI_gf_TaskSlot(u) > 0) { continue; }
+        if (UnitOrderCount(u) > 0) {
+            current = OrderGetAbilityCommand(UnitOrder(u, 0));
+            // Never cancel a faction ability, teleport, deployment or transport order.
+            if (current != libCCAI_AttackCommand[p] && current != libCCAI_MoveCommand[p]) { continue; }
+        }
+        target = null;
+        if (libCCAI_Mode[p] != libCCAI_MODE_Rebuild) { target = libCCAI_gf_IntelPickTarget(p, u); }
+        if (target == null && DistanceBetweenPoints(UnitGetPosition(u), goal) < 1.5) { continue; }
+        // Preserve the same target/order: repeated orders can reset firing.
+        if (UnitOrderCount(u) > 0 && current == wanted) {
+            if (target != null && OrderGetTargetUnit(UnitOrder(u, 0)) == target) { continue; }
+            if (target == null && OrderGetTargetPoint(UnitOrder(u, 0)) != null && DistanceBetweenPoints(OrderGetTargetPoint(UnitOrder(u, 0)), goal) < 1.0) { continue; }
+        }
+        if (target != null) {
+            command = OrderTargetingUnit(wanted, target);
+            if (!UnitOrderIsValid(u, command)) { target = null; command = OrderTargetingPoint(wanted, goal); }
+        }
+        else { command = OrderTargetingPoint(wanted, goal); }
+        if (!UnitOrderIsValid(u, command)) { continue; }
+        if (!libCCAI_gf_TrySpendOrder(p)) { return; }
+        if (UnitIssueOrder(u, command, c_orderQueueReplace)) {
+            libCCAI_CoreAcceptedOrders[p] += 1;
+            if (target != null) { libCCAI_CoreTargetedOrders[p] += 1; }
+            if (libCCAI_Mode[p] == libCCAI_MODE_Attack) { libCCAI_gf_AttackAccepted(p); }
+        }
+    }
+}
+
+// Damage, a lost base or task failure requests one slice, not a new thread.
+bool libCCAI_gf_RequestUrgent(int p) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    if (!libCCAI_Enabled[p]) { return false; }
+    libCCAI_Urgent[p] = true;
+    return true;
+}
+
+// Pure bounded selection is shared by native tests and the real scheduler.
+// Urgent work never advances the normal cursor or serves a player twice per tick.
+int libCCAI_gf_NextScheduledPlayer(int cursor, bool urgent) {
+    int i;
+    int p;
+    if (cursor < 0 || cursor > 15) { return 0; }
+    p = cursor;
+    for (i = 0; i < 15; i += 1) {
+        p = ModI(p, 15) + 1;
+        if (libCCAI_Enabled[p] && libCCAI_LastServed[p] != libCCAI_Clock &&
+            (!urgent || libCCAI_Urgent[p])) { return p; }
+    }
+    return 0;
+}
+
+// A bounded work slice; adapters may not increase the limits granted by its caller.
+bool libCCAI_gf_ServicePlayerBounded(int p, int orders, int scans, int macro) {
+    int spent;
+    int grantedOrders;
+    if (orders < 1 || scans < 1 || macro < 1) { return false; }
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    if (libCCAI_Busy || !libCCAI_Enabled[p]) { return false; }
+    if (PlayerType(p) != c_playerTypeComputer) {
+        libCCAI_gf_Detach(p);
+        return false;
+    }
+    libCCAI_Busy = true;
+    libCCAI_ServiceOwner = TriggerGetCurrent();
+    libCCAI_CurrentPlayer = p;
+    grantedOrders = MinI(libCCAI_OrderLimit[p], orders);
+    libCCAI_OrdersLeft[p] = grantedOrders;
+    libCCAI_ScansLeft[p] = MinI(libCCAI_ScanLimit[p], scans);
+    libCCAI_MacroLeft[p] = MinI(libCCAI_MacroLimit[p], macro);
+    libCCAI_LastServed[p] = libCCAI_Clock;
+    // Consume before hooks so a new event during work remains pending.
+    libCCAI_Urgent[p] = false;
+    // No stale snapshot may survive a sensing pass that failed to finish.
+    libCCAI_gf_SettingsEnsurePlayer(p);
+    libCCAI_gf_TaskSlice(p);
+    libCCAI_Ready[p] = false;
+    TriggerExecute(libCCAI_SenseHook[p], true, true);
+    libCCAI_gf_Plan(p);
+    if (libCCAI_Enabled[p] && libCCAI_Ready[p]) {
+        TriggerExecute(libCCAI_MacroHook[p], true, true);
+        if (libCCAI_Enabled[p]) {
+            // Faction special actions claim their units before generic movement.
+            TriggerExecute(libCCAI_ArmyHook[p], true, true);
+            libCCAI_gf_ArmySlice(p);
+        }
+    }
+    libCCAI_LastServed[p] = libCCAI_Clock;
+    spent = grantedOrders - libCCAI_OrdersLeft[p];
+    if (spent > libCCAI_PeakOrdersPerSlice[p]) { libCCAI_PeakOrdersPerSlice[p] = spent; }
+    libCCAI_SlicesServed[p] += 1;
+    libCCAI_CurrentPlayer = 0;
+    libCCAI_Busy = false;
+    libCCAI_ServiceOwner = null;
+    return true;
+}
+
+// Direct acceptance/manual servicing uses the configured per-player limits.
+bool libCCAI_gf_ServicePlayer(int p) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    return libCCAI_gf_ServicePlayerBounded(p, libCCAI_OrderLimit[p], libCCAI_ScanLimit[p], libCCAI_MacroLimit[p]);
+}
+
+// Only the real periodic trigger may recover a lock whose owning thread ended.
+// A still-running/suspended adapter is never mistaken for an aborted invocation.
+bool libCCAI_gf_RecoverAbortedSlice() {
+    trigger owner;
+    int p;
+    int slot;
+    if (TriggerGetCurrent() != libCCAI_gt_StrategicPulse) { return false; }
+    owner = libCCAI_ServiceOwner;
+    if (libCCAI_TaskNotifying) { owner = libCCAI_TaskNotifyOwner; }
+    if (owner == null) { return false; }
+    if (owner == libCCAI_gt_StrategicPulse) {
+        // The current periodic invocation accounts for this one active instance.
+        if (TriggerActiveCount(owner) != 1) { return false; }
+    }
+    else if (TriggerActiveCount(owner) != 0) { return false; }
+    p = libCCAI_CurrentPlayer;
+    slot = libCCAI_CurrentTask;
+    if (libCCAI_TaskNotifying && slot > 0 && slot <= libCCAI_TaskHighWater) {
+        p = libCCAI_Tasks[slot].owner;
+    }
+    libCCAI_Busy = false;
+    libCCAI_CurrentPlayer = 0;
+    libCCAI_ServiceOwner = null;
+    libCCAI_CapabilityUnit = null;
+    libCCAI_CapabilityId = null;
+    if (libCCAI_gf_ValidPlayer(p)) {
+        libCCAI_Ready[p] = false;
+        libCCAI_ServiceFaults[p] += 1;
+    }
+    if (libCCAI_TaskNotifying) {
+        libCCAI_TaskNotifying = false;
+        libCCAI_TaskNotifyOwner = null;
+        libCCAI_CurrentTask = 0;
+        if (slot > 0 && slot <= libCCAI_TaskHighWater && libCCAI_Tasks[slot].subject != null) {
+            // A failed cleanup may have partial effects; never replay it blindly.
+            libCCAI_Tasks[slot].cleanup = null;
+            libCCAI_Tasks[slot].jobCleanup = null;
+            libCCAI_gf_TaskEnd(slot, libCCAI_TASK_CleanupFault);
+        }
+    }
+    return true;
+}
+
+// At most3 slices:48 order attempts,192 charged scans,12 macro steps;
+// global task maintenance adds at most16 checks (208 total), never extra orders.
+// Two normal slots guarantee fairness even under continuous emergency requests.
+bool libCCAI_gt_StrategicPulse_Func(bool testConds, bool runActions) {
+    int i;
+    int p;
+    int served;
+    if (!runActions) { return true; }
+    if ((libCCAI_Busy || libCCAI_TaskNotifying) && !libCCAI_gf_RecoverAbortedSlice()) { return true; }
+    libCCAI_Clock += 1;
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_SettingsSlice(16);
+    if (!libCCAI_CatalogResetting) { libCCAI_gf_CatalogSeedSlice(); }
+    libCCAI_gf_CatalogSlice(16);
+    for (i = 0; i < 15; i += 1) {
+        p = libCCAI_gf_NextScheduledPlayer(libCCAI_UrgentCursor, true);
+        if (p == 0) { break; }
+        libCCAI_UrgentCursor = p;
+        if (libCCAI_gf_ServicePlayerBounded(p, libCCAI_PULSE_OrdersPerSlice,
+            libCCAI_PULSE_ScansPerSlice, libCCAI_PULSE_MacroPerSlice)) { break; }
+    }
+    served = 0;
+    for (i = 0; i < 15 && served < libCCAI_PULSE_NormalSlices; i += 1) {
+        p = libCCAI_gf_NextScheduledPlayer(libCCAI_Cursor, false);
+        if (p == 0) { break; }
+        libCCAI_Cursor = p;
+        if (libCCAI_gf_ServicePlayerBounded(p, libCCAI_PULSE_OrdersPerSlice,
+            libCCAI_PULSE_ScansPerSlice, libCCAI_PULSE_MacroPerSlice)) { served += 1; }
+    }
+    return true;
+}
+
+void libCCAI_gt_StrategicPulse_Init() {
+    libCCAI_gt_StrategicPulse = TriggerCreate("libCCAI_gt_StrategicPulse_Func");
+    TriggerAddEventTimePeriodic(libCCAI_gt_StrategicPulse, 0.25, c_timeGame);
+}
+
+void libCCAI_InitTriggers() {
+    libCCAI_gt_StrategicPulse_Init();
+    libCCAI_gt_TaskLifecycle_Init();
+    libCCAI_gt_CatalogCreated_Init();
+    libCCAI_gt_RequirementUpgrade_Init();
+    libCCAI_gt_RequirementOwner_Init();
+}
+
+bool libCCAI_InitLib_completed = false;
+void libCCAI_InitLib() {
+    if (libCCAI_InitLib_completed) { return; }
+    libCCAI_InitLib_completed = true;
+    libCCAI_InitTriggers();
+}

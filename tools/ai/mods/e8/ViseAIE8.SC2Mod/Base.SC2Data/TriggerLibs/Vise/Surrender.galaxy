@@ -1,0 +1,64 @@
+// Giving up: a tactics script of the universal AI (game build only), for any race.
+//
+// A game that is plainly lost is ended sooner (the user): from sr_From seconds on, every sr_Every
+// seconds the player's chances are judged, and when all of these hold for sr_Hold seconds in a row
+// the player says so in chat and leaves (a defeat):
+//   - the army is worth less than sr_ArmyShare hundredths of the enemy's known fighters (and less
+//     than sr_ArmyLeast);
+//   - the workers are fewer than sr_Workers, or fewer than sr_WorkerShare hundredths of the most
+//     the player had;
+//   - a base of its own is in danger now (the enemy is at it: SiteDangerUntil), or no hall is left.
+// ponytail: no look at what the enemy has at home, nor at money in the bank.
+
+const int libVISE_sr_From = 480;
+const int libVISE_sr_Every = 10;
+const int libVISE_sr_Hold = 60;
+const int libVISE_sr_ArmyShare = 10;
+const int libVISE_sr_ArmyLeast = 1000;
+const int libVISE_sr_Workers = 12;
+const int libVISE_sr_WorkerShare = 25;
+// ... and at least half the halls it ever had are lost (three games ended at 13:41 with 64 workers
+// and three halls: too soon).
+int[16] libVISE_sr_MostHalls;
+trigger libVISE_sr_Tick;
+int[16] libVISE_sr_Since;
+int[16] libVISE_sr_MostWorkers;
+bool[16] libVISE_sr_Gone;
+
+void libVISE_sr_Player(int p) {
+    int k;
+    int now;
+    int workers;
+    bool lost;
+    bool danger;
+    now = libVISE_port_Time();
+    workers = libVISE_EcoWorkers[p];
+    if (workers > libVISE_sr_MostWorkers[p]) { libVISE_sr_MostWorkers[p] = workers; }
+    if (libVISE_EcoHalls[p] > libVISE_sr_MostHalls[p]) { libVISE_sr_MostHalls[p] = libVISE_EcoHalls[p]; }
+    if (now < libVISE_sr_From || libVISE_sr_Gone[p]) { return; }
+    danger = libVISE_EcoHalls[p] == 0;
+    for (k = 0; k < libVISE_SiteCount; k += 1) {
+        if (libVISE_SiteOwner[k] == p + 1 && now < libVISE_SiteDangerUntil[k]) { danger = true; }
+    }
+    lost = libVISE_OwnValue[p] < libVISE_sr_ArmyLeast && libVISE_OwnValue[p] * 100 < libVISE_FoeValue[p] * libVISE_sr_ArmyShare
+        && (workers < libVISE_sr_Workers || workers * 100 < libVISE_sr_MostWorkers[p] * libVISE_sr_WorkerShare) && danger
+        && libVISE_EcoHalls[p] * 2 <= libVISE_sr_MostHalls[p];
+    if (!lost) { libVISE_sr_Since[p] = 0; return; }
+    if (libVISE_sr_Since[p] == 0) { libVISE_sr_Since[p] = now; return; }
+    if (now - libVISE_sr_Since[p] < libVISE_sr_Hold) { return; }
+    libVISE_sr_Gone[p] = true;
+    UIDisplayMessage(PlayerGroupAll(), c_messageAreaChat, StringToText("gg"));
+    GameOver(p, c_gameOverDefeat, true, true);
+}
+bool libVISE_sr_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p]) { libVISE_sr_Player(p); }
+    }
+    return true;
+}
+void libVISE_sr_Init() {
+    libVISE_sr_Tick = TriggerCreate("libVISE_sr_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_sr_Tick, IntToFixed(libVISE_sr_Every), c_timeGame);
+}

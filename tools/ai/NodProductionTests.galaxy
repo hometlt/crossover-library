@@ -1,0 +1,17 @@
+// Isolated native policy tests; never included in production libraries.
+// The real CNC effects still need a Nod map; Void tests only guards/queue policy.
+void libCAI1_gf_RunNodProductionTests() {
+    libCAI1_gf_NodProductionInit();
+    libCAI2_gf_TestExpect(libCAI1_gf_NodQueueFree(1, false, false));
+    libCAI2_gf_TestExpect(!libCAI1_gf_NodQueueFree(1, true, false));
+    libCAI2_gf_TestExpect(libCAI1_gf_NodQueueFree(1, false, true));
+    libCAI2_gf_TestExpect(!libCAI1_gf_NodQueueFree(1, true, true));
+    libCAI2_gf_TestExpect(libCAI1_gf_NodQueueFree(2, false, false));
+    libCAI2_gf_TestExpect(libCAI1_gf_NodQueueFree(2, true, false));
+    libCAI2_gf_TestExpect(!libCAI1_gf_NodQueueFree(2, false, true));
+    libCAI2_gf_TestExpect(!libCAI1_gf_NodQueueFree(2, true, true));
+    libCAI2_gf_TestExpect(!libCAI1_gf_NodQueueFree(-1, false, false));
+    libCAI2_gf_TestExpect(!libCAI1_gf_NodQueueFree(20, false, false));
+    libCAI2_gf_TestExpect(!libCAI1_gf_NodRegisterBuilder(2, null));
+    libCAI2_gf_TestExpect(!libCAI1_gf_NodTryBlueprint(2, null, 0));
+}

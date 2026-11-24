@@ -1,0 +1,289 @@
+// Incremental heuristic evaluation over CatalogRuntime's existing graph.
+// Results never authorize an order; native order validation remains authoritative.
+struct libCCAI_RequirementFrame {
+    int node;
+    int edge;
+    int count;
+    int operand;
+    int firstNode;
+    int secondNode;
+    int hint;
+    int desired;
+    bool haveFirst;
+    bool haveSecond;
+    int first;
+    int second;
+    bool started;
+    bool unknown;
+    bool anyTrue;
+    bool anyFalse;
+};
+libCCAI_RequirementFrame[16][32] libCCAI_RequirementFrames;
+int[16] libCCAI_RequirementRevision;
+int[16] libCCAI_RequirementEpoch;
+int[16] libCCAI_RequirementDepth;
+int[16] libCCAI_RequirementState;
+int[16] libCCAI_RequirementValue;
+int[16] libCCAI_RequirementSteps;
+int[16] libCCAI_RequirementPeakSteps;
+int[16] libCCAI_RequirementCompletedAt;
+
+// Bounded player-specific observations, not another structural graph.
+struct libCCAI_RequirementResult {
+    int root;
+    int world;
+    int revision;
+    int epoch;
+    int state;
+    int value;
+    int hint;
+    int desired;
+    int at;
+};
+libCCAI_RequirementResult[16][16] libCCAI_RequirementResults;
+int[16] libCCAI_RequirementResultCursor;
+int[16] libCCAI_RequirementWorld;
+void libCCAI_gf_RequirementInvalidate(int p) {
+    if (libCCAI_gf_ValidPlayer(p)) { libCCAI_RequirementWorld[p] += 1; }
+}
+string libCCAI_gf_RequirementResultKey(int p, int root) {
+    return "libCCAI_Requirement/result/" + IntToString(p) + "/" + IntToString(root);
+}
+int libCCAI_gf_RequirementCached(int p, int root) {
+    int slot;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_CatalogResetting || root < 1 || root > libCCAI_CatalogNodeCount) { return 0; }
+    slot = DataTableGetInt(true, libCCAI_gf_RequirementResultKey(p, root)) - 1;
+    if (slot < 0 || slot >= 16 || libCCAI_RequirementResults[p][slot].root != root || libCCAI_RequirementResults[p][slot].world != libCCAI_RequirementWorld[p] || libCCAI_RequirementResults[p][slot].revision != libCCAI_Revision[p] || libCCAI_RequirementResults[p][slot].epoch != libCCAI_CatalogEpoch) { return 0; }
+    return slot + 1;
+}
+void libCCAI_gf_RequirementSave(int p, bool known, int value, int hint, int desired) {
+    int slot;
+    int root;
+    root = libCCAI_RequirementFrames[p][0].node;
+    slot = DataTableGetInt(true, libCCAI_gf_RequirementResultKey(p, root)) - 1;
+    if (slot < 0 || slot >= 16 || libCCAI_RequirementResults[p][slot].root != root) {
+        slot = libCCAI_RequirementResultCursor[p];
+        libCCAI_RequirementResultCursor[p] = ModI(slot + 1, 16);
+        if (libCCAI_RequirementResults[p][slot].root > 0) { DataTableValueRemove(true, libCCAI_gf_RequirementResultKey(p, libCCAI_RequirementResults[p][slot].root)); }
+    }
+    libCCAI_RequirementResults[p][slot].root = root;
+    libCCAI_RequirementResults[p][slot].world = libCCAI_RequirementWorld[p];
+    libCCAI_RequirementResults[p][slot].revision = libCCAI_Revision[p];
+    libCCAI_RequirementResults[p][slot].epoch = libCCAI_CatalogEpoch;
+    libCCAI_RequirementResults[p][slot].state = 3;
+    if (known) { libCCAI_RequirementResults[p][slot].state = 2; }
+    libCCAI_RequirementResults[p][slot].value = value;
+    libCCAI_RequirementResults[p][slot].hint = 0;
+    libCCAI_RequirementResults[p][slot].desired = 0;
+    if (known && value == 0) { libCCAI_RequirementResults[p][slot].hint = hint; libCCAI_RequirementResults[p][slot].desired = desired; }
+    libCCAI_RequirementResults[p][slot].at = libCCAI_Clock;
+    DataTableSetInt(true, libCCAI_gf_RequirementResultKey(p, root), slot + 1);
+}
+int libCCAI_gf_RequirementUnitCount(int p, int node, int state) {
+    string link;
+    link = libCCAI_CatalogNodes[node].requirementLink;
+    if (CatalogEntryIsValid(c_gameCatalogUnit, link)) { return TechTreeUnitCount(p, link, state); }
+    return TechTreeUnitAliasCount(p, link, state);
+}
+
+// 0=invalid/stale,1=pending,2=known numeric result,3=unknown/unsupported/capped.
+int libCCAI_gf_RequirementStatus(int p) {
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_CatalogResetting || libCCAI_RequirementRevision[p] != libCCAI_Revision[p] || libCCAI_RequirementEpoch[p] != libCCAI_CatalogEpoch) { return 0; }
+    return libCCAI_RequirementState[p];
+}
+void libCCAI_gf_RequirementPush(int p, int node) {
+    int depth;
+    depth = libCCAI_RequirementDepth[p];
+    libCCAI_RequirementFrames[p][depth].node = node;
+    libCCAI_RequirementFrames[p][depth].edge = 0;
+    libCCAI_RequirementFrames[p][depth].count = 0;
+    libCCAI_RequirementFrames[p][depth].operand = -1;
+    libCCAI_RequirementFrames[p][depth].firstNode = 0;
+    libCCAI_RequirementFrames[p][depth].secondNode = 0;
+    libCCAI_RequirementFrames[p][depth].hint = 0;
+    libCCAI_RequirementFrames[p][depth].desired = 0;
+    libCCAI_RequirementFrames[p][depth].haveFirst = false;
+    libCCAI_RequirementFrames[p][depth].haveSecond = false;
+    libCCAI_RequirementFrames[p][depth].first = 0;
+    libCCAI_RequirementFrames[p][depth].second = 0;
+    libCCAI_RequirementFrames[p][depth].started = false;
+    libCCAI_RequirementFrames[p][depth].unknown = false;
+    libCCAI_RequirementFrames[p][depth].anyTrue = false;
+    libCCAI_RequirementFrames[p][depth].anyFalse = false;
+}
+bool libCCAI_gf_RequirementBegin(int p, int root) {
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_TaskNotifying || libCCAI_CatalogResetting || root < 1 || root > libCCAI_CatalogNodeCount || libCCAI_CatalogNodes[root].catalog != c_gameCatalogRequirementNode) { return false; }
+    if (libCCAI_gf_RequirementStatus(p) == 1) { return false; }
+    libCCAI_RequirementRevision[p] = libCCAI_Revision[p];
+    libCCAI_RequirementEpoch[p] = libCCAI_CatalogEpoch;
+    libCCAI_RequirementDepth[p] = 0;
+    libCCAI_RequirementState[p] = 1;
+    libCCAI_RequirementValue[p] = 0;
+    libCCAI_RequirementSteps[p] = 0;
+    libCCAI_gf_RequirementPush(p, root);
+    return true;
+}
+void libCCAI_gf_RequirementReturn(int p, bool known, int value) {
+    int depth;
+    int child;
+    int hint;
+    int desired;
+    depth = libCCAI_RequirementDepth[p];
+    child = libCCAI_RequirementFrames[p][depth].node;
+    hint = libCCAI_RequirementFrames[p][depth].hint;
+    desired = libCCAI_RequirementFrames[p][depth].desired;
+    if (depth == 0) {
+        libCCAI_gf_RequirementSave(p, known, value, hint, desired);
+        libCCAI_RequirementState[p] = 3;
+        if (known) { libCCAI_RequirementState[p] = 2; }
+        libCCAI_RequirementValue[p] = value;
+        libCCAI_RequirementCompletedAt[p] = libCCAI_Clock;
+        return;
+    }
+    depth -= 1;
+    libCCAI_RequirementDepth[p] = depth;
+    libCCAI_RequirementFrames[p][depth].count += 1;
+    if (!known) { libCCAI_RequirementFrames[p][depth].unknown = true; }
+    else {
+        if (libCCAI_RequirementFrames[p][depth].operand == 0) { libCCAI_RequirementFrames[p][depth].firstNode = child; libCCAI_RequirementFrames[p][depth].first = value; libCCAI_RequirementFrames[p][depth].haveFirst = true; }
+        if (libCCAI_RequirementFrames[p][depth].operand == 1) { libCCAI_RequirementFrames[p][depth].secondNode = child; libCCAI_RequirementFrames[p][depth].second = value; libCCAI_RequirementFrames[p][depth].haveSecond = true; }
+        if (value != 0) { libCCAI_RequirementFrames[p][depth].anyTrue = true; }
+        else {
+            libCCAI_RequirementFrames[p][depth].anyFalse = true;
+            if (hint > 0 && libCCAI_RequirementFrames[p][depth].hint == 0) { libCCAI_RequirementFrames[p][depth].hint = hint; libCCAI_RequirementFrames[p][depth].desired = desired; }
+        }
+    }
+}
+int libCCAI_gf_RequirementCountState(string state) {
+    if (state == "QueuedOnly") { return c_techCountQueuedOnly; }
+    if (state == "QueuedOrBetter") { return c_techCountQueuedOrBetter; }
+    if (state == "InProgressOnly") { return c_techCountInProgressOnly; }
+    if (state == "InProgressOrBetter") { return c_techCountInProgressOrBetter; }
+    if (state == "CompleteOnly") { return c_techCountCompleteOnly; }
+    if (state == "IncompleteOnly") { return c_techCountIncompleteOnly; }
+    if (state == "RevivableOnly") { return c_techCountRevivableOnly; }
+    // AtUnit counts need the actual actor's addon/behavior context.
+    return -1;
+}
+void libCCAI_gf_RequirementWork(int p) {
+    int i;
+    int depth;
+    int node;
+    int cls;
+    int state;
+    int edge;
+    int child;
+    int count;
+    int left;
+    int right;
+    int value;
+    string link;
+    bool known;
+    if (libCCAI_gf_RequirementStatus(p) != 1 || !libCCAI_gf_TrySpendMacro(p)) { return; }
+    for (i = 0; i < 8 && libCCAI_RequirementState[p] == 1 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        libCCAI_RequirementSteps[p] += 1;
+        libCCAI_RequirementPeakSteps[p] = MaxI(libCCAI_RequirementPeakSteps[p], i + 1);
+        if (libCCAI_RequirementSteps[p] > 256) { libCCAI_RequirementDepth[p] = 0; libCCAI_gf_RequirementReturn(p, false, 0); return; }
+        depth = libCCAI_RequirementDepth[p];
+        node = libCCAI_RequirementFrames[p][depth].node;
+        cls = libCCAI_CatalogNodes[node].classId;
+        if (!libCCAI_CatalogNodes[node].scanned) { libCCAI_gf_CatalogAdvance(p, node, 1); return; }
+        if (!libCCAI_RequirementFrames[p][depth].started) {
+            libCCAI_RequirementFrames[p][depth].started = true;
+            link = libCCAI_CatalogNodes[node].requirementLink;
+            if (cls == c_classIdCRequirementConst) {
+                value = StringToInt(libCCAI_CatalogNodes[node].requirementValue);
+                libCCAI_gf_RequirementReturn(p, libCCAI_CatalogNodes[node].requirementValue != null && libCCAI_CatalogNodes[node].requirementValue != "", value);
+                continue;
+            }
+            state = libCCAI_gf_RequirementCountState(libCCAI_CatalogNodes[node].requirementState);
+            if (cls == c_classIdCRequirementCountUnit || cls == c_classIdCRequirementCountUpgrade || cls == c_classIdCRequirementCountAbil || cls == c_classIdCRequirementCountBehavior) {
+                if (state < 0 || link == null || link == "") { libCCAI_gf_RequirementReturn(p, false, 0); continue; }
+                value = 0;
+                if (cls == c_classIdCRequirementCountUnit) {
+                    value = libCCAI_gf_RequirementUnitCount(p, node, state);
+                    if (value == 0 && (state == c_techCountCompleteOnly || state == c_techCountQueuedOrBetter)) { libCCAI_RequirementFrames[p][depth].hint = node; libCCAI_RequirementFrames[p][depth].desired = 1; }
+                }
+                else if (cls == c_classIdCRequirementCountUpgrade) { value = TechTreeUpgradeCount(p, link, state); }
+                else if (cls == c_classIdCRequirementCountAbil) { value = TechTreeAbilityCount(p, link, state); }
+                else { value = TechTreeBehaviorCount(p, link, state); }
+                libCCAI_gf_RequirementReturn(p, true, value);
+                continue;
+            }
+            if (cls == c_classIdCRequirementAllowUnit || cls == c_classIdCRequirementAllowUpgrade || cls == c_classIdCRequirementAllowBehavior) {
+                if (link == null || link == "") { libCCAI_gf_RequirementReturn(p, false, 0); continue; }
+                known = false;
+                if (cls == c_classIdCRequirementAllowUnit) { known = TechTreeUnitIsAllowed(p, link); }
+                else if (cls == c_classIdCRequirementAllowUpgrade) { known = TechTreeUpgradeIsAllowed(p, link); }
+                else { known = TechTreeBehaviorIsAllowed(p, link); }
+                value = 0;
+                if (known) { value = 1; }
+                libCCAI_gf_RequirementReturn(p, true, value);
+                continue;
+            }
+            if (cls < c_classIdCRequirementGT || cls > c_classIdCRequirementNot) { libCCAI_gf_RequirementReturn(p, false, 0); continue; }
+            libCCAI_RequirementFrames[p][depth].unknown = libCCAI_CatalogCapped || (libCCAI_CatalogNodes[node].roles & libCCAI_ROLE_Unknown) != 0;
+            libCCAI_RequirementFrames[p][depth].edge = libCCAI_CatalogNodes[node].outgoing;
+        }
+        edge = libCCAI_RequirementFrames[p][depth].edge;
+        if (edge > 0) {
+            libCCAI_RequirementFrames[p][depth].edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+            child = libCCAI_CatalogEdges[edge].child;
+            if (libCCAI_CatalogEdges[edge].kind == 3 && libCCAI_CatalogNodes[child].catalog == c_gameCatalogRequirementNode) {
+                if (depth >= 31) { libCCAI_RequirementFrames[p][depth].unknown = true; continue; }
+                libCCAI_RequirementFrames[p][depth].operand = libCCAI_CatalogEdges[edge].command;
+                libCCAI_RequirementDepth[p] = depth + 1;
+                libCCAI_gf_RequirementPush(p, child);
+            }
+            continue;
+        }
+        count = libCCAI_RequirementFrames[p][depth].count;
+        left = libCCAI_RequirementFrames[p][depth].first;
+        right = libCCAI_RequirementFrames[p][depth].second;
+        known = !libCCAI_RequirementFrames[p][depth].unknown;
+        value = 0;
+        if (cls == c_classIdCRequirementAnd || cls == c_classIdCRequirementOr) {
+            if (count < 1) { known = false; }
+            if (cls == c_classIdCRequirementAnd) {
+                if (libCCAI_RequirementFrames[p][depth].anyFalse) { known = true; }
+                else { value = 1; }
+            }
+            else if (libCCAI_RequirementFrames[p][depth].anyTrue) { known = true; value = 1; }
+        }
+        else if (cls == c_classIdCRequirementNot) { if (count != 1) { known = false; } if (!libCCAI_RequirementFrames[p][depth].anyTrue) { value = 1; } }
+        else if (count != 2 || !libCCAI_RequirementFrames[p][depth].haveFirst || !libCCAI_RequirementFrames[p][depth].haveSecond) { known = false; }
+        else if ((cls == c_classIdCRequirementGT && left > right) || (cls == c_classIdCRequirementLT && left < right) || (cls == c_classIdCRequirementGTE && left >= right) || (cls == c_classIdCRequirementLTE && left <= right) || (cls == c_classIdCRequirementEq && left == right) || (cls == c_classIdCRequirementNE && left != right) || (cls == c_classIdCRequirementXor && ((left != 0 && right == 0) || (left == 0 && right != 0)))) { value = 1; }
+        if (cls != c_classIdCRequirementAnd && cls != c_classIdCRequirementOr) {
+            libCCAI_RequirementFrames[p][depth].hint = 0;
+            libCCAI_RequirementFrames[p][depth].desired = 0;
+            child = libCCAI_RequirementFrames[p][depth].firstNode;
+            edge = libCCAI_RequirementFrames[p][depth].secondNode;
+            if (known && value == 0 && child > 0 && edge > 0 && (cls == c_classIdCRequirementGT || cls == c_classIdCRequirementGTE || cls == c_classIdCRequirementEq) && libCCAI_CatalogNodes[child].classId == c_classIdCRequirementCountUnit && libCCAI_CatalogNodes[edge].classId == c_classIdCRequirementConst && (libCCAI_CatalogNodes[child].requirementState == "CompleteOnly" || libCCAI_CatalogNodes[child].requirementState == "QueuedOrBetter")) {
+                state = right;
+                if (cls == c_classIdCRequirementGT) { state += 1; }
+                if (state > 0 && state <= 1000000 && left < state) { libCCAI_RequirementFrames[p][depth].hint = child; libCCAI_RequirementFrames[p][depth].desired = state; }
+            }
+        }
+        libCCAI_gf_RequirementReturn(p, known, value);
+    }
+}
+
+trigger libCCAI_gt_RequirementUpgrade;
+bool libCCAI_gt_RequirementUpgrade_Func(bool testConds, bool runActions) {
+    if (runActions) { libCCAI_gf_RequirementInvalidate(EventPlayer()); }
+    return true;
+}
+void libCCAI_gt_RequirementUpgrade_Init() {
+    libCCAI_gt_RequirementUpgrade = TriggerCreate("libCCAI_gt_RequirementUpgrade_Func");
+    TriggerAddEventUpgradeLevelChanged(libCCAI_gt_RequirementUpgrade, c_playerAny);
+}
+
+trigger libCCAI_gt_RequirementOwner;
+bool libCCAI_gt_RequirementOwner_Func(bool testConds, bool runActions) {
+    if (runActions) { libCCAI_gf_RequirementInvalidate(EventUnitOwnerOld()); libCCAI_gf_RequirementInvalidate(EventUnitOwnerNew()); }
+    return true;
+}
+void libCCAI_gt_RequirementOwner_Init() {
+    libCCAI_gt_RequirementOwner = TriggerCreate("libCCAI_gt_RequirementOwner_Func");
+    TriggerAddEventUnitChangeOwner(libCCAI_gt_RequirementOwner, null);
+}

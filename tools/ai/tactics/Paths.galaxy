@@ -1,0 +1,231 @@
+// Ways out: a tactics script of the universal AI (game build only), for any race.
+//
+// Units of the army must get out of the bases (the user: thors could not leave the base; depots
+// were never lowered):
+//   - Structures of two forms (a morph of a structure into another structure that is no hall or
+//     maker change, read from the catalog), of which one can be walked over: which form that is is
+//     seen in the game (the ground where it stands is passable: a lowered supply depot). Such a
+//     structure is kept open, and closed only while enemy ground units are within pt_Close.
+//   - A ground unit of the army with no way to the rally (the engine's path) is stuck. First the
+//     liftable structure of ours nearest it (within pt_Lift: a morph into a flying form) lifts,
+//     and lands again where it stood after pt_LiftTime seconds (a structure walling it in). Still
+//     stuck pt_FlyAfter seconds after that: a free transport of ours (a flier that carries:
+//     Drops' transports) loads it, flies to the rally and unloads it there.
+// ponytail: one stuck unit handled at a time per player.
+
+const fixed libCCAI_pt_Close = 9.0;
+const fixed libCCAI_pt_Lift = 8.0;
+const int libCCAI_pt_LiftTime = 15;
+const int libCCAI_pt_FlyAfter = 20;
+trigger libCCAI_pt_Tick;
+// Per structure type: its other form and the morph to it, read once; whether the type is the open
+// (walkable) form: 0 not known, 1 open, 2 closed.
+int[2048] libCCAI_pt_Other;
+string[2048] libCCAI_pt_Morph;
+bool[2048] libCCAI_pt_Known;
+int[2048] libCCAI_pt_Open;
+// The stuck unit being freed (uid + 1), since when; the lifted structure (uid + 1), where it
+// stood, its land morph; the transport used (uid + 1) and its state (1 loading, 2 flying).
+int[16] libCCAI_pt_Stuck;
+int[16] libCCAI_pt_StuckAt;
+int[16] libCCAI_pt_Lifted;
+fixed[16] libCCAI_pt_LiftX;
+fixed[16] libCCAI_pt_LiftY;
+int[16] libCCAI_pt_LiftedAt;
+int[16] libCCAI_pt_Ship;
+int[16] libCCAI_pt_ShipState;
+int[16] libCCAI_pt_Opened;
+int[16] libCCAI_pt_Freed;
+// Per unit: where it was last seen to move and when; a unit with an order (or idle away from the
+// rally) that has not moved pt_Still in pt_StillTime seconds is stuck too (the engine's path
+// knows nothing of a unit's size: a thor walled in by a factory and its add-on had a path).
+fixed[4096] libCCAI_pt_LastX;
+fixed[4096] libCCAI_pt_LastY;
+int[4096] libCCAI_pt_LastAt;
+const fixed libCCAI_pt_Still = 1.0;
+const int libCCAI_pt_StillTime = 20;
+
+void libCCAI_pt_Learn(int type) {
+    int i;
+    int n;
+    int to;
+    string abil;
+    libCCAI_pt_Known[type] = true;
+    if (!libCCAI_port_TypeIsStructure(type) || libCCAI_port_TypeAttacks(type)) { return; }
+    n = CatalogFieldValueCount(c_gameCatalogUnit, libCCAI_port_TypeName[type], "AbilArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[type], "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilMorph) { continue; }
+        to = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[0].Unit", c_playerAny));
+        if (to <= 0 || to >= 2048 || !libCCAI_port_TypeIsStructure(to) || libCCAI_port_TypeAttacks(to)) { continue; }
+        // Not a maker's change (a command center into an orbital, a gateway into a warp gate).
+        if (libCCAI_port_TypeMakes(type) > 0 || libCCAI_port_TypeMakes(to) > 0) { continue; }
+        // Not a gas structure or a hall (one on a geyser is never walked over; its other form is another economy:
+        // the Scrin's growth accelerator was turned into a stimulator, which eats mineral fields, seconds after it was
+        // placed, every one of them, and the Scrin gathered almost no gas all game: d22-d26, r28 18.11.2026).
+        if (libCCAI_port_TypeResource(type) != 0 || libCCAI_port_TypeResource(to) != 0 || libCCAI_port_TypeDropOff(type) || libCCAI_port_TypeDropOff(to)) { continue; }
+        libCCAI_pt_Other[type] = to;
+        libCCAI_pt_Morph[type] = abil;
+        return;
+    }
+}
+// The morph of a structure into a flying form ("" none), as StructureLift reads it.
+string libCCAI_pt_LiftOf(int type) {
+    int i;
+    int n;
+    string abil;
+    string into;
+    n = CatalogFieldValueCount(c_gameCatalogUnit, libCCAI_port_TypeName[type], "AbilArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[type], "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilMorph) { continue; }
+        into = CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[0].Unit", c_playerAny);
+        if (into != null && into != "" && CatalogEntryIsValid(c_gameCatalogUnit, into) && StringToInt(CatalogFieldValueGet(c_gameCatalogUnit, into, "PlaneArray[Air]", c_playerAny)) != 0) { return abil; }
+    }
+    return "";
+}
+void libCCAI_pt_Player(int p) {
+    int i;
+    int u;
+    int t;
+    int now;
+    int count;
+    int best;
+    fixed d;
+    fixed bestD;
+    unit w;
+    unit s;
+    string abil;
+    bool foes;
+    now = libCCAI_port_Time();
+    count = libCCAI_port_UnitCount(p);
+    // Two-form structures: open unless enemy ground is near.
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        t = libCCAI_port_UnitType(u);
+        if (t <= 0 || t >= 2048 || !libCCAI_port_UnitReady(u)) { continue; }
+        if (!libCCAI_pt_Known[t]) { libCCAI_pt_Learn(t); }
+        if (libCCAI_pt_Other[t] == 0) { continue; }
+        w = libCCAI_port_UnitBy(u);
+        if (w == null || UnitOrderCount(w) > 0) { continue; }
+        if (libCCAI_pt_Open[t] == 0) {
+            if (PointPathingPassable(UnitGetPosition(w))) { libCCAI_pt_Open[t] = 1; libCCAI_pt_Open[libCCAI_pt_Other[t]] = 2; }
+            else { libCCAI_pt_Open[t] = 2; if (libCCAI_pt_Open[libCCAI_pt_Other[t]] == 0) { libCCAI_pt_Open[libCCAI_pt_Other[t]] = 1; } }
+        }
+        foes = UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libCCAI_pt_Close), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterGround), 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0;
+        if ((libCCAI_pt_Open[t] == 2 && !foes) || (libCCAI_pt_Open[t] == 1 && foes)) {
+            if (UnitIssueOrder(w, Order(AbilityCommand(libCCAI_pt_Morph[t], 0)), c_orderQueueReplace) && libCCAI_pt_Open[t] == 2) { libCCAI_pt_Opened[p] += 1; }
+        }
+    }
+    // A lifted structure lands again where it stood.
+    u = libCCAI_pt_Lifted[p] - 1;
+    if (u >= 0 && now - libCCAI_pt_LiftedAt[p] >= libCCAI_pt_LiftTime) {
+        s = libCCAI_port_UnitBy(u);
+        if (s != null && UnitIsAlive(s)) {
+            abil = "";
+            t = libCCAI_port_UnitType(u);
+            for (i = 0; i < CatalogFieldValueCount(c_gameCatalogUnit, libCCAI_port_TypeName[t], "AbilArray", c_playerAny) && abil == ""; i += 1) {
+                abil = CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[t], "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+                if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilMorphPlacement) { abil = ""; }
+            }
+            if (abil != "") { UnitIssueOrder(s, OrderTargetingPoint(AbilityCommand(abil, 0), Point(libCCAI_pt_LiftX[p], libCCAI_pt_LiftY[p])), c_orderQueueReplace); }
+        }
+        libCCAI_pt_Lifted[p] = 0;
+    }
+    // The stuck unit being freed: by transport when lifting did not do.
+    u = libCCAI_pt_Stuck[p] - 1;
+    if (u >= 0) {
+        w = libCCAI_port_UnitBy(u);
+        if (w == null || !UnitIsAlive(w) || (libCCAI_port_PathCost(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]) >= 0 && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_pt_LastX[u], libCCAI_pt_LastY[u]) > 3.0)) {
+            if (w != null && libCCAI_pt_Ship[p] == 0) { libCCAI_pt_Freed[p] += 1; }
+            if (libCCAI_pt_Ship[p] == 0) { libCCAI_pt_Stuck[p] = 0; }
+        }
+        if (libCCAI_pt_Ship[p] > 0) {
+            s = libCCAI_port_UnitBy(libCCAI_pt_Ship[p] - 1);
+            if (s == null || !UnitIsAlive(s)) { libCCAI_pt_Ship[p] = 0; libCCAI_pt_Stuck[p] = 0; return; }
+            abil = libCCAI_dr_Transport(libCCAI_port_UnitType(libCCAI_pt_Ship[p] - 1));
+            if (libCCAI_pt_ShipState[p] == 1 && UnitCargoValue(s, c_unitCargoUnitCount) > 0) {
+                UnitIssueOrder(s, OrderTargetingPoint(AbilityCommand(abil, 2), Point(libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p])), c_orderQueueReplace);
+                libCCAI_pt_ShipState[p] = 2;
+            }
+            else if (libCCAI_pt_ShipState[p] == 2 && UnitCargoValue(s, c_unitCargoUnitCount) == 0) {
+                if (libCCAI_UnitJob[libCCAI_pt_Ship[p] - 1] == libCCAI_JOB_Away) { libCCAI_UnitJob[libCCAI_pt_Ship[p] - 1] = libCCAI_JOB_None; }
+                if (u >= 0 && libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
+                libCCAI_pt_Ship[p] = 0;
+                libCCAI_pt_Stuck[p] = 0;
+                libCCAI_pt_Freed[p] += 1;
+            }
+            return;
+        }
+        if (libCCAI_pt_Stuck[p] == 0 || now - libCCAI_pt_StuckAt[p] < libCCAI_pt_LiftTime + libCCAI_pt_FlyAfter) { return; }
+        // A free transport.
+        for (i = 0; i < count; i += 1) {
+            best = libCCAI_port_UnitAt(p, i);
+            if (libCCAI_dr_Transport(libCCAI_port_UnitType(best)) == "" || libCCAI_UnitJob[best] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(best)) { continue; }
+            s = libCCAI_port_UnitBy(best);
+            if (s == null || UnitCargoValue(s, c_unitCargoUnitCount) > 0) { continue; }
+            if (UnitIssueOrder(s, OrderTargetingUnit(AbilityCommand(libCCAI_dr_Transport(libCCAI_port_UnitType(best)), 0), w), c_orderQueueReplace)) {
+                libCCAI_UnitJob[best] = libCCAI_JOB_Away;
+                libCCAI_UnitJob[u] = libCCAI_JOB_Away;
+                libCCAI_pt_Ship[p] = best + 1;
+                libCCAI_pt_ShipState[p] = 1;
+                return;
+            }
+        }
+        return;
+    }
+    // A new stuck unit: a ground fighter of the army with no way to the rally.
+    if (!libCCAI_ArmyRallySet[p]) { return; }
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        t = libCCAI_port_UnitType(u);
+        if (libCCAI_gf_ArmyOptionOf(p, t) < 0 || libCCAI_UnitJob[u] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(u) || (libCCAI_port_TypeHits(t) / 512) % 2 == 1) { continue; }
+        if (u >= 4096) { continue; }
+        // Moved since last seen: not stuck.
+        if (libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_pt_LastX[u], libCCAI_pt_LastY[u]) > libCCAI_pt_Still || libCCAI_pt_LastAt[u] == 0) {
+            libCCAI_pt_LastX[u] = libCCAI_port_UnitX(u);
+            libCCAI_pt_LastY[u] = libCCAI_port_UnitY(u);
+            libCCAI_pt_LastAt[u] = now;
+        }
+        if (libCCAI_port_PathCost(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]) >= 0) {
+            // A path, but standing still long far from the rally (with an order, or idle).
+            if (now - libCCAI_pt_LastAt[u] < libCCAI_pt_StillTime || libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]) < 12.0) { continue; }
+            if (libCCAI_ArmyMode[p] != libCCAI_ARMY_Gather) { continue; }
+        }
+        libCCAI_pt_LastAt[u] = now;
+        libCCAI_pt_Stuck[p] = u + 1;
+        libCCAI_pt_StuckAt[p] = now;
+        // The nearest liftable structure of ours: up for a while.
+        best = -1;
+        bestD = 0.0;
+        for (i = 0; i < count; i += 1) {
+            t = libCCAI_port_UnitType(libCCAI_port_UnitAt(p, i));
+            if (!libCCAI_port_TypeIsStructure(t) || !libCCAI_port_UnitReady(libCCAI_port_UnitAt(p, i))) { continue; }
+            d = libCCAI_port_Distance(libCCAI_port_UnitX(libCCAI_port_UnitAt(p, i)), libCCAI_port_UnitY(libCCAI_port_UnitAt(p, i)), libCCAI_port_UnitX(u), libCCAI_port_UnitY(u));
+            if (d > libCCAI_pt_Lift || libCCAI_pt_LiftOf(t) == "") { continue; }
+            if (best < 0 || d < bestD) { best = libCCAI_port_UnitAt(p, i); bestD = d; }
+        }
+        if (best >= 0 && libCCAI_pt_Lifted[p] == 0) {
+            s = libCCAI_port_UnitBy(best);
+            if (s != null && UnitIssueOrder(s, Order(AbilityCommand(libCCAI_pt_LiftOf(libCCAI_port_UnitType(best)), 0)), c_orderQueueReplace)) {
+                libCCAI_pt_Lifted[p] = best + 1;
+                libCCAI_pt_LiftX[p] = libCCAI_port_UnitX(best);
+                libCCAI_pt_LiftY[p] = libCCAI_port_UnitY(best);
+                libCCAI_pt_LiftedAt[p] = now;
+            }
+        }
+        return;
+    }
+}
+bool libCCAI_pt_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p]) { libCCAI_pt_Player(p); }
+    }
+    return true;
+}
+void libCCAI_pt_Init() {
+    libCCAI_pt_Tick = TriggerCreate("libCCAI_pt_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_pt_Tick, 2.0, c_timeGame);
+}

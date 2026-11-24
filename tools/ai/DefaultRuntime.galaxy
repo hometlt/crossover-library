@@ -1,0 +1,91 @@
+// One neutral composition of the existing owners. Integration must grant
+// exclusive player control; this library never stops a mod's legacy threads.
+int[16] libCCAI_DefaultRevision;
+int[16] libCCAI_DefaultPhase;
+point[16] libCCAI_DefaultHome;
+point[16] libCCAI_DefaultExit;
+trigger libCCAI_gt_DefaultSense;
+trigger libCCAI_gt_DefaultMacro;
+trigger libCCAI_gt_DefaultArmy;
+bool libCCAI_gt_DefaultSense_Func(bool testConds, bool runActions) {
+    int p;
+    int freeSupply;
+    int bases;
+    int activeBases;
+    point refuge;
+    if (!runActions) { return true; }
+    p = libCCAI_CurrentPlayer;
+    if (libCCAI_DefaultRevision[p] != libCCAI_Revision[p]) { return true; }
+    libCCAI_gf_IntelSense(p);
+    libCCAI_gf_MapPlanWork(p, libCCAI_DefaultHome[p]);
+    if (libCCAI_IntelThreat[p] > 0 && libCCAI_IntelDanger[p] != null) {
+        refuge = PointWithOffsetPolar(libCCAI_DefaultHome[p], 10.0, AngleBetweenPoints(libCCAI_IntelDanger[p], libCCAI_DefaultHome[p]));
+        if (PointPathingPassable(refuge)) { libCCAI_gf_HarvestSetSafety(p, libCCAI_IntelDanger[p], refuge, 8); }
+    }
+    else { libCCAI_gf_HarvestSetSafety(p, null, null, 0); }
+    if (!libCCAI_gf_TrySpendScan(p)) { return true; }
+    freeSupply = FloorI(PlayerGetPropertyFixed(p, c_playerPropSuppliesMade) - PlayerGetPropertyFixed(p, c_playerPropSuppliesUsed));
+    bases = UnitGroupCount(libCCAI_HarvestBases[p], c_unitCountAlive);
+    activeBases = libCCAI_gf_MapActiveBases(p);
+    if (activeBases >= 0 && bases > 0) { bases = MaxI(1, activeBases); }
+    libCCAI_gf_Observe(p, libCCAI_Revision[p], UnitGroupCount(libCCAI_HarvestWorkers[p], c_unitCountAlive), bases, UnitGroupCount(libCCAI_CombatUnits[p], c_unitCountAlive), libCCAI_IntelArmy[p], libCCAI_IntelThreat[p], freeSupply, 0, libCCAI_IntelTarget[p] != null, libCCAI_gf_MapExpansionAnchor(p) != null);
+    libCCAI_gf_SetGoals(p, libCCAI_Revision[p], libCCAI_IntelTarget[p], libCCAI_IntelDefense[p]);
+    return true;
+}
+bool libCCAI_gt_DefaultMacro_Func(bool testConds, bool runActions) {
+    int p;
+    int phase;
+    int i;
+    if (!runActions) { return true; }
+    p = libCCAI_CurrentPlayer;
+    if (libCCAI_DefaultRevision[p] != libCCAI_Revision[p]) { return true; }
+    phase = libCCAI_DefaultPhase[p];
+    libCCAI_DefaultPhase[p] = ModI(phase + 2, 5);
+    // Two owners fit even a2macro profile; rotate all five without starvation.
+    for (i = 0; i < 2; i += 1) {
+        if (phase == 0) { libCCAI_gf_HarvestWork(p); }
+        else if (phase == 1) { libCCAI_gf_ConstructionAutoWork(p, libCCAI_DefaultHome[p], 2.5, libCCAI_DefaultHome[p], libCCAI_DefaultExit[p], 1.0); }
+        else if (phase == 2) { libCCAI_gf_ProductionWork(p); }
+        else if (phase == 3) { libCCAI_gf_ArmyPolicyWork(p); }
+        else { libCCAI_gf_TechWork(p); }
+        phase = ModI(phase + 1, 5);
+    }
+    return true;
+}
+bool libCCAI_gt_DefaultArmy_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    p = libCCAI_CurrentPlayer;
+    if (libCCAI_DefaultRevision[p] == libCCAI_Revision[p]) { libCCAI_gf_ScoutWork(p); }
+    return true;
+}
+// Optional home/exit may be null; prior Configure and UserData remain optional.
+bool libCCAI_gf_DefaultStart(int p, point home, point exit) {
+    point low;
+    point high;
+    point center;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_TaskNotifying) { return false; }
+    if (libCCAI_Enabled[p]) { return libCCAI_DefaultRevision[p] == libCCAI_Revision[p]; }
+    libCCAI_InitLib();
+    if (libCCAI_Revision[p] == 0 && !libCCAI_gf_Configure(p, 60, 3, 4, true, false, 8, 130, 75, 480, 16, 64, 2)) { return false; }
+    if (home == null) { home = PlayerStartLocation(p); }
+    if (home == null) { return false; }
+    if (exit == null) {
+        low = RegionGetBoundsMin(RegionPlayableMap()); high = RegionGetBoundsMax(RegionPlayableMap());
+        center = Point((PointGetX(low) + PointGetX(high)) / 2.0, (PointGetY(low) + PointGetY(high)) / 2.0);
+        exit = PointWithOffsetPolar(home, 10.0, AngleBetweenPoints(home, center));
+    }
+    if (libCCAI_gt_DefaultSense == null) {
+        libCCAI_gt_DefaultSense = TriggerCreate("libCCAI_gt_DefaultSense_Func");
+        libCCAI_gt_DefaultMacro = TriggerCreate("libCCAI_gt_DefaultMacro_Func");
+        libCCAI_gt_DefaultArmy = TriggerCreate("libCCAI_gt_DefaultArmy_Func");
+    }
+    if (!libCCAI_gf_Attach(p, libCCAI_gt_DefaultSense, libCCAI_gt_DefaultMacro, libCCAI_gt_DefaultArmy)) { return false; }
+    libCCAI_DefaultRevision[p] = libCCAI_Revision[p];
+    libCCAI_DefaultHome[p] = home; libCCAI_DefaultExit[p] = exit; libCCAI_DefaultPhase[p] = 0;
+    if (!libCCAI_gf_HarvestStart(p) || !libCCAI_gf_ProductionStart(p) || !libCCAI_gf_EconomyStart(p) || !libCCAI_gf_TechStart(p) || !libCCAI_gf_IntelStart(p, home) || !libCCAI_gf_ArmyPolicyStart(p, libCCAI_AttackMinimum[p])) { libCCAI_gf_Detach(p); return false; }
+    libCCAI_EconomyAdaptiveWorkers[p] = true;
+    libCCAI_TopologyFrozen = true;
+    libCCAI_gf_MapStart();
+    return true;
+}

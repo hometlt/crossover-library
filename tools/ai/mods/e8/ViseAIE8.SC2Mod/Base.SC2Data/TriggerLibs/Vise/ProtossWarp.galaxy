@@ -1,0 +1,100 @@
+// Protoss warp gates: a faction module of the universal AI (game build only).
+//
+// Warp gates themselves are the core's: the game port reads a train ability that puts units down
+// at a point (CAbilWarpTrain) from the catalog, warps in where the core wants units and counts the
+// gate busy while it cools down - for any race with such makers. What stays Protoss here:
+//   - the warp gate research as soon as a cybernetics core is free (a timing, not a need the core
+//     can see: no unit asks for it);
+//   - chrono boost from every nexus with the energy: on the cybernetics core while it researches
+//     the warp gate, else on a busy gateway, robotics facility, stargate or warp gate, else on a
+//     busy nexus.
+//
+// Woken like a faction's own triggers in All Races: the host sends "VISE START Prot". Acts for
+// every player the universal AI plays (libVISE_EcoActive) whose race is Protoss.
+// ponytail: a warp prism as a forward warp-in point is the drop stage's (stage 7).
+
+trigger libVISE_pw_Start;
+trigger libVISE_pw_Tick;
+int[16] libVISE_pw_Research;
+int[16] libVISE_pw_Chrono;
+// Chrono boost: the first busy structure of these kinds without the boost, in this order.
+unit libVISE_pw_ChronoTarget(int p) {
+    unitgroup all;
+    unit u;
+    int k;
+    int pass;
+    string t;
+    all = UnitGroup(null, p, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (pass = 0; pass < 3; pass += 1) {
+        for (k = 1; k <= UnitGroupCount(all, c_unitCountAll); k += 1) {
+            u = UnitGroupUnit(all, k);
+            t = UnitGetType(u);
+            if (UnitHasBehavior2(u, "ChronoBoostEnergyCost") || UnitTestState(u, c_unitStateUnderConstruction)) { continue; }
+            if (pass == 0 && t == "CyberneticsCore" && UnitQueueItemCount(u, 1) > 0) { return u; }
+            if (pass == 1 && (t == "Gateway" || t == "RoboticsFacility" || t == "Stargate") && UnitQueueItemCount(u, 1) > 0) { return u; }
+            if (pass == 1 && t == "WarpGate" && UnitCheckAbilCmdState(u, AbilityCommand("WarpGateTrain", 0), c_cmdStateCooldown)) { return u; }
+            if (pass == 2 && t == "Nexus" && UnitQueueItemCount(u, 1) > 0) { return u; }
+        }
+    }
+    return null;
+}
+
+// The command of an ability that makes a unit or researches an upgrade (by its InfoArray), -1 none.
+int libVISE_pw_Command(string abil, string field, string value) {
+    int k;
+    int n;
+    if (!CatalogEntryIsValid(c_gameCatalogAbil, abil) || !CatalogFieldExists(CatalogEntryScope(c_gameCatalogAbil, abil), "InfoArray")) { return -1; }
+    n = CatalogFieldValueCount(c_gameCatalogAbil, abil, "InfoArray", c_playerAny);
+    for (k = 0; k < n; k += 1) {
+        if (CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[" + IntToString(k) + "]." + field, c_playerAny) == value) { return k; }
+    }
+    return -1;
+}
+void libVISE_pw_Player(int p) {
+    unitgroup cores;
+    unit g;
+    int k;
+    int cmd;
+    point spot;
+    // The warp gate research, as soon as a cybernetics core is free.
+    if (TechTreeUpgradeCount(p, "WarpGateResearch", c_techCountQueuedOrBetter) == 0) {
+        cmd = libVISE_pw_Command("CyberneticsCoreResearch", "Upgrade", "WarpGateResearch");
+        cores = UnitGroup("CyberneticsCore", p, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        for (k = 1; k <= UnitGroupCount(cores, c_unitCountAll) && cmd >= 0; k += 1) {
+            g = UnitGroupUnit(cores, k);
+            if (UnitTestState(g, c_unitStateUnderConstruction) || UnitQueueItemCount(g, 1) > 0) { continue; }
+            if (PlayerGetPropertyInt(p, c_playerPropMinerals) >= 50 && PlayerGetPropertyInt(p, c_playerPropVespene) >= 50 && UnitIssueOrder(g, Order(AbilityCommand("CyberneticsCoreResearch", cmd)), c_orderQueueReplace)) {
+                libVISE_pw_Research[p] += 1;
+                break;
+            }
+        }
+    }
+    // Chrono boost from every nexus that has the energy.
+    cores = UnitGroup("Nexus", p, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (k = 1; k <= UnitGroupCount(cores, c_unitCountAll); k += 1) {
+        g = UnitGroupUnit(cores, k);
+        if (UnitTestState(g, c_unitStateUnderConstruction) || UnitGetPropertyFixed(g, c_unitPropEnergy, c_unitPropCurrent) < 50.0) { continue; }
+        spot = UnitGetPosition(g);
+        if (libVISE_pw_ChronoTarget(p) != null && UnitIssueOrder(g, OrderTargetingUnit(AbilityCommand("ChronoBoostEnergyCost", 0), libVISE_pw_ChronoTarget(p)), c_orderQueueAddToEnd)) { libVISE_pw_Chrono[p] += 1; }
+    }
+}
+bool libVISE_pw_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p] && PlayerRace(p) == "Prot") { libVISE_pw_Player(p); }
+    }
+    return true;
+}
+bool libVISE_pw_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libVISE_pw_Tick == null) {
+        libVISE_pw_Tick = TriggerCreate("libVISE_pw_Tick_Func");
+        TriggerAddEventTimePeriodic(libVISE_pw_Tick, 1.0, c_timeGame);
+    }
+    return true;
+}
+void libVISE_pw_Init() {
+    libVISE_pw_Start = TriggerCreate("libVISE_pw_Start_Func");
+    TriggerAddEventGeneric(libVISE_pw_Start, "VISE START Prot");
+}

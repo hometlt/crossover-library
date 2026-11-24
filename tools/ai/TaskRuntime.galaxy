@@ -1,0 +1,409 @@
+// Unit task ownership/progress, integrated into the existing shared scheduler.
+// Legacy ARRA supplied the state/progress/expiry idea; no UI, task timers or loops
+// from that library are imported. Native UnitGetTag avoids unit custom-value slots.
+const int libCCAI_TASK_Capacity = 8192;
+const int libCCAI_TASK_Active = 1;
+const int libCCAI_TASK_Wait = 2;
+const int libCCAI_TASK_Hold = 3;
+const int libCCAI_TASK_Ended = 4;
+const int libCCAI_TASK_Complete = 1;
+const int libCCAI_TASK_Replaced = 2;
+const int libCCAI_TASK_Cancelled = 3;
+const int libCCAI_TASK_Dead = 4;
+const int libCCAI_TASK_OwnerChanged = 5;
+const int libCCAI_TASK_Morphed = 6;
+const int libCCAI_TASK_ProfileChanged = 7;
+const int libCCAI_TASK_TargetLost = 8;
+const int libCCAI_TASK_OrderLost = 9;
+const int libCCAI_TASK_Stalled = 10;
+const int libCCAI_TASK_Deadline = 11;
+const int libCCAI_TASK_Wake = 12;
+const int libCCAI_TASK_CleanupFault = 13;
+
+struct libCCAI_TaskRecord {
+    unit subject;
+    string unitType;
+    order expected;
+    point position;
+    trigger cleanup;
+    trigger jobCleanup;
+    int owner;
+    int revision;
+    int serial;
+    int job;
+    int state;
+    int reason;
+    int waitReason;
+    int wake;
+    int deadline;
+    int lastProgress;
+    int stallTicks;
+    fixed metric;
+    int reservedMinerals;
+    int reservedVespene;
+    fixed reservedSupply;
+    int nextActive;
+    int prevActive;
+    int nextOwner;
+    int prevOwner;
+    int nextFree;
+};
+libCCAI_TaskRecord[8193] libCCAI_Tasks;
+int libCCAI_TaskHighWater = 0;
+int libCCAI_TaskFree = 0;
+int libCCAI_TaskSerial = 0;
+int libCCAI_TaskHead = 0;
+int libCCAI_TaskSweepCursor = 0;
+int libCCAI_TaskCount = 0;
+int libCCAI_CurrentTask = 0;
+bool libCCAI_TaskNotifying = false;
+trigger libCCAI_TaskNotifyOwner;
+int[16] libCCAI_TaskOwnerHead;
+int[16] libCCAI_TaskOwnerCursor;
+int[16] libCCAI_TaskOwnerCount;
+int[16] libCCAI_TaskFailures;
+int[16] libCCAI_TaskCompletions;
+int[16] libCCAI_TaskLastReason;
+int[16] libCCAI_TaskLastJob;
+int[16] libCCAI_TaskRejected;
+int[16] libCCAI_TaskLifecycleEvents;
+trigger[16] libCCAI_TaskHook;
+
+bool libCCAI_gf_RequestUrgent(int p);
+bool libCCAI_gf_TrySpendScan(int p);
+void libCCAI_gf_UnregisterCombat(int p, unit u);
+void libCCAI_gf_ResourceReleaseSlot(int slot);
+
+int libCCAI_TaskCleanupCount = 0;
+// One owner per job ID. Existing tasks capture the handler before later reloads.
+// Per-player TaskHook remains an independent observer/adapter cleanup callback.
+bool libCCAI_gf_RegisterTaskCleanup(int job, trigger handler) {
+    string key;
+    trigger current;
+    if (job < 1 || job > 65535 || libCCAI_TaskNotifying) { return false; }
+    key = "libCCAI_Task/cleanup/" + IntToString(job);
+    current = DataTableGetTrigger(true, key);
+    if (handler == null) {
+        if (current != null) { DataTableValueRemove(true, key); libCCAI_TaskCleanupCount -= 1; }
+        return true;
+    }
+    if (current != null) { return current == handler; }
+    if (libCCAI_TaskCleanupCount >= 128) { return false; }
+    DataTableSetTrigger(true, key, handler);
+    libCCAI_TaskCleanupCount += 1;
+    return true;
+}
+
+string libCCAI_gf_TaskKey(unit u) {
+    return "libCCAI_Task/unit/" + IntToString(UnitGetTag(u));
+}
+
+int libCCAI_gf_TaskSlot(unit u) {
+    int slot;
+    if (u == null) { return 0; }
+    slot = DataTableGetInt(true, libCCAI_gf_TaskKey(u));
+    if (slot < 1 || slot > libCCAI_TaskHighWater) { return 0; }
+    if (libCCAI_Tasks[slot].subject != u) { return 0; }
+    return slot;
+}
+
+// Capture the cleanup owner at assignment; a later profile must not release
+// the new profile's reservations on behalf of an old task.
+bool libCCAI_gf_SetTaskHook(int p, trigger cleanup) {
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_TaskNotifying) { return false; }
+    if (libCCAI_Revision[p] == 0) { return false; }
+    libCCAI_TaskHook[p] = cleanup;
+    return true;
+}
+
+bool libCCAI_gf_TaskMatches(int p, unit u, int serial) {
+    int slot;
+    if (!libCCAI_gf_ValidPlayer(p) || serial <= 0 || libCCAI_TaskNotifying) { return false; }
+    slot = libCCAI_gf_TaskSlot(u);
+    if (slot == 0) { return false; }
+    return libCCAI_Enabled[p] && libCCAI_Tasks[slot].owner == p &&
+        libCCAI_Tasks[slot].revision == libCCAI_Revision[p] &&
+        libCCAI_Tasks[slot].serial == serial && UnitIsAlive(u) &&
+        UnitGetOwner(u) == p && UnitGetType(u) == libCCAI_Tasks[slot].unitType;
+}
+
+// Private release: unlink from both rings in constant work, then recycle the slot.
+void libCCAI_gf_TaskEnd(int slot, int reason) {
+    int p;
+    int next;
+    int prev;
+    string key;
+    if (slot < 1 || slot > libCCAI_TaskHighWater || libCCAI_TaskNotifying) { return; }
+    if (libCCAI_Tasks[slot].subject == null) { return; }
+    p = libCCAI_Tasks[slot].owner;
+    libCCAI_Tasks[slot].state = libCCAI_TASK_Ended;
+    libCCAI_Tasks[slot].reason = reason;
+    libCCAI_TaskLastReason[p] = reason;
+    libCCAI_TaskLastJob[p] = libCCAI_Tasks[slot].job;
+    if (reason == libCCAI_TASK_Complete) { libCCAI_TaskCompletions[p] += 1; }
+    else if (reason >= libCCAI_TASK_Dead && reason != libCCAI_TASK_Wake) { libCCAI_TaskFailures[p] += 1; }
+    if (reason != libCCAI_TASK_Complete && reason != libCCAI_TASK_Replaced) {
+        libCCAI_gf_RequestUrgent(p);
+    }
+    if (reason == libCCAI_TASK_Dead || reason == libCCAI_TASK_OwnerChanged || reason == libCCAI_TASK_Morphed) {
+        libCCAI_gf_UnregisterCombat(p, libCCAI_Tasks[slot].subject);
+    }
+    libCCAI_gf_ResourceReleaseSlot(slot);
+    libCCAI_CurrentTask = slot;
+    libCCAI_TaskNotifying = true;
+    libCCAI_TaskNotifyOwner = TriggerGetCurrent();
+    // Cleanup only: read CurrentTask, release reservations, enqueue replanning.
+    // No Wait, reassignment or order issuance inside this synchronous hook.
+    if (libCCAI_Tasks[slot].jobCleanup != null) { TriggerExecute(libCCAI_Tasks[slot].jobCleanup, false, true); }
+    if (libCCAI_Tasks[slot].cleanup != null && libCCAI_Tasks[slot].cleanup != libCCAI_Tasks[slot].jobCleanup) { TriggerExecute(libCCAI_Tasks[slot].cleanup, false, true); }
+    libCCAI_TaskNotifying = false;
+    libCCAI_TaskNotifyOwner = null;
+    libCCAI_CurrentTask = 0;
+    key = libCCAI_gf_TaskKey(libCCAI_Tasks[slot].subject);
+    if (DataTableGetInt(true, key) == slot) { DataTableValueRemove(true, key); }
+    next = libCCAI_Tasks[slot].nextActive;
+    prev = libCCAI_Tasks[slot].prevActive;
+    if (next == slot) { libCCAI_TaskHead = 0; libCCAI_TaskSweepCursor = 0; }
+    else {
+        libCCAI_Tasks[prev].nextActive = next;
+        libCCAI_Tasks[next].prevActive = prev;
+        if (libCCAI_TaskHead == slot) { libCCAI_TaskHead = next; }
+        if (libCCAI_TaskSweepCursor == slot) { libCCAI_TaskSweepCursor = next; }
+    }
+    next = libCCAI_Tasks[slot].nextOwner;
+    prev = libCCAI_Tasks[slot].prevOwner;
+    if (next == slot) { libCCAI_TaskOwnerHead[p] = 0; libCCAI_TaskOwnerCursor[p] = 0; }
+    else {
+        libCCAI_Tasks[prev].nextOwner = next;
+        libCCAI_Tasks[next].prevOwner = prev;
+        if (libCCAI_TaskOwnerHead[p] == slot) { libCCAI_TaskOwnerHead[p] = next; }
+        if (libCCAI_TaskOwnerCursor[p] == slot) { libCCAI_TaskOwnerCursor[p] = next; }
+    }
+    libCCAI_TaskCount -= 1;
+    libCCAI_TaskOwnerCount[p] -= 1;
+    libCCAI_Tasks[slot].subject = null;
+    libCCAI_Tasks[slot].expected = null;
+    libCCAI_Tasks[slot].position = null;
+    libCCAI_Tasks[slot].cleanup = null;
+    libCCAI_Tasks[slot].jobCleanup = null;
+    libCCAI_Tasks[slot].unitType = null;
+    libCCAI_Tasks[slot].nextFree = libCCAI_TaskFree;
+    libCCAI_TaskFree = slot;
+}
+
+// Jobs supply a monotonically increasing metric for work/ability progress.
+// stallTicks=0 requires an absolute deadline (e.g. stationary combat).
+// Assignment tracks an already issued/owned task; it never issues an engine order.
+int libCCAI_gf_TaskAssign(int p, unit u, int job, int stallTicks, int deadlineTicks, order expected, fixed metric) {
+    int slot;
+    int tail;
+    if (!libCCAI_gf_ValidPlayer(p) || u == null || libCCAI_TaskNotifying) { return 0; }
+    if (!libCCAI_Enabled[p] || !UnitIsAlive(u) || UnitGetOwner(u) != p || job < 1) { return 0; }
+    if (stallTicks < 0 || stallTicks > 86400 || deadlineTicks < 0 || deadlineTicks > 86400) { return 0; }
+    if (stallTicks == 0 && deadlineTicks == 0) { return 0; }
+    if (libCCAI_TaskSerial == 2147483647) { return 0; }
+    slot = libCCAI_gf_TaskSlot(u);
+    if (slot > 0) { libCCAI_gf_TaskEnd(slot, libCCAI_TASK_Replaced); }
+    if (libCCAI_TaskFree > 0) {
+        slot = libCCAI_TaskFree;
+        libCCAI_TaskFree = libCCAI_Tasks[slot].nextFree;
+    }
+    else {
+        if (libCCAI_TaskHighWater >= libCCAI_TASK_Capacity) { libCCAI_TaskRejected[p] += 1; return 0; }
+        libCCAI_TaskHighWater += 1;
+        slot = libCCAI_TaskHighWater;
+    }
+    libCCAI_TaskSerial += 1;
+    libCCAI_Tasks[slot].subject = u;
+    libCCAI_Tasks[slot].unitType = UnitGetType(u);
+    libCCAI_Tasks[slot].owner = p;
+    libCCAI_Tasks[slot].revision = libCCAI_Revision[p];
+    libCCAI_Tasks[slot].serial = libCCAI_TaskSerial;
+    libCCAI_Tasks[slot].job = job;
+    libCCAI_Tasks[slot].state = libCCAI_TASK_Active;
+    libCCAI_Tasks[slot].reason = 0;
+    libCCAI_Tasks[slot].waitReason = 0;
+    libCCAI_Tasks[slot].wake = 0;
+    libCCAI_Tasks[slot].deadline = 0;
+    if (deadlineTicks > 0) { libCCAI_Tasks[slot].deadline = libCCAI_Clock + deadlineTicks; }
+    libCCAI_Tasks[slot].lastProgress = libCCAI_Clock;
+    libCCAI_Tasks[slot].stallTicks = stallTicks;
+    libCCAI_Tasks[slot].metric = metric;
+    libCCAI_Tasks[slot].expected = expected;
+    libCCAI_Tasks[slot].position = UnitGetPosition(u);
+    libCCAI_Tasks[slot].cleanup = libCCAI_TaskHook[p];
+    libCCAI_Tasks[slot].jobCleanup = DataTableGetTrigger(true, "libCCAI_Task/cleanup/" + IntToString(job));
+    if (libCCAI_TaskHead == 0) {
+        libCCAI_TaskHead = slot;
+        libCCAI_TaskSweepCursor = slot;
+        libCCAI_Tasks[slot].nextActive = slot;
+        libCCAI_Tasks[slot].prevActive = slot;
+    }
+    else {
+        tail = libCCAI_Tasks[libCCAI_TaskHead].prevActive;
+        libCCAI_Tasks[slot].nextActive = libCCAI_TaskHead;
+        libCCAI_Tasks[slot].prevActive = tail;
+        libCCAI_Tasks[tail].nextActive = slot;
+        libCCAI_Tasks[libCCAI_TaskHead].prevActive = slot;
+    }
+    if (libCCAI_TaskOwnerHead[p] == 0) {
+        libCCAI_TaskOwnerHead[p] = slot;
+        libCCAI_TaskOwnerCursor[p] = slot;
+        libCCAI_Tasks[slot].nextOwner = slot;
+        libCCAI_Tasks[slot].prevOwner = slot;
+    }
+    else {
+        tail = libCCAI_Tasks[libCCAI_TaskOwnerHead[p]].prevOwner;
+        libCCAI_Tasks[slot].nextOwner = libCCAI_TaskOwnerHead[p];
+        libCCAI_Tasks[slot].prevOwner = tail;
+        libCCAI_Tasks[tail].nextOwner = slot;
+        libCCAI_Tasks[libCCAI_TaskOwnerHead[p]].prevOwner = slot;
+    }
+    libCCAI_TaskCount += 1;
+    libCCAI_TaskOwnerCount[p] += 1;
+    DataTableSetInt(true, libCCAI_gf_TaskKey(u), slot);
+    return libCCAI_TaskSerial;
+}
+
+bool libCCAI_gf_TaskProgress(int p, unit u, int serial, fixed metric) {
+    int slot;
+    if (!libCCAI_gf_TaskMatches(p, u, serial)) { return false; }
+    slot = libCCAI_gf_TaskSlot(u);
+    if (libCCAI_Tasks[slot].state != libCCAI_TASK_Active || metric <= libCCAI_Tasks[slot].metric) { return false; }
+    libCCAI_Tasks[slot].metric = metric;
+    libCCAI_Tasks[slot].lastProgress = libCCAI_Clock;
+    return true;
+}
+
+// A timed wait always wakes for reevaluation. Hold can be indefinite (ticks=0).
+bool libCCAI_gf_TaskPause(int p, unit u, int serial, int reason, int ticks, bool hold) {
+    int slot;
+    if (!libCCAI_gf_TaskMatches(p, u, serial) || reason < 1 || ticks < 0 || ticks > 86400) { return false; }
+    if (!hold && ticks == 0) { return false; }
+    slot = libCCAI_gf_TaskSlot(u);
+    libCCAI_Tasks[slot].state = libCCAI_TASK_Wait;
+    if (hold) { libCCAI_Tasks[slot].state = libCCAI_TASK_Hold; }
+    libCCAI_Tasks[slot].waitReason = reason;
+    libCCAI_Tasks[slot].wake = 0;
+    if (ticks > 0) { libCCAI_Tasks[slot].wake = libCCAI_Clock + ticks; }
+    return true;
+}
+
+bool libCCAI_gf_TaskFinish(int p, unit u, int serial, bool completed) {
+    int reason;
+    if (!libCCAI_gf_TaskMatches(p, u, serial)) { return false; }
+    reason = libCCAI_TASK_Cancelled;
+    if (completed) { reason = libCCAI_TASK_Complete; }
+    libCCAI_gf_TaskEnd(libCCAI_gf_TaskSlot(u), reason);
+    return true;
+}
+
+void libCCAI_gf_TaskCheck(int slot) {
+    int p;
+    unit u;
+    unit target;
+    point position;
+    point goal;
+    if (slot < 1 || slot > libCCAI_TaskHighWater || libCCAI_TaskNotifying) { return; }
+    u = libCCAI_Tasks[slot].subject;
+    if (u == null) { return; }
+    p = libCCAI_Tasks[slot].owner;
+    if (!UnitIsAlive(u)) { libCCAI_gf_TaskEnd(slot, libCCAI_TASK_Dead); return; }
+    if (UnitGetOwner(u) != p) { libCCAI_gf_TaskEnd(slot, libCCAI_TASK_OwnerChanged); return; }
+    if (UnitGetType(u) != libCCAI_Tasks[slot].unitType) { libCCAI_gf_TaskEnd(slot, libCCAI_TASK_Morphed); return; }
+    if (!libCCAI_Enabled[p] || libCCAI_Tasks[slot].revision != libCCAI_Revision[p]) {
+        libCCAI_gf_TaskEnd(slot, libCCAI_TASK_ProfileChanged); return;
+    }
+    target = null;
+    if (libCCAI_Tasks[slot].expected != null) { target = OrderGetTargetUnit(libCCAI_Tasks[slot].expected); }
+    if (target != null && !UnitIsAlive(target)) { libCCAI_gf_TaskEnd(slot, libCCAI_TASK_TargetLost); return; }
+    if (libCCAI_Tasks[slot].deadline > 0 && libCCAI_Clock >= libCCAI_Tasks[slot].deadline) {
+        libCCAI_gf_TaskEnd(slot, libCCAI_TASK_Deadline); return;
+    }
+    if (libCCAI_Tasks[slot].state != libCCAI_TASK_Active) {
+        if (libCCAI_Tasks[slot].wake > 0 && libCCAI_Clock >= libCCAI_Tasks[slot].wake) {
+            libCCAI_gf_TaskEnd(slot, libCCAI_TASK_Wake);
+        }
+        return;
+    }
+    if (libCCAI_Tasks[slot].expected != null) {
+        position = UnitGetPosition(u);
+        if (OrderGetAbilityCommand(libCCAI_Tasks[slot].expected) == libCCAI_MoveCommand[p]) {
+            goal = OrderGetTargetPoint(libCCAI_Tasks[slot].expected);
+            if (goal != null && DistanceBetweenPoints(position, goal) < 1.5) {
+                libCCAI_gf_TaskEnd(slot, libCCAI_TASK_Complete); return;
+            }
+            if (DistanceBetweenPoints(position, libCCAI_Tasks[slot].position) >= 0.5) {
+                libCCAI_Tasks[slot].lastProgress = libCCAI_Clock;
+                libCCAI_Tasks[slot].position = position;
+            }
+        }
+        if (UnitOrderCount(u) == 0) { libCCAI_gf_TaskEnd(slot, libCCAI_TASK_OrderLost); return; }
+    }
+    if (libCCAI_Tasks[slot].stallTicks > 0 &&
+        libCCAI_Clock - libCCAI_Tasks[slot].lastProgress >= libCCAI_Tasks[slot].stallTicks) {
+        libCCAI_gf_TaskEnd(slot, libCCAI_TASK_Stalled);
+    }
+}
+
+// Detached/reconfigured players must not require a new service slice to clean up.
+// The live ring skips all free slots; the cost is independent of the high-water mark.
+void libCCAI_gf_TaskSweep() {
+    int visited;
+    int limit;
+    int slot;
+    int serial;
+    limit = MinI(16, libCCAI_TaskCount);
+    for (visited = 0; visited < limit && libCCAI_TaskSweepCursor > 0; visited += 1) {
+        slot = libCCAI_TaskSweepCursor;
+        serial = libCCAI_Tasks[slot].serial;
+        libCCAI_gf_TaskCheck(slot);
+        if (libCCAI_Tasks[slot].subject != null && libCCAI_Tasks[slot].serial == serial) {
+            libCCAI_TaskSweepCursor = libCCAI_Tasks[slot].nextActive;
+        }
+    }
+}
+
+// Active players additionally check up to8 tasks, charged to the same scan budget.
+void libCCAI_gf_TaskSlice(int p) {
+    int visited;
+    int limit;
+    int slot;
+    int serial;
+    if (!libCCAI_gf_ValidPlayer(p)) { return; }
+    limit = MinI(8, libCCAI_TaskOwnerCount[p]);
+    for (visited = 0; visited < limit && libCCAI_TaskOwnerCursor[p] > 0; visited += 1) {
+        if (!libCCAI_gf_TrySpendScan(p)) { return; }
+        slot = libCCAI_TaskOwnerCursor[p];
+        serial = libCCAI_Tasks[slot].serial;
+        libCCAI_gf_TaskCheck(slot);
+        if (libCCAI_Tasks[slot].subject != null && libCCAI_Tasks[slot].serial == serial) {
+            libCCAI_TaskOwnerCursor[p] = libCCAI_Tasks[slot].nextOwner;
+        }
+    }
+}
+
+void libCCAI_gf_HarvestChanged(unit u);
+void libCCAI_gf_ProductionConsider(int p, unit u);
+trigger libCCAI_gt_TaskLifecycle;
+bool libCCAI_gt_TaskLifecycle_Func(bool testConds, bool runActions) {
+    int slot;
+    if (!runActions || libCCAI_TaskNotifying) { return true; }
+    libCCAI_gf_RequirementInvalidate(UnitGetOwner(EventUnit()));
+    slot = libCCAI_gf_TaskSlot(EventUnit());
+    if (slot > 0) {
+        libCCAI_gf_RequirementInvalidate(libCCAI_Tasks[slot].owner);
+        libCCAI_TaskLifecycleEvents[libCCAI_Tasks[slot].owner] += 1;
+        libCCAI_gf_TaskCheck(slot);
+    }
+    libCCAI_gf_HarvestChanged(EventUnit());
+    libCCAI_gf_ProductionConsider(UnitGetOwner(EventUnit()), EventUnit());
+    libCCAI_gf_ArmyPolicyConsider(UnitGetOwner(EventUnit()), EventUnit());
+    return true;
+}
+void libCCAI_gt_TaskLifecycle_Init() {
+    libCCAI_gt_TaskLifecycle = TriggerCreate("libCCAI_gt_TaskLifecycle_Func");
+    TriggerAddEventUnitDied(libCCAI_gt_TaskLifecycle, null);
+    TriggerAddEventUnitChangeOwner(libCCAI_gt_TaskLifecycle, null);
+    TriggerAddEventUnitConstructProgress(libCCAI_gt_TaskLifecycle, null, c_unitProgressStageComplete);
+}

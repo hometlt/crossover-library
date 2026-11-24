@@ -1,0 +1,298 @@
+bool libCCAI_gf_ArmyPolicyObserve(int p, unit producer, int edge);
+bool libCCAI_gf_TechObserveRecipe(int p, unit producer, int edge);
+bool libCCAI_gf_EconomyObserveRecipe(int p, unit producer, int edge);
+// Faction-neutral native Train executor. Policy supplies desired unit counts;
+// commands and batch products come only from the existing catalog owner.
+struct libCCAI_ProductionDemand {
+    string product;
+    int desired;
+    int priority;
+    int policy; // 0=explicit caller,1=default economy,2=technology dependency,3=army.
+    string parent;
+};
+libCCAI_ProductionDemand[16][64] libCCAI_ProductionDemands;
+int[16] libCCAI_ProductionDemandCount;
+int[16] libCCAI_ProductionDemandVersion;
+// Selection changes invalidate a scan; quantity changes are rechecked at commit.
+int[16] libCCAI_ProductionSelectionVersion;
+unitgroup[16] libCCAI_ProductionCandidates;
+unitgroup[16] libCCAI_ProductionUnits;
+int[16] libCCAI_ProductionRevision;
+int[16] libCCAI_ProductionCursor;
+int[16] libCCAI_ProductionAccepted;
+int[16] libCCAI_ProductionIssuedTick;
+int[16] libCCAI_ProductionCapped;
+bool libCCAI_ProductionAbilityScanDone;
+
+string libCCAI_gf_ProductionKey(int p, unit u, string field) {
+    return "libCCAI_Production/" + IntToString(p) + "/" + IntToString(UnitGetTag(u)) + "/" + field;
+}
+string libCCAI_gf_ProductionDemandKey(int p, string product) {
+    return "libCCAI_Production/demand/" + IntToString(p) + "/" + product;
+}
+void libCCAI_gf_ProductionForget(int p, unit u) {
+    UnitGroupRemove(libCCAI_ProductionUnits[p], u);
+    UnitGroupRemove(libCCAI_ProductionCandidates[p], u);
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "ability"));
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "edge"));
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "trainAbility"));
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "best"));
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "priority"));
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "version"));
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "epoch"));
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "blocked"));
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "type"));
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "unitEdge"));
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "unitEpoch"));
+    if (DataTableGetInt(true, "libCCAI_ProductionOwner/" + IntToString(UnitGetTag(u))) == p) { DataTableValueRemove(true, "libCCAI_ProductionOwner/" + IntToString(UnitGetTag(u))); }
+}
+bool libCCAI_gf_ProductionStart(int p) {
+    int i;
+    unit u;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_TaskNotifying) { return false; }
+    for (i = 0; i < libCCAI_ProductionDemandCount[p]; i += 1) { DataTableValueRemove(true, libCCAI_gf_ProductionDemandKey(p, libCCAI_ProductionDemands[p][i].product)); libCCAI_ProductionDemands[p][i].product = null; }
+    while (UnitGroupCount(libCCAI_ProductionUnits[p], c_unitCountAll) > 0) { libCCAI_gf_ProductionForget(p, UnitGroupUnit(libCCAI_ProductionUnits[p], 1)); }
+    while (UnitGroupCount(libCCAI_ProductionCandidates[p], c_unitCountAll) > 0) { libCCAI_gf_ProductionForget(p, UnitGroupUnit(libCCAI_ProductionCandidates[p], 1)); }
+    libCCAI_ProductionDemandCount[p] = 0;
+    libCCAI_ProductionDemandVersion[p] += 1;
+    libCCAI_ProductionSelectionVersion[p] += 1;
+    libCCAI_ProductionCandidates[p] = UnitGroupEmpty();
+    libCCAI_ProductionUnits[p] = UnitGroupEmpty();
+    libCCAI_ProductionRevision[p] = libCCAI_Revision[p];
+    libCCAI_ProductionCursor[p] = 1;
+    libCCAI_ProductionAccepted[p] = 0;
+    libCCAI_ProductionIssuedTick[p] = -1;
+    libCCAI_ProductionCapped[p] = 0;
+    libCCAI_gf_CatalogStartPlayer(p);
+    return true;
+}
+bool libCCAI_gf_ProductionSetDemand(int p, string product, int desired, int priority) {
+    int index;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_ProductionRevision[p] != libCCAI_Revision[p] || libCCAI_TaskNotifying || desired < 0 || desired > 1000000 || priority < 0 || priority > 1000000 || product == null || product == "" || !CatalogEntryIsValid(c_gameCatalogUnit, product)) { return false; }
+    index = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+    if (index < 0) {
+        if (libCCAI_ProductionDemandCount[p] >= 64) { libCCAI_ProductionCapped[p] += 1; return false; }
+        index = libCCAI_ProductionDemandCount[p];
+        libCCAI_ProductionDemandCount[p] += 1;
+        DataTableSetInt(true, libCCAI_gf_ProductionDemandKey(p, product), index + 1);
+    }
+    libCCAI_ProductionDemands[p][index].policy = 0;
+    libCCAI_ProductionDemands[p][index].parent = "";
+    if (libCCAI_ProductionDemands[p][index].product == product && libCCAI_ProductionDemands[p][index].desired == desired && libCCAI_ProductionDemands[p][index].priority == priority) { return true; }
+    if (libCCAI_ProductionDemands[p][index].product != product || libCCAI_ProductionDemands[p][index].priority != priority) { libCCAI_ProductionSelectionVersion[p] += 1; }
+    libCCAI_ProductionDemandVersion[p] += 1;
+    libCCAI_ProductionDemands[p][index].product = product;
+    libCCAI_ProductionDemands[p][index].desired = desired;
+    libCCAI_ProductionDemands[p][index].priority = priority;
+    return true;
+}
+void libCCAI_gf_ProductionConsider(int p, unit u) {
+    int previous;
+    if (u == null) { return; }
+    previous = DataTableGetInt(true, "libCCAI_ProductionOwner/" + IntToString(UnitGetTag(u)));
+    if (previous > 0 && (!UnitIsAlive(u) || UnitGetOwner(u) != previous || DataTableGetString(true, libCCAI_gf_ProductionKey(previous, u, "type")) != UnitGetType(u))) { libCCAI_gf_ProductionForget(previous, u); }
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_ProductionRevision[p] != libCCAI_Revision[p] || !UnitIsAlive(u) || UnitGetOwner(u) != p) { return; }
+    if (UnitGroupHasUnit(libCCAI_ProductionUnits[p], u) || UnitGroupHasUnit(libCCAI_ProductionCandidates[p], u)) { return; }
+    if (UnitGroupCount(libCCAI_ProductionCandidates[p], c_unitCountAll) >= 1024) { libCCAI_ProductionCapped[p] += 1; return; }
+    UnitGroupAdd(libCCAI_ProductionCandidates[p], u);
+    DataTableSetInt(true, "libCCAI_ProductionOwner/" + IntToString(UnitGetTag(u)), p);
+    DataTableSetString(true, libCCAI_gf_ProductionKey(p, u, "type"), UnitGetType(u));
+}
+// The shared catalog owns the complete declared ability list. Runtime checks
+// qualify that binding on the actual unit; no second ability-list parser.
+string libCCAI_gf_ProductionChooseTrain(int p, unit u, bool enabled) {
+    int node;
+    int edge;
+    int child;
+    int i;
+    string ability;
+    libCCAI_ProductionAbilityScanDone = false;
+    node = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, UnitGetType(u));
+    if (node == 0) { libCCAI_ProductionCapped[p] += 1; libCCAI_ProductionAbilityScanDone = true; return ""; }
+    // Train discovery needs only the shared unit ability table, not its weapons/effects.
+    if (libCCAI_CatalogNodes[node].phase == 0 || libCCAI_CatalogNodes[node].rule == 0) { libCCAI_gf_CatalogAdvance(p, node, 4); }
+    if (libCCAI_CatalogNodes[node].phase == 0 || libCCAI_CatalogNodes[node].rule == 0) { return ""; }
+    if (!libCCAI_CatalogNodes[node].hasTrain) { libCCAI_ProductionAbilityScanDone = true; return ""; }
+    if (DataTableGetInt(true, libCCAI_gf_ProductionKey(p, u, "unitEpoch")) != libCCAI_CatalogEpoch) {
+        DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "unitEpoch"), libCCAI_CatalogEpoch);
+        DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "unitEdge"));
+    }
+    edge = DataTableGetInt(true, libCCAI_gf_ProductionKey(p, u, "unitEdge"));
+    if (edge < 1 || edge > libCCAI_CatalogEdgeCount || libCCAI_CatalogEdges[edge].parent != node) { edge = libCCAI_CatalogNodes[node].outgoing; }
+    for (i = 0; i < 8 && edge > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        child = libCCAI_CatalogEdges[edge].child;
+        edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+        DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "unitEdge"), edge);
+        if (libCCAI_CatalogNodes[child].catalog == c_gameCatalogAbil && libCCAI_CatalogNodes[child].classId == c_classIdCAbilTrain) {
+            ability = libCCAI_CatalogNodes[child].id;
+            if (UnitAbilityExists(u, ability) && (!enabled || UnitAbilityCheck(u, ability, true))) { return ability; }
+        }
+    }
+    libCCAI_ProductionAbilityScanDone = edge == 0;
+    return "";
+}
+void libCCAI_gf_ProductionDiscover(int p) {
+    unit u;
+    string ability;
+    if (UnitGroupCount(libCCAI_ProductionCandidates[p], c_unitCountAll) == 0 || !libCCAI_gf_TrySpendScan(p)) { return; }
+    u = UnitGroupUnit(libCCAI_ProductionCandidates[p], 1);
+    if (!UnitIsAlive(u) || UnitGetOwner(u) != p) { libCCAI_gf_ProductionForget(p, u); return; }
+    ability = libCCAI_gf_ProductionChooseTrain(p, u, false);
+    if (ability != "") {
+        UnitGroupRemove(libCCAI_ProductionCandidates[p], u);
+        if (UnitGroupCount(libCCAI_ProductionUnits[p], c_unitCountAll) < 512) {
+            UnitGroupAdd(libCCAI_ProductionUnits[p], u);
+            DataTableSetString(true, libCCAI_gf_ProductionKey(p, u, "trainAbility"), ability);
+        }
+        else { libCCAI_ProductionCapped[p] += 1; libCCAI_gf_ProductionForget(p, u); }
+    }
+    else if (libCCAI_ProductionAbilityScanDone) { libCCAI_gf_ProductionForget(p, u); }
+}
+// Called only by ProductionWork after its macro-budget admission. Quote the
+// entire completed output row; never price only one member of a mixed batch.
+bool libCCAI_gf_EconomyCanSpendGoal(int p, int priority, int minerals, int vespene, fixed supply, int slot);
+int libCCAI_QuoteProductionPriority;
+// Shared complete-row quote. Existing scan budget bounds mixed output batches.
+bool libCCAI_gf_ProductionQuoteRecipe(int p, int node, int command) {
+    int edge;
+    int count;
+    int demand;
+    int priority;
+    int minerals;
+    int vespene;
+    fixed supply;
+    string product;
+    bool research;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_gf_CatalogRecipeComplete(node, command)) { return false; }
+    research = libCCAI_CatalogNodes[node].classId == c_classIdCAbilResearch;
+    if (!research && libCCAI_CatalogNodes[node].classId != c_classIdCAbilTrain) { return false; }
+    edge = libCCAI_gf_CatalogRecipeHead(node, command);
+    if (edge == 0) { return false; }
+    minerals = 0; vespene = 0; supply = 0.0; priority = 0;
+    if (research) {
+        if (libCCAI_CatalogEdges[edge].nextRecipe != 0 || libCCAI_CatalogEdges[edge].quantity != 1 || libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].catalog != c_gameCatalogUpgrade || !libCCAI_gf_TrySpendScan(p)) { return false; }
+    }
+    else {
+        for (count = 0; count < 32 && edge > 0; count += 1) {
+            if (!libCCAI_gf_TrySpendScan(p)) { return false; }
+            if (libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].catalog != c_gameCatalogUnit) { return false; }
+            product = libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id;
+            if (!libCCAI_gf_ResourceQuoteUnit(p, product, libCCAI_CatalogEdges[edge].quantity)) { return false; }
+            minerals += libCCAI_QuoteMinerals; vespene += libCCAI_QuoteVespene; supply += libCCAI_QuoteSupply;
+            if (!libCCAI_gf_ResourceCostValid(minerals, vespene, supply)) { return false; }
+            if (libCCAI_NeedWorkers[p]) {
+                demand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+                if (demand >= 0 && demand < libCCAI_ProductionDemandCount[p] && libCCAI_ProductionDemands[p][demand].desired > TechTreeUnitCount(p, product, c_techCountQueuedOrBetter)) { priority = MaxI(priority, libCCAI_ProductionDemands[p][demand].priority); }
+            }
+            edge = libCCAI_CatalogEdges[edge].nextRecipe;
+        }
+        if (edge > 0) { libCCAI_ProductionCapped[p] += 1; return false; }
+    }
+    if (!libCCAI_gf_ResourceQuoteAbilityResources(p, libCCAI_CatalogNodes[node].id, command, false)) { return false; }
+    minerals += libCCAI_QuoteMinerals; vespene += libCCAI_QuoteVespene;
+    if (!libCCAI_gf_ResourceCostValid(minerals, vespene, supply)) { return false; }
+    libCCAI_QuoteMinerals = minerals; libCCAI_QuoteVespene = vespene; libCCAI_QuoteSupply = supply;
+    libCCAI_QuoteProductionPriority = priority;
+    return true;
+}
+// Caller owns macro admission; every paid command retains the original owner.
+bool libCCAI_gf_ProductionTryRecipe(int p, unit producer, int node, int command) {
+    int edge;
+    int minerals;
+    int vespene;
+    int priority;
+    fixed supply;
+    string ability;
+    string upgrade;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Busy || libCCAI_CurrentPlayer != p || !UnitIsAlive(producer) || UnitGetOwner(producer) != p || !libCCAI_gf_ProductionQuoteRecipe(p, node, command)) { return false; }
+    ability = libCCAI_CatalogNodes[node].id;
+    minerals = libCCAI_QuoteMinerals; vespene = libCCAI_QuoteVespene; supply = libCCAI_QuoteSupply; priority = libCCAI_QuoteProductionPriority;
+    if (libCCAI_CatalogNodes[node].classId == c_classIdCAbilResearch) {
+        if (libCCAI_gf_TaskSlot(producer) > 0 || UnitOrderCount(producer) != 0 || UnitQueueGetProperty(producer, c_unitQueuePropertyUsed) != 0) { return false; }
+        edge = libCCAI_gf_CatalogRecipeHead(node, command);
+        upgrade = libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id;
+        // Distinct level IDs work; same-ID repeats await qualified dynamic costs.
+        if (TechTreeUpgradeCount(p, upgrade, c_techCountQueuedOrBetter) != 0 || !TechTreeUpgradeIsAllowed(p, upgrade)) { return false; }
+    }
+    if (!libCCAI_gf_EconomyCanSpendGoal(p, priority, minerals, vespene, supply, 0) || !libCCAI_gf_ResourceCanAfford(p, minerals, vespene, supply, 0)) { DataTableSetInt(true, libCCAI_gf_ProductionKey(p, producer, "blocked"), 12); return false; }
+    if (!UnitOrderIsValid(producer, Order(AbilityCommand(ability, command)))) { DataTableSetInt(true, libCCAI_gf_ProductionKey(p, producer, "blocked"), 13); return false; }
+    DataTableSetInt(true, libCCAI_gf_ProductionKey(p, producer, "blocked"), 14);
+    return libCCAI_gf_TryPaidAbility(p, producer, Order(AbilityCommand(ability, command)), minerals, vespene, supply, false, c_orderQueueReplace, 0);
+}
+void libCCAI_gf_ProductionWork(int p) {
+    int i;
+    int node;
+    int edge;
+    int next;
+    int demand;
+    int selected;
+    int priority;
+    int command;
+    int state;
+    string ability;
+    unit u;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_ProductionRevision[p] != libCCAI_Revision[p] || !libCCAI_gf_TrySpendMacro(p)) { return; }
+    libCCAI_gf_ProductionDiscover(p);
+    if (libCCAI_ProductionIssuedTick[p] == libCCAI_Clock || UnitGroupCount(libCCAI_ProductionUnits[p], c_unitCountAll) == 0 || !libCCAI_gf_TrySpendScan(p)) { return; }
+    if (libCCAI_ProductionCursor[p] > UnitGroupCount(libCCAI_ProductionUnits[p], c_unitCountAll)) { libCCAI_ProductionCursor[p] = 1; }
+    u = UnitGroupUnit(libCCAI_ProductionUnits[p], libCCAI_ProductionCursor[p]);
+    libCCAI_ProductionCursor[p] += 1;
+    if (!UnitIsAlive(u) || UnitGetOwner(u) != p || DataTableGetString(true, libCCAI_gf_ProductionKey(p, u, "type")) != UnitGetType(u)) {
+        libCCAI_gf_ProductionForget(p, u);
+        libCCAI_gf_ProductionConsider(UnitGetOwner(u), u);
+        return;
+    }
+    if (libCCAI_gf_TaskSlot(u) > 0 || UnitOrderCount(u) != 0 || UnitQueueGetProperty(u, c_unitQueuePropertyUsed) != 0) { DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "blocked"), 1); return; }
+    ability = DataTableGetString(true, libCCAI_gf_ProductionKey(p, u, "trainAbility"));
+    if (ability == null || ability == "" || !UnitAbilityCheck(u, ability, true)) { ability = libCCAI_gf_ProductionChooseTrain(p, u, true); }
+    if (ability == "") { DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "blocked"), 2); return; }
+    node = libCCAI_gf_CatalogRequest(c_gameCatalogAbil, ability);
+    if (node == 0) { DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "blocked"), 3); return; }
+    libCCAI_gf_CatalogAdvance(p, node, 16);
+    // Finish the output table before choosing a priority; later rows may win.
+    if (libCCAI_CatalogNodes[node].phase == 0 || libCCAI_CatalogNodes[node].rule == 0) { DataTableSetString(true, libCCAI_gf_ProductionKey(p, u, "trainAbility"), ability); DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "blocked"), 4); return; }
+    state = DataTableGetInt(true, libCCAI_gf_ProductionKey(p, u, "epoch"));
+    // Only binding changes discard a partial recipe pass.
+    if (state != libCCAI_CatalogEpoch || DataTableGetString(true, libCCAI_gf_ProductionKey(p, u, "trainAbility")) != ability) {
+        DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "edge"));
+        DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "best"));
+        DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "priority"), -1);
+        DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "epoch"), libCCAI_CatalogEpoch);
+        DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "version"), libCCAI_ProductionSelectionVersion[p]);
+        DataTableSetString(true, libCCAI_gf_ProductionKey(p, u, "trainAbility"), ability);
+    }
+    edge = DataTableGetInt(true, libCCAI_gf_ProductionKey(p, u, "edge"));
+    if (edge < 1 || edge > libCCAI_CatalogEdgeCount || libCCAI_CatalogEdges[edge].parent != node) { edge = libCCAI_CatalogNodes[node].outgoing; }
+    selected = DataTableGetInt(true, libCCAI_gf_ProductionKey(p, u, "best"));
+    priority = DataTableGetInt(true, libCCAI_gf_ProductionKey(p, u, "priority"));
+    for (i = 0; i < 8 && edge > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        next = libCCAI_CatalogEdges[edge].nextOutgoing;
+        if (libCCAI_CatalogEdges[edge].kind == 1 && libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].catalog == c_gameCatalogUnit) {
+            if (!libCCAI_gf_EconomyObserveRecipe(p, u, edge)) { return; }
+            if (!libCCAI_gf_ArmyPolicyObserve(p, u, edge)) { return; }
+            demand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id)) - 1;
+            command = libCCAI_CatalogEdges[edge].command;
+            if (libCCAI_gf_TechObserveRecipe(p, u, edge) && demand >= 0 && libCCAI_ProductionDemands[p][demand].priority > priority && libCCAI_ProductionDemands[p][demand].desired > TechTreeUnitCount(p, libCCAI_ProductionDemands[p][demand].product, c_techCountQueuedOrBetter) && libCCAI_gf_CatalogRecipeComplete(node, command) && UnitOrderIsValid(u, Order(AbilityCommand(ability, command)))) {
+                selected = edge;
+                priority = libCCAI_ProductionDemands[p][demand].priority;
+            }
+        }
+        edge = next;
+    }
+    DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "edge"), edge);
+    if (edge > 0) {
+        DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "best"), selected);
+        DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "priority"), priority);
+        return;
+    }
+    DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "best"));
+    DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "priority"), -1);
+    if (selected == 0) { DataTableValueRemove(true, libCCAI_gf_ProductionKey(p, u, "trainAbility")); DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "blocked"), 5); return; }
+    DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "blocked"), 6);
+    demand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, libCCAI_CatalogNodes[libCCAI_CatalogEdges[selected].child].id)) - 1;
+    if (demand >= 0 && libCCAI_ProductionDemands[p][demand].priority >= priority && libCCAI_ProductionDemands[p][demand].desired > TechTreeUnitCount(p, libCCAI_ProductionDemands[p][demand].product, c_techCountQueuedOrBetter) && libCCAI_gf_ProductionTryRecipe(p, u, node, libCCAI_CatalogEdges[selected].command)) {
+        libCCAI_ProductionIssuedTick[p] = libCCAI_Clock;
+        libCCAI_ProductionAccepted[p] += 1;
+        DataTableSetInt(true, libCCAI_gf_ProductionKey(p, u, "blocked"), 0);
+    }
+}

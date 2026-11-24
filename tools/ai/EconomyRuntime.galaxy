@@ -1,0 +1,156 @@
+// Default economic policy consumes recipes visited by existing executors.
+// No second registry, ability parser, map scan, race ID or unit ID.
+bool libCCAI_gf_ConstructionQuoteRecipe(int p, unit builder, int node, int command);
+bool libCCAI_gf_ConstructionDemandFailed(int p, int demand, string product);
+bool libCCAI_gf_ConstructionDemandRetryPending(int p, int demand, string product);
+point libCCAI_gf_MapExpansionAnchor(int p);
+int libCCAI_gf_MapActiveBases(int p);
+int[16] libCCAI_EconomyRevision;
+int[16] libCCAI_EconomyWorkerCeiling;
+bool[16] libCCAI_EconomyAdaptiveWorkers;
+string[16] libCCAI_EconomyBaseProduct;
+string[16] libCCAI_EconomySupplyProduct;
+string[16] libCCAI_EconomyWorkerProduct;
+int[16] libCCAI_EconomyWorkerRecipeNode;
+int[16] libCCAI_EconomyWorkerRecipeCommand;
+int[16] libCCAI_EconomyWorkerRecipeEpoch;
+string[16] libCCAI_EconomyGasProduct;
+
+bool libCCAI_gf_EconomyStart(int p) {
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_TaskNotifying || libCCAI_ProductionRevision[p] != libCCAI_Revision[p] || libCCAI_HarvestRevision[p] != libCCAI_Revision[p]) { return false; }
+    if (libCCAI_EconomyRevision[p] == libCCAI_Revision[p]) { return true; }
+    libCCAI_EconomyRevision[p] = libCCAI_Revision[p];
+    libCCAI_EconomySupplyProduct[p] = "";
+    libCCAI_EconomyWorkerProduct[p] = "";
+    libCCAI_EconomyWorkerRecipeNode[p] = 0; libCCAI_EconomyWorkerRecipeCommand[p] = -1; libCCAI_EconomyWorkerRecipeEpoch[p] = 0;
+    libCCAI_EconomyGasProduct[p] = "";
+    libCCAI_EconomyBaseProduct[p] = "";
+    libCCAI_EconomyWorkerCeiling[p] = libCCAI_WorkerTarget[p];
+    libCCAI_EconomyAdaptiveWorkers[p] = false;
+    return true;
+}
+bool libCCAI_gf_EconomySetDemand(int p, string product, int desired, int priority) {
+    int index;
+    if (!libCCAI_gf_ValidPlayer(p) || product == null || product == "" || !libCCAI_Enabled[p] || libCCAI_EconomyRevision[p] != libCCAI_Revision[p] || !libCCAI_Busy || libCCAI_CurrentPlayer != p || libCCAI_TaskNotifying) { return false; }
+    index = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+    if (index >= 0 && index < libCCAI_ProductionDemandCount[p] && libCCAI_ProductionDemands[p][index].policy != 1) { return false; }
+    if (!libCCAI_gf_ProductionSetDemand(p, product, desired, priority)) { return false; }
+    index = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+    libCCAI_ProductionDemands[p][index].policy = 1;
+    return true;
+}
+// Return false only when a live policy needs the caller to retry this edge.
+bool libCCAI_gf_EconomyObserveRecipe(int p, unit producer, int edge) {
+    int node;
+    int parent;
+    int roles;
+    int complete;
+    int queued;
+    int desired;
+    int otherWorkers;
+    int capacity;
+    int priority;
+    int gasDemand;
+    string product;
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    if (libCCAI_EconomyRevision[p] != libCCAI_Revision[p] || libCCAI_EconomyRevision[p] == 0) { return true; }
+    if (!libCCAI_Enabled[p] || !libCCAI_Busy || libCCAI_CurrentPlayer != p || libCCAI_TaskNotifying || !UnitIsAlive(producer) || UnitGetOwner(producer) != p) { return false; }
+    if (libCCAI_gf_SettingsStatus(p) == 1) { return false; }
+    if (edge < 1 || edge > libCCAI_CatalogEdgeCount || libCCAI_CatalogEdges[edge].kind != 1) { return true; }
+    node = libCCAI_CatalogEdges[edge].child;
+    parent = libCCAI_CatalogEdges[edge].parent;
+    if (libCCAI_CatalogNodes[node].catalog != c_gameCatalogUnit || !libCCAI_gf_CatalogRecipeComplete(parent, libCCAI_CatalogEdges[edge].command)) { return true; }
+    libCCAI_gf_CatalogAdvance(p, node, 1);
+    if (libCCAI_CatalogNodes[node].phase == 0) { return false; }
+    product = libCCAI_CatalogNodes[node].id;
+    roles = libCCAI_gf_SettingsApplyRoles(p, product, libCCAI_gf_CatalogBaseRoles(product));
+    if ((roles & libCCAI_ROLE_Ignored) != 0) { return true; }
+    if ((roles & libCCAI_ROLE_Refinery) != 0 && (libCCAI_gf_CatalogBaseRoles(product) & libCCAI_ROLE_Refinery) != 0 && libCCAI_CatalogNodes[parent].classId == c_classIdCAbilBuild) {
+        queued = TechTreeUnitCount(p, product, c_techCountQueuedOrBetter);
+        gasDemand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+        // A failed site/recipe must not permanently lock out another provider.
+        if (libCCAI_EconomyGasProduct[p] == product && queued == 0 && gasDemand >= 0 && libCCAI_gf_ConstructionDemandFailed(p, gasDemand, product)) {
+            libCCAI_gf_EconomySetDemand(p, product, 0, 0);
+            libCCAI_EconomyGasProduct[p] = "";
+            return true;
+        }
+        if (libCCAI_EconomyGasProduct[p] == "") {
+            if (!TechTreeUnitIsAllowed(p, product) || (gasDemand >= 0 && libCCAI_gf_ConstructionDemandRetryPending(p, gasDemand, product))) { return true; }
+            if (!libCCAI_gf_TrySpendScan(p)) { return false; }
+            if (!libCCAI_gf_ConstructionQuoteRecipe(p, producer, parent, libCCAI_CatalogEdges[edge].command)) { return true; }
+            libCCAI_EconomyGasProduct[p] = product;
+        }
+        if (libCCAI_EconomyGasProduct[p] == product) {
+            desired = queued;
+            // Opening gas must not depend on already having an army.
+            // shortcut: saturation-based gas until the technology plan supplies forecast costs.
+            if (libCCAI_Mode[p] != libCCAI_MODE_Defend && UnitGroupCount(libCCAI_HarvestWorkers[p], c_unitCountAlive) >= MinI(16, libCCAI_WorkerTarget[p])) {
+                desired = MaxI(queued, MinI(MaxI(1, libCCAI_gf_MapActiveBases(p)) * 2, MaxI(1, UnitGroupCount(libCCAI_HarvestWorkers[p], c_unitCountAlive) / 16)));
+            }
+            priority = 0; if (desired > queued) { priority = 600; }
+            libCCAI_gf_EconomySetDemand(p, product, desired, priority);
+        }
+    }
+    if (libCCAI_EconomyAdaptiveWorkers[p] && (roles & (libCCAI_ROLE_Dropoff | libCCAI_ROLE_Structure)) == (libCCAI_ROLE_Dropoff | libCCAI_ROLE_Structure) && libCCAI_CatalogNodes[node].hasTrain && libCCAI_CatalogNodes[parent].classId == c_classIdCAbilBuild) {
+        if (libCCAI_EconomyBaseProduct[p] == "") {
+            if (!libCCAI_gf_TrySpendScan(p)) { return false; }
+            if (TechTreeUnitIsAllowed(p, product) && libCCAI_gf_ConstructionQuoteRecipe(p, producer, parent, libCCAI_CatalogEdges[edge].command)) { libCCAI_EconomyBaseProduct[p] = product; }
+        }
+        if (libCCAI_EconomyBaseProduct[p] == product) {
+            queued = TechTreeUnitCount(p, product, c_techCountQueuedOrBetter);
+            complete = TechTreeUnitCount(p, product, c_techCountCompleteOnly);
+            desired = queued;
+            if (queued == complete && libCCAI_gf_MapExpansionAnchor(p) != null && (libCCAI_NeedExpansion[p] || UnitGroupCount(libCCAI_HarvestBases[p], c_unitCountAlive) == 0)) { desired += 1; }
+            priority = 0; if (desired > queued) { priority = 650; }
+            libCCAI_gf_EconomySetDemand(p, product, desired, priority);
+        }
+    }
+    // A stock source is chosen only from an owned actor's genuine recipes.
+    // Multiple providers/custom energy economies may override roles/demands.
+    if ((roles & libCCAI_ROLE_Supply) != 0 && (roles & (libCCAI_ROLE_Dropoff | libCCAI_ROLE_Worker)) == 0 && libCCAI_UsesSupply[p]) {
+        if (libCCAI_EconomySupplyProduct[p] == "") { libCCAI_EconomySupplyProduct[p] = product; }
+        if (libCCAI_EconomySupplyProduct[p] == product) {
+            complete = TechTreeUnitCount(p, product, c_techCountCompleteOnly);
+            queued = TechTreeUnitCount(p, product, c_techCountQueuedOrBetter);
+            desired = queued;
+            // Pending supply already covers the shortage until it finishes.
+            if (queued == complete && libCCAI_NeedSupply[p] && PlayerGetPropertyFixed(p, c_playerPropSuppliesMade) < PlayerGetPropertyFixed(p, c_playerPropSuppliesLimit)) { desired += 1; }
+            // A fresh shortage raises priority; already queued supply does not.
+            priority = 0;
+            if (desired > queued) { priority = 800; }
+            libCCAI_gf_EconomySetDemand(p, product, desired, priority);
+        }
+    }
+    if ((roles & libCCAI_ROLE_Worker) != 0 && libCCAI_CatalogNodes[parent].classId == c_classIdCAbilTrain) {
+        if (libCCAI_EconomyWorkerProduct[p] == "") { libCCAI_EconomyWorkerProduct[p] = product; }
+        if (libCCAI_EconomyWorkerProduct[p] == product) {
+            libCCAI_EconomyWorkerRecipeNode[p] = parent; libCCAI_EconomyWorkerRecipeCommand[p] = libCCAI_CatalogEdges[edge].command; libCCAI_EconomyWorkerRecipeEpoch[p] = libCCAI_CatalogEpoch;
+            complete = TechTreeUnitCount(p, product, c_techCountCompleteOnly);
+            otherWorkers = MaxI(0, UnitGroupCount(libCCAI_HarvestWorkers[p], c_unitCountAll) - libCCAI_gf_HarvestKnownTypeCount(p, product));
+            // Harvest owns the actual per-source slots, including mod overrides.
+            capacity = libCCAI_HarvestCapacity[p];
+            if (libCCAI_EconomyAdaptiveWorkers[p]) {
+                capacity = MinI(libCCAI_EconomyWorkerCeiling[p], MinI(512, capacity));
+                libCCAI_WorkerTarget[p] = capacity;
+            }
+            else { capacity = MinI(libCCAI_WorkerTarget[p], MinI(512, capacity)); }
+            desired = MaxI(0, capacity - otherWorkers);
+            libCCAI_gf_EconomySetDemand(p, product, desired, 700);
+        }
+    }
+    return true;
+}
+
+// Preserve the next higher-priority worker purchase across different actors.
+// This is admission through the existing account, not another reservation pool.
+bool libCCAI_gf_EconomyCanSpendGoal(int p, int priority, int minerals, int vespene, fixed supply, int slot) {
+    int demand;
+    fixed protectedSupply;
+    if (libCCAI_EconomyRevision[p] == 0 || libCCAI_EconomyRevision[p] != libCCAI_Revision[p] || !libCCAI_NeedWorkers[p] || libCCAI_Mode[p] == libCCAI_MODE_Recover || libCCAI_Mode[p] == libCCAI_MODE_Defend || libCCAI_EconomyWorkerProduct[p] == "" || libCCAI_EconomyWorkerRecipeNode[p] == 0 || libCCAI_EconomyWorkerRecipeEpoch[p] != libCCAI_CatalogEpoch) { return true; }
+    demand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, libCCAI_EconomyWorkerProduct[p])) - 1;
+    if (demand < 0 || demand >= libCCAI_ProductionDemandCount[p] || libCCAI_ProductionDemands[p][demand].policy != 1 || libCCAI_ProductionDemands[p][demand].priority <= priority || libCCAI_ProductionDemands[p][demand].desired <= TechTreeUnitCount(p, libCCAI_EconomyWorkerProduct[p], c_techCountQueuedOrBetter)) { return true; }
+    if (!libCCAI_gf_ProductionQuoteRecipe(p, libCCAI_EconomyWorkerRecipeNode[p], libCCAI_EconomyWorkerRecipeCommand[p])) { return false; }
+    protectedSupply = supply;
+    if (supply > 0.0) { protectedSupply += libCCAI_QuoteSupply; }
+    return libCCAI_gf_ResourceCanAfford(p, minerals + libCCAI_QuoteMinerals, vespene + libCCAI_QuoteVespene, protectedSupply, slot);
+}

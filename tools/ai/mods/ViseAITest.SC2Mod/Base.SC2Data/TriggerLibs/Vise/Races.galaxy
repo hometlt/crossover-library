@@ -1,0 +1,49 @@
+// The faction modules of the universal AI: what a race does that the catalog-driven core cannot
+// know (a mechanic of its own). They live by race: races/<race>/units for scripts that steer a
+// kind of unit (queens, tumors, warp gates, structures that fly), races/<race>/strategy for a
+// race's own strategic triggers when one is needed (as much as can be stays in the core). Each module registers its own triggers for the "VISE START <race>"
+// event the host sends, and acts only for the players the core plays. Call libVISE_fx_Init at map
+// initialisation, before the host sends the start events.
+// A mod that carries this AI as a dependency and plays some race its own way switches the modules it
+// replaces off before the host sends the start events: libVISE_fx_Disable("zq") from its own
+// initialisation, ahead of libVISE_fx_Init. Module names are the prefixes below (zq Zerg queens,
+// zc creep, zo overlords, pw Protoss warp-in, pp proxy pylon, sl structure lift, oc orbital command,
+// rp repairers, df Terran defences, wd worker defence, ug upgrades, cs casters, fm forms, ad add-ons,
+// rd raids, fc focus fire, hg high ground, sg siege, uf unflag, sk strike, ov overlay, dr drops, fy ferry,
+// sr surrender, st stimpack, ck2 cloak, hd hold, tu turrets, pt paths). Each module acts only for
+// the race its own script names, so a module of another race does nothing for a player it does not suit.
+string libVISE_fx_Off = "|";
+void libVISE_fx_Disable(string module) { libVISE_fx_Off = libVISE_fx_Off + module + "|"; }
+bool libVISE_fx_Wanted(string module) { return StringFind(libVISE_fx_Off, "|" + module + "|", c_stringNoCase) <= 0; }
+
+void libVISE_fx_Init() {
+    if (libVISE_fx_Wanted("zq")) { libVISE_zq_Init(); }
+    if (libVISE_fx_Wanted("zc")) { libVISE_zc_Init(); }
+    if (libVISE_fx_Wanted("zo")) { libVISE_zo_Init(); }
+    if (libVISE_fx_Wanted("pw")) { libVISE_pw_Init(); }
+    if (libVISE_fx_Wanted("sl")) { libVISE_sl_Init(); }
+    if (libVISE_fx_Wanted("oc")) { libVISE_oc_Init(); }
+    if (libVISE_fx_Wanted("rp")) { libVISE_rp_Init(); }
+    if (libVISE_fx_Wanted("df")) { libVISE_df_Init(); }
+    if (libVISE_fx_Wanted("pp")) { libVISE_pp_Init(); }
+    if (libVISE_fx_Wanted("wd")) { libVISE_wd_Init(); }
+    if (libVISE_fx_Wanted("ug")) { libVISE_ug_Init(); }
+    if (libVISE_fx_Wanted("cs")) { libVISE_cs_Init(); }
+    if (libVISE_fx_Wanted("fm")) { libVISE_fm_Init(); }
+    if (libVISE_fx_Wanted("ad")) { libVISE_ad_Init(); }
+    if (libVISE_fx_Wanted("rd")) { libVISE_rd_Init(); }
+    if (libVISE_fx_Wanted("fc")) { libVISE_fc_Init(); }
+    if (libVISE_fx_Wanted("hg")) { libVISE_hg_Init(); }
+    if (libVISE_fx_Wanted("sg")) { libVISE_sg_Init(); }
+    if (libVISE_fx_Wanted("uf")) { libVISE_uf_Init(); }
+    if (libVISE_fx_Wanted("sk")) { libVISE_sk_Init(); }
+    if (libVISE_fx_Wanted("ov")) { libVISE_ov_Init(); }
+    if (libVISE_fx_Wanted("dr")) { libVISE_dr_Init(); }
+    if (libVISE_fx_Wanted("fy")) { libVISE_fy_Init(); }
+    if (libVISE_fx_Wanted("sr")) { libVISE_sr_Init(); }
+    if (libVISE_fx_Wanted("st")) { libVISE_st_Init(); }
+    if (libVISE_fx_Wanted("ck2")) { libVISE_ck2_Init(); }
+    if (libVISE_fx_Wanted("hd")) { libVISE_hd_Init(); }
+    if (libVISE_fx_Wanted("tu")) { libVISE_tu_Init(); }
+    if (libVISE_fx_Wanted("pt")) { libVISE_pt_Init(); }
+}

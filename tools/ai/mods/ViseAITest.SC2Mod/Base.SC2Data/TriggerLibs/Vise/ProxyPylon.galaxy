@@ -1,0 +1,106 @@
+// Proxy pylon: a race unit script of the universal AI (game build only).
+//
+// Warp-ins go to the power source nearest where the core wants units (port_WarpSpot: the army's
+// target while it attacks). This script keeps one power source of the player standing out on the
+// way to the enemy, pp_Out from the enemy's base, so that the army's reinforcements warp in there
+// and not at home: a worker off the minerals walks there and builds it, from pp_From seconds of
+// game on, again pp_Again seconds after it is lost.
+//
+// What it builds is the race's supply structure where that one powers warp-ins (PowerReach, from
+// the catalog), not a pylon by name: a race whose supply does not power anything is left alone.
+// Woken by "VISE START Prot".
+// ponytail: the place is on the straight line from the rally to the enemy, not hidden from its
+// sight and not behind its base; a warp prism as a moving power source is the drop stage's.
+
+const fixed libVISE_pp_Out = 30.0;
+const int libVISE_pp_From = 300;
+const int libVISE_pp_Again = 60;
+// Seconds the worker is given to get there and start it.
+const int libVISE_pp_WalkTime = 90;
+trigger libVISE_pp_Start;
+trigger libVISE_pp_Tick;
+int[16] libVISE_pp_Worker;
+int[16] libVISE_pp_Since;
+int[16] libVISE_pp_LostAt;
+fixed[16] libVISE_pp_X;
+fixed[16] libVISE_pp_Y;
+int[16] libVISE_pp_Built;
+
+void libVISE_pp_Player(int p) {
+    int i;
+    int u;
+    int count;
+    int type;
+    int worker;
+    fixed ex;
+    fixed ey;
+    fixed dx;
+    fixed dy;
+    fixed d;
+    point at;
+    string name;
+    type = libVISE_ModelType[p * 8 + libVISE_ROLE_Supply];
+    worker = libVISE_ModelType[p * 8 + libVISE_ROLE_Worker];
+    if (type <= 0 || worker <= 0 || libVISE_port_PowerReach(type) < 4.5 || libVISE_port_Time() < libVISE_pp_From) { return; }
+    name = libVISE_port_TypeName[type];
+    ex = libVISE_ArmyEnemyX[p];
+    ey = libVISE_ArmyEnemyY[p];
+    if (ex == 0.0 && ey == 0.0) { return; }
+    // A worker on the way: started (a structure of the type there), or out of time.
+    if (libVISE_pp_Worker[p] > 0) {
+        u = libVISE_pp_Worker[p] - 1;
+        at = Point(libVISE_pp_X[p], libVISE_pp_Y[p]);
+        if (UnitGroupCount(UnitGroup(name, p, RegionCircle(at, 3.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { libVISE_pp_Built[p] += 1; }
+        else if (libVISE_port_Time() - libVISE_pp_Since[p] < libVISE_pp_WalkTime && libVISE_port_UnitBy(u) != null) { return; }
+        if (libVISE_port_UnitBy(u) != null) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+        libVISE_pp_Worker[p] = 0;
+        return;
+    }
+    // One out already (within pp_Out and a bit of the enemy's base).
+    if (UnitGroupCount(UnitGroup(name, p, RegionCircle(Point(ex, ey), libVISE_pp_Out + 10.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) {
+        libVISE_pp_LostAt[p] = libVISE_port_Time();
+        return;
+    }
+    if (libVISE_port_Time() - libVISE_pp_LostAt[p] < libVISE_pp_Again && libVISE_pp_LostAt[p] > 0) { return; }
+    if (libVISE_port_Stock(p, 0) - libVISE_ArmyKeep[p] < libVISE_port_TypeCost(type, 0) + 100) { return; }
+    // The place: pp_Out from the enemy's base towards the rally.
+    dx = libVISE_ArmyRallyX[p] - ex;
+    dy = libVISE_ArmyRallyY[p] - ey;
+    d = DistanceBetweenPoints(Point(ex, ey), Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]));
+    if (d < libVISE_pp_Out + 10.0) { return; }
+    at = UnitTypePlacementFromPoint(name, p, Point(ex + dx * libVISE_pp_Out / d, ey + dy * libVISE_pp_Out / d), 8.0);
+    if (at == null) { return; }
+    // A worker off the minerals.
+    count = libVISE_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (libVISE_port_UnitType(u) != worker || libVISE_UnitJob[u] != libVISE_JOB_Gather) { continue; }
+        if (!libVISE_port_OrderBuild(u, type, PointGetX(at), PointGetY(at))) { continue; }
+        libVISE_UnitJob[u] = libVISE_JOB_Away;
+        libVISE_pp_Worker[p] = u + 1;
+        libVISE_pp_Since[p] = libVISE_port_Time();
+        libVISE_pp_X[p] = PointGetX(at);
+        libVISE_pp_Y[p] = PointGetY(at);
+        return;
+    }
+}
+bool libVISE_pp_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p] && PlayerRace(p) == "Prot") { libVISE_pp_Player(p); }
+    }
+    return true;
+}
+bool libVISE_pp_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libVISE_pp_Tick == null) {
+        libVISE_pp_Tick = TriggerCreate("libVISE_pp_Tick_Func");
+        TriggerAddEventTimePeriodic(libVISE_pp_Tick, 2.0, c_timeGame);
+    }
+    return true;
+}
+void libVISE_pp_Init() {
+    libVISE_pp_Start = TriggerCreate("libVISE_pp_Start_Func");
+    TriggerAddEventGeneric(libVISE_pp_Start, "VISE START Prot");
+}

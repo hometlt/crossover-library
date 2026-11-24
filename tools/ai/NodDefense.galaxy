@@ -1,0 +1,134 @@
+// Nod capability adapter: paid hub -> free specialization -> three satellites.
+// Public source: NodTurretsHub.xml; shared core owns budgets and paid order gate.
+unitgroup[16] libCAI1_NodDefenseHubs;
+int[16] libCAI1_NodDefenseRevision;
+int[16] libCAI1_NodDefenseCursor;
+int[16] libCAI1_NodDefenseReady;
+int[16] libCAI1_NodDefenseHoldUntil;
+int[16] libCAI1_NodDefenseMorphs;
+int[16] libCAI1_NodDefensePlacements;
+int[16] libCAI1_NodDefenseFreePlacements;
+int[16] libCAI1_NodDefenseCapped;
+trigger libCAI1_gt_NodDefenseOwner;
+trigger libCAI1_gt_NodDefenseDied;
+string libCAI1_gf_NodDefenseKey(int p, unit u, string field) { return "libCAI1_NodDefense/" + IntToString(p) + "/" + IntToString(UnitGetTag(u)) + "/" + field; }
+bool libCAI1_gf_NodDefenseType(string type) { return type == "NodTurretsHub" || type == "NodLaserTurretsHub" || type == "NodShredderTurretsHub" || type == "NodMissileTurretsHub"; }
+void libCAI1_gf_NodDefenseForget(int p, unit u) {
+    if (!libCAI2_gf_ValidPlayer(p) || u == null) { return; }
+    if (libCAI1_NodDefenseHubs[p] == null || !UnitGroupHasUnit(libCAI1_NodDefenseHubs[p], u)) { return; }
+    UnitGroupRemove(libCAI1_NodDefenseHubs[p], u);
+    if (DataTableGetInt(true, libCAI1_gf_NodDefenseKey(p, u, "ready")) > 0) { libCAI1_NodDefenseReady[p] -= 1; }
+    DataTableValueRemove(true, libCAI1_gf_NodDefenseKey(p, u, "ready"));
+    DataTableValueRemove(true, libCAI1_gf_NodDefenseKey(p, u, "probe"));
+    DataTableValueRemove(true, libCAI1_gf_NodDefenseKey(p, u, "retry"));
+}
+void libCAI1_gf_NodDefenseRegister(int p, unit u) {
+    if (!libCAI2_gf_ValidPlayer(p) || u == null || !libCAI2_Enabled[p] || libCAI1_NodDefenseRevision[p] != libCAI2_Revision[p] || !UnitIsAlive(u) || UnitGetOwner(u) != p || !libCAI1_gf_NodDefenseType(UnitGetType(u))) { return; }
+    if (UnitGroupHasUnit(libCAI1_NodDefenseHubs[p], u)) { return; }
+    if (UnitGroupCount(libCAI1_NodDefenseHubs[p], c_unitCountAll) >= 64) { libCAI1_NodDefenseCapped[p] += 1; return; }
+    UnitGroupAdd(libCAI1_NodDefenseHubs[p], u);
+}
+int libCAI1_gf_NodDefenseExisting(int p) {
+    if (libCAI1_NodDefenseRevision[p] != libCAI2_Revision[p] || libCAI1_NodDefenseHubs[p] == null) { return 0; }
+    return UnitGroupCount(libCAI1_NodDefenseHubs[p], c_unitCountAlive);
+}
+bool libCAI1_gt_NodDefenseOwner_Func(bool testConds, bool runActions) {
+    if (runActions) { libCAI1_gf_NodDefenseForget(EventUnitOwnerOld(), EventUnit()); libCAI1_gf_NodDefenseRegister(UnitGetOwner(EventUnit()), EventUnit()); }
+    return true;
+}
+bool libCAI1_gt_NodDefenseDied_Func(bool testConds, bool runActions) { if (runActions) { libCAI1_gf_NodDefenseForget(UnitGetOwner(EventUnit()), EventUnit()); } return true; }
+bool libCAI1_gf_NodDefenseStart(int p) {
+    int i;
+    unitgroup initial;
+    if (!libCAI2_gf_ValidPlayer(p) || !libCAI2_Enabled[p]) { return false; }
+    if (libCAI1_NodDefenseHubs[p] != null) {
+        for (i = MinI(64, UnitGroupCount(libCAI1_NodDefenseHubs[p], c_unitCountAll)); i > 0; i -= 1) { libCAI1_gf_NodDefenseForget(p, UnitGroupUnit(libCAI1_NodDefenseHubs[p], i)); }
+    }
+    libCAI1_NodDefenseHubs[p] = UnitGroupEmpty();
+    libCAI1_NodDefenseRevision[p] = libCAI2_Revision[p];
+    libCAI1_NodDefenseCursor[p] = 0;
+    libCAI1_NodDefenseReady[p] = 0;
+    libCAI1_NodDefenseHoldUntil[p] = libCAI2_Clock + 2400;
+    libCAI1_NodDefenseMorphs[p] = 0;
+    libCAI1_NodDefensePlacements[p] = 0;
+    libCAI1_NodDefenseFreePlacements[p] = 0;
+    libCAI1_NodDefenseCapped[p] = 0;
+    if (libCAI1_gt_NodDefenseOwner == null) {
+        libCAI1_gt_NodDefenseOwner = TriggerCreate("libCAI1_gt_NodDefenseOwner_Func"); TriggerAddEventUnitChangeOwner(libCAI1_gt_NodDefenseOwner, null);
+        libCAI1_gt_NodDefenseDied = TriggerCreate("libCAI1_gt_NodDefenseDied_Func"); TriggerAddEventUnitDied(libCAI1_gt_NodDefenseDied, null);
+    }
+    // One bounded load snapshot; subsequent hubs are registered by creation events.
+    initial = UnitGroup("NodTurretsHub", p, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 64);
+    UnitGroupAddUnitGroup(initial, UnitGroup("NodLaserTurretsHub", p, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 64));
+    UnitGroupAddUnitGroup(initial, UnitGroup("NodShredderTurretsHub", p, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 64));
+    UnitGroupAddUnitGroup(initial, UnitGroup("NodMissileTurretsHub", p, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 64));
+    for (i = 1; i <= MinI(64, UnitGroupCount(initial, c_unitCountAll)); i += 1) { libCAI1_gf_NodDefenseRegister(p, UnitGroupUnit(initial, i)); }
+    if (UnitGroupCount(initial, c_unitCountAll) > 64) { libCAI1_NodDefenseCapped[p] += 1; }
+    return true;
+}
+bool libCAI1_gf_NodDefenseWork(int p) {
+    int count;
+    int probe;
+    int commandIndex;
+    int minerals;
+    int vespene;
+    int offsetMinerals;
+    int offsetVespene;
+    string pricePath;
+    string type;
+    string product;
+    string ability;
+    unit hub;
+    point target;
+    fixed direction;
+    order command;
+    if (libCAI1_NodDefenseRevision[p] != libCAI2_Revision[p] || libCAI1_NodDefenseHubs[p] == null) { return false; }
+    count = UnitGroupCount(libCAI1_NodDefenseHubs[p], c_unitCountAll);
+    if (count == 0 || !libCAI2_gf_TrySpendScan(p)) { return false; }
+    libCAI1_NodDefenseCursor[p] = ModI(libCAI1_NodDefenseCursor[p], count) + 1;
+    hub = UnitGroupUnit(libCAI1_NodDefenseHubs[p], libCAI1_NodDefenseCursor[p]);
+    if (hub == null || !UnitIsAlive(hub) || UnitGetOwner(hub) != p || !libCAI1_gf_NodDefenseType(UnitGetType(hub))) { libCAI1_gf_NodDefenseForget(p, hub); return false; }
+    if (libCAI2_gf_TaskSlot(hub) > 0 || UnitOrderCount(hub) > 0 || libCAI2_Clock < DataTableGetInt(true, libCAI1_gf_NodDefenseKey(p, hub, "retry"))) { return false; }
+    type = UnitGetType(hub);
+    if (type == "NodTurretsHub") {
+        if (!libCAI2_gf_TrySpendScan(p)) { return false; }
+        ability = "NodTurretsHubMorphToLaser";
+        if (libCAI2_IntelAir[p] > 0 && TechTreeUnitCount(p, "NodMissileTurretsHub", c_techCountCompleteOnly) == 0) { ability = "NodTurretsHubMorphToMissile"; }
+        else if (libCAI2_IntelLight[p] > libCAI2_IntelArmored[p]) { ability = "NodTurretsHubMorphToShredder"; }
+        if (libCAI2_gf_TryPaidAbility(p, hub, Order(AbilityCommand(ability, 0)), 0, 0, 0.0, true, c_orderQueueReplace, 0)) { libCAI1_NodDefenseMorphs[p] += 1; return true; }
+        DataTableSetInt(true, libCAI1_gf_NodDefenseKey(p, hub, "retry"), libCAI2_Clock + 8); return false;
+    }
+    commandIndex = 1; product = "NodLaserTurret";
+    if (type == "NodMissileTurretsHub") { commandIndex = 2; product = "NodMissileTurret"; }
+    else if (type == "NodShredderTurretsHub") { commandIndex = 0; product = "NodShredderTurret"; }
+    if (UnitAbilityChargeInfo(hub, AbilityCommand("NodTurretsHubBuild", commandIndex), c_unitAbilChargeCountMax) > 0.0 && UnitAbilityChargeInfo(hub, AbilityCommand("NodTurretsHubBuild", commandIndex), c_unitAbilChargeCountLeft) < 1.0) {
+        if (DataTableGetInt(true, libCAI1_gf_NodDefenseKey(p, hub, "ready")) == 0) { DataTableSetInt(true, libCAI1_gf_NodDefenseKey(p, hub, "ready"), 1); libCAI1_NodDefenseReady[p] += 1; }
+        return false;
+    }
+    if (!libCAI2_gf_TrySpendScan(p)) { return false; }
+    probe = DataTableGetInt(true, libCAI1_gf_NodDefenseKey(p, hub, "probe"));
+    DataTableSetInt(true, libCAI1_gf_NodDefenseKey(p, hub, "probe"), ModI(probe + 1, 72));
+    direction = 0.0;
+    if (libCAI2_IntelDanger[p] != null) { direction = AngleBetweenPoints(UnitGetPosition(hub), libCAI2_IntelDanger[p]); }
+    target = PointWithOffsetPolar(UnitGetPosition(hub), 2.5 + IntToFixed(probe / 24), direction + 60.0 + IntToFixed(ModI(probe, 24)) * 15.0);
+    target = UnitTypePlacementFromPoint(product, p, target, 1.0);
+    if (target == null || DistanceBetweenPoints(UnitGetPosition(hub), target) > 4.75) { return false; }
+    if (libCAI1_NodCorridorEntry[p] != null && !libCAI2_gf_PlacementClearCorridor(target, 0.75, libCAI1_NodCorridorEntry[p], libCAI1_NodCorridorExit[p], libCAI1_NodCorridorHalfWidth[p])) { return false; }
+    if (!libCAI2_gf_ResourceQuoteUnit(p, product, 1)) { return false; }
+    // Combine the player's unit quote with the actual native build offsets.
+    // A net refund never credits reservations before the engine accepts it.
+    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogAbil, "NodTurretsHubBuild"), "InfoArray") || CatalogFieldValueCount(c_gameCatalogAbil, "NodTurretsHubBuild", "InfoArray", p) <= commandIndex) { return false; }
+    pricePath = "InfoArray[" + IntToString(commandIndex) + "].Resource";
+    offsetMinerals = libCAI2_gf_ResourceSignedMoneyCeiling(CatalogFieldValueGet(c_gameCatalogAbil, "NodTurretsHubBuild", pricePath + "[Minerals]", p));
+    offsetVespene = libCAI2_gf_ResourceSignedMoneyCeiling(CatalogFieldValueGet(c_gameCatalogAbil, "NodTurretsHubBuild", pricePath + "[Vespene]", p));
+    if (offsetMinerals < -1000000 || offsetVespene < -1000000 || StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, "NodTurretsHubBuild", pricePath + "[Terrazine]", p)) != 0.0 || StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, "NodTurretsHubBuild", pricePath + "[Custom]", p)) != 0.0) { return false; }
+    minerals = MaxI(0, libCAI2_QuoteMinerals + offsetMinerals);
+    vespene = MaxI(0, libCAI2_QuoteVespene + offsetVespene);
+    command = OrderTargetingPoint(AbilityCommand("NodTurretsHubBuild", commandIndex), target);
+    if (libCAI2_gf_TryPaidAbility(p, hub, command, minerals, vespene, libCAI2_QuoteSupply, true, c_orderQueueReplace, 0)) {
+        if (minerals == 0 && vespene == 0) { libCAI1_NodDefenseFreePlacements[p] += 1; }
+        libCAI1_NodDefensePlacements[p] += 1;
+        DataTableSetInt(true, libCAI1_gf_NodDefenseKey(p, hub, "probe"), ModI(probe + 8, 72)); return true;
+    }
+    return false;
+}

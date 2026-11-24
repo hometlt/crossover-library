@@ -1,0 +1,83 @@
+// High ground: a tactics script of the universal AI (game build only), for any race.
+//
+// The army waits where the core puts its rally (by the front base, at its passage): often on the
+// ramp itself, where the enemy below sees it and hits it (the user). Here a new rally of the core
+// is moved to the highest flat ground within hg_Radius of it: a point that can be walked, whose
+// four neighbours hg_Flat away stand as high (so not a ramp), the higher the better and, of the
+// same height, the nearer the better; never lower than where the core put it.
+// ponytail: no look at what the place sees or covers (the choke below it).
+
+const fixed libCCAI_hg_Radius = 8.0;
+const fixed libCCAI_hg_Step = 1.5;
+const fixed libCCAI_hg_Flat = 1.5;
+const fixed libCCAI_hg_Level = 0.25;
+trigger libCCAI_hg_Tick;
+// The rally the core set (before it was moved) and where it was moved to.
+fixed[16] libCCAI_hg_CoreX;
+fixed[16] libCCAI_hg_CoreY;
+fixed[16] libCCAI_hg_SetX;
+fixed[16] libCCAI_hg_SetY;
+int[16] libCCAI_hg_Moves;
+
+bool libCCAI_hg_FlatAt(point at, fixed h) {
+    int k;
+    point n;
+    for (k = 0; k < 4; k += 1) {
+        n = PointWithOffsetPolar(at, libCCAI_hg_Flat, IntToFixed(k * 90));
+        if (!PointPathingPassable(n)) { return false; }
+        if (WorldHeight(c_heightMapGround, n) - h > libCCAI_hg_Level || h - WorldHeight(c_heightMapGround, n) > libCCAI_hg_Level) { return false; }
+    }
+    return true;
+}
+void libCCAI_hg_Player(int p) {
+    fixed cx;
+    fixed cy;
+    fixed dx;
+    fixed dy;
+    fixed h;
+    fixed score;
+    fixed best;
+    fixed bestX;
+    fixed bestY;
+    fixed base;
+    point at;
+    if (!libCCAI_ArmyRallySet[p]) { return; }
+    // Unchanged since it was moved: nothing to do.
+    if (libCCAI_ArmyRallyX[p] == libCCAI_hg_SetX[p] && libCCAI_ArmyRallyY[p] == libCCAI_hg_SetY[p]) { return; }
+    cx = libCCAI_ArmyRallyX[p];
+    cy = libCCAI_ArmyRallyY[p];
+    libCCAI_hg_CoreX[p] = cx;
+    libCCAI_hg_CoreY[p] = cy;
+    base = WorldHeight(c_heightMapGround, Point(cx, cy));
+    best = -1000.0;
+    bestX = cx;
+    bestY = cy;
+    for (dx = 0.0 - libCCAI_hg_Radius; dx <= libCCAI_hg_Radius; dx += libCCAI_hg_Step) {
+        for (dy = 0.0 - libCCAI_hg_Radius; dy <= libCCAI_hg_Radius; dy += libCCAI_hg_Step) {
+            if (dx * dx + dy * dy > libCCAI_hg_Radius * libCCAI_hg_Radius) { continue; }
+            at = Point(cx + dx, cy + dy);
+            if (!PointPathingPassable(at)) { continue; }
+            h = WorldHeight(c_heightMapGround, at);
+            if (h < base - libCCAI_hg_Level || !libCCAI_hg_FlatAt(at, h)) { continue; }
+            score = h * 10.0 - SquareRoot(dx * dx + dy * dy) * 0.2;
+            if (score > best) { best = score; bestX = cx + dx; bestY = cy + dy; }
+        }
+    }
+    libCCAI_ArmyRallyX[p] = bestX;
+    libCCAI_ArmyRallyY[p] = bestY;
+    libCCAI_hg_SetX[p] = bestX;
+    libCCAI_hg_SetY[p] = bestY;
+    if (bestX != cx || bestY != cy) { libCCAI_hg_Moves[p] += 1; }
+}
+bool libCCAI_hg_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p]) { libCCAI_hg_Player(p); }
+    }
+    return true;
+}
+void libCCAI_hg_Init() {
+    libCCAI_hg_Tick = TriggerCreate("libCCAI_hg_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_hg_Tick, 2.0, c_timeGame);
+}

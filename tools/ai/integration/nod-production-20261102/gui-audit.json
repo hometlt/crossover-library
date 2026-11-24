@@ -1,0 +1,5236 @@
+{
+  "core": {
+    "functions": [
+      "ArmySlice",
+      "UnregisterCombat",
+      "AttackAccepted",
+      "Plan",
+      "Detach",
+      "ConfigureWarcraftExample",
+      "ConfigureTerranExample",
+      "ConfigureNod",
+      "ServicePlayer",
+      "SetGoals",
+      "RegisterCombat",
+      "TryTrain",
+      "TryProduction",
+      "TryAbility",
+      "TrySpendMacro",
+      "TrySpendOrder",
+      "Observe",
+      "Attach",
+      "Configure",
+      "ValidPlayer",
+      "TrySpendScan"
+    ],
+    "unnamedVisibleFunctions": 0,
+    "rawScriptCalls": 0,
+    "customScripts": 0,
+    "prefixedGuiVariables": [],
+    "fidelity": {
+      "completeness": "partial",
+      "diagnostics": [
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "60009204",
+            "name": "TrySpendScan",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 60009204 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "64E01BF4",
+            "name": "MODE_Recover",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 64E01BF4 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "155EFEF4",
+            "name": "MODE_Defend",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 155EFEF4 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4B7A3487",
+            "name": "MODE_Rebuild",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 4B7A3487 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4FA6D9EC",
+            "name": "MODE_Attack",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 4FA6D9EC from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "06C3CC79",
+            "name": "MODE_Develop",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 06C3CC79 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "183D131D",
+            "name": "Enabled",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 183D131D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1DAB623B",
+            "name": "Ready",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 1DAB623B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2472BB31",
+            "name": "Revision",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 2472BB31 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4E49935D",
+            "name": "SnapshotRevision",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 4E49935D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0A29BA29",
+            "name": "LastServed",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0A29BA29 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "63A1191D",
+            "name": "NextAttack",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 63A1191D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "066F0A2F",
+            "name": "Mode",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 066F0A2F from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3DD98AB3",
+            "name": "Workers",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 3DD98AB3 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2D7D5B33",
+            "name": "WorkerTarget",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 2D7D5B33 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "44091D5E",
+            "name": "Bases",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 44091D5E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2AEBFB0C",
+            "name": "BaseTarget",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 2AEBFB0C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7D24247D",
+            "name": "Army",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 7D24247D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "07B857F9",
+            "name": "EnemyArmy",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 07B857F9 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "067E3904",
+            "name": "Threat",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 067E3904 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "27AF5E99",
+            "name": "FreeSupply",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 27AF5E99 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1911F165",
+            "name": "SupplyBuffer",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 1911F165 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "79A0EC75",
+            "name": "Power",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 79A0EC75 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "48CC5CE4",
+            "name": "AttackMinimum",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 48CC5CE4 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "061DE48B",
+            "name": "AttackRatio",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 061DE48B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "39E32ABA",
+            "name": "RetreatRatio",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 39E32ABA from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4A932567",
+            "name": "AttackDelay",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 4A932567 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0366CB17",
+            "name": "OrderLimit",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0366CB17 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "331A6C6C",
+            "name": "ScanLimit",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 331A6C6C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1C2B23EB",
+            "name": "MacroLimit",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 1C2B23EB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "349C135F",
+            "name": "UsesSupply",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 349C135F from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6D448FA5",
+            "name": "UsesPower",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6D448FA5 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "13827F35",
+            "name": "HasTarget",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 13827F35 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6F23720A",
+            "name": "CanExpand",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6F23720A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "68F304E7",
+            "name": "NeedWorkers",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 68F304E7 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "732B8A53",
+            "name": "NeedSupply",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 732B8A53 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "36B7F569",
+            "name": "NeedPower",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 36B7F569 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6AFEE905",
+            "name": "NeedExpansion",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6AFEE905 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0F3B6D29",
+            "name": "NeedArmy",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0F3B6D29 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "46EC6F40",
+            "name": "OrdersLeft",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 46EC6F40 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5E3A6E57",
+            "name": "ScansLeft",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 5E3A6E57 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "47D99449",
+            "name": "MacroLeft",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 47D99449 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "527C372F",
+            "name": "CoreAcceptedOrders",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 527C372F from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "74D30FE9",
+            "name": "PeakOrdersPerSlice",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 74D30FE9 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7553B35E",
+            "name": "SlicesServed",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 7553B35E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2ACFB52D",
+            "name": "SenseHook",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 2ACFB52D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0BAAE397",
+            "name": "MacroHook",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0BAAE397 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4B76EFE2",
+            "name": "ArmyHook",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 4B76EFE2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5337524B",
+            "name": "CombatUnits",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 5337524B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0306D057",
+            "name": "ArmyCursor",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0306D057 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7DEFE75B",
+            "name": "AttackGoal",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 7DEFE75B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "06E85323",
+            "name": "DefenseGoal",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 06E85323 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "78BDA521",
+            "name": "AttackCommand",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 78BDA521 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5FD04CD6",
+            "name": "MoveCommand",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 5FD04CD6 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0A074EF4",
+            "name": "CurrentPlayer",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0A074EF4 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "313EC1EE",
+            "name": "Cursor",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 313EC1EE from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1B5DD44A",
+            "name": "Clock",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 1B5DD44A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0EEEEF19",
+            "name": "Busy",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0EEEEF19 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1F17471D",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 1F17471D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "13E9CB75",
+            "name": "ValidPlayer",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 13E9CB75 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6DF64386",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6DF64386 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "234A4B4E",
+            "name": "workers",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 234A4B4E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7EDD8B4A",
+            "name": "bases",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7EDD8B4A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "674A7B34",
+            "name": "supplyBuffer",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 674A7B34 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1EA820AD",
+            "name": "usesSupply",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 1EA820AD from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "70242D58",
+            "name": "usesPower",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 70242D58 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1AD6E494",
+            "name": "attackMinimum",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 1AD6E494 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5214CF8C",
+            "name": "attackRatio",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5214CF8C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "673F8930",
+            "name": "retreatRatio",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 673F8930 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0148EC42",
+            "name": "attackDelay",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 0148EC42 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1BB38DE0",
+            "name": "orders",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 1BB38DE0 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1B6822F6",
+            "name": "scans",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 1B6822F6 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "019AE5F9",
+            "name": "macro",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 019AE5F9 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "075BE78E",
+            "name": "Configure",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 075BE78E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "70AB153F",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 70AB153F from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4DD4BAF2",
+            "name": "sense",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 4DD4BAF2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4DFA5275",
+            "name": "macro",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 4DFA5275 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "30C3F8E3",
+            "name": "army",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 30C3F8E3 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "442F1777",
+            "name": "Attach",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 442F1777 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2580CE61",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2580CE61 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "29B94FB9",
+            "name": "Detach",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 29B94FB9 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "27BD25AA",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 27BD25AA from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5BBC487E",
+            "name": "revision",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5BBC487E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "558BC6BB",
+            "name": "workers",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 558BC6BB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "680A2EA9",
+            "name": "bases",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 680A2EA9 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6E26A30F",
+            "name": "army",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6E26A30F from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "20BE4238",
+            "name": "enemyArmy",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 20BE4238 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "594AAF80",
+            "name": "threat",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 594AAF80 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "60A183BC",
+            "name": "freeSupply",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 60A183BC from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2CAFD127",
+            "name": "power",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2CAFD127 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "250C1088",
+            "name": "hasTarget",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 250C1088 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "21A9FA81",
+            "name": "canExpand",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 21A9FA81 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "48EE4712",
+            "name": "Observe",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 48EE4712 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5CC9728D",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5CC9728D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1EA26795",
+            "name": "Plan",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 1EA26795 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "29852CB3",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 29852CB3 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "34AF144B",
+            "name": "AttackAccepted",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 34AF144B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "639C9693",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 639C9693 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4C5BFFFB",
+            "name": "TrySpendOrder",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 4C5BFFFB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6937048C",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6937048C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5C637E07",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5C637E07 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "43F311BF",
+            "name": "TrySpendMacro",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 43F311BF from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "053DFB73",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 053DFB73 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3658516C",
+            "name": "caster",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 3658516C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0D4F3440",
+            "name": "command",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 0D4F3440 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "22959A3E",
+            "name": "macro",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 22959A3E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7138C968",
+            "name": "queue",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7138C968 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "338F1A4B",
+            "name": "TryAbility",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 338F1A4B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5FC02F40",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5FC02F40 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2FBDF67B",
+            "name": "producer",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2FBDF67B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "398229DB",
+            "name": "command",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 398229DB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6DB8C808",
+            "name": "TryProduction",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 6DB8C808 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "621E1B17",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 621E1B17 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "76C08F8E",
+            "name": "producer",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 76C08F8E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "136433AE",
+            "name": "product",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 136433AE from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6F79D1FF",
+            "name": "command",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6F79D1FF from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6A269A6C",
+            "name": "quantity",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6A269A6C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "74FAC16F",
+            "name": "TryTrain",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 74FAC16F from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "370A7717",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 370A7717 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "35730C33",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 35730C33 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "53B6C9EF",
+            "name": "RegisterCombat",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 53B6C9EF from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4FBBD0B0",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 4FBBD0B0 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "51533B94",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 51533B94 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "078161B8",
+            "name": "UnregisterCombat",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 078161B8 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4317B8C6",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 4317B8C6 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2D0F1412",
+            "name": "revision",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2D0F1412 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "28D12644",
+            "name": "attack",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 28D12644 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "78D7AF17",
+            "name": "defense",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 78D7AF17 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "57A2BA8E",
+            "name": "SetGoals",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 57A2BA8E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "577715EB",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 577715EB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5CBF8B83",
+            "name": "ArmySlice",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 5CBF8B83 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5085D298",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5085D298 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0DB0BB00",
+            "name": "ServicePlayer",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 0DB0BB00 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "135D5083",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 135D5083 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "374D66DB",
+            "name": "ConfigureNod",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 374D66DB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "43E4697C",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 43E4697C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "39AF21D4",
+            "name": "ConfigureTerranExample",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 39AF21D4 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0BDC2378",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 0BDC2378 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "00CAE600",
+            "name": "ConfigureWarcraftExample",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 00CAE600 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000009",
+            "name": "StrategicPulse",
+            "source": "galaxy-identifier",
+            "type": "Trigger"
+          },
+          "message": "Restored the authored name of Trigger A0000009 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A00003BB",
+            "name": "food",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A00003BB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000047F",
+            "name": "count",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A000047F from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000480",
+            "name": "visited",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000480 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000481",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000481 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000482",
+            "name": "goal",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000482 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000483",
+            "name": "command",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000483 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000484",
+            "name": "wanted",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000484 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000485",
+            "name": "current",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000485 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000056C",
+            "name": "spent",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A000056C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A00005EF",
+            "name": "i",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A00005EF from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/reverse-roundtrip-difference",
+          "details": {
+            "headerExact": false,
+            "scriptExact": false
+          },
+          "message": "Galaxy was reconstructed, reparsed, and compared canonically; at least one file differs",
+          "severity": "warning"
+        }
+      ],
+      "direction": "galaxy-to-triggers",
+      "dropped": {
+        "count": 0,
+        "items": []
+      },
+      "preserved": {
+        "count": 0,
+        "items": []
+      },
+      "provenance": {
+        "adaptation": "modkit-blizzard/structured-trigger-galaxy@3",
+        "direction": "galaxy-to-triggers",
+        "galaxyParser": "modkit-blizzard/galaxy-language/language-core",
+        "sourceCommit": "1a14ba4eddd0ae88de273348ebd44cfb98a0581d",
+        "sourceEntrypoints": [
+          "extensions/blizzard/starcraft-2/codecs/galaxy/src/core/trigger-to-galaxy.ts",
+          "extensions/blizzard/starcraft-2/codecs/sc2-triggers/src/core/galaxy-to-trigger.ts",
+          "extensions/blizzard/starcraft-2/codecs/sc2-triggers/src/core/sax-reader.ts"
+        ]
+      },
+      "rewritten": {
+        "count": 1865,
+        "items": [
+          {
+            "count": 25,
+            "kind": "galaxy-statement",
+            "reason": "reconstructed-as-trigger-semantics",
+            "syntaxKind": "FunctionDeclaration"
+          },
+          {
+            "count": 59,
+            "kind": "galaxy-statement",
+            "reason": "reconstructed-as-trigger-semantics",
+            "syntaxKind": "VariableDeclaration"
+          },
+          {
+            "count": 1781,
+            "kind": "trigger-element",
+            "reason": "created-by-conservative-reconstruction"
+          }
+        ]
+      },
+      "sourceFormat": "galaxy",
+      "targetFormat": "sc2-triggers",
+      "unsupported": {
+        "count": 2,
+        "items": [
+          {
+            "count": 1,
+            "file": "script",
+            "kind": "canonical-roundtrip",
+            "reason": "re-emitted-galaxy-differs-after-reparse"
+          },
+          {
+            "count": 1,
+            "file": "header",
+            "kind": "canonical-roundtrip",
+            "reason": "re-emitted-galaxy-differs-after-reparse"
+          }
+        ]
+      },
+      "verification": {
+        "elementCountExact": true,
+        "galaxyHeaderCanonicalExact": false,
+        "galaxyScriptCanonicalExact": false,
+        "galaxyValidation": {
+          "declarationFiles": [
+            "trigger-model-declarations.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib_h.galaxy",
+            "base.sc2data\\triggerlibs\\natives.galaxy",
+            "base.sc2data\\triggerlibs\\ai.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedataallnatives.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedata.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\effect.galaxy",
+            "LibCCRD_h.galaxy",
+            "LibCCUT_h.galaxy",
+            "LibTIBW_h.galaxy",
+            "LibCCUI_h.galaxy",
+            "LibCAIR_h.galaxy",
+            "LibCAI1_h.galaxy",
+            "LibCCSC_h.galaxy",
+            "LibCCGD_h.galaxy",
+            "LibCCND_h.galaxy",
+            "LibCCCB_h.galaxy",
+            "LibCCZC_h.galaxy",
+            "LibCCAL_h.galaxy",
+            "LibCCSV_h.galaxy",
+            "LibCCEM_h.galaxy",
+            "LibCCBL_h.galaxy",
+            "LibCCYR_h.galaxy",
+            "NativeLib-metadata-types-only.galaxy",
+            "NativeLib-player-type-metadata-only.galaxy"
+          ],
+          "diagnosticsOmitted": 0,
+          "errors": 0,
+          "lostSourceBindings": [],
+          "status": "passed",
+          "uncheckedTypes": 0,
+          "unresolvedSymbols": []
+        },
+        "generatedTriggerDataReparsed": true,
+        "semanticModelExact": true,
+        "sourceGalaxyValidation": {
+          "declarationFiles": [
+            "trigger-model-declarations.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib_h.galaxy",
+            "base.sc2data\\triggerlibs\\natives.galaxy",
+            "base.sc2data\\triggerlibs\\ai.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedataallnatives.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedata.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\effect.galaxy",
+            "LibCCRD_h.galaxy",
+            "LibCCUT_h.galaxy",
+            "LibTIBW_h.galaxy",
+            "LibCCUI_h.galaxy",
+            "LibCAIR_h.galaxy",
+            "LibCAI1_h.galaxy",
+            "LibCCSC_h.galaxy",
+            "LibCCGD_h.galaxy",
+            "LibCCND_h.galaxy",
+            "LibCCCB_h.galaxy",
+            "LibCCZC_h.galaxy",
+            "LibCCAL_h.galaxy",
+            "LibCCSV_h.galaxy",
+            "LibCCEM_h.galaxy",
+            "LibCCBL_h.galaxy",
+            "LibCCYR_h.galaxy",
+            "NativeLib-metadata-types-only.galaxy",
+            "NativeLib-player-type-metadata-only.galaxy"
+          ],
+          "diagnosticsOmitted": 0,
+          "errors": 0,
+          "status": "passed",
+          "uncheckedTypes": 0,
+          "unresolvedSymbols": []
+        },
+        "typeCountsExact": true
+      }
+    }
+  },
+  "production": {
+    "functions": [
+      "NodProductionInit",
+      "NodReclassifyBuilder",
+      "NodUnregisterBuilder",
+      "NodConstructionStep",
+      "NodNextBuilder",
+      "NodTryPlace",
+      "NodHasBlueprint",
+      "NodTryBlueprint",
+      "NodQueueFree",
+      "NodRegisterBuilder",
+      "NodBuilderType"
+    ],
+    "unnamedVisibleFunctions": 0,
+    "rawScriptCalls": 0,
+    "customScripts": 0,
+    "prefixedGuiVariables": [],
+    "fidelity": {
+      "completeness": "partial",
+      "diagnostics": [
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "125686D2",
+            "name": "NodProduct",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 125686D2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "09507515",
+            "name": "NodBuildAbility",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 09507515 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "38901B66",
+            "name": "NodSupport",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 38901B66 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "59AFC340",
+            "name": "NodMinerals",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 59AFC340 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1C40A355",
+            "name": "NodVespene",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 1C40A355 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1F31ED9B",
+            "name": "NodBuilders",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 1F31ED9B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "42942A78",
+            "name": "NodBuilderCursor",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 42942A78 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "30C78CE1",
+            "name": "NodRegistryRevision",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 30C78CE1 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "40BE415A",
+            "name": "NodIssuedBuilders",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 40BE415A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7AC3BA98",
+            "name": "NodIssuedSlice",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 7AC3BA98 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3383F202",
+            "name": "kind",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 3383F202 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2CD14A74",
+            "name": "NodBuilderType",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 2CD14A74 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "255AECFF",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 255AECFF from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "43C3B47B",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 43C3B47B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5EA8F113",
+            "name": "NodRegisterBuilder",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 5EA8F113 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7637893A",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7637893A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5FBB469E",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5FBB469E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0B4248AE",
+            "name": "NodUnregisterBuilder",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 0B4248AE from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0E4DDC36",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 0E4DDC36 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7AD4EA96",
+            "name": "oldOwner",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7AD4EA96 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5490C3C1",
+            "name": "NodReclassifyBuilder",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 5490C3C1 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "07D37CCE",
+            "name": "index",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 07D37CCE from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2A85BC16",
+            "name": "primaryBusy",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2A85BC16 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "129DA68A",
+            "name": "supportBusy",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 129DA68A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4BA5AE8A",
+            "name": "NodQueueFree",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 4BA5AE8A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "73D5C3B9",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 73D5C3B9 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0137260D",
+            "name": "builder",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 0137260D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "335BA007",
+            "name": "index",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 335BA007 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "10E68475",
+            "name": "NodTryBlueprint",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 10E68475 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3D22B5ED",
+            "name": "builder",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 3D22B5ED from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "55010A09",
+            "name": "index",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 55010A09 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "146FC54A",
+            "name": "NodHasBlueprint",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 146FC54A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "78E78579",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 78E78579 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5D7A11CD",
+            "name": "builder",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5D7A11CD from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4034C4C7",
+            "name": "index",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 4034C4C7 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "71A6BA48",
+            "name": "destination",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 71A6BA48 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3718B560",
+            "name": "geyser",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 3718B560 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "33B4A69D",
+            "name": "NodTryPlace",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 33B4A69D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0AA8FE47",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 0AA8FE47 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "66EF7BC3",
+            "name": "NodNextBuilder",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 66EF7BC3 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "77B528F6",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 77B528F6 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "541960A9",
+            "name": "index",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 541960A9 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2B06A090",
+            "name": "requested",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2B06A090 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "79E7276B",
+            "name": "destination",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 79E7276B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "181C0021",
+            "name": "geyser",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 181C0021 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "43AF97CA",
+            "name": "NodConstructionStep",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 43AF97CA from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4D169214",
+            "name": "NodProductionInit",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 4D169214 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000006E",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A000006E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A00000A4",
+            "name": "product",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A00000A4 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000182",
+            "name": "command",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000182 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000204",
+            "name": "count",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000204 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000205",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000205 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000263",
+            "name": "builder",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000263 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/reverse-roundtrip-difference",
+          "details": {
+            "headerExact": false,
+            "scriptExact": false
+          },
+          "message": "Galaxy was reconstructed, reparsed, and compared canonically; at least one file differs",
+          "severity": "warning"
+        }
+      ],
+      "direction": "galaxy-to-triggers",
+      "dropped": {
+        "count": 0,
+        "items": []
+      },
+      "preserved": {
+        "count": 0,
+        "items": []
+      },
+      "provenance": {
+        "adaptation": "modkit-blizzard/structured-trigger-galaxy@3",
+        "direction": "galaxy-to-triggers",
+        "galaxyParser": "modkit-blizzard/galaxy-language/language-core",
+        "sourceCommit": "1a14ba4eddd0ae88de273348ebd44cfb98a0581d",
+        "sourceEntrypoints": [
+          "extensions/blizzard/starcraft-2/codecs/galaxy/src/core/trigger-to-galaxy.ts",
+          "extensions/blizzard/starcraft-2/codecs/sc2-triggers/src/core/galaxy-to-trigger.ts",
+          "extensions/blizzard/starcraft-2/codecs/sc2-triggers/src/core/sax-reader.ts"
+        ]
+      },
+      "rewritten": {
+        "count": 1151,
+        "items": [
+          {
+            "count": 11,
+            "kind": "galaxy-statement",
+            "reason": "reconstructed-as-trigger-semantics",
+            "syntaxKind": "FunctionDeclaration"
+          },
+          {
+            "count": 10,
+            "kind": "galaxy-statement",
+            "reason": "reconstructed-as-trigger-semantics",
+            "syntaxKind": "VariableDeclaration"
+          },
+          {
+            "count": 1130,
+            "kind": "trigger-element",
+            "reason": "created-by-conservative-reconstruction"
+          }
+        ]
+      },
+      "sourceFormat": "galaxy",
+      "targetFormat": "sc2-triggers",
+      "unsupported": {
+        "count": 2,
+        "items": [
+          {
+            "count": 1,
+            "file": "script",
+            "kind": "canonical-roundtrip",
+            "reason": "re-emitted-galaxy-differs-after-reparse"
+          },
+          {
+            "count": 1,
+            "file": "header",
+            "kind": "canonical-roundtrip",
+            "reason": "re-emitted-galaxy-differs-after-reparse"
+          }
+        ]
+      },
+      "verification": {
+        "elementCountExact": true,
+        "galaxyHeaderCanonicalExact": false,
+        "galaxyScriptCanonicalExact": false,
+        "galaxyValidation": {
+          "declarationFiles": [
+            "trigger-model-declarations.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib_h.galaxy",
+            "base.sc2data\\triggerlibs\\natives.galaxy",
+            "base.sc2data\\triggerlibs\\ai.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedataallnatives.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedata.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\effect.galaxy",
+            "LibCCRD_h.galaxy",
+            "LibCCUT_h.galaxy",
+            "LibTIBW_h.galaxy",
+            "LibCCUI_h.galaxy",
+            "LibCAIR_h.galaxy",
+            "LibCAI1_h.galaxy",
+            "LibCCSC_h.galaxy",
+            "LibCCGD_h.galaxy",
+            "LibCCND_h.galaxy",
+            "LibCCCB_h.galaxy",
+            "LibCCZC_h.galaxy",
+            "LibCCAL_h.galaxy",
+            "LibCCSV_h.galaxy",
+            "LibCCEM_h.galaxy",
+            "LibCCBL_h.galaxy",
+            "LibCCYR_h.galaxy",
+            "NativeLib-metadata-types-only.galaxy",
+            "NativeLib-player-type-metadata-only.galaxy",
+            "LibCAI2_h.galaxy"
+          ],
+          "diagnosticsOmitted": 0,
+          "errors": 0,
+          "lostSourceBindings": [],
+          "status": "passed",
+          "uncheckedTypes": 0,
+          "unresolvedSymbols": []
+        },
+        "generatedTriggerDataReparsed": true,
+        "semanticModelExact": true,
+        "sourceGalaxyValidation": {
+          "declarationFiles": [
+            "trigger-model-declarations.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib_h.galaxy",
+            "base.sc2data\\triggerlibs\\natives.galaxy",
+            "base.sc2data\\triggerlibs\\ai.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedataallnatives.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedata.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\effect.galaxy",
+            "LibCCRD_h.galaxy",
+            "LibCCUT_h.galaxy",
+            "LibTIBW_h.galaxy",
+            "LibCCUI_h.galaxy",
+            "LibCAIR_h.galaxy",
+            "LibCAI1_h.galaxy",
+            "LibCCSC_h.galaxy",
+            "LibCCGD_h.galaxy",
+            "LibCCND_h.galaxy",
+            "LibCCCB_h.galaxy",
+            "LibCCZC_h.galaxy",
+            "LibCCAL_h.galaxy",
+            "LibCCSV_h.galaxy",
+            "LibCCEM_h.galaxy",
+            "LibCCBL_h.galaxy",
+            "LibCCYR_h.galaxy",
+            "NativeLib-metadata-types-only.galaxy",
+            "NativeLib-player-type-metadata-only.galaxy",
+            "LibCAI2_h.galaxy"
+          ],
+          "diagnosticsOmitted": 0,
+          "errors": 0,
+          "status": "passed",
+          "uncheckedTypes": 0,
+          "unresolvedSymbols": []
+        },
+        "typeCountsExact": true
+      }
+    },
+    "collisionsWithExistingCAI1": []
+  },
+  "fixture": {
+    "functions": [
+      "NodProductionInit",
+      "NodReclassifyBuilder",
+      "NodUnregisterBuilder",
+      "TestExpect",
+      "ArmySlice",
+      "UnregisterCombat",
+      "AttackAccepted",
+      "Plan",
+      "Detach",
+      "RunNodProductionTests",
+      "NodConstructionStep",
+      "NodNextBuilder",
+      "NodTryPlace",
+      "NodHasBlueprint",
+      "NodTryBlueprint",
+      "NodQueueFree",
+      "NodRegisterBuilder",
+      "NodBuilderType",
+      "RunStrategyTests",
+      "StartNativeFixture",
+      "ConfigureWarcraftExample",
+      "ConfigureTerranExample",
+      "ConfigureNod",
+      "ServicePlayer",
+      "RegisterCombat",
+      "TryProduction",
+      "TryAbility",
+      "TrySpendMacro",
+      "TrySpendScan",
+      "TrySpendOrder",
+      "Observe",
+      "Attach",
+      "Configure",
+      "ValidPlayer",
+      "SetGoals",
+      "TryTrain"
+    ],
+    "unnamedVisibleFunctions": 0,
+    "rawScriptCalls": 0,
+    "customScripts": 0,
+    "prefixedGuiVariables": [],
+    "fidelity": {
+      "completeness": "partial",
+      "diagnostics": [
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "17737425",
+            "name": "TryTrain",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 17737425 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "23402040",
+            "name": "SetGoals",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 23402040 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "29387610",
+            "name": "NodIssuedSlice",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 29387610 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "39692604",
+            "name": "product",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 39692604 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "67349246",
+            "name": "RunNodProductionTests",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 67349246 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3E92B322",
+            "name": "MODE_Recover",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 3E92B322 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1B9A9FD2",
+            "name": "MODE_Defend",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 1B9A9FD2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3B666EB1",
+            "name": "MODE_Rebuild",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 3B666EB1 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "606A32B2",
+            "name": "MODE_Attack",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 606A32B2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "158884EB",
+            "name": "MODE_Develop",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 158884EB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "492C28A3",
+            "name": "Enabled",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 492C28A3 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7FE6AE15",
+            "name": "Ready",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 7FE6AE15 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "541B752F",
+            "name": "Revision",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 541B752F from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "410FE283",
+            "name": "SnapshotRevision",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 410FE283 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0C9124EB",
+            "name": "LastServed",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0C9124EB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "67F76273",
+            "name": "NextAttack",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 67F76273 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "00E1577D",
+            "name": "Mode",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 00E1577D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1DDBAFD1",
+            "name": "Workers",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 1DDBAFD1 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6C5645A1",
+            "name": "WorkerTarget",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6C5645A1 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "618F0FB8",
+            "name": "Bases",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 618F0FB8 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "50767F9E",
+            "name": "BaseTarget",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 50767F9E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "618CFA13",
+            "name": "Army",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 618CFA13 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3288BFFF",
+            "name": "EnemyArmy",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 3288BFFF from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6C40C5A2",
+            "name": "Threat",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6C40C5A2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7DD2A257",
+            "name": "FreeSupply",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 7DD2A257 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "425B7943",
+            "name": "SupplyBuffer",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 425B7943 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7A5F9F47",
+            "name": "Power",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 7A5F9F47 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6F221466",
+            "name": "AttackMinimum",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6F221466 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "07ADD7A1",
+            "name": "AttackRatio",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 07ADD7A1 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3A47504C",
+            "name": "RetreatRatio",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 3A47504C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "070686F5",
+            "name": "AttackDelay",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 070686F5 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6BFF97DD",
+            "name": "OrderLimit",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6BFF97DD from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2D4077EE",
+            "name": "ScanLimit",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 2D4077EE from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "661593A9",
+            "name": "MacroLimit",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 661593A9 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "11EEC6AD",
+            "name": "UsesSupply",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 11EEC6AD from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "741822A7",
+            "name": "UsesPower",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 741822A7 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0C892AC7",
+            "name": "HasTarget",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0C892AC7 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "172024CC",
+            "name": "CanExpand",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 172024CC from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "09D8BF11",
+            "name": "NeedWorkers",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 09D8BF11 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4AC9380D",
+            "name": "NeedSupply",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 4AC9380D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "78C0F887",
+            "name": "NeedPower",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 78C0F887 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "153404F7",
+            "name": "NeedExpansion",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 153404F7 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "00FA2253",
+            "name": "NeedArmy",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 00FA2253 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5A2DD64E",
+            "name": "OrdersLeft",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 5A2DD64E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6497D941",
+            "name": "ScansLeft",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6497D941 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "44C7BED7",
+            "name": "MacroLeft",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 44C7BED7 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "593ECAAD",
+            "name": "CoreAcceptedOrders",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 593ECAAD from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "42621BDB",
+            "name": "PeakOrdersPerSlice",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 42621BDB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5A3CF910",
+            "name": "SlicesServed",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 5A3CF910 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2DFDC1C3",
+            "name": "SenseHook",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 2DFDC1C3 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3A6747B5",
+            "name": "MacroHook",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 3A6747B5 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4E83275C",
+            "name": "ArmyHook",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 4E83275C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "35A5EDFD",
+            "name": "CombatUnits",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 35A5EDFD from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "07E5F251",
+            "name": "ArmyCursor",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 07E5F251 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6777B53D",
+            "name": "AttackGoal",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6777B53D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6FDA20BD",
+            "name": "DefenseGoal",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6FDA20BD from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6BC7F3C3",
+            "name": "AttackCommand",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6BC7F3C3 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6F6CF430",
+            "name": "MoveCommand",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6F6CF430 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "41D5AD6E",
+            "name": "CurrentPlayer",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 41D5AD6E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4BC21904",
+            "name": "Cursor",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 4BC21904 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "33B1B908",
+            "name": "Clock",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 33B1B908 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1FE5D9E3",
+            "name": "Busy",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 1FE5D9E3 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "13B95543",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 13B95543 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2C5170AB",
+            "name": "ValidPlayer",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 2C5170AB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "55A0225C",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 55A0225C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6E4EBCC4",
+            "name": "workers",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6E4EBCC4 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4430FE30",
+            "name": "bases",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 4430FE30 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5DEE748E",
+            "name": "supplyBuffer",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5DEE748E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0F2D0BB3",
+            "name": "usesSupply",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 0F2D0BB3 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6FB2E60A",
+            "name": "usesPower",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6FB2E60A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "46F34BFA",
+            "name": "attackMinimum",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 46F34BFA from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "25E39C96",
+            "name": "attackRatio",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 25E39C96 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "547C416A",
+            "name": "retreatRatio",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 547C416A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "39939CC0",
+            "name": "attackDelay",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 39939CC0 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4FFF07B6",
+            "name": "orders",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 4FFF07B6 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "65C37FA8",
+            "name": "scans",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 65C37FA8 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "788779EB",
+            "name": "macro",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 788779EB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4B42D154",
+            "name": "Configure",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 4B42D154 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7610FC9D",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7610FC9D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7833851C",
+            "name": "sense",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7833851C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "67920F9B",
+            "name": "macro",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 67920F9B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3B3CCDC5",
+            "name": "army",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 3B3CCDC5 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2FF08945",
+            "name": "Attach",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 2FF08945 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0CCA42FF",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 0CCA42FF from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "020B7687",
+            "name": "Detach",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 020B7687 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "44011E64",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 44011E64 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2DD44B58",
+            "name": "revision",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2DD44B58 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "42FE3A51",
+            "name": "workers",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 42FE3A51 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2273F5DB",
+            "name": "bases",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2273F5DB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "485BAF51",
+            "name": "army",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 485BAF51 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "16E45DC2",
+            "name": "enemyArmy",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 16E45DC2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "78F9FD76",
+            "name": "threat",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 78F9FD76 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6B665512",
+            "name": "freeSupply",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6B665512 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "15E6234D",
+            "name": "power",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 15E6234D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "734CB88E",
+            "name": "hasTarget",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 734CB88E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5583B1F3",
+            "name": "canExpand",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5583B1F3 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6614783C",
+            "name": "Observe",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 6614783C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5EC0840B",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5EC0840B from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "26A4BD43",
+            "name": "Plan",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 26A4BD43 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1C68C7ED",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 1C68C7ED from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "069EF635",
+            "name": "AttackAccepted",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 069EF635 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "69B5C3D1",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 69B5C3D1 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "04325909",
+            "name": "TrySpendOrder",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 04325909 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "436A5546",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 436A5546 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "100DC06E",
+            "name": "TrySpendScan",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 100DC06E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "418AA86D",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 418AA86D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2EBFF015",
+            "name": "TrySpendMacro",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 2EBFF015 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "61E893E5",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 61E893E5 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "349A4B1E",
+            "name": "caster",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 349A4B1E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1A553882",
+            "name": "command",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 1A553882 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5953E978",
+            "name": "macro",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5953E978 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "27AA94D2",
+            "name": "queue",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 27AA94D2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6D1E942D",
+            "name": "TryAbility",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 6D1E942D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "28D9AD96",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 28D9AD96 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6A45F54D",
+            "name": "producer",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6A45F54D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0EFBB721",
+            "name": "command",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 0EFBB721 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7A1B1C2E",
+            "name": "TryProduction",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 7A1B1C2E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "127AC41D",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 127AC41D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7ACD1BF0",
+            "name": "producer",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7ACD1BF0 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "17AE033D",
+            "name": "command",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 17AE033D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "05A1DDEA",
+            "name": "quantity",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 05A1DDEA from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "56D997E5",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 56D997E5 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6555CDE9",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6555CDE9 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5C53C74D",
+            "name": "RegisterCombat",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 5C53C74D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7A8B4762",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7A8B4762 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "66896DC6",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 66896DC6 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "02D3E41A",
+            "name": "UnregisterCombat",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 02D3E41A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3756E508",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 3756E508 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3F062484",
+            "name": "revision",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 3F062484 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "69EA66EE",
+            "name": "attack",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 69EA66EE from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3FBF2ED9",
+            "name": "defense",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 3FBF2ED9 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "61EC4D65",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 61EC4D65 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "721220ED",
+            "name": "ArmySlice",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 721220ED from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2ADFDC1A",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2ADFDC1A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6293FF32",
+            "name": "ServicePlayer",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 6293FF32 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7331974D",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7331974D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2316EF55",
+            "name": "ConfigureNod",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 2316EF55 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7A99322A",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7A99322A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5E95EF92",
+            "name": "ConfigureTerranExample",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 5E95EF92 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "4626A4A6",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 4626A4A6 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "42E035FE",
+            "name": "ConfigureWarcraftExample",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 42E035FE from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "466BAC6E",
+            "name": "TestPassed",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 466BAC6E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "709767FF",
+            "name": "TestFailed",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 709767FF from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5ED168CA",
+            "name": "TestHookCalls",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 5ED168CA from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "02B84B38",
+            "name": "condition",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 02B84B38 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5BCC94B5",
+            "name": "TestExpect",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 5BCC94B5 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "074AD708",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 074AD708 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "124191C0",
+            "name": "StartNativeFixture",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 124191C0 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "34E42E09",
+            "name": "RunStrategyTests",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 34E42E09 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "26B07C4A",
+            "name": "NodProduct",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 26B07C4A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0CA942CD",
+            "name": "NodBuildAbility",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0CA942CD from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "1A47DCBE",
+            "name": "NodSupport",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 1A47DCBE from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "58A7B258",
+            "name": "NodMinerals",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 58A7B258 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6841F06D",
+            "name": "NodVespene",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 6841F06D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7FE72773",
+            "name": "NodBuilders",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 7FE72773 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7C86BE10",
+            "name": "NodBuilderCursor",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 7C86BE10 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0BE65919",
+            "name": "NodRegistryRevision",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 0BE65919 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2340C182",
+            "name": "NodIssuedBuilders",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable 2340C182 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "70A2F05E",
+            "name": "kind",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 70A2F05E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0740960C",
+            "name": "NodBuilderType",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 0740960C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "066BC403",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 066BC403 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2A5A2F17",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2A5A2F17 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "3A0E35EB",
+            "name": "NodRegisterBuilder",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 3A0E35EB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "02F5251E",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 02F5251E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7478EF1A",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7478EF1A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "40C66136",
+            "name": "NodUnregisterBuilder",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 40C66136 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "415AA36A",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 415AA36A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7C755F92",
+            "name": "oldOwner",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7C755F92 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "214F4D99",
+            "name": "NodReclassifyBuilder",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 214F4D99 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5FE22C32",
+            "name": "index",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 5FE22C32 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6D7122D2",
+            "name": "primaryBusy",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6D7122D2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "498CE0A6",
+            "name": "supportBusy",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 498CE0A6 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7ABEACD2",
+            "name": "NodQueueFree",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 7ABEACD2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "19BA1AE5",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 19BA1AE5 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "37C1F469",
+            "name": "builder",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 37C1F469 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "64F0CBDB",
+            "name": "index",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 64F0CBDB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2E9469AD",
+            "name": "NodTryBlueprint",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 2E9469AD from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "52D156C1",
+            "name": "builder",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 52D156C1 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "0160C105",
+            "name": "index",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 0160C105 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "49C5FCA2",
+            "name": "NodHasBlueprint",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 49C5FCA2 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "406BF16D",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 406BF16D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "690B82F1",
+            "name": "builder",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 690B82F1 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "75ADC573",
+            "name": "index",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 75ADC573 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7017E3F4",
+            "name": "destination",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 7017E3F4 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6ECDA30C",
+            "name": "geyser",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6ECDA30C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "5C2D5755",
+            "name": "NodTryPlace",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 5C2D5755 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2A861C33",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2A861C33 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "64A3C3CB",
+            "name": "NodNextBuilder",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 64A3C3CB from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "03CE70BA",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 03CE70BA from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "2C647DA5",
+            "name": "index",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 2C647DA5 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6527FF94",
+            "name": "requested",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6527FF94 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "45D2D4F7",
+            "name": "destination",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 45D2D4F7 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "6B15F93D",
+            "name": "geyser",
+            "source": "galaxy-identifier",
+            "type": "ParamDef"
+          },
+          "message": "Restored the authored name of ParamDef 6B15F93D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "7BBFC372",
+            "name": "NodConstructionStep",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 7BBFC372 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "543AB25C",
+            "name": "NodProductionInit",
+            "source": "galaxy-identifier",
+            "type": "FunctionDef"
+          },
+          "message": "Restored the authored name of FunctionDef 543AB25C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000000C",
+            "name": "StrategicPulse",
+            "source": "galaxy-identifier",
+            "type": "Trigger"
+          },
+          "message": "Restored the authored name of Trigger A000000C from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000000D",
+            "name": "TestSense",
+            "source": "galaxy-identifier",
+            "type": "Trigger"
+          },
+          "message": "Restored the authored name of Trigger A000000D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000000E",
+            "name": "TestNoop",
+            "source": "galaxy-identifier",
+            "type": "Trigger"
+          },
+          "message": "Restored the authored name of Trigger A000000E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A00003C0",
+            "name": "food",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A00003C0 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000484",
+            "name": "count",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000484 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000485",
+            "name": "visited",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000485 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000486",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000486 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000487",
+            "name": "goal",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000487 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000488",
+            "name": "command",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000488 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000489",
+            "name": "wanted",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000489 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000048A",
+            "name": "current",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A000048A from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000571",
+            "name": "spent",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000571 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A00005F4",
+            "name": "i",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A00005F4 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000064F",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A000064F from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000067D",
+            "name": "i",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A000067D from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000067E",
+            "name": "revision",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A000067E from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A000067F",
+            "name": "nextAttack",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A000067F from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000680",
+            "name": "sense",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000680 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000681",
+            "name": "noop",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000681 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000682",
+            "name": "barracks",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000682 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000683",
+            "name": "scout",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000683 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000A51",
+            "name": "p",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000A51 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000A87",
+            "name": "product",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000A87 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000B65",
+            "name": "command",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000B65 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000BE7",
+            "name": "count",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000BE7 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000BE8",
+            "name": "u",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000BE8 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/recovered-name",
+          "details": {
+            "id": "A0000C46",
+            "name": "builder",
+            "source": "galaxy-identifier",
+            "type": "Variable"
+          },
+          "message": "Restored the authored name of Variable A0000C46 from TriggerStrings",
+          "severity": "info"
+        },
+        {
+          "code": "sc2-triggers/reverse-roundtrip-difference",
+          "details": {
+            "headerExact": false,
+            "scriptExact": false
+          },
+          "message": "Galaxy was reconstructed, reparsed, and compared canonically; at least one file differs",
+          "severity": "warning"
+        }
+      ],
+      "direction": "galaxy-to-triggers",
+      "dropped": {
+        "count": 0,
+        "items": []
+      },
+      "preserved": {
+        "count": 0,
+        "items": []
+      },
+      "provenance": {
+        "adaptation": "modkit-blizzard/structured-trigger-galaxy@3",
+        "direction": "galaxy-to-triggers",
+        "galaxyParser": "modkit-blizzard/galaxy-language/language-core",
+        "sourceCommit": "1a14ba4eddd0ae88de273348ebd44cfb98a0581d",
+        "sourceEntrypoints": [
+          "extensions/blizzard/starcraft-2/codecs/galaxy/src/core/trigger-to-galaxy.ts",
+          "extensions/blizzard/starcraft-2/codecs/sc2-triggers/src/core/galaxy-to-trigger.ts",
+          "extensions/blizzard/starcraft-2/codecs/sc2-triggers/src/core/sax-reader.ts"
+        ]
+      },
+      "rewritten": {
+        "count": 4066,
+        "items": [
+          {
+            "count": 44,
+            "kind": "galaxy-statement",
+            "reason": "reconstructed-as-trigger-semantics",
+            "syntaxKind": "FunctionDeclaration"
+          },
+          {
+            "count": 74,
+            "kind": "galaxy-statement",
+            "reason": "reconstructed-as-trigger-semantics",
+            "syntaxKind": "VariableDeclaration"
+          },
+          {
+            "count": 3948,
+            "kind": "trigger-element",
+            "reason": "created-by-conservative-reconstruction"
+          }
+        ]
+      },
+      "sourceFormat": "galaxy",
+      "targetFormat": "sc2-triggers",
+      "unsupported": {
+        "count": 2,
+        "items": [
+          {
+            "count": 1,
+            "file": "script",
+            "kind": "canonical-roundtrip",
+            "reason": "re-emitted-galaxy-differs-after-reparse"
+          },
+          {
+            "count": 1,
+            "file": "header",
+            "kind": "canonical-roundtrip",
+            "reason": "re-emitted-galaxy-differs-after-reparse"
+          }
+        ]
+      },
+      "verification": {
+        "elementCountExact": true,
+        "galaxyHeaderCanonicalExact": false,
+        "galaxyScriptCanonicalExact": false,
+        "galaxyValidation": {
+          "declarationFiles": [
+            "trigger-model-declarations.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib_h.galaxy",
+            "base.sc2data\\triggerlibs\\natives.galaxy",
+            "base.sc2data\\triggerlibs\\ai.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedataallnatives.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedata.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\effect.galaxy",
+            "LibCCRD_h.galaxy",
+            "LibCCUT_h.galaxy",
+            "LibTIBW_h.galaxy",
+            "LibCCUI_h.galaxy",
+            "LibCAIR_h.galaxy",
+            "LibCAI1_h.galaxy",
+            "LibCAI2_h.galaxy",
+            "LibCCSC_h.galaxy",
+            "LibCCGD_h.galaxy",
+            "LibCCND_h.galaxy",
+            "LibCCCB_h.galaxy",
+            "LibCCZC_h.galaxy",
+            "LibCCAL_h.galaxy",
+            "LibCCSV_h.galaxy",
+            "LibCCEM_h.galaxy",
+            "LibCCBL_h.galaxy",
+            "LibCCYR_h.galaxy",
+            "NativeLib-metadata-types-only.galaxy",
+            "NativeLib-player-type-metadata-only.galaxy"
+          ],
+          "diagnosticsOmitted": 0,
+          "errors": 0,
+          "lostSourceBindings": [],
+          "status": "passed",
+          "uncheckedTypes": 0,
+          "unresolvedSymbols": []
+        },
+        "generatedTriggerDataReparsed": true,
+        "semanticModelExact": true,
+        "sourceGalaxyValidation": {
+          "declarationFiles": [
+            "trigger-model-declarations.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib.galaxy",
+            "base.sc2data\\triggerlibs\\nativelib_h.galaxy",
+            "base.sc2data\\triggerlibs\\natives.galaxy",
+            "base.sc2data\\triggerlibs\\ai.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedataallnatives.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\gamedata.galaxy",
+            "base.sc2data\\triggerlibs\\gamedata\\effect.galaxy",
+            "LibCCRD_h.galaxy",
+            "LibCCUT_h.galaxy",
+            "LibTIBW_h.galaxy",
+            "LibCCUI_h.galaxy",
+            "LibCAIR_h.galaxy",
+            "LibCAI1_h.galaxy",
+            "LibCAI2_h.galaxy",
+            "LibCCSC_h.galaxy",
+            "LibCCGD_h.galaxy",
+            "LibCCND_h.galaxy",
+            "LibCCCB_h.galaxy",
+            "LibCCZC_h.galaxy",
+            "LibCCAL_h.galaxy",
+            "LibCCSV_h.galaxy",
+            "LibCCEM_h.galaxy",
+            "LibCCBL_h.galaxy",
+            "LibCCYR_h.galaxy",
+            "NativeLib-metadata-types-only.galaxy",
+            "NativeLib-player-type-metadata-only.galaxy"
+          ],
+          "diagnosticsOmitted": 0,
+          "errors": 0,
+          "status": "passed",
+          "uncheckedTypes": 0,
+          "unresolvedSymbols": []
+        },
+        "typeCountsExact": true
+      }
+    }
+  }
+}

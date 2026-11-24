@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "pulseSeconds": 0.25,
+  "profiles": {
+    "Nod": {
+      "status": "adapter-migration",
+      "economy": "cnc-blueprints",
+      "resources": ["minerals", "vespene"],
+      "workers": 24,
+      "bases": 3,
+      "supplyBuffer": 6,
+      "usesSupply": true,
+      "usesPower": true,
+      "attackMinimum": 12,
+      "attackRatio": 125,
+      "retreatRatio": 80,
+      "attackDelaySeconds": 180,
+      "ordersPerSlice": 16,
+      "scansPerSlice": 64,
+      "macroPerSlice": 2,
+      "specificMechanics": ["deploy-mcv", "construction-radius", "blueprint-placement", "power-boost", "stealth-harvesters", "turret-hub-specialization"]
+    },
+    "TerranExample": {
+      "status": "example-not-enabled",
+      "economy": "worker-construction",
+      "resources": ["minerals", "vespene"],
+      "workers": 60,
+      "bases": 3,
+      "supplyBuffer": 8,
+      "usesSupply": true,
+      "usesPower": false,
+      "attackMinimum": 20,
+      "attackRatio": 125,
+      "retreatRatio": 80,
+      "attackDelaySeconds": 180,
+      "ordersPerSlice": 16,
+      "scansPerSlice": 64,
+      "macroPerSlice": 2,
+      "specificMechanics": ["addons", "orbital-energy", "repair"]
+    },
+    "WarcraftExample": {
+      "status": "example-not-enabled",
+      "economy": "worker-construction",
+      "resources": ["gold", "lumber"],
+      "workers": 20,
+      "bases": 2,
+      "supplyBuffer": 5,
+      "usesSupply": true,
+      "usesPower": false,
+      "attackMinimum": 12,
+      "attackRatio": 125,
+      "retreatRatio": 80,
+      "attackDelaySeconds": 180,
+      "ordersPerSlice": 16,
+      "scansPerSlice": 64,
+      "macroPerSlice": 2,
+      "specificMechanics": ["hero-levels", "hero-revival", "creeping", "upkeep", "inventory"]
+    }
+  }
+}

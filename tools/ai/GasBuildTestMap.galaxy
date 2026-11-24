@@ -1,0 +1,126 @@
+// Native unit-target build qualification, funded setup, not ladder acceptance.
+int libCCAI_GasPassed;
+int libCCAI_GasFailed;
+int libCCAI_GasFirst;
+int[10] libCCAI_GasMasks;
+int libCCAI_GasPhase;
+int libCCAI_GasNode;
+int libCCAI_GasFirstNode;
+int libCCAI_GasQuote;
+bool libCCAI_GasRequested;
+unit libCCAI_GasWorker;
+unit libCCAI_GasForeign;
+unit libCCAI_GasTarget;
+string libCCAI_GasProduct;
+trigger libCCAI_gt_GasMacro;
+trigger libCCAI_gt_GasSense;
+trigger libCCAI_gt_GasNoop;
+trigger libCCAI_gt_GasRun;
+void libCCAI_gf_GasExpect(bool value) {
+    int n;
+    n = libCCAI_GasPassed + libCCAI_GasFailed;
+    if (value) { libCCAI_GasPassed += 1; }
+    else { libCCAI_GasFailed += 1; libCCAI_GasMasks[n / 15] |= 1 << ModI(n, 15); if (libCCAI_GasFirst == 0) { libCCAI_GasFirst = n + 1; } }
+}
+bool libCCAI_gt_GasNoop_Func(bool testConds, bool runActions) { return true; }
+bool libCCAI_gt_GasSense_Func(bool testConds, bool runActions) {
+    if (runActions) { libCCAI_gf_Observe(2, libCCAI_Revision[2], 0, 1, 0, 0, 0, 0, 0, false, false); }
+    return true;
+}
+bool libCCAI_gt_GasMacro_Func(bool testConds, bool runActions) {
+    int edge;
+    int i;
+    if (!runActions || libCCAI_GasPhase == 0) { return true; }
+    if (!libCCAI_GasRequested) {
+        libCCAI_gf_CatalogAdvance(2, libCCAI_GasNode, 16);
+        edge = libCCAI_CatalogNodes[libCCAI_GasNode].outgoing;
+        for (i = 0; i < 64 && edge > 0; i += 1) {
+            if (libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id == libCCAI_GasProduct && libCCAI_gf_CatalogRecipeComplete(libCCAI_GasNode, libCCAI_CatalogEdges[edge].command)) {
+                if (libCCAI_GasPhase <= 3) {
+                    libCCAI_gf_GasExpect(!libCCAI_gf_ConstructionRequestOnUnit(2, libCCAI_GasForeign, libCCAI_GasNode, libCCAI_CatalogEdges[edge].command, libCCAI_GasTarget));
+                    libCCAI_gf_GasExpect(!libCCAI_gf_ConstructionRequestOnUnit(2, libCCAI_GasWorker, libCCAI_GasNode, libCCAI_CatalogEdges[edge].command, null));
+                }
+                if (libCCAI_gf_ConstructionQuoteRecipe(2, libCCAI_GasWorker, libCCAI_GasNode, libCCAI_CatalogEdges[edge].command)) { libCCAI_GasQuote = libCCAI_QuoteMinerals; }
+                libCCAI_GasRequested = libCCAI_gf_ConstructionRequestOnUnit(2, libCCAI_GasWorker, libCCAI_GasNode, libCCAI_CatalogEdges[edge].command, libCCAI_GasTarget);
+                break;
+            }
+            edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+        }
+    }
+    if (libCCAI_GasPhase != 4) { libCCAI_gf_ConstructionWork(2); }
+    return true;
+}
+bool libCCAI_gt_GasRun_Func(bool testConds, bool runActions) {
+    int phase;
+    int i;
+    int j;
+    int initialBank;
+    int accepted;
+    int confirmed;
+    string ability;
+    string candidate;
+    unit built;
+    point home;
+    if (!runActions) { return true; }
+    Wait(0.5, c_timeGame);
+    libCCAI_gf_GasExpect(libCCAI_gf_DefaultStart(2, Point(32.0, 32.0), Point(42.0, 42.0)));
+    libCCAI_SenseHook[2] = libCCAI_gt_GasSense;
+    libCCAI_MacroHook[2] = libCCAI_gt_GasMacro;
+    libCCAI_ArmyHook[2] = libCCAI_gt_GasNoop;
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 500);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    UnitCreate(1, "SCV", 0, 1, Point(104.0, 20.0), 0.0); libCCAI_GasForeign = UnitLastCreated();
+    for (phase = 1; phase <= 3; phase += 1) {
+        home = Point(56.0, 24.0 + IntToFixed(phase) * 24.0);
+        UnitCreate(1, "VespeneGeyser", 0, 0, home, 0.0); libCCAI_GasTarget = UnitLastCreated();
+        UnitCreate(1, StringWord("SCV Probe Drone", phase), 0, 2, PointWithOffsetPolar(home, 6.0, 180.0), 0.0); libCCAI_GasWorker = UnitLastCreated();
+        libCCAI_GasProduct = StringWord("Refinery Assimilator Extractor", phase);
+        ability = "";
+        for (j = 1; j <= UnitAbilityCount(libCCAI_GasWorker); j += 1) { candidate = UnitAbilityGet(libCCAI_GasWorker, j); if (CatalogEntryClass(c_gameCatalogAbil, candidate) == c_classIdCAbilBuild) { ability = candidate; } }
+        libCCAI_gf_GasExpect(ability != "");
+        libCCAI_GasNode = libCCAI_gf_CatalogRequest(c_gameCatalogAbil, ability);
+        if (phase == 1) { libCCAI_GasFirstNode = libCCAI_GasNode; }
+        libCCAI_GasRequested = false; libCCAI_GasQuote = -1;
+        initialBank = PlayerGetPropertyInt(2, c_playerPropMinerals); accepted = libCCAI_ConstructionAccepted[2]; confirmed = libCCAI_ConstructionConfirmed[2];
+        libCCAI_GasPhase = phase;
+        for (i = 0; i < 180; i += 1) { Wait(1.0, c_timeGame); if (libCCAI_GasRequested && libCCAI_Construction[2].serial == 0 && TechTreeUnitCount(2, libCCAI_GasProduct, c_techCountCompleteOnly) == 1) { break; } }
+        libCCAI_GasPhase = 0;
+        built = UnitGroupUnit(UnitGroup(libCCAI_GasProduct, 2, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), 1);
+        libCCAI_gf_GasExpect(libCCAI_GasRequested);
+        libCCAI_gf_GasExpect(libCCAI_GasQuote >= 0 && initialBank - PlayerGetPropertyInt(2, c_playerPropMinerals) == libCCAI_GasQuote);
+        libCCAI_gf_GasExpect(libCCAI_ConstructionAccepted[2] == accepted + 1);
+        libCCAI_gf_GasExpect(libCCAI_ConstructionConfirmed[2] == confirmed + 1);
+        libCCAI_gf_GasExpect(TechTreeUnitCount(2, libCCAI_GasProduct, c_techCountCompleteOnly) == 1);
+        libCCAI_gf_GasExpect(built != null && DistanceBetweenPoints(UnitGetPosition(built), home) <= 1.5);
+        libCCAI_gf_GasExpect(libCCAI_Construction[2].serial == 0 && libCCAI_gf_TaskSlot(libCCAI_GasWorker) == 0 && libCCAI_ReservedMinerals[2] == 0 && libCCAI_ReservedVespene[2] == 0);
+    }
+    UnitCreate(1, "VespeneGeyser", 0, 0, Point(96.0, 108.0), 0.0); libCCAI_GasTarget = UnitLastCreated();
+    UnitCreate(1, "SCV", 0, 2, Point(90.0, 108.0), 0.0); libCCAI_GasWorker = UnitLastCreated();
+    libCCAI_GasNode = libCCAI_GasFirstNode; libCCAI_GasProduct = "Refinery"; libCCAI_GasRequested = false; libCCAI_GasPhase = 4;
+    for (i = 0; i < 60 && !libCCAI_GasRequested; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_gf_GasExpect(libCCAI_GasRequested && libCCAI_Construction[2].issuedAt == 0);
+    initialBank = PlayerGetPropertyInt(2, c_playerPropMinerals); accepted = libCCAI_ConstructionAccepted[2];
+    // Target loss must clear the job even when it can no longer afford a build.
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 0); initialBank = 0;
+    UnitRemove(libCCAI_GasTarget); libCCAI_GasPhase = 5;
+    Wait(5.0, c_timeGame); libCCAI_GasPhase = 0;
+    libCCAI_gf_GasExpect(libCCAI_Construction[2].serial == 0);
+    libCCAI_gf_GasExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == initialBank);
+    libCCAI_gf_GasExpect(libCCAI_ConstructionAccepted[2] == accepted);
+    libCCAI_gf_GasExpect(TechTreeUnitCount(2, "Refinery", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_GasExpect(libCCAI_ReservedMinerals[2] == 0 && libCCAI_gf_TaskSlot(libCCAI_GasWorker) == 0);
+    libCCAI_gf_GasExpect(libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    libCCAI_gf_Detach(2); Wait(1.0, c_timeGame);
+    libCCAI_gf_GasExpect(!libCCAI_Enabled[2] && libCCAI_TaskOwnerCount[2] == 0 && libCCAI_ReservedMinerals[2] == 0);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 16.0), 0.0); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_GasFirst));
+    for (i = 0; i < 10; i += 1) { UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 24.0 + IntToFixed(i) * 8.0), 0.0); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_GasMasks[i]) / 128.0); }
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_GasPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_GasFailed);
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); }
+void InitTriggers() {
+    libCCAI_gt_GasSense = TriggerCreate("libCCAI_gt_GasSense_Func");
+    libCCAI_gt_GasNoop = TriggerCreate("libCCAI_gt_GasNoop_Func"); libCCAI_gt_GasMacro = TriggerCreate("libCCAI_gt_GasMacro_Func"); libCCAI_gt_GasRun = TriggerCreate("libCCAI_gt_GasRun_Func"); TriggerAddEventMapInit(libCCAI_gt_GasRun);
+}
+void InitMap() { InitLibs(); InitTriggers(); }

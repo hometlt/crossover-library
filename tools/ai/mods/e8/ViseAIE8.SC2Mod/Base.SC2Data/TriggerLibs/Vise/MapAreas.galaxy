@@ -1,0 +1,445 @@
+// Strategic areas of any map: rooms of open ground separated by real narrowings, every base
+// owning its resource neighbourhood. Computed once after MapSites and shared by every bot.
+// Same rules as the lattice partition (a watershed over wall clearance, as BWEM does):
+//   1. sample the ground on a coarse grid; 2. distance of every cell to the nearest wall;
+//   3. basins grow from the roomiest ground; where two first touch, that clearance is the
+//      half-width of the passage between them; 4. basins merge unless a real narrowing separates
+//      them; 5. a room whose only neighbour is one base belongs to that base.
+// Call AreasBegin once after the sites are ready, then AreasStep until it returns false.
+//
+// Dialect: no compound assignment to an array element (the Runtime projection refuses it).
+// ponytail: the grid is 2 map units per cell and samples each cell's centre, so a wall thinner
+// than a cell can be missed; clearance is a 2/3 chamfer distance; one flood step handles a whole
+// clearance value (slice finer when measured in the game). Caps: 16384 cells (a 256x256 map),
+// 2047 basins, 8191 seams, 255 areas; beyond a cap ground stays unassigned rather than wrong.
+const int libVISE_AREA_Cell = 2;
+// A passage must be this narrow, in percent of the smaller room, to separate two areas.
+const int libVISE_AREA_SeamPercent = 85;
+// Smaller (in grid cells) or tighter (clearance) than this is a nook, not a room.
+const int libVISE_AREA_MinCells = 10;
+const int libVISE_AREA_MinClearance = 3;
+// A base may grow to this many grid cells by absorbing the dead-end room behind it.
+const int libVISE_AREA_BaseCap = 382;
+// Ground radius, in map units, a base owns around its hall.
+const int libVISE_AREA_BaseRadius = 11;
+
+int libVISE_AreaGW;
+int libVISE_AreaGH;
+int libVISE_AreaCells;
+bool[16384] libVISE_AreaWalk;
+int[16384] libVISE_AreaLevel;
+int[16384] libVISE_AreaClear;
+int[16384] libVISE_AreaOf;
+int[16384] libVISE_AreaLink;
+int[260] libVISE_AreaBucket;
+int libVISE_AreaMaxClear;
+int[2048] libVISE_BasinPeak;
+int[2048] libVISE_BasinCells;
+int[2048] libVISE_BasinSite;
+int[2048] libVISE_BasinParent;
+int[2048] libVISE_BasinNear;
+int[2048] libVISE_BasinArea;
+int libVISE_BasinCount;
+int[8192] libVISE_SeamKey;
+int[8192] libVISE_SeamWidth;
+int[8192] libVISE_SeamLink;
+int[8192] libVISE_SeamCell;
+int[101] libVISE_SeamBucket;
+int[1024] libVISE_AreaQueue;
+int[1024] libVISE_AreaQueueDistance;
+int libVISE_AreaStage;
+int libVISE_AreaCursor;
+bool libVISE_AreaChanged;
+bool libVISE_AreasReady;
+int libVISE_AreaCount;
+fixed[256] libVISE_AreaCenterX;
+fixed[256] libVISE_AreaCenterY;
+int[256] libVISE_AreaCellCount;
+int[256] libVISE_AreaSite;
+int[256] libVISE_AreaPeak;
+
+bool libVISE_gf_AreaStepAllowed(int from, int to) {
+    int difference;
+    if (!libVISE_AreaWalk[from] || !libVISE_AreaWalk[to]) { return false; }
+    difference = libVISE_AreaLevel[from] - libVISE_AreaLevel[to];
+    return difference < 75 && difference > -75;
+}
+// Clearance a cell gets through one neighbour: a wall or a forbidden step counts as distance 0.
+int libVISE_gf_AreaReach(int from, int x, int y, int add) {
+    int to;
+    if (x < 0 || y < 0 || x >= libVISE_AreaGW || y >= libVISE_AreaGH) { return add; }
+    to = y * libVISE_AreaGW + x;
+    if (!libVISE_gf_AreaStepAllowed(from, to)) { return add; }
+    return libVISE_AreaClear[to] + add;
+}
+int libVISE_gf_BasinFind(int basin) {
+    while (libVISE_BasinParent[basin] != basin) { basin = libVISE_BasinParent[basin]; }
+    return basin;
+}
+void libVISE_gf_BasinJoin(int keep, int drop) {
+    libVISE_BasinParent[drop] = keep;
+    libVISE_BasinCells[keep] = libVISE_BasinCells[keep] + libVISE_BasinCells[drop];
+    if (libVISE_BasinPeak[drop] > libVISE_BasinPeak[keep]) { libVISE_BasinPeak[keep] = libVISE_BasinPeak[drop]; }
+}
+int libVISE_gf_BasinNew(int peak, int site) {
+    if (libVISE_BasinCount >= 2047) { return 0; }
+    libVISE_BasinCount += 1;
+    libVISE_BasinPeak[libVISE_BasinCount] = peak;
+    libVISE_BasinCells[libVISE_BasinCount] = 0;
+    libVISE_BasinSite[libVISE_BasinCount] = site;
+    libVISE_BasinParent[libVISE_BasinCount] = libVISE_BasinCount;
+    libVISE_BasinArea[libVISE_BasinCount] = 0;
+    return libVISE_BasinCount;
+}
+// Remember where two basins first touch: the widest point of the passage between them, and its cell.
+void libVISE_gf_SeamTouch(int first, int second, int width, int cell) {
+    int key;
+    int slot;
+    int tries;
+    if (first > second) { key = second * 2048 + first; }
+    else { key = first * 2048 + second; }
+    slot = key % 8191;
+    for (tries = 0; tries < 8191; tries += 1) {
+        if (libVISE_SeamKey[slot] == key + 1) {
+            if (width > libVISE_SeamWidth[slot]) { libVISE_SeamWidth[slot] = width; libVISE_SeamCell[slot] = cell; }
+            return;
+        }
+        if (libVISE_SeamKey[slot] == 0) {
+            libVISE_SeamKey[slot] = key + 1;
+            libVISE_SeamWidth[slot] = width;
+            libVISE_SeamCell[slot] = cell;
+            return;
+        }
+        slot += 1;
+        if (slot >= 8191) { slot = 0; }
+    }
+}
+void libVISE_gf_AreasBegin() {
+    int i;
+    libVISE_AreaGW = (FloorI(libVISE_port_MapWidth()) + libVISE_AREA_Cell - 1) / libVISE_AREA_Cell;
+    libVISE_AreaGH = (FloorI(libVISE_port_MapHeight()) + libVISE_AREA_Cell - 1) / libVISE_AREA_Cell;
+    if (libVISE_AreaGW > 128) { libVISE_AreaGW = 128; }
+    if (libVISE_AreaGH > 128) { libVISE_AreaGH = 128; }
+    libVISE_AreaCells = libVISE_AreaGW * libVISE_AreaGH;
+    libVISE_BasinCount = 0;
+    libVISE_AreaCount = 0;
+    libVISE_AreaMaxClear = 0;
+    libVISE_AreaStage = 0;
+    libVISE_AreaCursor = 0;
+    libVISE_AreasReady = false;
+    for (i = 0; i < 260; i += 1) { libVISE_AreaBucket[i] = 0; }
+    for (i = 0; i < 101; i += 1) { libVISE_SeamBucket[i] = 0; }
+    for (i = 0; i < 8192; i += 1) { libVISE_SeamKey[i] = 0; }
+}
+// Stage 0: what the ground is, cell by cell.
+void libVISE_gf_AreaSample(int budget) {
+    int c;
+    fixed x;
+    fixed y;
+    while (budget > 0 && libVISE_AreaCursor < libVISE_AreaCells) {
+        c = libVISE_AreaCursor;
+        x = IntToFixed((c % libVISE_AreaGW) * libVISE_AREA_Cell) + 1.0;
+        y = IntToFixed((c / libVISE_AreaGW) * libVISE_AREA_Cell) + 1.0;
+        libVISE_AreaWalk[c] = libVISE_port_Passable(x, y);
+        libVISE_AreaLevel[c] = FloorI(libVISE_port_Ground(x, y) * 100.0);
+        libVISE_AreaOf[c] = 0;
+        if (libVISE_AreaWalk[c]) { libVISE_AreaClear[c] = 9999; }
+        else { libVISE_AreaClear[c] = 0; }
+        libVISE_AreaCursor += 1;
+        budget -= 1;
+    }
+}
+// Stages 1 and 2: two chamfer sweeps give every walkable cell its distance to the nearest wall.
+void libVISE_gf_AreaSweep(bool forward) {
+    int c;
+    int i;
+    int x;
+    int y;
+    int d;
+    int v;
+    int side;
+    for (i = 0; i < libVISE_AreaCells; i += 1) {
+        if (forward) { c = i; side = -1; }
+        else { c = libVISE_AreaCells - 1 - i; side = 1; }
+        if (!libVISE_AreaWalk[c]) { continue; }
+        x = c % libVISE_AreaGW;
+        y = c / libVISE_AreaGW;
+        d = libVISE_AreaClear[c];
+        v = libVISE_gf_AreaReach(c, x + side, y, 2);
+        if (v < d) { d = v; }
+        v = libVISE_gf_AreaReach(c, x, y + side, 2);
+        if (v < d) { d = v; }
+        v = libVISE_gf_AreaReach(c, x + side, y + side, 3);
+        if (v < d) { d = v; }
+        v = libVISE_gf_AreaReach(c, x - side, y + side, 3);
+        if (v < d) { d = v; }
+        libVISE_AreaClear[c] = d;
+    }
+}
+// Stage 3: cells chained by clearance, so the flood can take the roomiest first.
+void libVISE_gf_AreaBuckets() {
+    int c;
+    int v;
+    for (c = libVISE_AreaCells - 1; c >= 0; c -= 1) {
+        if (!libVISE_AreaWalk[c]) { continue; }
+        v = libVISE_AreaClear[c];
+        if (v > 255) { v = 255; }
+        if (v > libVISE_AreaMaxClear) { libVISE_AreaMaxClear = v; }
+        libVISE_AreaLink[c] = libVISE_AreaBucket[v];
+        libVISE_AreaBucket[v] = c + 1;
+    }
+}
+// Stage 4: a base owns the ground within a short walk of its hall.
+void libVISE_gf_AreaSeedBase(int site) {
+    int head;
+    int tail;
+    int c;
+    int n;
+    int x;
+    int y;
+    int k;
+    int nx;
+    int ny;
+    int distance;
+    int basin;
+    if (!libVISE_SiteValid[site]) { return; }
+    x = FloorI(libVISE_SiteX[site]) / libVISE_AREA_Cell;
+    y = FloorI(libVISE_SiteY[site]) / libVISE_AREA_Cell;
+    if (x < 0 || y < 0 || x >= libVISE_AreaGW || y >= libVISE_AreaGH) { return; }
+    c = y * libVISE_AreaGW + x;
+    if (!libVISE_AreaWalk[c] || libVISE_AreaOf[c] != 0) { return; }
+    basin = libVISE_gf_BasinNew(0, site + 1);
+    if (basin == 0) { return; }
+    libVISE_AreaOf[c] = basin;
+    libVISE_AreaQueue[0] = c;
+    libVISE_AreaQueueDistance[0] = 0;
+    head = 0;
+    tail = 1;
+    while (head < tail) {
+        c = libVISE_AreaQueue[head];
+        distance = libVISE_AreaQueueDistance[head];
+        head += 1;
+        libVISE_BasinCells[basin] = libVISE_BasinCells[basin] + 1;
+        if (libVISE_AreaClear[c] > libVISE_BasinPeak[basin]) { libVISE_BasinPeak[basin] = libVISE_AreaClear[c]; }
+        if (distance + libVISE_AREA_Cell > libVISE_AREA_BaseRadius) { continue; }
+        x = c % libVISE_AreaGW;
+        y = c / libVISE_AreaGW;
+        for (k = 0; k < 4; k += 1) {
+            nx = x;
+            ny = y;
+            if (k == 0) { nx = x + 1; }
+            else if (k == 1) { nx = x - 1; }
+            else if (k == 2) { ny = y + 1; }
+            else { ny = y - 1; }
+            if (nx < 0 || ny < 0 || nx >= libVISE_AreaGW || ny >= libVISE_AreaGH || tail >= 1024) { continue; }
+            n = ny * libVISE_AreaGW + nx;
+            if (libVISE_AreaOf[n] != 0 || !libVISE_gf_AreaStepAllowed(c, n)) { continue; }
+            libVISE_AreaOf[n] = basin;
+            libVISE_AreaQueue[tail] = n;
+            libVISE_AreaQueueDistance[tail] = distance + libVISE_AREA_Cell;
+            tail += 1;
+        }
+    }
+}
+// Stage 5: every cell of one clearance value joins the roomiest basin it touches.
+void libVISE_gf_AreaFlood(int clearance) {
+    int c;
+    int n;
+    int x;
+    int y;
+    int k;
+    int nx;
+    int ny;
+    int chosen;
+    int other;
+    c = libVISE_AreaBucket[clearance] - 1;
+    while (c >= 0) {
+        if (libVISE_AreaOf[c] == 0) {
+            x = c % libVISE_AreaGW;
+            y = c / libVISE_AreaGW;
+            chosen = 0;
+            for (k = 0; k < 4; k += 1) {
+                nx = x;
+                ny = y;
+                if (k == 0) { nx = x + 1; }
+                else if (k == 1) { nx = x - 1; }
+                else if (k == 2) { ny = y + 1; }
+                else { ny = y - 1; }
+                if (nx < 0 || ny < 0 || nx >= libVISE_AreaGW || ny >= libVISE_AreaGH) { continue; }
+                n = ny * libVISE_AreaGW + nx;
+                other = libVISE_AreaOf[n];
+                if (other == 0 || !libVISE_gf_AreaStepAllowed(c, n)) { continue; }
+                if (chosen == 0 || libVISE_BasinPeak[other] > libVISE_BasinPeak[chosen] || (libVISE_BasinPeak[other] == libVISE_BasinPeak[chosen] && other < chosen)) { chosen = other; }
+            }
+            if (chosen == 0) { chosen = libVISE_gf_BasinNew(clearance, 0); }
+            if (chosen != 0) {
+                libVISE_AreaOf[c] = chosen;
+                libVISE_BasinCells[chosen] = libVISE_BasinCells[chosen] + 1;
+                for (k = 0; k < 4; k += 1) {
+                    nx = x;
+                    ny = y;
+                    if (k == 0) { nx = x + 1; }
+                    else if (k == 1) { nx = x - 1; }
+                    else if (k == 2) { ny = y + 1; }
+                    else { ny = y - 1; }
+                    if (nx < 0 || ny < 0 || nx >= libVISE_AreaGW || ny >= libVISE_AreaGH) { continue; }
+                    n = ny * libVISE_AreaGW + nx;
+                    other = libVISE_AreaOf[n];
+                    if (other != 0 && other != chosen && libVISE_gf_AreaStepAllowed(c, n)) { libVISE_gf_SeamTouch(chosen, other, clearance, c); }
+                }
+            }
+        }
+        c = libVISE_AreaLink[c] - 1;
+    }
+}
+// Stage 6: seams chained by how wide the passage is relative to the smaller room.
+void libVISE_gf_AreaRankSeams() {
+    int slot;
+    int a;
+    int b;
+    int small;
+    int ratio;
+    for (slot = 8190; slot >= 0; slot -= 1) {
+        if (libVISE_SeamKey[slot] == 0) { continue; }
+        a = (libVISE_SeamKey[slot] - 1) / 2048;
+        b = (libVISE_SeamKey[slot] - 1) % 2048;
+        small = libVISE_BasinPeak[a];
+        if (libVISE_BasinPeak[b] < small) { small = libVISE_BasinPeak[b]; }
+        if (small < 1) { small = 1; }
+        ratio = libVISE_SeamWidth[slot] * 100 / small;
+        if (ratio > 100) { ratio = 100; }
+        libVISE_SeamLink[slot] = libVISE_SeamBucket[ratio];
+        libVISE_SeamBucket[ratio] = slot + 1;
+    }
+}
+// Stage 7: widest relative seams first, basins merge where no real narrowing separates them.
+void libVISE_gf_AreaMerge(int ratio) {
+    int slot;
+    int a;
+    int b;
+    int small;
+    int big;
+    bool nook;
+    slot = libVISE_SeamBucket[ratio] - 1;
+    while (slot >= 0) {
+        a = libVISE_gf_BasinFind((libVISE_SeamKey[slot] - 1) / 2048);
+        b = libVISE_gf_BasinFind((libVISE_SeamKey[slot] - 1) % 2048);
+        if (a != b && (libVISE_BasinSite[a] == 0 || libVISE_BasinSite[b] == 0)) {
+            small = b;
+            big = a;
+            if (libVISE_BasinPeak[a] < libVISE_BasinPeak[b] || (libVISE_BasinPeak[a] == libVISE_BasinPeak[b] && libVISE_BasinCells[a] < libVISE_BasinCells[b])) { small = a; big = b; }
+            nook = libVISE_BasinCells[small] < libVISE_AREA_MinCells || libVISE_BasinPeak[small] < libVISE_AREA_MinClearance;
+            if (libVISE_BasinSite[a] != 0 || libVISE_BasinSite[b] != 0) {
+                // A base takes only nooks here: which room it would absorb depends on the scan order.
+                if (nook && libVISE_BasinSite[small] == 0) { libVISE_gf_BasinJoin(big, small); }
+            }
+            else if (nook || libVISE_SeamWidth[slot] * 100 >= libVISE_AREA_SeamPercent * libVISE_BasinPeak[small]) {
+                if (a < b) { libVISE_gf_BasinJoin(a, b); }
+                else { libVISE_gf_BasinJoin(b, a); }
+            }
+        }
+        slot = libVISE_SeamLink[slot] - 1;
+    }
+}
+// Stage 8: a room whose only neighbour is one base (the rest of a main's plateau) joins it.
+void libVISE_gf_AreaDeadEnds() {
+    int slot;
+    int a;
+    int b;
+    int i;
+    int near;
+    libVISE_AreaChanged = false;
+    for (i = 1; i <= libVISE_BasinCount; i += 1) { libVISE_BasinNear[i] = 0; }
+    for (slot = 0; slot < 8191; slot += 1) {
+        if (libVISE_SeamKey[slot] == 0) { continue; }
+        a = libVISE_gf_BasinFind((libVISE_SeamKey[slot] - 1) / 2048);
+        b = libVISE_gf_BasinFind((libVISE_SeamKey[slot] - 1) % 2048);
+        if (a == b) { continue; }
+        if (libVISE_BasinNear[a] == 0) { libVISE_BasinNear[a] = b; }
+        else if (libVISE_BasinNear[a] != b) { libVISE_BasinNear[a] = -1; }
+        if (libVISE_BasinNear[b] == 0) { libVISE_BasinNear[b] = a; }
+        else if (libVISE_BasinNear[b] != a) { libVISE_BasinNear[b] = -1; }
+    }
+    for (i = 1; i <= libVISE_BasinCount; i += 1) {
+        near = libVISE_BasinNear[i];
+        if (libVISE_BasinParent[i] != i || libVISE_BasinSite[i] != 0 || near <= 0) { continue; }
+        near = libVISE_gf_BasinFind(near);
+        if (libVISE_BasinSite[near] == 0 || libVISE_BasinCells[near] + libVISE_BasinCells[i] > libVISE_AREA_BaseCap) { continue; }
+        libVISE_gf_BasinJoin(near, i);
+        libVISE_AreaChanged = true;
+    }
+}
+// Stage 9: number the areas (bases first, in site order) and find each one's roomiest cell.
+void libVISE_gf_AreaFinish() {
+    int c;
+    int root;
+    int area;
+    int site;
+    int i;
+    for (i = 1; i <= libVISE_BasinCount; i += 1) {
+        if (libVISE_BasinParent[i] != i || libVISE_BasinSite[i] == 0 || libVISE_AreaCount >= 255) { continue; }
+        site = libVISE_BasinSite[i] - 1;
+        libVISE_AreaCount += 1;
+        libVISE_BasinArea[i] = libVISE_AreaCount;
+        libVISE_AreaSite[libVISE_AreaCount] = site + 1;
+        libVISE_AreaCenterX[libVISE_AreaCount] = libVISE_SiteX[site];
+        libVISE_AreaCenterY[libVISE_AreaCount] = libVISE_SiteY[site];
+        libVISE_AreaCellCount[libVISE_AreaCount] = 0;
+        libVISE_AreaPeak[libVISE_AreaCount] = libVISE_BasinPeak[i];
+    }
+    for (c = 0; c < libVISE_AreaCells; c += 1) {
+        if (libVISE_AreaOf[c] == 0) { continue; }
+        root = libVISE_gf_BasinFind(libVISE_AreaOf[c]);
+        area = libVISE_BasinArea[root];
+        if (area == 0) {
+            if (libVISE_AreaCount >= 255) { libVISE_AreaOf[c] = 0; continue; }
+            libVISE_AreaCount += 1;
+            area = libVISE_AreaCount;
+            libVISE_BasinArea[root] = area;
+            libVISE_AreaSite[area] = 0;
+            libVISE_AreaCellCount[area] = 0;
+            libVISE_AreaPeak[area] = -1;
+        }
+        libVISE_AreaOf[c] = area;
+        libVISE_AreaCellCount[area] = libVISE_AreaCellCount[area] + 1;
+        if (libVISE_AreaSite[area] == 0 && libVISE_AreaClear[c] > libVISE_AreaPeak[area]) {
+            libVISE_AreaPeak[area] = libVISE_AreaClear[c];
+            libVISE_AreaCenterX[area] = IntToFixed((c % libVISE_AreaGW) * libVISE_AREA_Cell) + 1.0;
+            libVISE_AreaCenterY[area] = IntToFixed((c / libVISE_AreaGW) * libVISE_AREA_Cell) + 1.0;
+        }
+    }
+}
+// One bounded piece of work per call; false when the areas are ready.
+bool libVISE_gf_AreasStep() {
+    if (libVISE_AreasReady) { return false; }
+    if (libVISE_AreaStage == 0) {
+        libVISE_gf_AreaSample(1024);
+        if (libVISE_AreaCursor >= libVISE_AreaCells) { libVISE_AreaStage = 1; }
+    }
+    else if (libVISE_AreaStage == 1) { libVISE_gf_AreaSweep(true); libVISE_AreaStage = 2; }
+    else if (libVISE_AreaStage == 2) { libVISE_gf_AreaSweep(false); libVISE_AreaStage = 3; }
+    else if (libVISE_AreaStage == 3) { libVISE_gf_AreaBuckets(); libVISE_AreaCursor = 0; libVISE_AreaStage = 4; }
+    else if (libVISE_AreaStage == 4) {
+        if (libVISE_AreaCursor < libVISE_SiteCount) { libVISE_gf_AreaSeedBase(libVISE_AreaCursor); libVISE_AreaCursor += 1; }
+        else { libVISE_AreaCursor = libVISE_AreaMaxClear; libVISE_AreaStage = 5; }
+    }
+    else if (libVISE_AreaStage == 5) {
+        if (libVISE_AreaCursor >= 1) { libVISE_gf_AreaFlood(libVISE_AreaCursor); libVISE_AreaCursor -= 1; }
+        else { libVISE_AreaStage = 6; }
+    }
+    else if (libVISE_AreaStage == 6) { libVISE_gf_AreaRankSeams(); libVISE_AreaCursor = 100; libVISE_AreaStage = 7; }
+    else if (libVISE_AreaStage == 7) {
+        if (libVISE_AreaCursor >= 0) { libVISE_gf_AreaMerge(libVISE_AreaCursor); libVISE_AreaCursor -= 1; }
+        else { libVISE_AreaStage = 8; }
+    }
+    else if (libVISE_AreaStage == 8) {
+        libVISE_gf_AreaDeadEnds();
+        if (!libVISE_AreaChanged) { libVISE_AreaStage = 9; }
+    }
+    else {
+        libVISE_gf_AreaFinish();
+        libVISE_AreasReady = true;
+        return false;
+    }
+    return true;
+}

@@ -1,0 +1,333 @@
+// Base sites of any map, found once at start and shared by every bot. No race, unit or map IDs.
+// A site is accepted only when the real town hall fits there AND every resource of the group is
+// reachable from it on foot without a long detour: a hall across a cliff from its minerals fails.
+// Work is cut per resource group: call SitesBegin once, then SitesStep until it returns false.
+//
+// The core speaks to the world only through the engine port (libVISE_port_*, scalar arguments):
+// EnginePortSC2.galaxy implements it over SC2 natives in the game, the Runtime binds stand-ins for
+// simulation. Core code therefore uses only int, fixed, bool and plain arrays: no handles, no
+// structs in arrays, no strings.
+//
+// ponytail: thresholds below are heuristics (group link 6, geyser link 14, hall search radius 10,
+// detour limit 2x+6, groups of 4+ minerals, one site per group). Sites blocked by rocks stay
+// invalid until the dynamic-blocker slice.
+fixed[512] libVISE_SiteResourceX;
+fixed[512] libVISE_SiteResourceY;
+int[512] libVISE_SiteResourceAmount;
+bool[512] libVISE_SiteResourceGas;
+bool[512] libVISE_SiteResourceWall;
+int[512] libVISE_SiteResourceParent;
+int[512] libVISE_SiteResourceSite;
+fixed[64] libVISE_SiteX;
+fixed[64] libVISE_SiteY;
+int[64] libVISE_SiteMinerals;
+int[64] libVISE_SiteGeysers;
+int[64] libVISE_SiteStart;
+int[64] libVISE_SitePathCost;
+bool[64] libVISE_SiteValid;
+// The blocker (number + 1; 0 none) lying where the hall of a site that failed would go.
+int[64] libVISE_SiteBlocker;
+int libVISE_SiteResourceCount;
+int libVISE_SiteCount;
+int libVISE_SiteCursor;
+bool libVISE_SitesReady;
+int[32] libVISE_SiteMembers;
+int libVISE_SiteMemberCount;
+fixed[441] libVISE_SiteCandidateX;
+fixed[441] libVISE_SiteCandidateY;
+fixed[441] libVISE_SiteCandidateScore;
+bool[441] libVISE_SiteCandidateUsed;
+
+int libVISE_gf_SiteFind(int index) {
+    while (libVISE_SiteResourceParent[index] != index) { index = libVISE_SiteResourceParent[index]; }
+    return index;
+}
+void libVISE_gf_SiteJoin(int keep, int other) {
+    keep = libVISE_gf_SiteFind(keep);
+    other = libVISE_gf_SiteFind(other);
+    if (keep != other) { libVISE_SiteResourceParent[other] = keep; }
+}
+void libVISE_gf_SitesBegin() {
+    int i;
+    int j;
+    int best;
+    int maxAmount;
+    fixed dx;
+    fixed dy;
+    fixed d;
+    fixed bestD;
+    libVISE_SiteCount = 0;
+    libVISE_SiteCursor = 0;
+    libVISE_SitesReady = false;
+    libVISE_SiteResourceCount = libVISE_port_ResourceCount();
+    if (libVISE_SiteResourceCount > 512) { libVISE_SiteResourceCount = 512; }
+    maxAmount = 0;
+    for (i = 0; i < libVISE_SiteResourceCount; i += 1) {
+        libVISE_SiteResourceX[i] = libVISE_port_ResourceX(i);
+        libVISE_SiteResourceY[i] = libVISE_port_ResourceY(i);
+        libVISE_SiteResourceAmount[i] = libVISE_port_ResourceAmount(i);
+        libVISE_SiteResourceGas[i] = libVISE_port_ResourceIsGas(i);
+        libVISE_SiteResourceWall[i] = false;
+        libVISE_SiteResourceParent[i] = i;
+        libVISE_SiteResourceSite[i] = 0;
+        if (!libVISE_SiteResourceGas[i] && libVISE_SiteResourceAmount[i] > maxAmount) { maxAmount = libVISE_SiteResourceAmount[i]; }
+    }
+    // Nearly empty fields are path blockers (mineral walls), not an economy.
+    for (i = 0; i < libVISE_SiteResourceCount; i += 1) {
+        if (!libVISE_SiteResourceGas[i] && (libVISE_SiteResourceAmount[i] < 50 || libVISE_SiteResourceAmount[i] * 10 < maxAmount)) { libVISE_SiteResourceWall[i] = true; }
+    }
+    for (i = 0; i < libVISE_SiteResourceCount; i += 1) {
+        if (libVISE_SiteResourceGas[i] || libVISE_SiteResourceWall[i]) { continue; }
+        for (j = i + 1; j < libVISE_SiteResourceCount; j += 1) {
+            if (libVISE_SiteResourceGas[j] || libVISE_SiteResourceWall[j]) { continue; }
+            dx = libVISE_SiteResourceX[i] - libVISE_SiteResourceX[j];
+            dy = libVISE_SiteResourceY[i] - libVISE_SiteResourceY[j];
+            if (dx * dx + dy * dy <= 36.0) { libVISE_gf_SiteJoin(i, j); }
+        }
+    }
+    for (i = 0; i < libVISE_SiteResourceCount; i += 1) {
+        if (!libVISE_SiteResourceGas[i]) { continue; }
+        best = -1;
+        bestD = 196.0;
+        for (j = 0; j < libVISE_SiteResourceCount; j += 1) {
+            if (libVISE_SiteResourceGas[j] || libVISE_SiteResourceWall[j]) { continue; }
+            dx = libVISE_SiteResourceX[i] - libVISE_SiteResourceX[j];
+            dy = libVISE_SiteResourceY[i] - libVISE_SiteResourceY[j];
+            d = dx * dx + dy * dy;
+            if (d <= bestD) { bestD = d; best = j; }
+        }
+        if (best >= 0) { libVISE_gf_SiteJoin(best, i); }
+    }
+}
+// Summed walking cost from a hall position to every resource of the current group, or -1.
+int libVISE_gf_SiteWalkCost(fixed hallX, fixed hallY) {
+    int m;
+    int k;
+    int i;
+    int cost;
+    int total;
+    fixed rx;
+    fixed ry;
+    fixed dx;
+    fixed dy;
+    fixed d;
+    fixed t;
+    fixed ax;
+    fixed ay;
+    bool found;
+    total = 0;
+    for (m = 0; m < libVISE_SiteMemberCount; m += 1) {
+        i = libVISE_SiteMembers[m];
+        rx = libVISE_SiteResourceX[i];
+        ry = libVISE_SiteResourceY[i];
+        dx = hallX - rx;
+        dy = hallY - ry;
+        d = libVISE_port_Distance(hallX, hallY, rx, ry);
+        if (d < 1.0) { return -1; }
+        // The resource itself is not walkable: step toward the hall to its first walkable point.
+        found = false;
+        ax = rx;
+        ay = ry;
+        for (k = 1; k <= 10; k += 1) {
+            t = IntToFixed(k) * 0.5;
+            ax = rx + dx * t / d;
+            ay = ry + dy * t / d;
+            if (libVISE_port_Passable(ax, ay)) { found = true; break; }
+        }
+        if (!found || !libVISE_port_Connected(hallX, hallY, ax, ay)) { return -1; }
+        cost = libVISE_port_PathCost(hallX, hallY, ax, ay);
+        if (cost < 0 || cost > FloorI(libVISE_port_Distance(hallX, hallY, ax, ay)) * 2 + 6) { return -1; }
+        total += cost;
+    }
+    return total;
+}
+// Where the hall of a site goes: the best spot near its resources that a hall fits and every
+// resource is a short walk from. Failing that, the blocker (rock, debris) lying on the site, if
+// any, is kept: once it is destroyed the site is placed again (again: the members are read anew).
+bool libVISE_gf_SitePlace(int site, bool again) {
+    int i;
+    int m;
+    int n;
+    int ix;
+    int iy;
+    int bx;
+    int by;
+    int best;
+    int tries;
+    int passed;
+    int cost;
+    int bestCost;
+    fixed cx;
+    fixed cy;
+    fixed x;
+    fixed y;
+    fixed dx;
+    fixed dy;
+    fixed d;
+    fixed score;
+    fixed bestD;
+    bool near;
+    if (again) {
+        libVISE_SiteMemberCount = 0;
+        cx = 0.0;
+        cy = 0.0;
+        for (i = 0; i < libVISE_SiteResourceCount && libVISE_SiteMemberCount < 32; i += 1) {
+            if (libVISE_SiteResourceWall[i] || libVISE_SiteResourceSite[i] != site + 1) { continue; }
+            libVISE_SiteMembers[libVISE_SiteMemberCount] = i;
+            libVISE_SiteMemberCount += 1;
+            cx += libVISE_SiteResourceX[i];
+            cy += libVISE_SiteResourceY[i];
+        }
+        if (libVISE_SiteMemberCount == 0) { return false; }
+        cx = cx / IntToFixed(libVISE_SiteMemberCount);
+        cy = cy / IntToFixed(libVISE_SiteMemberCount);
+    }
+    else {
+        cx = libVISE_SiteX[site];
+        cy = libVISE_SiteY[site];
+    }
+    // Candidate hall centres around the group, ordered by summed squared distance to its resources.
+    n = 0;
+    bx = FloorI(cx);
+    by = FloorI(cy);
+    for (iy = -10; iy <= 10; iy += 1) {
+        for (ix = -10; ix <= 10; ix += 1) {
+            x = IntToFixed(bx + ix) + 0.5;
+            y = IntToFixed(by + iy) + 0.5;
+            score = 0.0;
+            near = false;
+            for (m = 0; m < libVISE_SiteMemberCount; m += 1) {
+                i = libVISE_SiteMembers[m];
+                dx = x - libVISE_SiteResourceX[i];
+                dy = y - libVISE_SiteResourceY[i];
+                d = dx * dx + dy * dy;
+                if (d < 9.0) { near = true; break; }
+                score += d;
+            }
+            if (near) { continue; }
+            libVISE_SiteCandidateX[n] = x;
+            libVISE_SiteCandidateY[n] = y;
+            libVISE_SiteCandidateScore[n] = score;
+            libVISE_SiteCandidateUsed[n] = false;
+            n += 1;
+        }
+    }
+    passed = 0;
+    tries = 0;
+    bestCost = -1;
+    while (passed < 3 && tries < 60) {
+        best = -1;
+        for (i = 0; i < n; i += 1) {
+            if (!libVISE_SiteCandidateUsed[i] && (best < 0 || libVISE_SiteCandidateScore[i] < libVISE_SiteCandidateScore[best])) { best = i; }
+        }
+        if (best < 0) { break; }
+        libVISE_SiteCandidateUsed[best] = true;
+        tries += 1;
+        if (!libVISE_port_HallFits(libVISE_SiteCandidateX[best], libVISE_SiteCandidateY[best])) { continue; }
+        cost = libVISE_gf_SiteWalkCost(libVISE_SiteCandidateX[best], libVISE_SiteCandidateY[best]);
+        if (cost < 0) { continue; }
+        passed += 1;
+        if (bestCost < 0 || cost < bestCost) {
+            bestCost = cost;
+            libVISE_SiteX[site] = libVISE_SiteCandidateX[best];
+            libVISE_SiteY[site] = libVISE_SiteCandidateY[best];
+        }
+    }
+    libVISE_SitePathCost[site] = bestCost;
+    libVISE_SiteValid[site] = bestCost >= 0;
+    libVISE_SiteBlocker[site] = 0;
+    if (bestCost < 0) {
+        bestD = 0.0;
+        for (i = 0; i < FloorI(libVISE_port_Blocker(-1, 0)); i += 1) {
+            if (libVISE_port_Blocker(i, 3) < 0.5) { continue; }
+            d = libVISE_port_Distance(cx, cy, libVISE_port_Blocker(i, 0), libVISE_port_Blocker(i, 1)) - libVISE_port_Blocker(i, 2);
+            if (d <= 8.0 && (libVISE_SiteBlocker[site] == 0 || d < bestD)) { libVISE_SiteBlocker[site] = i + 1; bestD = d; }
+        }
+    }
+    return bestCost >= 0;
+}
+void libVISE_gf_SiteSolve(int root) {
+    int i;
+    int m;
+    int n;
+    int p;
+    int ix;
+    int iy;
+    int bx;
+    int by;
+    int site;
+    int minerals;
+    int geysers;
+    int best;
+    int tries;
+    int passed;
+    int cost;
+    int bestCost;
+    fixed sx;
+    fixed sy;
+    fixed cx;
+    fixed cy;
+    fixed x;
+    fixed y;
+    fixed dx;
+    fixed dy;
+    fixed d;
+    fixed score;
+    bool near;
+    minerals = 0;
+    geysers = 0;
+    sx = 0.0;
+    sy = 0.0;
+    libVISE_SiteMemberCount = 0;
+    for (i = 0; i < libVISE_SiteResourceCount; i += 1) {
+        if (libVISE_SiteResourceWall[i] || libVISE_gf_SiteFind(i) != root || libVISE_SiteMemberCount >= 32) { continue; }
+        libVISE_SiteMembers[libVISE_SiteMemberCount] = i;
+        libVISE_SiteMemberCount += 1;
+        if (libVISE_SiteResourceGas[i]) { geysers += 1; }
+        else { minerals += 1; }
+        sx += libVISE_SiteResourceX[i];
+        sy += libVISE_SiteResourceY[i];
+    }
+    if (minerals < 4 || libVISE_SiteCount >= 64) { return; }
+    site = libVISE_SiteCount;
+    libVISE_SiteCount += 1;
+    cx = sx / IntToFixed(libVISE_SiteMemberCount);
+    cy = sy / IntToFixed(libVISE_SiteMemberCount);
+    for (m = 0; m < libVISE_SiteMemberCount; m += 1) { libVISE_SiteResourceSite[libVISE_SiteMembers[m]] = site + 1; }
+    libVISE_SiteX[site] = cx;
+    libVISE_SiteY[site] = cy;
+    libVISE_SiteMinerals[site] = minerals;
+    libVISE_SiteGeysers[site] = geysers;
+    libVISE_SiteStart[site] = 0;
+    libVISE_SitePathCost[site] = -1;
+    libVISE_SiteValid[site] = false;
+    // A start location is a hall the map author already placed: no placement or path test.
+    for (p = 1; p <= 15; p += 1) {
+        if (!libVISE_port_StartExists(p)) { continue; }
+        dx = libVISE_port_StartX(p) - cx;
+        dy = libVISE_port_StartY(p) - cy;
+        if (dx * dx + dy * dy <= 144.0) {
+            libVISE_SiteX[site] = libVISE_port_StartX(p);
+            libVISE_SiteY[site] = libVISE_port_StartY(p);
+            libVISE_SiteStart[site] = p;
+            libVISE_SitePathCost[site] = 0;
+            libVISE_SiteValid[site] = true;
+            return;
+        }
+    }
+    libVISE_gf_SitePlace(site, false);
+}
+// One resource group per call, so a scheduler can spread the work over ticks.
+bool libVISE_gf_SitesStep() {
+    int i;
+    while (libVISE_SiteCursor < libVISE_SiteResourceCount) {
+        i = libVISE_SiteCursor;
+        libVISE_SiteCursor += 1;
+        if (libVISE_SiteResourceParent[i] == i && !libVISE_SiteResourceGas[i] && !libVISE_SiteResourceWall[i]) {
+            libVISE_gf_SiteSolve(i);
+            return true;
+        }
+    }
+    libVISE_SitesReady = true;
+    return false;
+}

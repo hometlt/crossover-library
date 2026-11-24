@@ -1,0 +1,272 @@
+// Ferry: a tactics script of the universal AI (game build only), for any race. A base by air (TECH_COVERAGE_TESTS.md J).
+//
+// The economy wants a base on a site the ground does not reach from home (an island), or reaches only by a way round much
+// longer than the flight (EcoChooseSite: EcoSiteFerry; the hall's builder is then awaited, EcoFerrySite). Here a transport
+// of the player (a unit that flies and carries: an ability CAbilTransport from the catalog, see Drops) takes a worker
+// there and puts it down by the site; the worker is then the one that "looked" at the site (EcoLookUnit), whom the
+// economy orders to build the hall as for any site. No transport: the first type the player can get to that trains one
+// (a structure the player can build) is got (TechDo) and one is trained (ArmyMakeUnit). One ferry at a time per player:
+//   0 a transport and a worker are taken (both JOB_Away), the worker is loaded (Load, command 0);
+//   1 loading (until it is aboard, fy_LoadTime at most a try);
+//   2 flying to the site (a move);
+//   3 put down by the site (UnloadAt, command 2); once out, the worker is the economy's builder there;
+//   4 delivered: until the hall stands, or the builder is lost (then again).
+// Only for a race whose halls its workers build (EcoCanFerry): a hall that comes from a yard or a carrier is not ferried.
+// ponytail: one worker a trip, no escort, no look at air defences on the way (J5b); a transport lost is simply lost;
+// a race whose transport comes by a change of shape (a Zerg overlord) is not found here.
+
+const int libVISE_fy_LoadTime = 15;
+const fixed libVISE_fy_Near = 4.0;
+trigger libVISE_fy_Tick;
+// Per player: the transport type found (0 none, -1 not looked for yet), the type that trains it and its entry;
+// the ship and the worker (uid + 1), the state and since when; trips that put a worker down.
+int[16] libVISE_fy_Type;
+int[16] libVISE_fy_Maker;
+int[16] libVISE_fy_Entry;
+int[16] libVISE_fy_Ship;
+int[16] libVISE_fy_Worker;
+int[16] libVISE_fy_State;
+int[16] libVISE_fy_Since;
+int[16] libVISE_fy_Trips;
+int[16] libVISE_fy_Log;
+int[16] libVISE_fy_Ticks;
+int[16] libVISE_fy_Seen;
+int[16] libVISE_fy_Finds;
+void libVISE_fy_Mark(int p, int code) { libVISE_fy_Log[p] = (libVISE_fy_Log[p] * 10 + code) % 1000000000; }
+bool[16] libVISE_fy_Read;
+// Where the worker is put down: a free spot 3 or 5 from the site, from which it walks to the site (J1: told to unload
+// all where it hovered by the site, a medivac kept the order over the mineral line and nobody came out). The next
+// spot round the site after each try that let nobody out (fy_Turn); the spot in fy_SpotX/Y.
+int[16] libVISE_fy_Turn;
+fixed libVISE_fy_SpotX;
+fixed libVISE_fy_SpotY;
+bool libVISE_fy_Spot(int p, fixed sx, fixed sy) {
+    int k;
+    int t;
+    fixed r;
+    fixed x;
+    fixed y;
+    for (k = 0; k < 16; k += 1) {
+        t = (k + libVISE_fy_Turn[p]) % 16;
+        r = 3.0;
+        if (t >= 8) { r = 5.0; }
+        x = sx + r * Cos(IntToFixed((t % 8) * 45));
+        y = sy + r * Sin(IntToFixed((t % 8) * 45));
+        if (!PointPathingPassable(Point(x, y)) || libVISE_port_PathCost(x, y, sx, sy) < 0) { continue; }
+        libVISE_fy_Turn[p] = t;
+        libVISE_fy_SpotX = x;
+        libVISE_fy_SpotY = y;
+        return true;
+    }
+    libVISE_fy_SpotX = sx;
+    libVISE_fy_SpotY = sy;
+    return false;
+}
+
+// The transport type of the player (see below).
+void libVISE_fy_Find(int p) {
+    int i;
+    int e;
+    int t;
+    int k;
+    int makes;
+    int count;
+    libVISE_fy_Read[p] = true;
+    libVISE_fy_Finds[p] += 1;
+    libVISE_fy_Type[p] = 0;
+    // First one a type the player can get to trains (so that a lost one is made again), else one it has.
+    for (i = 0; i < libVISE_TechKnownCount[p]; i += 1) {
+        t = libVISE_TechKnown[p * 64 + i];
+        makes = libVISE_port_TypeMakes(t);
+        for (e = 0; e < makes; e += 1) {
+            k = libVISE_port_MakeProduct(t, e);
+            if (libVISE_port_MakeKind(t, e) != libVISE_MAKE_Train || k == 0 || libVISE_dr_Transport(k) == "") { continue; }
+            libVISE_fy_Type[p] = k;
+            libVISE_fy_Maker[p] = t;
+            libVISE_fy_Entry[p] = e;
+            return;
+        }
+    }
+    count = libVISE_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        t = libVISE_port_UnitType(libVISE_port_UnitAt(p, i));
+        if (libVISE_dr_Transport(t) != "") { libVISE_fy_Type[p] = t; return; }
+    }
+}
+void libVISE_fy_Release(int p) {
+    int u;
+    libVISE_fy_Mark(p, libVISE_fy_State[p] + 1);
+    u = libVISE_fy_Ship[p] - 1;
+    if (u >= 0 && libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+    u = libVISE_fy_Worker[p] - 1;
+    if (u >= 0 && libVISE_UnitJob[u] == libVISE_JOB_Away && libVISE_EcoLookUnit[p] != u + 1) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+    libVISE_fy_Ship[p] = 0;
+    libVISE_fy_Worker[p] = 0;
+    libVISE_fy_State[p] = 0;
+}
+void libVISE_fy_Player(int p) {
+    int i;
+    int u;
+    int t;
+    int now;
+    int site;
+    int count;
+    int worker;
+    unit ship;
+    unit w;
+    string abil;
+    fixed sx;
+    fixed sy;
+    fixed d;
+    fixed bestD;
+    now = libVISE_port_Time();
+    libVISE_fy_Ticks[p] += 1;
+    if (!libVISE_fy_Read[p] || (libVISE_fy_Type[p] == 0 && now % 30 == 0)) { libVISE_fy_Find(p); }
+    worker = libVISE_ModelType[p * 8 + libVISE_ROLE_Worker];
+    libVISE_EcoCanFerry[p] = libVISE_fy_Type[p] != 0 && libVISE_ModelKind[p * 8 + libVISE_ROLE_Hall] == libVISE_MAKE_Build && libVISE_gf_ModelIsMaker(p, libVISE_ROLE_Hall, worker);
+    count = libVISE_port_UnitCount(p);
+    libVISE_EcoFerryShips[p] = 0;
+    for (i = 0; i < count; i += 1) {
+        if (libVISE_port_UnitType(libVISE_port_UnitAt(p, i)) == libVISE_fy_Type[p] && libVISE_fy_Type[p] != 0) { libVISE_EcoFerryShips[p] += 1; }
+    }
+    site = libVISE_EcoFerrySite[p] - 1;
+    if (site < 0 || libVISE_SiteOwner[site] != 0 || !libVISE_EcoCanFerry[p]) {
+        if (libVISE_fy_State[p] != 0 || libVISE_fy_Ship[p] != 0) { libVISE_fy_Release(p); }
+        return;
+    }
+    sx = libVISE_SiteX[site];
+    sy = libVISE_SiteY[site];
+    ship = null;
+    abil = "";
+    if (libVISE_fy_Ship[p] > 0) {
+        ship = libVISE_port_UnitBy(libVISE_fy_Ship[p] - 1);
+        if (ship == null || !UnitIsAlive(ship)) { libVISE_fy_Release(p); return; }
+        abil = libVISE_dr_Transport(libVISE_port_UnitType(libVISE_fy_Ship[p] - 1));
+    }
+    w = null;
+    if (libVISE_fy_Worker[p] > 0) {
+        w = libVISE_port_UnitBy(libVISE_fy_Worker[p] - 1);
+        if (w == null || !UnitIsAlive(w)) {
+            if (libVISE_fy_State[p] == 4) { libVISE_EcoLookUnit[p] = 0; }
+            libVISE_fy_Release(p);
+            return;
+        }
+    }
+    // 0: a transport (got first when there is none) and a worker; nothing while the hall is ordered and not yet seen.
+    if (libVISE_fy_State[p] == 0) {
+        if (libVISE_gf_EcoPendingCount(p, libVISE_ROLE_Hall) > 0) { return; }
+        for (i = 0; i < count && ship == null; i += 1) {
+            u = libVISE_port_UnitAt(p, i);
+            t = libVISE_port_UnitType(u);
+            if (t != libVISE_fy_Type[p] || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u)) { continue; }
+            ship = libVISE_port_UnitBy(u);
+            if (ship == null || UnitCargoValue(ship, c_unitCargoUnitCount) > 0) { ship = null; continue; }
+            libVISE_fy_Ship[p] = u + 1;
+            abil = libVISE_dr_Transport(t);
+        }
+        if (ship == null) {
+            if (libVISE_fy_Maker[p] == 0) { return; }
+            if (libVISE_gf_ArmyHas(p, libVISE_fy_Maker[p], count) == 0) { libVISE_gf_TechDo(p, libVISE_fy_Maker[p], -1, -1, libVISE_ROLE_Tech, libVISE_ArmyKeep[p], count, false); return; }
+            u = libVISE_gf_TechUnitOf(p, libVISE_fy_Maker[p], false, count);
+            if (u >= 0 && !libVISE_gf_TechCan(p, u, libVISE_fy_Maker[p], libVISE_fy_Entry[p])) { libVISE_gf_TechDo(p, libVISE_fy_Maker[p], libVISE_fy_Entry[p], u, libVISE_ROLE_Tech, libVISE_ArmyKeep[p], count, false); return; }
+            libVISE_gf_ArmyMakeUnit(p, libVISE_fy_Type[p], count);
+            return;
+        }
+        // The gatherer nearest the transport.
+        u = -1;
+        bestD = 0.0;
+        for (i = 0; i < count; i += 1) {
+            t = libVISE_port_UnitAt(p, i);
+            if (libVISE_port_UnitType(t) != worker || libVISE_UnitJob[t] != libVISE_JOB_Gather) { continue; }
+            d = libVISE_port_Distance(libVISE_port_UnitX(t), libVISE_port_UnitY(t), PointGetX(UnitGetPosition(ship)), PointGetY(UnitGetPosition(ship)));
+            if (u < 0 || d < bestD) { u = t; bestD = d; }
+        }
+        if (u < 0) { libVISE_fy_Ship[p] = 0; return; }
+        w = libVISE_port_UnitBy(u);
+        if (w == null) { libVISE_fy_Ship[p] = 0; return; }
+        if (libVISE_UnitNode[u] > 0) { libVISE_NodeWorkers[libVISE_UnitNode[u] - 1] = libVISE_NodeWorkers[libVISE_UnitNode[u] - 1] - 1; }
+        libVISE_UnitJob[u] = libVISE_JOB_Away;
+        libVISE_UnitJob[libVISE_fy_Ship[p] - 1] = libVISE_JOB_Away;
+        libVISE_fy_Worker[p] = u + 1;
+        UnitIssueOrder(w, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+        UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), w), c_orderQueueReplace);
+        libVISE_fy_State[p] = 1;
+        libVISE_fy_Since[p] = now;
+        return;
+    }
+    // 1: loading, then away.
+    if (libVISE_fy_State[p] == 1) {
+        if (UnitCargoValue(ship, c_unitCargoUnitCount) > 0) {
+            // Aboard for a few seconds in a row first: a move order given while the load is under way drops the worker.
+            if (libVISE_fy_Seen[p] == 0) { libVISE_fy_Seen[p] = now; return; }
+            if (now - libVISE_fy_Seen[p] < 3) { return; }
+            libVISE_fy_Seen[p] = 0;
+            UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(sx, sy)), c_orderQueueReplace);
+            libVISE_fy_State[p] = 2;
+            libVISE_fy_Mark(p, 6);
+            libVISE_fy_Since[p] = now;
+            return;
+        }
+        libVISE_fy_Seen[p] = 0;
+        if (now - libVISE_fy_Since[p] >= libVISE_fy_LoadTime) {
+            UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), w), c_orderQueueReplace);
+            if (now - libVISE_fy_Since[p] >= 4 * libVISE_fy_LoadTime) { libVISE_fy_Release(p); }
+        }
+        return;
+    }
+    // 2: flying there: over a free spot by the site, unload at it (unload all where it hovers when that is refused).
+    if (libVISE_fy_State[p] == 2) {
+        if (UnitCargoValue(ship, c_unitCargoUnitCount) == 0) { libVISE_fy_Release(p); return; }
+        libVISE_fy_Spot(p, sx, sy);
+        if (DistanceBetweenPoints(UnitGetPosition(ship), Point(libVISE_fy_SpotX, libVISE_fy_SpotY)) <= libVISE_fy_Near) {
+            libVISE_dr_Unload(ship, abil, Point(libVISE_fy_SpotX, libVISE_fy_SpotY));
+            libVISE_fy_State[p] = 3;
+            libVISE_fy_Mark(p, 7);
+            libVISE_fy_Since[p] = now;
+        }
+        else if (UnitOrderCount(ship) == 0 || now - libVISE_fy_Since[p] >= 5) {
+            UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_fy_SpotX, libVISE_fy_SpotY)), c_orderQueueReplace);
+            libVISE_fy_Since[p] = now;
+        }
+        return;
+    }
+    // 3: out by the site: the economy's builder there; the transport free again. Nobody out within 6 seconds: the next
+    // spot round the site, flown to and unloaded at.
+    if (libVISE_fy_State[p] == 3) {
+        if (UnitCargoValue(ship, c_unitCargoUnitCount) > 0) {
+            if (now - libVISE_fy_Since[p] >= 6) {
+                libVISE_fy_Turn[p] += 1;
+                libVISE_fy_Spot(p, sx, sy);
+                libVISE_dr_Unload(ship, abil, Point(libVISE_fy_SpotX, libVISE_fy_SpotY));
+                libVISE_fy_Since[p] = now;
+            }
+            return;
+        }
+        libVISE_EcoLookUnit[p] = libVISE_fy_Worker[p];
+        libVISE_EcoLookUntil[p] = now + 150;
+        libVISE_UnitJob[libVISE_fy_Ship[p] - 1] = libVISE_JOB_None;
+        libVISE_fy_Ship[p] = 0;
+        libVISE_fy_Trips[p] += 1;
+        libVISE_fy_State[p] = 4;
+        libVISE_fy_Mark(p, 8);
+        libVISE_fy_Since[p] = now;
+        return;
+    }
+    // 4: delivered: again when the economy let the builder go before a hall stood.
+    if (libVISE_fy_State[p] == 4 && libVISE_EcoLookUnit[p] != libVISE_fy_Worker[p]) {
+        libVISE_fy_Worker[p] = 0;
+        libVISE_fy_State[p] = 0;
+    }
+}
+bool libVISE_fy_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p]) { libVISE_fy_Player(p); }
+    }
+    return true;
+}
+void libVISE_fy_Init() {
+    libVISE_fy_Tick = TriggerCreate("libVISE_fy_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_fy_Tick, 1.0, c_timeGame);
+}

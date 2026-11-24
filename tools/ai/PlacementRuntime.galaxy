@@ -1,0 +1,19 @@
+// A geometric exclusion corridor; native footprint/order checks remain authoritative.
+// No map grid is copied and no hypothetical blocking units are created.
+bool libCCAI_gf_PlacementClearCorridor(point candidate, fixed clearance, point entry, point exit, fixed halfWidth) {
+    fixed length;
+    fixed distance;
+    fixed projection;
+    point nearest;
+    if (candidate == null || entry == null || exit == null || clearance < 0.0 || clearance > 64.0 || halfWidth < 0.0 || halfWidth > 32.0) { return false; }
+    length = DistanceBetweenPoints(entry, exit);
+    distance = DistanceBetweenPoints(entry, candidate);
+    if (length > 8192.0 || distance > 8192.0) { return false; }
+    nearest = entry;
+    if (length > 0.0) {
+        projection = distance * Cos(AngleBetweenPoints(entry, candidate) - AngleBetweenPoints(entry, exit));
+        projection = MinF(length, MaxF(0.0, projection));
+        nearest = PointInterpolate(entry, exit, projection / length);
+    }
+    return DistanceBetweenPoints(candidate, nearest) >= clearance + halfWidth;
+}

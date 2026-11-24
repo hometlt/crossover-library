@@ -1,0 +1,159 @@
+// Holding ground: a tactics script of the universal AI (game build only), for any race.
+//
+// Units with a standing form (a morph into a form that cannot move: a siege tank sieged, a
+// liberator over the ground, a widow mine or a lurker burrowed; Forms reads them from the catalog)
+// hold the ways in to the bases (the user: defence was the weak side; siege units should hold the
+// narrow places between the enemy and the bases, on the high ground by the ramps):
+//   - a hold spot for every base of the player with a hall: hd_Out in front of the hall towards
+//     the enemy's start; for the front base the army's rally (its passage, on high ground);
+//   - at most hd_PerSpot holders a spot, and at most hd_Share hundredths of the player's units
+//     with a standing form (the rest go with the army);
+//   - a holder walks to its spot (taken out of the army: JOB_Away; Forms leaves it alone) and,
+//     there, takes its standing form (the morph; with a target point hd_Aim towards the enemy
+//     when the morph wants one: a liberator's zone);
+//   - a holder whose base is gone, or with the bases under attack elsewhere, is not moved: it
+//     holds; one whose spot is gone goes back to the army.
+// ponytail: no mines laid in front, no leapfrog, no look at the ground's narrowness itself.
+
+const fixed libCCAI_hd_Out = 9.0;
+const fixed libCCAI_hd_Aim = 5.0;
+const int libCCAI_hd_PerSpot = 2;
+const int libCCAI_hd_Share = 50;
+// While the army attacks only this share stays holding (the rest goes on with it: Siege packs them).
+const int libCCAI_hd_ShareAttack = 20;
+const int libCCAI_hd_From = 300;
+trigger libCCAI_hd_Tick;
+// Per unit: the site it holds + 1 (0 none).
+int[4096] libCCAI_hd_Site;
+int[16] libCCAI_hd_Holding;
+int[16] libCCAI_hd_Deployed;
+
+// The standing form a type morphs into (Forms' k index), -1 none.
+int libCCAI_hd_Cur;
+int libCCAI_hd_Standing(int type) {
+    int k;
+    if (type <= 0 || type >= 2048) { return -1; }
+    if (!libCCAI_fm_Known[type]) { libCCAI_fm_Learn(type); }
+    for (k = 0; k < 4; k += 1) {
+        if (libCCAI_fm_To[type * 4 + k] == 0) { break; }
+        if (libCCAI_fm_Speed[libCCAI_fm_To[type * 4 + k]] <= 0.0) { return k; }
+    }
+    return -1;
+}
+// A hold spot of a site: in front of its hall towards the enemy; the rally for the front base.
+point libCCAI_hd_Spot(int p, int site) {
+    fixed dx;
+    fixed dy;
+    fixed d;
+    if (site == libCCAI_StratFront[p] && libCCAI_ArmyRallySet[p]) { return Point(libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]); }
+    dx = libCCAI_ArmyEnemyX[p] - libCCAI_SiteX[site];
+    dy = libCCAI_ArmyEnemyY[p] - libCCAI_SiteY[site];
+    d = SquareRoot(dx * dx + dy * dy);
+    if (d < 1.0) { return Point(libCCAI_SiteX[site], libCCAI_SiteY[site]); }
+    return Point(libCCAI_SiteX[site] + dx * libCCAI_hd_Out / d, libCCAI_SiteY[site] + dy * libCCAI_hd_Out / d);
+}
+void libCCAI_hd_Player(int p) {
+    int i;
+    int k;
+    int u;
+    int t;
+    int s;
+    int now;
+    int count;
+    int positional;
+    int holders;
+    int[64] per;
+    unit w;
+    point at;
+    point aim;
+    fixed d;
+    libCCAI_hd_Cur = p;
+    now = libCCAI_port_Time();
+    if (now < libCCAI_hd_From) { return; }
+    count = libCCAI_port_UnitCount(p);
+    for (s = 0; s < 64; s += 1) { per[s] = 0; }
+    positional = 0;
+    holders = 0;
+    // The holders as they stand; those whose base is gone back to the army.
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (u < 0 || u >= 4096) { continue; }
+        t = libCCAI_port_UnitType(u);
+        if (libCCAI_hd_Site[u] > 0) {
+            s = libCCAI_hd_Site[u] - 1;
+            if (libCCAI_SiteOwner[s] != p + 1) {
+                libCCAI_hd_Site[u] = 0;
+                if (libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
+                continue;
+            }
+            per[s] += 1;
+            holders += 1;
+            positional += 1;
+            continue;
+        }
+        if (libCCAI_gf_ArmyOptionOf(p, t) >= 0 && libCCAI_hd_Standing(t) >= 0) { positional += 1; }
+    }
+    // During an attack the holders beyond the attack share are released to the army.
+    if (libCCAI_ArmyMode[p] == libCCAI_ARMY_Attack) {
+        for (i = 0; i < count && holders * 100 > positional * libCCAI_hd_ShareAttack; i += 1) {
+            u = libCCAI_port_UnitAt(p, i);
+            if (u < 0 || u >= 4096 || libCCAI_hd_Site[u] == 0) { continue; }
+            per[libCCAI_hd_Site[u] - 1] -= 1;
+            libCCAI_hd_Site[u] = 0;
+            if (libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
+            holders -= 1;
+        }
+    }
+    // New holders, while there is room and share (not during an attack: nothing new is held).
+    for (i = 0; i < count && libCCAI_ArmyMode[p] != libCCAI_ARMY_Attack && holders * 100 < positional * libCCAI_hd_Share; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (u < 0 || u >= 4096 || libCCAI_hd_Site[u] > 0) { continue; }
+        t = libCCAI_port_UnitType(u);
+        if (libCCAI_gf_ArmyOptionOf(p, t) < 0 || libCCAI_hd_Standing(t) < 0 || libCCAI_UnitJob[u] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(u)) { continue; }
+        // The site with fewest holders (the front first among equals).
+        k = -1;
+        for (s = 0; s < libCCAI_SiteCount && s < 64; s += 1) {
+            if (libCCAI_SiteOwner[s] != p + 1 || !libCCAI_SiteHallReady[s] || per[s] >= libCCAI_hd_PerSpot) { continue; }
+            if (k < 0 || per[s] < per[k] || (per[s] == per[k] && s == libCCAI_StratFront[p])) { k = s; }
+        }
+        if (k < 0) { break; }
+        libCCAI_hd_Site[u] = k + 1;
+        libCCAI_UnitJob[u] = libCCAI_JOB_Away;
+        per[k] += 1;
+        holders += 1;
+        libCCAI_hd_Holding[p] += 1;
+    }
+    // Every holder: to its spot, and there into its standing form.
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (u < 0 || u >= 4096 || libCCAI_hd_Site[u] == 0) { continue; }
+        t = libCCAI_port_UnitType(u);
+        w = libCCAI_port_UnitBy(u);
+        if (w == null) { continue; }
+        k = libCCAI_hd_Standing(t);
+        if (k < 0) { continue; }
+        s = libCCAI_hd_Site[u] - 1;
+        at = libCCAI_hd_Spot(p, s);
+        d = DistanceBetweenPoints(UnitGetPosition(w), at);
+        if (d > 2.0) {
+            if (UnitOrderCount(w) == 0 || d > 6.0 && OrderGetAbilityCommand(UnitOrder(w, 0)) != AbilityCommand("move", 0)) { UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand("move", 0), at), c_orderQueueReplace); }
+            continue;
+        }
+        if (UnitOrderCount(w) > 0) { continue; }
+        aim = PointWithOffsetPolar(at, libCCAI_hd_Aim, AngleBetweenPoints(at, Point(libCCAI_ArmyEnemyX[p], libCCAI_ArmyEnemyY[p])));
+        if (UnitIssueOrder(w, Order(AbilityCommand(libCCAI_fm_Abil[t * 4 + k], 0)), c_orderQueueReplace)
+            || UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand(libCCAI_fm_Abil[t * 4 + k], 0), aim), c_orderQueueReplace)) { libCCAI_hd_Deployed[p] += 1; }
+    }
+}
+bool libCCAI_hd_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p]) { libCCAI_hd_Player(p); }
+    }
+    return true;
+}
+void libCCAI_hd_Init() {
+    libCCAI_hd_Tick = TriggerCreate("libCCAI_hd_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_hd_Tick, 2.0, c_timeGame);
+}

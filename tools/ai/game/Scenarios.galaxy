@@ -1,0 +1,114 @@
+// Test topologies of TECH_COVERAGE_TESTS.md (H mineral walls, I rocks, J islands), put on the base map by
+// the map script at map init, before the AI reads the map: nothing of the base map is changed on disk.
+// build-port-check-map.mjs --scenario=<name> sets ck_ScnKind (0: none) and --dummy ck_Dummy.
+//
+// Places are those of Newkirk District for player 1 starting top left (34, 25): its natural (30, 53),
+// a far site (65, 120); mirrored (x -> 208 - x) when player 1 starts on the right.
+//   H1 a ring of nearly empty mineral fields (10 each) round the natural: mined out, or no natural.
+//   H2 two rings (two rows).
+//   H3 H1 and crystals on the natural's hall spot as well.
+//   H4 a ring round a far site nobody needs early: no worker should go to it.
+//   I1 destructible rocks on the natural's hall spot.
+//   I2 a ring of destructible rocks round the main: its way out has to be broken.
+//   I3 destructible rocks at the edge of the natural's hall footprint.
+//   I4 an indestructible rock on the natural's hall spot and destructible rocks on the far site.
+//   J1 an indestructible ring round the natural: an island, air only.
+//   J2 an indestructible ring round the main itself: the start is an island.
+//   J5 the J1 ring with an opening on its far side: the ground way is a long detour.
+// The dummy opponent (ck_Dummy): player 2's own AI off and not played by ours, its units invulnerable.
+const int ck_ScnKind = 0;
+bool ck_Dummy = false;
+// Counted for the report: units the scenario put down.
+int ck_ScnMinerals;
+int ck_ScnRocks;
+fixed ck_ScnMirror(fixed x) {
+    if (PointGetX(PlayerStartLocation(1)) > 104.0) { return 208.0 - x; }
+    return x;
+}
+void ck_ScnMineral(fixed x, fixed y, int amount) {
+    UnitCreate(1, "MineralField", c_unitCreateIgnorePlacement, 0, Point(ck_ScnMirror(x), y), 0.0);
+    UnitSetPropertyInt(UnitLastCreated(), c_unitPropResources, amount);
+    ck_ScnMinerals += 1;
+}
+void ck_ScnRock(fixed x, fixed y, bool hard) {
+    UnitCreate(1, "DestructibleDebris6x6", c_unitCreateIgnorePlacement, 0, Point(ck_ScnMirror(x), y), 0.0);
+    if (hard) { UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true); }
+    ck_ScnRocks += 1;
+}
+// A ring round (cx, cy) of radius r, one thing every step along it, but for an opening of gap degrees
+// round the angle at (degrees, 0 east, 90 north). kind 0 minerals of amount, 1 indestructible rocks, 2 destructible ones.
+void ck_ScnRing(fixed cx, fixed cy, fixed r, fixed step, fixed at, fixed gap, int kind, int amount) {
+    fixed a;
+    fixed d;
+    fixed n;
+    fixed x;
+    fixed y;
+    n = 2.0 * 3.14159 * r / step;
+    a = 0.0;
+    while (a < 360.0) {
+        d = a - at;
+        while (d > 180.0) { d -= 360.0; }
+        while (d < -180.0) { d += 360.0; }
+        if (gap <= 0.0 || d > gap / 2.0 || d < -gap / 2.0) {
+            x = cx + r * Cos(a);
+            y = cy + r * Sin(a);
+            if (kind == 0) { ck_ScnMineral(x, y, amount); }
+            else { ck_ScnRock(x, y, kind == 1); }
+        }
+        a += 360.0 / n;
+    }
+}
+void ck_Scenario() {
+    if (ck_ScnKind == 0) { return; }
+    // H: mineral walls.
+    if (ck_ScnKind == 1 || ck_ScnKind == 3) { ck_ScnRing(30.0, 53.0, 9.5, 1.0, 0.0, 0.0, 0, 10); }
+    if (ck_ScnKind == 2) {
+        ck_ScnRing(30.0, 53.0, 9.5, 1.0, 0.0, 0.0, 0, 10);
+        ck_ScnRing(30.0, 53.0, 11.5, 1.0, 0.0, 0.0, 0, 10);
+    }
+    if (ck_ScnKind == 3) {
+        ck_ScnMineral(30.0, 53.5, 10);
+        ck_ScnMineral(31.0, 52.5, 10);
+    }
+    if (ck_ScnKind == 4) { ck_ScnRing(65.0, 120.0, 10.5, 1.0, 0.0, 0.0, 0, 10); }
+    // I: rocks.
+    if (ck_ScnKind == 11) { ck_ScnRock(30.0, 53.0, false); }
+    if (ck_ScnKind == 12) { ck_ScnRing(34.0, 25.0, 17.0, 3.0, 0.0, 0.0, 2, 0); }
+    if (ck_ScnKind == 13) { ck_ScnRock(33.5, 53.0, false); }
+    if (ck_ScnKind == 14) {
+        ck_ScnRock(30.0, 53.0, true);
+        ck_ScnRock(65.0, 120.0, false);
+    }
+    // J: islands (rings of indestructible rocks).
+    if (ck_ScnKind == 21) { ck_ScnRing(30.0, 53.0, 11.0, 3.0, 0.0, 0.0, 1, 0); }
+    if (ck_ScnKind == 22) { ck_ScnRing(34.0, 25.0, 17.0, 3.0, 0.0, 0.0, 1, 0); }
+    if (ck_ScnKind == 25) { ck_ScnRing(30.0, 53.0, 11.0, 3.0, 90.0, 40.0, 1, 0); }
+}
+// Scenario B (--grant=<minerals>:<gas>:<period>): player 1 is given resources every period game seconds (0: never).
+const int ck_GrantMinerals = 0;
+const int ck_GrantGas = 0;
+const int ck_GrantPeriod = 0;
+trigger ck_GrantT;
+trigger ck_DummyT;
+// Scenario C (--dummy-army=<type>:<count>,...): the dummy's army, put down once by its start at ck_DummyArmyAt game
+// seconds, toward the map's middle (they stand; invulnerable as all its units). The build writes ck_DummyArmy.
+const int ck_DummyArmyAt = 60;
+bool ck_DummyArmyDone;
+void ck_DummySpawn(string type, int count) {
+    point at;
+    at = PointWithOffsetPolar(PlayerStartLocation(2), 14.0, AngleBetweenPoints(PlayerStartLocation(2), Point(104.0, 76.0)));
+    if (!CatalogEntryIsValid(c_gameCatalogUnit, type)) { return; }
+    UnitCreate(count, type, 0, 2, at, 270.0);
+}
+void ck_DummyArmy() {
+}
+// The dummy: every unit of player 2 invulnerable, a second at a time (new ones as well).
+bool ck_DummyT_Func(bool testConds, bool runActions) {
+    unitgroup g;
+    int i;
+    if (!runActions) { return true; }
+    if (!ck_DummyArmyDone && libCCAI_port_Time() >= ck_DummyArmyAt) { ck_DummyArmyDone = true; ck_DummyArmy(); }
+    g = UnitGroup(null, 2, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (i = 1; i <= UnitGroupCount(g, c_unitCountAll); i += 1) { UnitSetState(UnitGroupUnit(g, i), c_unitStateInvulnerable, true); }
+    return true;
+}

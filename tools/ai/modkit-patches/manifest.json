@@ -1,0 +1,124 @@
+{
+  "scope": "private owning-module changes; not applied to shared source or acceptance",
+  "patchSha256": "a62cf30e25d72923ea8a22dcf451dc472fbd9b013343fa238b1111fda9e024f4",
+  "files": {
+    "starcraft2/modules/mod/services/editing/directory-documents.ts": {
+      "beforeSha256": "ee8f2250db7dee36f640fd2995c8bf2261f2f1fd134392d85371a2595194de7d",
+      "afterSha256": "090dc4b04aae1a8061de5753fe55a59606d1b6aecdae82866bcc6d3bcfc1c496",
+      "canonicalAtReviewSha256": "ee8f2250db7dee36f640fd2995c8bf2261f2f1fd134392d85371a2595194de7d",
+      "privateBaseDiffersFromCanonical": false
+    },
+    "starcraft2/modules/mod/codecs/mod/src/codec.ts": {
+      "beforeSha256": "19340861749c985ef73d85fa0273a0fa826e77bbab18e7cafe9b1c6fbd721423",
+      "afterSha256": "4fb9430fa037e523e64567a0af122d4521ae27f52026648e8c70a7982027e0d7",
+      "canonicalAtReviewSha256": "6e20f4121fbe2e46b4044bfe6057b6ffa913ae393a181ea43a9d00a64c40b795",
+      "privateBaseDiffersFromCanonical": true
+    },
+    "starcraft2/modules/mod/codecs/mod/codec.json": {
+      "beforeSha256": "e7aa0b897087552aaaa0cc05c6e51affe243819a0ce0cae03b60d1d36956e079",
+      "afterSha256": "49bcd4e763f288535ca1d55890742a151977ef5e035bf67f1ce8ff3079a877e7",
+      "canonicalAtReviewSha256": "e7aa0b897087552aaaa0cc05c6e51affe243819a0ce0cae03b60d1d36956e079",
+      "privateBaseDiffersFromCanonical": false
+    },
+    "mpq/src/mpq/codec.js": {
+      "beforeSha256": "65994ebab889c8f6c49f301cf2bee16119d06fb348021be1b6217e460600b2d4",
+      "afterSha256": "c1ff0a762e0ea29bb3b89a900617bfcd274116d9cb55477109166d52e4507ae7",
+      "canonicalAtReviewSha256": "9023da86ce713fb04699fe4434f93d380725f104675e2c4b40ae8865d5a21425",
+      "privateBaseDiffersFromCanonical": true
+    }
+  },
+  "writerQualification": {
+    "state": "qualified-private-packed-replacement-with-history-limitations",
+    "newEntryCreation": false,
+    "existingEntriesOnly": true,
+    "mainModWritten": false,
+    "transactionId": "transaction-2f1eadec-359c-4787-bef0-27f045d301e8",
+    "sourceSha256": "7a4c1154241ed68e620eb5774fc6914f0d9f833b77037e6a329a2658f42073a0",
+    "committedSha256": "d4a9c1570de4330dcd05d4a1873deb0a3ce3cb0f98f1065e4e4e3fa488cdcb1a",
+    "finalCandidateSha256": "d4a9c1570de4330dcd05d4a1873deb0a3ce3cb0f98f1065e4e4e3fa488cdcb1a",
+    "nativeChecks": {
+      "twoDocumentCommit": true,
+      "freshReopenReadback": true,
+      "staleDigestRefused": true,
+      "currentDigestProposalAccepted": true,
+      "undoByteIdentical": true,
+      "redoByteIdentical": true,
+      "repeatedUndoAfterRedo": false,
+      "mainModUnchanged": true
+    },
+    "limitations": [
+      "Repeated undo after redo returned not-applied / plan-invalid.",
+      "History cannot be used after its owning subject is closed.",
+      "External raw overwrite at a reused path can leave retained mod_context_read stale; writer detects the digest mismatch."
+    ],
+    "unitTests": {
+      "documentPlanner": 25,
+      "mpqLargePayload": 3
+    },
+    "typeScriptDiagnostics": 0
+  },
+  "stagedCore": {
+    "state": "installed-in-isolated-native-copy",
+    "sourceSha256": "65a73b8afa497a47afb154f5ebe08c7d01d3c462a5b5f2265d65095ba69df1e0",
+    "libraryId": "CAI2",
+    "triggers": 1,
+    "visibleFunctions": 20,
+    "rawScriptCalls": 0,
+    "customScripts": 0,
+    "prefixedGuiVariables": 0,
+    "unnamedVisibleFunctions": 0,
+    "reverseErrors": 0,
+    "forwardErrors": 0,
+    "notEnabled": true,
+    "path": "F:\\MKTEMP\\tib-sandbox-20261101\\ai\\cai2-stage\\TibData-SharedCore-Stage.SC2Mod",
+    "mapOrGameTested": false,
+    "nativeSha256": "141a55b93105dc549bad2ab5a611b8b7135aa10abb3c28ea1c87b77391d01e30",
+    "documents": 15,
+    "locales": 12,
+    "otherLibraryReferencesToReplacedDefinitions": [],
+    "otherLibrariesPreserved": true,
+    "mainModWritten": false,
+    "legacyDependencyRemoved": false,
+    "otherLibrariesCompared": 16,
+    "reverseFidelity": {
+      "completeness": "partial",
+      "diagnostics": [
+        {
+          "code": "sc2-triggers/reverse-roundtrip-difference",
+          "details": {
+            "headerExact": false,
+            "scriptExact": false
+          },
+          "message": "Galaxy was reconstructed, reparsed, and compared canonically; at least one file differs",
+          "severity": "warning"
+        }
+      ]
+    }
+  },
+  "evidenceRoot": "F:\\MKTEMP\\tib-sandbox-20261101\\packed-documents-owner",
+  "privateExtension": "F:\\MKTEMP\\tib-sandbox-20261101\\extension-map",
+  "privateMpqExtension": "F:\\MKTEMP\\tib-sandbox-20261101\\extension-mpq",
+  "driver": "F:\\MKTEMP\\tib-sandbox-20261101\\driver-packed.mjs",
+  "patchApplyCheck": "passed-read-only-no-shared-write",
+  "deliveredTests": {
+    "document-planner.test.mjs": "d6c856ded3166b0d52a2a945a6f244ca5a0809c53b0aa7a0ea8787b5c0dd78a4",
+    "mpq-large-payload.test.mjs": "1e50a2e8baeca9b15f017627ce09a6475fc16462ad8fe4b92a00199aa29b5ee2"
+  },
+  "currentAiSourceSha256": {
+    "StrategicCore.galaxy": "85ae5d4ef27d8c33cf69be96ab3c0dfc4f112f084fc13783a977747f6941b414",
+    "profiles.json": "e36661ae3cb0038af6c7ccf7c89e72ae107baa5b5b92a9be9f608200c2ac3e7a",
+    "build.py": "1298915240235c97d46a878f2e34c4927f9b3a03dbee7637ad2a9bec65f5ab5b",
+    "StrategicTests.galaxy": "c2bd3bc06dda0be45dfb2f32427e516ce769bff63554361da9e9ecda50303b4e",
+    "test_profiles.py": "25d967bcab766be5f77146f6242174652041999c47ead2ac7b1517a561a9335f",
+    "NodCorrections.galaxy": "77691207e02963e31366ae87a68011d1146456ff01725252c455efaaa97dee7a",
+    "NativeTestMap.galaxy": "aea5e0ec2e0c1794464909d4748a91d1f2f5b93a6c6f0fea25f0bf950181de40",
+    "native-acceptance.mjs": "66fedc0b839db49b7064fd1c013733e2c6236bd9e93a2d05167f9f1ef9b97f13",
+    "README.md": "344eee1e26e72522924954e671eabd2b38e49cf566d60e9e614e811bb5cb7da6"
+  },
+  "deliveredTestCounts": {
+    "planner": 25,
+    "mpq": 3,
+    "profileNamespace": 11
+  },
+  "mainModFinalSha256": "7a4c1154241ed68e620eb5774fc6914f0d9f833b77037e6a329a2658f42073a0"
+}

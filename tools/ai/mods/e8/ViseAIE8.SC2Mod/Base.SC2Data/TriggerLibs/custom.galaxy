@@ -1,0 +1,10 @@
+//==================================================================================================
+//  A custom AI: a mod that depends on this one overrides this file. Mode 3 players get these calls
+//  instead of the game's AI; as they are, they do nothing (like mode 2).
+//==================================================================================================
+void UniversalAICustomDebug (int player) { }
+void UniversalAICustomNewUnit (int player, unit u) { }
+unit UniversalAICustomScout (int player, int index, unit prev, bool allowWorkers) { return null; }
+unit UniversalAICustomEarlyScout (int player, unit prev, bool allowWorkers) { return null; }
+void UniversalAICustomWaveThink (int player, wave w, int type) { }
+void UniversalAICustomMelee (int player) { libVISE_Start(player); }

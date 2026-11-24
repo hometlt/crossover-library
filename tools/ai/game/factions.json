@@ -1,0 +1,296 @@
+{
+  "comment": "Factions the engine port check can start as. race: the CRace id the map script gives player 1 (empty: the stock race the API joins as). deps: DocumentInfo dependencies added to the map. libs: trigger libraries of the mod to include and start.",
+  "factions": {
+    "Terran": {
+      "apiRace": "Terran",
+      "race": "",
+      "deps": [],
+      "libs": []
+    },
+    "Protoss": {
+      "apiRace": "Protoss",
+      "race": "",
+      "deps": [],
+      "libs": []
+    },
+    "Zerg": {
+      "apiRace": "Zerg",
+      "race": "",
+      "deps": [],
+      "libs": []
+    },
+    "UED": {
+      "apiRace": "Terran",
+      "race": "UED",
+      "deps": [
+        "file:Mods/allraces-factions/UED.SC2Mod"
+      ],
+      "libs": [
+        "LibUEDC"
+      ]
+    },
+    "UPL": {
+      "apiRace": "Terran",
+      "race": "UPLL",
+      "deps": [
+        "file:Mods/allraces-factions/UPL.SC2Mod"
+      ],
+      "libs": [
+        "LibUPLL"
+      ]
+    },
+    "Umojan": {
+      "apiRace": "Terran",
+      "race": "TerU",
+      "deps": [
+        "file:Mods/allraces-factions/Umojan.SC2Mod"
+      ],
+      "libs": [
+        "LibUMOJ"
+      ]
+    },
+    "TalDarim": {
+      "apiRace": "Protoss",
+      "race": "PrTD",
+      "deps": [
+        "file:Mods/allraces-factions/TalDarim.SC2Mod"
+      ],
+      "libs": [
+        "LibEA49549C"
+      ]
+    },
+    "Hybrids": {
+      "apiRace": "Zerg",
+      "race": "ZHBR",
+      "deps": [
+        "file:Mods/allraces-factions/Hybrids.SC2Mod"
+      ],
+      "libs": [
+        "LibZHBR"
+      ]
+    },
+    "Dragons": {
+      "apiRace": "Zerg",
+      "race": "Dragon",
+      "deps": [
+        "file:Mods/allraces-factions/Dragons.SC2Mod"
+      ],
+      "libs": [
+        "LibDRAG"
+      ]
+    },
+    "Keiron": {
+      "apiRace": "Protoss",
+      "race": "Keir",
+      "deps": [
+        "file:Mods/allraces-factions/Scion.SC2Mod"
+      ],
+      "libs": [
+        "LibScio"
+      ]
+    },
+    "Genetron": {
+      "apiRace": "Terran",
+      "race": "Gen",
+      "deps": [
+        "file:Mods/allraces-factions/Scion.SC2Mod"
+      ],
+      "libs": [
+        "LibScio"
+      ]
+    },
+    "Xayid": {
+      "apiRace": "Zerg",
+      "race": "Xayi",
+      "deps": [
+        "file:Mods/allraces-factions/Scion.SC2Mod"
+      ],
+      "libs": [
+        "LibScio"
+      ]
+    },
+    "Luxoria": {
+      "apiRace": "Protoss",
+      "race": "Luxoria",
+      "deps": [
+        "file:Mods/allraces-factions/Luxoria-Data.SC2Mod"
+      ],
+      "libs": []
+    },
+    "Synoid": {
+      "apiRace": "Zerg",
+      "race": "Synd",
+      "deps": [
+        "file:Mods/allraces-factions/Synoid.SC2Mod"
+      ],
+      "libs": [
+        "LibSynd"
+      ]
+    },
+    "Nod": {
+      "apiRace": "Terran",
+      "race": "Nod",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    },
+    "GDI": {
+      "apiRace": "Terran",
+      "race": "GDI",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    },
+    "Scrin": {
+      "apiRace": "Protoss",
+      "race": "Scrin",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    },
+    "ZOCOM": {
+      "apiRace": "Terran",
+      "race": "ZOCOM",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    },
+    "CABAL": {
+      "apiRace": "Zerg",
+      "race": "CABAL",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    },
+    "Empire": {
+      "apiRace": "Terran",
+      "race": "Empire",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    },
+    "Allied": {
+      "apiRace": "Terran",
+      "race": "Allied",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    },
+    "Soviet": {
+      "apiRace": "Terran",
+      "race": "Soviet",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    },
+    "Red": {
+      "apiRace": "Terran",
+      "race": "Red",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    },
+    "Blue": {
+      "apiRace": "Terran",
+      "race": "Blue",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    },
+    "Yuri": {
+      "apiRace": "Terran",
+      "race": "Yuri",
+      "deps": [
+        "file:Mods/crossover-tiberium/mods/tib-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCCCB",
+        "LibCCUI",
+        "LibTIBW",
+        "LibCCND",
+        "LibCCGD",
+        "LibCCSC"
+      ]
+    }
+  }
+}

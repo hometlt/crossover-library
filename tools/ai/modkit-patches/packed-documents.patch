@@ -1,0 +1,306 @@
+--- a/starcraft2/modules/mod/services/editing/directory-documents.ts
++++ b/starcraft2/modules/mod/services/editing/directory-documents.ts
+@@ -1,6 +1,7 @@
+-/** Loose-mod document replacement through SDK namespace targets; Host owns commits and undo.
+- * This does not parse or generate Data, Galaxy or Triggers. Their existing owners author the text.
+- * Only existing entries are replaceable, with an explicit content digest and bounded UTF-8 input.
++/** Authored UTF-8 document replacement for existing loose/packed SC2 mod entries.
++ * Host owns commits, native carrier writeback and undo. This owner validates bounded
++ * text and current digests; it neither parses domain text nor creates native entries.
++ * Loose and packed adapters retain their original source identities/revision targets.
+  */
+ import { namespaceEntryEditTarget } from '@modkit/sdk'
+ import type { AssetEditPlan, JsonValue, NamespaceAssetInput, ResourceBudget, RevisionId } from '@modkit/sdk'
+@@ -8,6 +9,7 @@
+ import { walkSc2Namespace } from '../../../../shared/package-namespace/runtime.js'
+ 
+ export const WRITE_DOCUMENTS_ID = 'blizzard/sc2-mod-directory.write-documents'
++export const PACKED_WRITE_DOCUMENTS_ID = 'blizzard/sc2-mod.write-documents'
+ export const WRITE_DOCUMENTS_SCHEMA = Object.freeze({
+   $ref: 'modkit://blizzard/sc2-mod-directory/write-documents.v1',
+   document: {
+@@ -19,9 +21,19 @@
+     } } },
+   },
+ })
++export const PACKED_WRITE_DOCUMENTS_SCHEMA = Object.freeze({
++  ...WRITE_DOCUMENTS_SCHEMA, $ref: 'modkit://blizzard/sc2-mod/write-documents.v1',
++})
++type DocumentBudget = Readonly<{ maxInputBytes: number | bigint; maxScalarBytes: number | bigint; maxNodes: number }>
++type DocumentRequest = { path: string; text: string; expectedSha256: string }
++type DocumentEntry = Readonly<{ path: string; kind: string }>
++export type AuthoredDocumentSource = Readonly<{
++  bytes: Uint8Array
++  target: AssetEditPlan['targets'][number]
++}>
+ 
+-/** Validate a request before acquiring a namespace or opening any resource. */
+-function requests(value: JsonValue): Array<{ path: string; text: string; expectedSha256: string }> {
++/** Validate all request shapes before acquiring a namespace or opening resources. */
++function requests(value: JsonValue): DocumentRequest[] {
+   if (value === null || typeof value !== 'object' || Array.isArray(value))
+     throw new TypeError('write-documents requires an object')
+   const request = value as Readonly<Record<string, JsonValue>>
+@@ -47,57 +59,81 @@
+   })
+ }
+ 
+-/** Build one revision-bound plan, leaving every unmentioned namespace entry untouched. */
++/** Plan the same guarded replacements over actual targets supplied by each carrier adapter. */
++export async function planDocumentReplacements(
++  entries: readonly DocumentEntry[],
++  readDocument: (path: string, signal?: AbortSignal) => Promise<AuthoredDocumentSource>,
++  value: JsonValue, budget: DocumentBudget, signal?: AbortSignal,
++): Promise<AssetEditPlan> {
++  const writes = requests(value)
++  signal?.throwIfAborted()
++  if (entries.length > budget.maxNodes) throw new RangeError('documents exceed maxNodes')
++  const wanted = new Set(writes.map(item => item.path.toLowerCase()))
++  const found = new Map<string, string>()
++  for (const entry of entries) {
++    const key = entry.path.toLowerCase()
++    if (entry.kind !== 'file' || !wanted.has(key)) continue
++    if (found.has(key)) throw new TypeError(`ambiguous document path: ${entry.path}`)
++    found.set(key, entry.path)
++  }
++  const targets: AssetEditPlan['targets'][number][] = []
++  const edits: AssetEditPlan['edits'][number][] = []
++  let total = 0n
++  for (const write of writes) {
++    signal?.throwIfAborted()
++    const path = found.get(write.path.toLowerCase())
++    if (path === undefined) throw new TypeError(`document does not exist: ${write.path}`)
++    const bytes = new TextEncoder().encode(write.text)
++    if (bytes.length > budget.maxScalarBytes) throw new RangeError(`document exceeds maxScalarBytes: ${path}`)
++    // TextEncoder replaces lone surrogates; accepting them would silently change authored input.
++    if (new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes) !== write.text) throw new TypeError(`document is not UTF-8 text: ${path}`)
++    total += BigInt(bytes.length)
++    if (total > budget.maxInputBytes) throw new RangeError('documents exceed maxInputBytes')
++    const { bytes: before, target } = await readDocument(path, signal)
++    if (before.length > budget.maxScalarBytes) throw new RangeError(`document exceeds maxScalarBytes: ${path}`)
++    total += BigInt(before.length)
++    if (total > budget.maxInputBytes) throw new RangeError('documents exceed maxInputBytes')
++    if (await sha256Hex(before) !== write.expectedSha256) throw new TypeError(`document content changed: ${path}`)
++    let original: string
++    try { original = new TextDecoder('utf-8', { fatal: true }).decode(before) }
++    catch { throw new TypeError(`document is not UTF-8 text: ${path}`) }
++    if (original.includes('\0')) throw new TypeError(`document is not UTF-8 text: ${path}`)
++    if (await sha256Hex(bytes) === write.expectedSha256) throw new TypeError(`document is unchanged: ${path}`)
++    targets.push(target)
++    edits.push({ operation: 'replace', targetId: target.targetId, source: target.ownerSource,
++      payload: { kind: 'inline', bytes }, label: `replace authored document ${path}` })
++  }
++  signal?.throwIfAborted()
++  return { planId: `sc2-mod-documents:${await sha256Hex(new TextEncoder().encode(JSON.stringify(writes)))}`,
++    targets, edits, semantics: { mutationMode: 'mutate', minimumGuarantee: 'atomic' },
++    fidelity: { roundTrip: 'semantic', preservesUnknownData: false,
++      notes: ['Only explicitly named existing UTF-8 files are replaced. Domain syntax, references and engine acceptance require their own checks. No native entry creation.'] },
++    diagnostics: [],
++  }
++}
++
++/** Acquire/release the loose namespace and retain the opened descriptor revision for every target. */
+ export async function planDirectoryDocuments(
+   input: NamespaceAssetInput, value: JsonValue, budget: ResourceBudget, signal?: AbortSignal, openedRevision?: RevisionId,
+ ): Promise<AssetEditPlan> {
+-  const writes = requests(value)
++  requests(value)
+   signal?.throwIfAborted()
+   const lease = await input.openNamespace(signal)
+   try {
+-    const wanted = new Set(writes.map(item => item.path.toLowerCase()))
+-    const found = new Map<string, string>()
+-    for (const entry of await walkSc2Namespace(lease.value, budget, signal)) {
+-      const key = entry.path.toLowerCase()
+-      if (entry.kind !== 'file' || !wanted.has(key)) continue
+-      if (found.has(key)) throw new TypeError(`ambiguous document path: ${entry.path}`)
+-      found.set(key, entry.path)
+-    }
+-    const targets: AssetEditPlan['targets'][number][] = []
+-    const edits: AssetEditPlan['edits'][number][] = []
+-    let total = 0n
+-    for (const write of writes) {
+-      signal?.throwIfAborted()
+-      const path = found.get(write.path.toLowerCase())
+-      if (path === undefined) throw new TypeError(`document does not exist: ${write.path}`)
+-      const bytes = new TextEncoder().encode(write.text)
+-      if (bytes.length > budget.maxScalarBytes) throw new RangeError(`document exceeds maxScalarBytes: ${path}`)
+-      total += BigInt(bytes.length)
+-      if (total > budget.maxInputBytes) throw new RangeError('documents exceed maxInputBytes')
+-      const source = await lease.value.open(path, signal)
++    const entries = await walkSc2Namespace(lease.value, budget, signal)
++    return await planDocumentReplacements(entries, async (path, requestSignal) => {
++      const source = await lease.value.open(path, requestSignal)
+       try {
+         if (source.value.kind !== 'bytes' || source.value.size === undefined ||
+             source.value.size > BigInt(budget.maxScalarBytes))
+           throw new TypeError(`document is not a bounded byte entry: ${path}`)
+         const size = Number(source.value.size)
+-        total += BigInt(size)
+-        if (total > budget.maxInputBytes) throw new RangeError('documents exceed maxInputBytes')
+-        const before = await source.value.read(0n, size, signal)
+-        if (before.length !== size || await sha256Hex(before) !== write.expectedSha256)
+-          throw new TypeError(`document content changed: ${path}`)
+-        if (await sha256Hex(bytes) === write.expectedSha256) throw new TypeError(`document is unchanged: ${path}`)
++        const before = await source.value.read(0n, size, requestSignal)
++        if (before.length !== size) throw new TypeError(`short document read: ${path}`)
+         const target = namespaceEntryEditTarget({ root: input.root,
+           namespaceRevision: openedRevision ?? lease.value.revision, entry: { path, size } })
+-        targets.push(target)
+-        edits.push({ operation: 'replace', targetId: target.targetId, source: target.ownerSource,
+-          payload: { kind: 'inline', bytes }, label: `replace authored document ${path}` })
++        return { bytes: before, target }
+       } finally { await source.release() }
+-    }
+-    return { planId: `sc2-mod-documents:${await sha256Hex(new TextEncoder().encode(JSON.stringify(writes)))}`,
+-      targets, edits, semantics: { mutationMode: 'mutate', minimumGuarantee: 'atomic' },
+-      fidelity: { roundTrip: 'semantic', preservesUnknownData: false,
+-        notes: ['Only explicitly named existing files are replaced. Domain syntax, references and engine acceptance require their own checks.'] },
+-      diagnostics: [],
+-    }
++    }, value, budget, signal)
+   } finally { await lease.release() }
+ }
+--- a/starcraft2/modules/mod/codecs/mod/src/codec.ts
++++ b/starcraft2/modules/mod/codecs/mod/src/codec.ts
+@@ -17,6 +17,7 @@
+ } from '@modkit/sdk'
+ import { isJsonSerializable } from '@modkit/codec-kit'
+ import { namespaceEntryEditTarget } from '@modkit/sdk'
++import { planDocumentReplacements, PACKED_WRITE_DOCUMENTS_ID, PACKED_WRITE_DOCUMENTS_SCHEMA } from '../../../services/editing/directory-documents.js'
+ import {
+   createInspectionCodec,
+   simpleLease,
+@@ -420,6 +421,14 @@
+             requiredPermissions: Object.freeze(['read-source'] as const),
+             outputKinds: Object.freeze(['bytes'] as const),
+           }) satisfies OperationDecl,
++          Object.freeze({
++            id: operationId(PACKED_WRITE_DOCUMENTS_ID, { contributionId: id }),
++            handlerId: 'write-documents',
++            mutatesSource: true,
++            requiredPermissions: Object.freeze(['read-source', 'write-source'] as const),
++            outputKinds: Object.freeze(['edit-plan'] as const),
++            inputSchema: PACKED_WRITE_DOCUMENTS_SCHEMA,
++          }) satisfies OperationDecl,
+         ]
+       : []),
+   ])
+@@ -435,6 +444,7 @@
+       throw new RangeError(`${path} exceeds the scalar byte budget`)
+     }
+     const bytes = await lease.value.read(0n, size, extension.context.signal)
++    if (bytes.length !== size) throw new TypeError(`short document read: ${path}`)
+     return Object.freeze({ ref: lease.value.ref, revision: lease.value.revision, bytes })
+   } finally {
+     await lease.release()
+@@ -583,6 +593,23 @@
+          * GameData file session's patcher, and a plan that replaces that one member — the host
+          * commits it through the MPQ container of a packed mod, or as the file of a folder mod.
+          */
++        // Batch authored text uses the same carrier member refs and revision bindings as edit-field.
++        // It replaces existing entries only; the Host/MPQ owner retains native commit and undo.
++        'write-documents': async (input: JsonValue): Promise<OperationOutput> => {
++          if (loose) throw new TypeError('loose documents use the namespace adapter')
++          const plan = await planDocumentReplacements(extension.entries, async path => {
++            const member = await openEntry(extension, path)
++            return { bytes: member.bytes, target: Object.freeze({
++              targetId: `authored-document:${path}`,
++              subjectUri: member.ref.uri,
++              ownerSource: member.ref,
++              semanticPath: Object.freeze(['authored-document', path]),
++              expectedRevision: entryRevision(member),
++            }) }
++          }, input, extension.context.budget,
++          extension.context.signal)
++          return { kind: 'edit-plan', plan }
++        },
+         'edit-field': async (input: JsonValue): Promise<OperationOutput> => {
+           const request =
+             input !== null && typeof input === 'object' && !Array.isArray(input)
+--- a/starcraft2/modules/mod/codecs/mod/codec.json
++++ b/starcraft2/modules/mod/codecs/mod/codec.json
+@@ -208,6 +208,58 @@
+         "outputKinds": [
+           "bytes"
+         ]
++      },
++      {
++        "id": "blizzard/sc2-mod.write-documents",
++        "handlerId": "write-documents",
++        "mutatesSource": true,
++        "requiredPermissions": [
++          "read-source",
++          "write-source"
++        ],
++        "outputKinds": [
++          "edit-plan"
++        ],
++        "inputSchema": {
++          "$ref": "modkit://blizzard/sc2-mod/write-documents.v1",
++          "document": {
++            "type": "object",
++            "additionalProperties": false,
++            "required": [
++              "documents"
++            ],
++            "properties": {
++              "documents": {
++                "type": "array",
++                "minItems": 1,
++                "maxItems": 32,
++                "items": {
++                  "type": "object",
++                  "additionalProperties": false,
++                  "required": [
++                    "path",
++                    "text",
++                    "expectedSha256"
++                  ],
++                  "properties": {
++                    "path": {
++                      "type": "string",
++                      "minLength": 1,
++                      "maxLength": 4096
++                    },
++                    "text": {
++                      "type": "string"
++                    },
++                    "expectedSha256": {
++                      "type": "string",
++                      "pattern": "^[a-fA-F0-9]{64}$"
++                    }
++                  }
++                }
++              }
++            }
++          }
++        }
+       }
+     ],
+     "implementationTier": {
+@@ -222,7 +274,11 @@
+     },
+     "container": {
+       "formatId": "mpq",
+-      "assetRoots": ["Base.SC2Assets", "*.SC2Assets", ""]
++      "assetRoots": [
++        "Base.SC2Assets",
++        "*.SC2Assets",
++        ""
++      ]
+     },
+     "traitDeclarations": [
+       {
+--- a/mpq/src/mpq/codec.js
++++ b/mpq/src/mpq/codec.js
+@@ -203,7 +203,8 @@
+   if (
+     typeof value !== 'string' ||
+     value.length % 4 !== 0 ||
+-    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(value)
++    // A nested repeated quartet overflows V8 on multi-megabyte valid input.
++    !/^[A-Za-z0-9+/]*={0,2}$/u.test(value)
+   ) {
+     throw new TypeError(`${label} must be canonical standard base64`)
+   }

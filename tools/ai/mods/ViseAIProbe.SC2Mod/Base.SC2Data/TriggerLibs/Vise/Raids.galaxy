@@ -1,0 +1,524 @@
+// Raids: a tactics script of the universal AI (game build only), for any race.
+//
+// Fast units made against light ones (a reaper, a hellion, an oracle: speed rd_Speed or more, a
+// bonus against light units, hitting the ground; from the catalog) are raiders, not army: they do
+// little in a big fight (73 reapers in one game, the user's observation) and much against workers.
+//   - Up to rd_Size of them form a raid group (taken from the army: JOB_Away, the core leaves them);
+//     more of a raider kind than rd_Size + rd_Spare is not trained (its option is held back).
+//   - With rd_Min or more, the group goes for an enemy base: a hall the player knows (the farthest
+//     from the enemy's start first: the least defended), else the enemy's start; moving, not
+//     fighting on the way.
+//   - There it attacks the workers in sight, the nearest first.
+//   - It turns back to the rally when the enemy's fighters in sight there are worth rd_Danger
+//     hundredths of the group or more, or when the place has no workers left; it rests rd_Rest
+//     seconds by the rally, then goes for the next base.
+// ponytail: no drop (a transport carrying the raid), no path round the enemy army.
+
+const fixed libVISE_rd_Speed = 3.8;
+const int libVISE_rd_Size = 6;
+const int libVISE_rd_Min = 3;
+const int libVISE_rd_UrgentMin = 2;
+// Only what the army can spare (A/B on TvT seed 9: with raids and drops taking units early two
+// games were lost at 13 min on 2 bases, without them won): raiders are taken only while the army
+// is clearly stronger than the enemy known (ArmyPowerKnown at least rd_Ahead, 100 even), and at
+// most rd_Share hundredths of the army's units.
+const int libVISE_rd_Ahead = 120;
+const int libVISE_rd_Share = 15;
+const int libVISE_rd_Spare = 2;
+const int libVISE_rd_From = 240;
+const int libVISE_rd_Rest = 30;
+const int libVISE_rd_Danger = 120;
+const fixed libVISE_rd_Look = 12.0;
+trigger libVISE_rd_Tick;
+// Per type: whether it raids (0 not read, 1 no, 2 yes).
+int[2048] libVISE_rd_Kind;
+// Per player: the group (uid + 1, rd_Size), its state (0 by the rally, 1 going, 2 raiding,
+// 3 coming back), its target, when it may go again, which base is next.
+// Two raid groups a player (so that workers can be hit at two places at once): the slot of the one
+// being handled, p for the first and p + 16 for the second; every per-group array is indexed by it.
+int libVISE_rd_Q;
+int[256] libVISE_rd_Unit;
+int[32] libVISE_rd_State;
+fixed[32] libVISE_rd_X;
+fixed[32] libVISE_rd_Y;
+int[32] libVISE_rd_RestUntil;
+int[32] libVISE_rd_Next;
+// When each base site was last reached by a raid (player * 64 + site); the site of the raid now.
+int[1024] libVISE_rd_SiteAt;
+int[32] libVISE_rd_Site;
+const fixed libVISE_rd_Middle = 20.0;
+const int libVISE_rd_Fresh = 60;
+const int libVISE_rd_Forget = 300;
+// When a raid was driven off from a site, and by what worth (player * 64 + site).
+int[1024] libVISE_rd_DangerAt;
+int[1024] libVISE_rd_DangerWorth;
+const int libVISE_rd_HallBonus = 200;
+int[32] libVISE_rd_Raids;
+int[32] libVISE_rd_Kills;
+// The lookout: its unit (uid + 1), its site, till when it is out, when the next goes, how many.
+// A far lookout goes again 12 seconds after it is back (the user: the far places are looked at too rarely, where a
+// new enemy base is likely); three lookouts a player: two for the far places, one for our own side.
+const int libVISE_rd_LookEvery = 12;
+const int libVISE_rd_LookTime = 60;
+int[48] libVISE_rd_Looker;
+int[48] libVISE_rd_LookSite;
+int[48] libVISE_rd_LookUntil;
+int[48] libVISE_rd_LookAt;
+int[16] libVISE_rd_Looks;
+int[16] libVISE_rd_MainAt;
+bool libVISE_rd_NearOnly;
+int[16] libVISE_rd_HuntCell;
+fixed[48] libVISE_rd_LookTX;
+fixed[48] libVISE_rd_LookTY;
+fixed[48] libVISE_rd_LookX;
+fixed[48] libVISE_rd_LookY;
+// A raider type's toggle (a cloak), read once; when a unit last switched it on.
+string[2048] libVISE_rd_Toggle;
+bool[2048] libVISE_rd_ToggleKnown;
+int[4096] libVISE_rd_ToggleAt;
+
+bool libVISE_rd_Raider(int type) {
+    int hits;
+    if (type <= 0 || type >= 2048) { return false; }
+    if (libVISE_rd_Kind[type] == 0) {
+        libVISE_rd_Kind[type] = 1;
+        // A raider hits the ground, is no massive unit, and is fast or flies (the user: fast units,
+        // cliff jumpers, best of all fliers; a hellbat is too slow). Fliers come first (3).
+        hits = libVISE_port_TypeHits(type);
+        if (hits % 2 == 1 && (hits / 128) % 2 == 0 && !libVISE_port_TypeIsStructure(type) && !libVISE_port_TypeGathers(type)) {
+            if ((hits / 512) % 2 == 1) { libVISE_rd_Kind[type] = 3; }
+            else if (StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, libVISE_port_TypeName[type], "Speed", c_playerAny)) >= libVISE_rd_Speed) { libVISE_rd_Kind[type] = 2; }
+        }
+    }
+    return libVISE_rd_Kind[type] >= 2;
+}
+// The next place to raid: the base site not ours (the enemy's start aside) where knowing is worth
+// most (the user: the longer a place is unknown and the likelier the enemy builds there, the more
+// it is worth looking; a place where raiders were driven off is left alone a while):
+//   need = (seconds since a raid last saw it + rd_Fresh) * chance / 100 + rd_HallBonus with an
+//          enemy hall known there - the enemy's worth that drove a raid off there, fading to
+//          nothing over rd_Forget seconds;
+//   chance = 100 * distance from our home / (that + distance from the enemy's start): sites on the
+//          enemy's side are likelier its bases.
+// The enemy's start only when there is no other site. A raid marks the place when it gets there or
+// turns back (rd_SiteAt), and what drove it off (rd_DangerWorth).
+int libVISE_rd_Target(int p) {
+    int s;
+    int k;
+    int e;
+    int t;
+    int makes;
+    int best;
+    int score;
+    int bestScore;
+    int home;
+    fixed dEnemy;
+    fixed dHome;
+    bool hall;
+    best = -1;
+    bestScore = -1000000;
+    home = libVISE_EcoHome[p] - 1;
+    for (s = 0; s < libVISE_SiteCount && s < 64; s += 1) {
+        if (libVISE_SiteOwner[s] == p + 1 || home < 0) { continue; }
+        if (libVISE_rd_State[(libVISE_rd_Q + 16) % 32] != 0 && libVISE_rd_Site[(libVISE_rd_Q + 16) % 32] == s) { continue; }
+        dEnemy = libVISE_port_Distance(libVISE_SiteX[s], libVISE_SiteY[s], libVISE_ArmyEnemyX[p], libVISE_ArmyEnemyY[p]);
+        dHome = libVISE_port_Distance(libVISE_SiteX[s], libVISE_SiteY[s], libVISE_SiteX[home], libVISE_SiteY[home]);
+        if (dEnemy < 12.0) { continue; }
+        if (libVISE_rd_NearOnly && dHome > dEnemy) { continue; }
+        if ((libVISE_rd_Looker[p] != 0 && libVISE_rd_LookSite[p] == s) || (libVISE_rd_Looker[p + 16] != 0 && libVISE_rd_LookSite[p + 16] == s) || (libVISE_rd_Looker[p + 32] != 0 && libVISE_rd_LookSite[p + 32] == s)) { continue; }
+        // A site near our own bases counts at least a third as likely as any (a base the enemy put next to ours
+        // went unseen: the user, ob21): chance = (chance + 0.5) / 1.5.
+        score = FixedToInt(IntToFixed(libVISE_port_Time() - libVISE_rd_SiteAt[p * 64 + s] + libVISE_rd_Fresh) * (dHome + 0.5 * (dHome + dEnemy + 1.0)) / (1.5 * (dHome + dEnemy + 1.0)));
+        if (libVISE_rd_NearOnly) { score = libVISE_port_Time() - libVISE_rd_SiteAt[p * 64 + s] + libVISE_rd_Fresh; }
+        // What the intel knows of its defence (fighters seen there, defence structures known).
+        score -= libVISE_sk_Defence(p, s) / 4;
+        // The places nearest the enemy's known halls are where its next base goes: looked at first (up to +150).
+        for (k = 0; k < libVISE_KnownCount[p]; k += 1) {
+            if (!libVISE_port_TypeDropOff(libVISE_KnownType[p * 64 + k])) { continue; }
+            dHome = libVISE_port_Distance(libVISE_KnownX[p * 64 + k], libVISE_KnownY[p * 64 + k], libVISE_SiteX[s], libVISE_SiteY[s]);
+            if (dHome < 3.0) { continue; }
+            if (dHome < 50.0) { score += FixedToInt((50.0 - dHome) * 3.0); break; }
+        }
+        dHome = libVISE_port_Distance(libVISE_SiteX[s], libVISE_SiteY[s], libVISE_SiteX[home], libVISE_SiteY[home]);
+        if (libVISE_gf_DzNear(p, libVISE_SiteX[s], libVISE_SiteY[s], 22.0)) { score -= 150; }
+        k = libVISE_port_Time() - libVISE_rd_DangerAt[p * 64 + s];
+        if (libVISE_rd_DangerAt[p * 64 + s] > 0 && k < libVISE_rd_Forget) { score -= libVISE_rd_DangerWorth[p * 64 + s] * (libVISE_rd_Forget - k) / libVISE_rd_Forget / 5; }
+        for (k = 0; k < libVISE_KnownCount[p]; k += 1) {
+            if (libVISE_port_Distance(libVISE_KnownX[p * 64 + k], libVISE_KnownY[p * 64 + k], libVISE_SiteX[s], libVISE_SiteY[s]) > 10.0) { continue; }
+            t = libVISE_KnownType[p * 64 + k];
+            hall = false;
+            makes = libVISE_port_TypeMakes(t);
+            for (e = 0; e < makes; e += 1) {
+                if (libVISE_port_MakeKind(t, e) == libVISE_MAKE_Train && libVISE_port_TypeGathers(libVISE_port_MakeProduct(t, e))) { hall = true; }
+            }
+            if (hall) { score += libVISE_rd_HallBonus; break; }
+        }
+        if (best < 0 || score > bestScore) { best = s; bestScore = score; }
+    }
+    if (best >= 0) {
+        libVISE_rd_X[libVISE_rd_Q] = libVISE_SiteX[best];
+        libVISE_rd_Y[libVISE_rd_Q] = libVISE_SiteY[best];
+        return best;
+    }
+    libVISE_rd_X[libVISE_rd_Q] = libVISE_ArmyEnemyX[p];
+    libVISE_rd_Y[libVISE_rd_Q] = libVISE_ArmyEnemyY[p];
+    return -1;
+}
+// An enemy hall going up (or nearly dead) in sight with little to guard it: the raid goes there at
+// once, rest or not, with rd_UrgentMin raiders or more (the user: a new command center left
+// unguarded must not be let finish). True when one was found (rd_X/rd_Y set).
+bool libVISE_rd_Urgent(int p, int own) {
+    unitgroup halls;
+    unitgroup near;
+    unit h;
+    unit e;
+    int i;
+    int j;
+    int t;
+    int k;
+    int makes;
+    int guard;
+    bool hall;
+    halls = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionEntireMap(), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterStructure), 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (i = 1; i <= UnitGroupCount(halls, c_unitCountAll); i += 1) {
+        h = UnitGroupUnit(halls, i);
+        t = libVISE_port_TypeOf(UnitGetType(h));
+        hall = false;
+        makes = libVISE_port_TypeMakes(t);
+        for (k = 0; k < makes; k += 1) {
+            if (libVISE_port_MakeKind(t, k) == libVISE_MAKE_Train && libVISE_port_TypeGathers(libVISE_port_MakeProduct(t, k))) { hall = true; }
+        }
+        if (!hall) { continue; }
+        if (!UnitTestState(h, c_unitStateUnderConstruction) && UnitGetPropertyFixed(h, c_unitPropLifePercent, c_unitPropCurrent) > 40.0) { continue; }
+        near = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(h), libVISE_rd_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        guard = 0;
+        for (j = 1; j <= UnitGroupCount(near, c_unitCountAll); j += 1) {
+            e = UnitGroupUnit(near, j);
+            k = libVISE_port_TypeOf(UnitGetType(e));
+            if (k > 0 && libVISE_port_TypeAttacks(k) && !libVISE_port_TypeGathers(k)) { guard += libVISE_gf_ArmyValue(k); }
+        }
+        if (guard * 100 >= own * libVISE_rd_Danger) { continue; }
+        libVISE_rd_X[libVISE_rd_Q] = PointGetX(UnitGetPosition(h));
+        libVISE_rd_Y[libVISE_rd_Q] = PointGetY(UnitGetPosition(h));
+        return true;
+    }
+    return false;
+}
+// Lookouts (the user: every place is looked at again and again; where defence is met, other ways):
+// two a player, slot q = p (far places, the likeliest enemy bases) and p + 16 (the places on our own
+// side of the map, by age alone: a base the enemy put beside ours must not go unseen). Every
+// rd_LookEvery seconds a slot sends one fast unit of the army alone to the site where knowing is worth
+// most (rd_Target: unknown longest, not dangerous lately) and it comes back. It marks the site when it
+// gets there; when enemy fighters worth rd_Meet or more are by it on the way, the place becomes a
+// danger zone (later scouts go round it, other sites come first) and it turns back at once; one that
+// dies marks its last place the same way.
+const int libVISE_rd_Meet = 150;
+void libVISE_rd_LookSlot(int p, int q) {
+    int i;
+    int u;
+    int t;
+    int j;
+    int count;
+    int now;
+    int best;
+    int site;
+    int meet;
+    bool near;
+    fixed speed;
+    fixed bestSpeed;
+    fixed ox;
+    fixed oy;
+    unit w;
+    unit e;
+    unitgroup foes;
+    near = q >= 16 && q < 32;
+    now = libVISE_port_Time();
+    u = libVISE_rd_Looker[q] - 1;
+    if (u >= 0) {
+        w = libVISE_port_UnitBy(u);
+        site = libVISE_rd_LookSite[q];
+        if (w == null || !UnitIsAlive(w)) {
+            libVISE_gf_DzAdd(p, libVISE_rd_LookX[q], libVISE_rd_LookY[q]);
+            if (site >= 0) { libVISE_rd_DangerAt[p * 64 + site] = now; libVISE_rd_DangerWorth[p * 64 + site] = 300; }
+            libVISE_rd_Looker[q] = 0;
+            libVISE_rd_LookAt[q] = now + libVISE_rd_LookEvery;
+            libVISE_ScoutExtra[p] = 0;
+            if (libVISE_rd_Looker[p] != 0 || libVISE_rd_Looker[p + 16] != 0 || libVISE_rd_Looker[p + 32] != 0) { libVISE_ScoutExtra[p] = 1; }
+            return;
+        }
+        libVISE_rd_LookX[q] = libVISE_port_UnitX(u);
+        libVISE_rd_LookY[q] = libVISE_port_UnitY(u);
+        // Enemy fighters by it: a danger zone, and home.
+        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), 13.0), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        meet = 0;
+        for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
+            e = UnitGroupUnit(foes, j);
+            t = libVISE_port_TypeOf(UnitGetType(e));
+            if (t > 0 && libVISE_port_TypeAttacks(t) && !libVISE_port_TypeGathers(t)) { meet += libVISE_gf_ArmyValue(t); }
+        }
+        if (meet >= libVISE_rd_Meet && now < libVISE_rd_LookUntil[q]) {
+            libVISE_gf_DzAdd(p, libVISE_rd_LookX[q], libVISE_rd_LookY[q]);
+            if (site >= 0) { libVISE_rd_DangerAt[p * 64 + site] = now; libVISE_rd_DangerWorth[p * 64 + site] = meet; }
+            libVISE_rd_LookUntil[q] = now;
+        }
+        if (libVISE_port_Distance(libVISE_rd_LookX[q], libVISE_rd_LookY[q], libVISE_rd_LookTX[q], libVISE_rd_LookTY[q]) < 6.0) {
+            if (site >= 0) { libVISE_rd_SiteAt[p * 64 + site] = now; }
+            libVISE_rd_LookUntil[q] = now;
+        }
+        if (now < libVISE_rd_LookUntil[q]) { return; }
+        if (libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+        libVISE_port_OrderMove(u, libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]);
+        libVISE_rd_Looker[q] = 0;
+        libVISE_rd_LookAt[q] = now + libVISE_rd_LookEvery;
+        libVISE_ScoutExtra[p] = 0;
+        if (libVISE_rd_Looker[p] != 0 || libVISE_rd_Looker[p + 16] != 0 || libVISE_rd_Looker[p + 32] != 0) { libVISE_ScoutExtra[p] = 1; }
+        return;
+    }
+    if (now < libVISE_rd_LookAt[q] || now < libVISE_rd_From || libVISE_ArmyCount[p] < 6) { return; }
+    count = libVISE_port_UnitCount(p);
+    best = -1;
+    bestSpeed = 0.0;
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        t = libVISE_port_UnitType(u);
+        if (libVISE_gf_ArmyOptionOf(p, t) < 0 || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u) || !libVISE_port_TypeAttacks(t)) { continue; }
+        speed = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, libVISE_port_TypeName[t], "Speed", c_playerAny));
+        if (libVISE_rd_Raider(t)) { speed += 10.0; }
+        // To look at the enemy's main a flier first.
+        if (!near && (libVISE_port_TypeHits(t) / 512) % 2 == 1 && (libVISE_sk_MainPoor(p) || libVISE_gf_Hunting(p))) { speed += 20.0; }
+        if (best < 0 || speed > bestSpeed) { best = u; bestSpeed = speed; }
+    }
+    if (best < 0) { return; }
+    ox = libVISE_rd_X[libVISE_rd_Q];
+    oy = libVISE_rd_Y[libVISE_rd_Q];
+    libVISE_rd_NearOnly = near;
+    libVISE_rd_LookSite[q] = libVISE_rd_Target(p);
+    libVISE_rd_NearOnly = false;
+    // No enemy structure known: the far lookout goes to the point of the map seen longest ago (fliers first).
+    if (!near && libVISE_gf_Hunting(p) && libVISE_gf_StalestCell(p, libVISE_rd_HuntCell[p]) >= 0) {
+        libVISE_rd_HuntCell[p] = libVISE_gf_StalestCell(p, libVISE_rd_HuntCell[p]);
+        libVISE_rd_LookSite[q] = -1;
+        libVISE_rd_X[libVISE_rd_Q] = libVISE_HuntX;
+        libVISE_rd_Y[libVISE_rd_Q] = libVISE_HuntY;
+    }
+    // The enemy's main little known, a flier (or the fastest) goes to look at it from its edge:
+    // 16 short of its start, towards home.
+    if (!near && libVISE_sk_MainPoor(p) && now - libVISE_rd_MainAt[p] >= 90) {
+        libVISE_rd_MainAt[p] = now;
+        libVISE_rd_LookSite[q] = -1;
+        speed = libVISE_port_Distance(libVISE_ArmyEnemyX[p], libVISE_ArmyEnemyY[p], libVISE_SiteX[libVISE_EcoHome[p] - 1], libVISE_SiteY[libVISE_EcoHome[p] - 1]);
+        if (speed > 20.0) {
+            libVISE_rd_X[libVISE_rd_Q] = libVISE_ArmyEnemyX[p] + (libVISE_SiteX[libVISE_EcoHome[p] - 1] - libVISE_ArmyEnemyX[p]) * 16.0 / speed;
+            libVISE_rd_Y[libVISE_rd_Q] = libVISE_ArmyEnemyY[p] + (libVISE_SiteY[libVISE_EcoHome[p] - 1] - libVISE_ArmyEnemyY[p]) * 16.0 / speed;
+        }
+    }
+    if (libVISE_rd_LookSite[q] < 0 && near) {
+        libVISE_rd_X[libVISE_rd_Q] = ox;
+        libVISE_rd_Y[libVISE_rd_Q] = oy;
+        libVISE_rd_LookAt[q] = now + libVISE_rd_LookEvery;
+        return;
+    }
+    libVISE_rd_LookTX[q] = libVISE_rd_X[libVISE_rd_Q];
+    libVISE_rd_LookTY[q] = libVISE_rd_Y[libVISE_rd_Q];
+    libVISE_gf_ScoutGo(p, best, libVISE_rd_X[libVISE_rd_Q], libVISE_rd_Y[libVISE_rd_Q]);
+    libVISE_rd_X[libVISE_rd_Q] = ox;
+    libVISE_rd_Y[libVISE_rd_Q] = oy;
+    libVISE_UnitJob[best] = libVISE_JOB_Away;
+    libVISE_rd_Looker[q] = best + 1;
+    libVISE_rd_LookX[q] = libVISE_port_UnitX(best);
+    libVISE_rd_LookY[q] = libVISE_port_UnitY(best);
+    libVISE_ScoutExtra[p] = 1;
+    libVISE_rd_LookUntil[q] = now + libVISE_rd_LookTime;
+    libVISE_rd_Looks[p] += 1;
+}
+void libVISE_rd_Lookout(int p) {
+    libVISE_rd_LookSlot(p, p);
+    libVISE_rd_LookSlot(p, p + 16);
+    libVISE_rd_LookSlot(p, p + 32);
+}
+void libVISE_rd_Player(int p) {
+    int i;
+    int k;
+    int u;
+    int t;
+    int at;
+    int count;
+    int size;
+    int now;
+    int own;
+    int foe;
+    int have;
+    int j;
+    fixed cx;
+    fixed cx2;
+    fixed cy2;
+    fixed cy;
+    unit w;
+    unit e;
+    unit near;
+    unitgroup foes;
+    now = libVISE_port_Time();
+    if (now < libVISE_rd_From) { return; }
+    // The second group only with an army of 16 or more.
+    if (libVISE_rd_Q >= 16 && libVISE_rd_State[libVISE_rd_Q] == 0 && libVISE_ArmyCount[p] < 16) { return; }
+    count = libVISE_port_UnitCount(p);
+    // The group as it stands: the dead out; its worth and middle.
+    size = 0;
+    own = 0;
+    cx = 0.0;
+    cy = 0.0;
+    for (k = 0; k < libVISE_rd_Size; k += 1) {
+        u = libVISE_rd_Unit[libVISE_rd_Q * 8 + k] - 1;
+        if (u < 0) { continue; }
+        if (libVISE_port_UnitBy(u) == null) { libVISE_rd_Unit[libVISE_rd_Q * 8 + k] = 0; continue; }
+        // One that has changed into something slow (a hellion into a hellbat) goes back to the army.
+        if (!libVISE_rd_Raider(libVISE_port_UnitType(u))) {
+            libVISE_rd_Unit[libVISE_rd_Q * 8 + k] = 0;
+            if (libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+            continue;
+        }
+        size += 1;
+        own += libVISE_gf_ArmyValue(libVISE_port_UnitType(u));
+        cx += libVISE_port_UnitX(u);
+        cy += libVISE_port_UnitY(u);
+    }
+    if (size > 0) { cx = cx / IntToFixed(size); cy = cy / IntToFixed(size); }
+    // Raiders: no more than the group and a few spare are trained.
+    for (at = p * 30; at < p * 30 + libVISE_OptCount[p]; at += 1) {
+        if (!libVISE_OptOn[at] || !libVISE_rd_Raider(libVISE_OptType[at])) { continue; }
+        have = 0;
+        for (i = 0; i < count; i += 1) {
+            if (libVISE_port_UnitType(libVISE_port_UnitAt(p, i)) == libVISE_OptType[at]) { have += 1; }
+        }
+        if (have >= 2 * libVISE_rd_Size + libVISE_rd_Spare) { libVISE_OptBlocked[at] = now + 5; libVISE_OptDrops[at] += 1000000; }
+    }
+    // By the rally: take raiders from the army, and go when enough and rested.
+    if (libVISE_rd_State[libVISE_rd_Q] == 0) {
+        for (j = 0; j < 2 * count && size < libVISE_rd_Size; j += 1) {
+            // Fliers first (pass one), then the fast on the ground.
+            u = libVISE_port_UnitAt(p, j % count);
+            t = libVISE_port_UnitType(u);
+            if (!libVISE_rd_Raider(t) || (j < count && libVISE_rd_Kind[t] != 3) || libVISE_gf_ArmyOptionOf(p, t) < 0 || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u)) { continue; }
+            if (libVISE_ArmyPowerKnown[p] < libVISE_rd_Ahead || (size + 1) * 100 > libVISE_ArmyCount[p] * libVISE_rd_Share) { break; }
+            for (k = 0; k < libVISE_rd_Size; k += 1) {
+                if (libVISE_rd_Unit[libVISE_rd_Q * 8 + k] == 0) { libVISE_rd_Unit[libVISE_rd_Q * 8 + k] = u + 1; break; }
+            }
+            libVISE_UnitJob[u] = libVISE_JOB_Away;
+            size += 1;
+            libVISE_port_OrderMove(u, libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]);
+        }
+        if (size >= libVISE_rd_UrgentMin && own > 0 && libVISE_rd_Urgent(p, own)) { libVISE_rd_RestUntil[libVISE_rd_Q] = 0; libVISE_rd_Site[libVISE_rd_Q] = -1; }
+        else {
+            // Raids go while the bases are not under attack (then the raiders stay to help).
+            if (size < libVISE_rd_Min || now < libVISE_rd_RestUntil[libVISE_rd_Q] || libVISE_ArmyMode[p] == libVISE_ARMY_Defend) { return; }
+            libVISE_rd_Site[libVISE_rd_Q] = libVISE_rd_Target(p);
+        }
+        libVISE_rd_State[libVISE_rd_Q] = 1;
+        libVISE_rd_Raids[libVISE_rd_Q] += 1;
+        for (k = 0; k < libVISE_rd_Size; k += 1) {
+            u = libVISE_rd_Unit[libVISE_rd_Q * 8 + k] - 1;
+            if (u >= 0) { libVISE_port_OrderMove(u, libVISE_rd_X[libVISE_rd_Q], libVISE_rd_Y[libVISE_rd_Q]); }
+        }
+        return;
+    }
+    // Out: what of the enemy fights there; too much, or no group left: back.
+    foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(Point(cx, cy), libVISE_rd_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    foe = 0;
+    near = null;
+    for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
+        e = UnitGroupUnit(foes, i);
+        t = libVISE_port_TypeOf(UnitGetType(e));
+        if (t <= 0) { continue; }
+        if (libVISE_port_TypeGathers(t)) {
+            if (near == null || DistanceBetweenPoints(UnitGetPosition(e), Point(cx, cy)) < DistanceBetweenPoints(UnitGetPosition(near), Point(cx, cy))) { near = e; }
+            continue;
+        }
+        if (libVISE_port_TypeAttacks(t) && !UnitTestState(e, c_unitStateUnderConstruction)) { foe += libVISE_gf_ArmyValue(t); }
+    }
+    // Nothing left to hit here and no danger: on to the next place (the user: the banshees came back
+    // too early; back only on a real threat to the group or to the bases).
+    if (libVISE_rd_State[libVISE_rd_Q] == 2 && near == null && size > 0 && foe * 100 < own * libVISE_rd_Danger && libVISE_ArmyMode[p] != libVISE_ARMY_Defend) {
+        if (libVISE_rd_Site[libVISE_rd_Q] >= 0) { libVISE_rd_SiteAt[p * 64 + libVISE_rd_Site[libVISE_rd_Q]] = now; }
+        libVISE_rd_Site[libVISE_rd_Q] = libVISE_rd_Target(p);
+        libVISE_rd_State[libVISE_rd_Q] = 1;
+        for (k = 0; k < libVISE_rd_Size; k += 1) {
+            u = libVISE_rd_Unit[libVISE_rd_Q * 8 + k] - 1;
+            if (u >= 0) { libVISE_port_OrderMove(u, libVISE_rd_X[libVISE_rd_Q], libVISE_rd_Y[libVISE_rd_Q]); }
+        }
+        return;
+    }
+    if (libVISE_rd_State[libVISE_rd_Q] != 3 && (size == 0 || foe * 100 >= own * libVISE_rd_Danger || libVISE_ArmyMode[p] == libVISE_ARMY_Defend)) {
+        libVISE_rd_State[libVISE_rd_Q] = 3;
+        if (libVISE_rd_Site[libVISE_rd_Q] >= 0) {
+            libVISE_rd_SiteAt[p * 64 + libVISE_rd_Site[libVISE_rd_Q]] = now;
+            if (foe * 100 >= own * libVISE_rd_Danger) {
+                libVISE_rd_DangerAt[p * 64 + libVISE_rd_Site[libVISE_rd_Q]] = now;
+                libVISE_rd_DangerWorth[p * 64 + libVISE_rd_Site[libVISE_rd_Q]] = foe;
+            }
+        }
+        for (k = 0; k < libVISE_rd_Size; k += 1) {
+            u = libVISE_rd_Unit[libVISE_rd_Q * 8 + k] - 1;
+            if (u >= 0) { libVISE_port_OrderMove(u, libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]); }
+        }
+        return;
+    }
+    // A hall going up seen on the way there or back, little guarded: there at once (the user: banshees
+    // saw a new main base start as they left and went home).
+    if ((libVISE_rd_State[libVISE_rd_Q] == 1 || libVISE_rd_State[libVISE_rd_Q] == 3) && size >= libVISE_rd_UrgentMin && foe * 100 < own * libVISE_rd_Danger && libVISE_rd_Site[libVISE_rd_Q] != -2) {
+        cx2 = libVISE_rd_X[libVISE_rd_Q];
+        cy2 = libVISE_rd_Y[libVISE_rd_Q];
+        if (libVISE_rd_Urgent(p, own) && (libVISE_rd_X[libVISE_rd_Q] != cx2 || libVISE_rd_Y[libVISE_rd_Q] != cy2 || libVISE_rd_State[libVISE_rd_Q] == 3)) {
+            libVISE_rd_State[libVISE_rd_Q] = 1;
+            libVISE_rd_Site[libVISE_rd_Q] = -2;
+            for (k = 0; k < libVISE_rd_Size; k += 1) {
+                u = libVISE_rd_Unit[libVISE_rd_Q * 8 + k] - 1;
+                if (u >= 0) { libVISE_port_OrderMove(u, libVISE_rd_X[libVISE_rd_Q], libVISE_rd_Y[libVISE_rd_Q]); }
+            }
+            return;
+        }
+        libVISE_rd_X[libVISE_rd_Q] = cx2;
+        libVISE_rd_Y[libVISE_rd_Q] = cy2;
+    }
+    if (libVISE_rd_State[libVISE_rd_Q] == 3) {
+        if (size == 0 || libVISE_port_Distance(cx, cy, libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]) < 10.0) {
+            libVISE_rd_State[libVISE_rd_Q] = 0;
+            libVISE_rd_RestUntil[libVISE_rd_Q] = now + libVISE_rd_Rest;
+        }
+        return;
+    }
+    // Going: there once near the target or a worker is in sight.
+    if (libVISE_rd_State[libVISE_rd_Q] == 1 && (near != null || libVISE_port_Distance(cx, cy, libVISE_rd_X[libVISE_rd_Q], libVISE_rd_Y[libVISE_rd_Q]) < 8.0)) {
+        libVISE_rd_State[libVISE_rd_Q] = 2;
+        if (libVISE_rd_Site[libVISE_rd_Q] >= 0) { libVISE_rd_SiteAt[p * 64 + libVISE_rd_Site[libVISE_rd_Q]] = now; }
+    }
+    if (libVISE_rd_State[libVISE_rd_Q] != 2) { return; }
+    // Raiding: every raider on a worker, the nearest to it.
+    for (k = 0; k < libVISE_rd_Size; k += 1) {
+        u = libVISE_rd_Unit[libVISE_rd_Q * 8 + k] - 1;
+        if (u < 0) { continue; }
+        w = libVISE_port_UnitBy(u);
+        if (w == null || UnitOrderCount(w) > 0 && OrderGetAbilityCommand(UnitOrder(w, 0)) == AbilityCommand("attack", 0)) { continue; }
+        e = UnitGroupClosestToPoint(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libVISE_rd_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0), UnitGetPosition(w));
+        if (near != null) { e = near; }
+        if (e != null && UnitIssueOrder(w, OrderTargetingUnit(AbilityCommand("attack", 0), e), c_orderQueueReplace)) { libVISE_rd_Kills[libVISE_rd_Q] += 1; }
+    }
+}
+bool libVISE_rd_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p]) {
+            libVISE_rd_Q = p;
+            libVISE_rd_Lookout(p);
+            libVISE_rd_Q = p;
+            libVISE_rd_Player(p);
+            libVISE_rd_Q = p + 16;
+            libVISE_rd_Player(p);
+        }
+    }
+    return true;
+}
+void libVISE_rd_Init() {
+    libVISE_rd_Tick = TriggerCreate("libVISE_rd_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_rd_Tick, 1.0, c_timeGame);
+}

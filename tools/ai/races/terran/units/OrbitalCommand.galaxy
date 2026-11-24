@@ -1,0 +1,141 @@
+// Orbital command: a race unit script of the universal AI (game build only).
+//
+//   - A command center becomes an orbital command (UpgradeToOrbital) once the morph is allowed
+//     (a barracks) and the money is there beyond what the army keeps; one at a time.
+//   - Its energy, 50 a call, in this order:
+//       supplies (SupplyDrop on a depot) when the supply is blocked;
+//       a scan (ScannerSweep) of the army's target when the army attacks, is near it and does not
+//         see it (every oc_ScanEvery seconds at most);
+//       a MULE (CalldownMULE) on a mineral field by the orbital while minerals run short
+//         (oc_MineralsShort), keeping 50 for a scan while the army attacks.
+//
+// Names, not the catalog: these abilities are the stock Terran's own. Woken by "GAME START Terr".
+// ponytail: no scan for cloaked attackers (needs a look at damage taken from nothing seen); the
+// planetary fortress is never chosen.
+
+const string libCCAI_oc_Race = "Terr";
+const int libCCAI_oc_MineralsShort = 600;
+const int libCCAI_oc_ScanEvery = 60;
+trigger libCCAI_oc_Start;
+trigger libCCAI_oc_Tick;
+int[16] libCCAI_oc_MorphAt;
+int[16] libCCAI_oc_ScanAt;
+int[16] libCCAI_oc_MainAt;
+int[16] libCCAI_oc_Morphs;
+int[16] libCCAI_oc_Mules;
+int[16] libCCAI_oc_Drops;
+int[16] libCCAI_oc_Scans;
+
+// A mineral field near a place, null none (a mineral field is a harvestable resource: raw ones are
+// the geysers that need a refinery).
+unit libCCAI_oc_Mineral(point at) {
+    unitgroup near;
+    unit m;
+    int k;
+    near = UnitGroup(null, c_playerAny, RegionCircle(at, 12.0), UnitFilter(1 << c_targetFilterHarvestableResource, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (k = 1; k <= UnitGroupCount(near, c_unitCountAll); k += 1) {
+        m = UnitGroupUnit(near, k);
+        if (CatalogFieldValueGet(c_gameCatalogUnit, UnitGetType(m), "ResourceType", c_playerAny) == "Minerals") { return m; }
+    }
+    return null;
+}
+void libCCAI_oc_Player(int p) {
+    unitgroup all;
+    unitgroup depots;
+    unit u;
+    unit m;
+    int k;
+    int i;
+    fixed energy;
+    fixed keep;
+    bool blocked;
+    bool attacking;
+    point target;
+    int kn;
+    all = UnitGroup(null, p, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    blocked = libCCAI_port_SupplyCap(p) - libCCAI_port_SupplyUsed(p) < 2 && libCCAI_port_SupplyCap(p) < 200;
+    attacking = libCCAI_ArmyMode[p] == libCCAI_ARMY_Attack;
+    target = Point(libCCAI_ArmyAimX[p], libCCAI_ArmyAimY[p]);
+    if (libCCAI_ArmyFoeX[p] != 0.0 || libCCAI_ArmyFoeY[p] != 0.0) { target = Point(libCCAI_ArmyFoeX[p], libCCAI_ArmyFoeY[p]); }
+    for (k = 1; k <= UnitGroupCount(all, c_unitCountAll); k += 1) {
+        u = UnitGroupUnit(all, k);
+        if (UnitTestState(u, c_unitStateUnderConstruction)) { continue; }
+        // A command center: to an orbital.
+        if (UnitGetType(u) == "CommandCenter") {
+            if (libCCAI_port_Time() - libCCAI_oc_MorphAt[p] < 20 || UnitQueueItemCount(u, 1) > 1) { continue; }
+            // The front base's command center is left as it is from 6:00 on, once there are two orbitals: a planetary
+            // fortress may go there (Defences script).
+            if (libCCAI_port_Time() >= 360 && libCCAI_StratFront[p] >= 0 && libCCAI_oc_Morphs[p] >= 2 && DistanceBetweenPoints(UnitGetPosition(u), Point(libCCAI_SiteX[libCCAI_StratFront[p]], libCCAI_SiteY[libCCAI_StratFront[p]])) < 8.0) { continue; }
+            if (PlayerGetPropertyInt(p, c_playerPropMinerals) - libCCAI_ArmyKeep[p] < 150) { continue; }
+            if (UnitIssueOrder(u, Order(AbilityCommand("UpgradeToOrbital", 0)), c_orderQueueAddToEnd)) {
+                libCCAI_oc_MorphAt[p] = libCCAI_port_Time();
+                libCCAI_oc_Morphs[p] += 1;
+            }
+            continue;
+        }
+        if (UnitGetType(u) != "OrbitalCommand") { continue; }
+        energy = UnitGetPropertyFixed(u, c_unitPropEnergy, c_unitPropCurrent);
+        if (energy < 50.0) { continue; }
+        if (blocked) {
+            depots = UnitGroup(null, p, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+            for (i = 1; i <= UnitGroupCount(depots, c_unitCountAll); i += 1) {
+                m = UnitGroupUnit(depots, i);
+                if ((UnitGetType(m) != "SupplyDepot" && UnitGetType(m) != "SupplyDepotLowered") || UnitTestState(m, c_unitStateUnderConstruction)) { continue; }
+                if (UnitIssueOrder(u, OrderTargetingUnit(AbilityCommand("SupplyDrop", 0), m), c_orderQueueReplace)) {
+                    libCCAI_oc_Drops[p] += 1;
+                    blocked = false;
+                    break;
+                }
+            }
+            if (!blocked) { continue; }
+        }
+        // The enemy's main little known (fewer than 6 of its structures known): a scan of it, every two
+        // minutes, from 3:20 on (the user: scout its tech - factories, barracks, starports).
+        if (libCCAI_port_Time() >= 200 && libCCAI_port_Time() - libCCAI_oc_MainAt[p] >= 120 && !VisIsVisibleForPlayer(p, Point(libCCAI_ArmyEnemyX[p], libCCAI_ArmyEnemyY[p]))) {
+            kn = 0;
+            for (i = 0; i < libCCAI_KnownCount[p]; i += 1) {
+                if (DistanceBetweenPoints(Point(libCCAI_KnownX[p * 64 + i], libCCAI_KnownY[p * 64 + i]), Point(libCCAI_ArmyEnemyX[p], libCCAI_ArmyEnemyY[p])) <= 30.0) { kn += 1; }
+            }
+            if (kn < 6 && UnitIssueOrder(u, OrderTargetingPoint(AbilityCommand("ScannerSweep", 0), Point(libCCAI_ArmyEnemyX[p], libCCAI_ArmyEnemyY[p])), c_orderQueueReplace)) {
+                libCCAI_oc_MainAt[p] = libCCAI_port_Time();
+                libCCAI_oc_Scans[p] += 1;
+                continue;
+            }
+        }
+        // A scan is dear: only for the look before an attack (the army waits for it: WAIT_Scouting),
+        // on where the enemy's army was last met (else the attack's aim), when that is out of sight
+        // (the user: scan only where a unit could not look safely, at the most dangerous place).
+        if (libCCAI_ArmyWhyNot[p] == libCCAI_WAIT_Scouting && libCCAI_port_Time() - libCCAI_oc_ScanAt[p] >= libCCAI_oc_ScanEvery && !VisIsVisibleForPlayer(p, target)) {
+            if (UnitIssueOrder(u, OrderTargetingPoint(AbilityCommand("ScannerSweep", 0), target), c_orderQueueReplace)) {
+                libCCAI_oc_ScanAt[p] = libCCAI_port_Time();
+                libCCAI_oc_Scans[p] += 1;
+                continue;
+            }
+        }
+        keep = 0.0;
+        if (attacking) { keep = 50.0; }
+        if (energy - keep < 50.0 || PlayerGetPropertyInt(p, c_playerPropMinerals) >= libCCAI_oc_MineralsShort) { continue; }
+        m = libCCAI_oc_Mineral(UnitGetPosition(u));
+        if (m != null && UnitIssueOrder(u, OrderTargetingUnit(AbilityCommand("CalldownMULE", 0), m), c_orderQueueReplace)) { libCCAI_oc_Mules[p] += 1; }
+    }
+}
+bool libCCAI_oc_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p] && PlayerRace(p) == libCCAI_oc_Race) { libCCAI_oc_Player(p); }
+    }
+    return true;
+}
+bool libCCAI_oc_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libCCAI_oc_Tick == null) {
+        libCCAI_oc_Tick = TriggerCreate("libCCAI_oc_Tick_Func");
+        TriggerAddEventTimePeriodic(libCCAI_oc_Tick, 1.0, c_timeGame);
+    }
+    return true;
+}
+void libCCAI_oc_Init() {
+    libCCAI_oc_Start = TriggerCreate("libCCAI_oc_Start_Func");
+    TriggerAddEventGeneric(libCCAI_oc_Start, "GAME START " + libCCAI_oc_Race);
+}

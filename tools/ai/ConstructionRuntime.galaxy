@@ -1,0 +1,438 @@
+// Faction-neutral CAbilBuild jobs; policy chooses the recipe and anchor.
+// One active placement per player, one native placement probe per work slice.
+const int libCCAI_ConstructionJob = 1004;
+struct libCCAI_ConstructionState {
+    unit builder;
+    int builderTag;
+    unit building;
+    unit placementUnit;
+    bool placementOnUnit;
+    bool saveForCost;
+    bool placementBuiltOn;
+    int placementNode;
+    int placementEdge;
+    unitgroup placementCandidates;
+    int serial;
+    int revision;
+    int epoch;
+    int node;
+    int command;
+    int probe;
+    int issuedAt;
+    int demandIndex;
+    string product;
+    point anchor;
+    point target;
+    point entry;
+    point exit;
+    fixed halfWidth;
+    fixed clearance;
+};
+libCCAI_ConstructionState[16] libCCAI_Construction;
+int[16] libCCAI_ConstructionAccepted;
+int[16] libCCAI_ConstructionConfirmed;
+int[16] libCCAI_ConstructionProbes;
+int[16][64] libCCAI_ConstructionRetryAt;
+int[16][64] libCCAI_ConstructionRetryRevision;
+string[16][64] libCCAI_ConstructionRetryProduct;
+trigger libCCAI_gt_ConstructionCleanup;
+trigger libCCAI_gt_ConstructionCreated;
+bool libCCAI_gf_ConstructionDemandFailed(int p, int demand, string product) {
+    return libCCAI_gf_ValidPlayer(p) && demand >= 0 && demand < 64 && libCCAI_ConstructionRetryRevision[p][demand] == libCCAI_Revision[p] && libCCAI_ConstructionRetryProduct[p][demand] == product && libCCAI_ConstructionRetryAt[p][demand] > 0;
+}
+bool libCCAI_gf_ConstructionDemandRetryPending(int p, int demand, string product) {
+    return libCCAI_gf_ConstructionDemandFailed(p, demand, product) && libCCAI_ConstructionRetryAt[p][demand] > libCCAI_Clock;
+}
+
+bool libCCAI_gt_ConstructionCleanup_Func(bool testConds, bool runActions) {
+    int p;
+    unit u;
+    if (!runActions) { return true; }
+    p = libCCAI_Tasks[libCCAI_CurrentTask].owner;
+    if (libCCAI_Tasks[libCCAI_CurrentTask].job != libCCAI_ConstructionJob || libCCAI_Construction[p].serial != libCCAI_Tasks[libCCAI_CurrentTask].serial) { return true; }
+    if (libCCAI_Construction[p].demandIndex >= 0 && libCCAI_Tasks[libCCAI_CurrentTask].reason != libCCAI_TASK_Complete) {
+        libCCAI_ConstructionRetryAt[p][libCCAI_Construction[p].demandIndex] = libCCAI_Clock + 32;
+        libCCAI_ConstructionRetryRevision[p][libCCAI_Construction[p].demandIndex] = libCCAI_Construction[p].revision;
+        libCCAI_ConstructionRetryProduct[p][libCCAI_Construction[p].demandIndex] = libCCAI_Construction[p].product;
+    }
+    u = libCCAI_Construction[p].builder;
+    if (!UnitIsAlive(u) || UnitGetOwner(u) != p || UnitGetType(u) != libCCAI_Tasks[libCCAI_CurrentTask].unitType) { libCCAI_gf_HarvestForgetCaptured(p, u, libCCAI_Construction[p].builderTag); }
+    // Consumed builders may morph before the UnitCreated callback is delivered.
+    if (libCCAI_Construction[p].issuedAt > 0 && libCCAI_Construction[p].building == null && UnitIsAlive(u) && UnitGetOwner(u) == p && UnitGetType(u) == libCCAI_Construction[p].product) { libCCAI_ConstructionConfirmed[p] += 1; }
+    libCCAI_Construction[p].serial = 0;
+    libCCAI_Construction[p].builder = null;
+    libCCAI_Construction[p].building = null;
+    libCCAI_Construction[p].placementUnit = null;
+    libCCAI_Construction[p].placementOnUnit = false;
+    libCCAI_Construction[p].saveForCost = false;
+    libCCAI_Construction[p].placementBuiltOn = false;
+    libCCAI_Construction[p].placementCandidates = null;
+    libCCAI_Construction[p].product = null;
+    libCCAI_Construction[p].anchor = null;
+    libCCAI_Construction[p].target = null;
+    libCCAI_Construction[p].entry = null;
+    libCCAI_Construction[p].exit = null;
+    return true;
+}
+bool libCCAI_gt_ConstructionCreated_Func(bool testConds, bool runActions) {
+    unit u;
+    int p;
+    if (!runActions) { return true; }
+    u = EventUnitCreatedUnit();
+    if (u == null) { return true; }
+    p = UnitGetOwner(u);
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_Construction[p].serial == 0 || libCCAI_Construction[p].issuedAt == 0 || libCCAI_Construction[p].building != null || libCCAI_Construction[p].revision != libCCAI_Revision[p]) { return true; }
+    if (EventUnit() != libCCAI_Construction[p].builder || UnitGetType(u) != libCCAI_Construction[p].product || DistanceBetweenPoints(UnitGetPosition(u), libCCAI_Construction[p].target) > 1.5) { return true; }
+    libCCAI_Construction[p].building = u;
+    libCCAI_ConstructionConfirmed[p] += 1;
+    return true;
+}
+void libCCAI_gf_ConstructionInit() {
+    if (libCCAI_gt_ConstructionCleanup != null) { return; }
+    libCCAI_gt_ConstructionCleanup = TriggerCreate("libCCAI_gt_ConstructionCleanup_Func");
+    libCCAI_gt_ConstructionCreated = TriggerCreate("libCCAI_gt_ConstructionCreated_Func");
+    TriggerAddEventUnitCreated(libCCAI_gt_ConstructionCreated, null, null, null);
+}
+// Caller advances the shared catalog incrementally before requesting a recipe.
+// Only our ordinary harvest job can be displaced; safety/scout/adapter jobs win.
+bool libCCAI_gf_ConstructionRequest(int p, unit builder, int node, int command, point anchor, fixed clearance, point entry, point exit, fixed halfWidth) {
+    int edge;
+    int slot;
+    int serial;
+    string product;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || !libCCAI_Busy || libCCAI_CurrentPlayer != p || libCCAI_TaskNotifying || libCCAI_Construction[p].serial != 0 || anchor == null || clearance < 0.0 || clearance > 64.0 || halfWidth < 0.0 || halfWidth > 32.0) { return false; }
+    if ((entry == null) != (exit == null)) { return false; }
+    if (entry != null && (DistanceBetweenPoints(entry, exit) < 1.0 || DistanceBetweenPoints(entry, exit) > 8192.0)) { return false; }
+    if (builder == null || !UnitIsAlive(builder) || UnitGetOwner(builder) != p || !libCCAI_gf_CatalogRecipeComplete(node, command) || libCCAI_CatalogNodes[node].classId != c_classIdCAbilBuild) { return false; }
+    if (!UnitAbilityExists(builder, libCCAI_CatalogNodes[node].id) || !UnitAbilityCheck(builder, libCCAI_CatalogNodes[node].id, true)) { return false; }
+    edge = libCCAI_gf_CatalogRecipeHead(node, command);
+    // A point build has one product. Mixed/custom recipe semantics need an adapter.
+    if (edge == 0 || libCCAI_CatalogEdges[edge].quantity != 1 || libCCAI_CatalogEdges[edge].nextRecipe != 0) { return false; }
+    product = libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id;
+    slot = libCCAI_gf_TaskSlot(builder);
+    if (slot > 0 && libCCAI_Tasks[slot].job != libCCAI_WorkerJob) { return false; }
+    if (UnitOrderCount(builder) > 0 && CatalogEntryClass(c_gameCatalogAbil, AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(builder, 0)))) != c_classIdCAbilHarvest) { return false; }
+    libCCAI_gf_ConstructionInit();
+    if (!libCCAI_gf_RegisterTaskCleanup(libCCAI_ConstructionJob, libCCAI_gt_ConstructionCleanup)) { return false; }
+    serial = libCCAI_gf_TaskAssign(p, builder, libCCAI_ConstructionJob, 0, 1200, null, 0.0);
+    if (serial == 0) { return false; }
+    libCCAI_Construction[p].builder = builder;
+    libCCAI_Construction[p].builderTag = UnitGetTag(builder);
+    libCCAI_Construction[p].building = null;
+    libCCAI_Construction[p].placementUnit = null;
+    libCCAI_Construction[p].placementOnUnit = false;
+    libCCAI_Construction[p].saveForCost = false;
+    libCCAI_Construction[p].placementBuiltOn = false;
+    libCCAI_Construction[p].placementCandidates = null;
+    libCCAI_Construction[p].serial = serial;
+    libCCAI_Construction[p].revision = libCCAI_Revision[p];
+    libCCAI_Construction[p].epoch = libCCAI_CatalogEpoch;
+    libCCAI_Construction[p].node = node;
+    libCCAI_Construction[p].command = command;
+    libCCAI_Construction[p].product = product;
+    libCCAI_Construction[p].anchor = anchor;
+    libCCAI_Construction[p].entry = entry;
+    libCCAI_Construction[p].exit = exit;
+    libCCAI_Construction[p].clearance = clearance;
+    libCCAI_Construction[p].halfWidth = halfWidth;
+    libCCAI_Construction[p].probe = 0;
+    libCCAI_Construction[p].demandIndex = -1;
+    libCCAI_Construction[p].issuedAt = 0;
+    return true;
+}
+// Unit-target recipes reuse the same job, payment and lifecycle owner.
+bool libCCAI_gf_ConstructionRequestOnUnit(int p, unit builder, int node, int command, unit target) {
+    if (target == null || !UnitIsAlive(target)) { return false; }
+    if (!libCCAI_gf_ConstructionRequest(p, builder, node, command, UnitGetPosition(target), 0.0, null, null, 0.0)) { return false; }
+    libCCAI_Construction[p].placementUnit = target;
+    libCCAI_Construction[p].placementOnUnit = true;
+    return true;
+}
+// Auto-placement uses only the existing BuiltOn graph and a local capped query.
+bool libCCAI_gf_ConstructionRequestOnBuiltOn(int p, unit builder, int node, int command, point anchor) {
+    if (!libCCAI_gf_ConstructionRequest(p, builder, node, command, anchor, 0.0, null, null, 0.0)) { return false; }
+    libCCAI_Construction[p].placementBuiltOn = true;
+    libCCAI_Construction[p].placementNode = libCCAI_CatalogEdges[libCCAI_gf_CatalogRecipeHead(node, command)].child;
+    libCCAI_Construction[p].placementEdge = -1;
+    return true;
+}
+// One native build output; both selection and execution use this price.
+// No budget or reservation mutation: caller charges the shared scan budget.
+bool libCCAI_gf_ConstructionQuoteRecipe(int p, unit builder, int node, int command) {
+    int edge;
+    int minerals;
+    int vespene;
+    fixed supply;
+    string ability;
+    if (!libCCAI_gf_ValidPlayer(p) || builder == null || !UnitIsAlive(builder) || UnitGetOwner(builder) != p || !libCCAI_gf_CatalogRecipeComplete(node, command) || libCCAI_CatalogNodes[node].classId != c_classIdCAbilBuild) { return false; }
+    edge = libCCAI_gf_CatalogRecipeHead(node, command);
+    if (edge == 0 || libCCAI_CatalogEdges[edge].quantity != 1 || libCCAI_CatalogEdges[edge].nextRecipe != 0) { return false; }
+    if (!libCCAI_gf_ResourceQuoteUnit(p, libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id, 1)) { return false; }
+    minerals = libCCAI_QuoteMinerals;
+    vespene = libCCAI_QuoteVespene;
+    supply = libCCAI_QuoteSupply;
+    ability = libCCAI_CatalogNodes[node].id;
+    // Native consumed-builder construction charges the change in unit value.
+    // Credit only base value, never explicit row charges or future refunds.
+    if (CatalogFieldExists(libCCAI_CatalogNodes[node].scope, "FlagArray") && StringToInt(CatalogFieldValueGet(c_gameCatalogAbil, ability, "FlagArray[PeonKillFinish]", p)) != 0) {
+        if (!libCCAI_gf_ResourceQuoteUnit(p, UnitGetType(builder), 1)) { return false; }
+        minerals = MaxI(0, minerals - libCCAI_QuoteMinerals);
+        vespene = MaxI(0, vespene - libCCAI_QuoteVespene);
+    }
+    if (!libCCAI_gf_ResourceQuoteAbilityResources(p, ability, command, true)) { return false; }
+    minerals = MaxI(0, minerals + libCCAI_QuoteMinerals);
+    vespene = MaxI(0, vespene + libCCAI_QuoteVespene);
+    if (!libCCAI_gf_ResourceCostValid(minerals, vespene, supply)) { return false; }
+    libCCAI_QuoteMinerals = minerals;
+    libCCAI_QuoteVespene = vespene;
+    libCCAI_QuoteSupply = supply;
+    return true;
+}
+void libCCAI_gf_ConstructionWork(int p) {
+    unit builder;
+    unit building;
+    int node;
+    int serial;
+    int probe;
+    int edge;
+    int child;
+    int i;
+    unit candidate;
+    int minerals;
+    int vespene;
+    fixed supply;
+    string ability;
+    point target;
+    order command;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_Construction[p].serial == 0 || !libCCAI_gf_TrySpendMacro(p)) { return; }
+    builder = libCCAI_Construction[p].builder;
+    serial = libCCAI_Construction[p].serial;
+    if (!libCCAI_gf_TaskMatches(p, builder, serial)) { return; }
+    if (libCCAI_Construction[p].epoch != libCCAI_CatalogEpoch) { libCCAI_gf_TaskFinish(p, builder, serial, false); return; }
+    if (libCCAI_Construction[p].issuedAt > 0) {
+        building = libCCAI_Construction[p].building;
+        if (building != null) {
+            if (!UnitIsAlive(building) || UnitGetOwner(building) != p) { libCCAI_gf_TaskFinish(p, builder, serial, false); return; }
+            // Probe may leave after warp-in; SCV retains the job until it leaves.
+            if (UnitCheckProgressState(building, c_unitProgressTypeConstruct, c_unitProgressStateEmpty) || UnitOrderCount(builder) == 0) { libCCAI_gf_TaskFinish(p, builder, serial, true); }
+        }
+        else if (libCCAI_Clock - libCCAI_Construction[p].issuedAt >= 8 && UnitOrderCount(builder) == 0) { libCCAI_gf_TaskFinish(p, builder, serial, false); }
+        return;
+    }
+    if (libCCAI_Construction[p].saveForCost && (libCCAI_Mode[p] == libCCAI_MODE_Defend || libCCAI_NeedSupply[p])) { libCCAI_gf_TaskFinish(p, builder, serial, false); return; }
+    // Cancel an unissued automatic job when its goal was withdrawn elsewhere.
+    node = libCCAI_Construction[p].demandIndex;
+    if (node >= 0 && (node >= libCCAI_ProductionDemandCount[p] || libCCAI_ProductionDemands[p][node].product != libCCAI_Construction[p].product || libCCAI_ProductionDemands[p][node].desired <= TechTreeUnitCount(p, libCCAI_Construction[p].product, c_techCountQueuedOrBetter))) { libCCAI_gf_TaskFinish(p, builder, serial, false); return; }
+    if (libCCAI_Construction[p].placementOnUnit && (libCCAI_Construction[p].placementUnit == null || !UnitIsAlive(libCCAI_Construction[p].placementUnit))) { libCCAI_gf_TaskFinish(p, builder, serial, false); return; }
+    if (!libCCAI_gf_TrySpendScan(p) || !libCCAI_gf_ConstructionQuoteRecipe(p, builder, libCCAI_Construction[p].node, libCCAI_Construction[p].command)) { return; }
+    minerals = libCCAI_QuoteMinerals;
+    vespene = libCCAI_QuoteVespene;
+    supply = libCCAI_QuoteSupply;
+    if (libCCAI_Construction[p].saveForCost && !libCCAI_gf_TaskSaveForCost(p, builder, serial, minerals, vespene)) { return; }
+    node = libCCAI_Construction[p].demandIndex;
+    if (node >= 0 && !libCCAI_gf_EconomyCanSpendGoal(p, libCCAI_ProductionDemands[p][node].priority, minerals, vespene, supply, libCCAI_gf_TaskSlot(builder))) { return; }
+    // Saving money must not consume placement candidates or expensive native probes.
+    if (!libCCAI_gf_ResourceCanAfford(p, minerals, vespene, supply, libCCAI_gf_TaskSlot(builder)) || !libCCAI_gf_TrySpendScan(p)) { return; }
+    if (libCCAI_Construction[p].placementBuiltOn) {
+        node = libCCAI_Construction[p].placementNode;
+        libCCAI_gf_CatalogAdvance(p, node, 8);
+        if (libCCAI_CatalogNodes[node].phase == 0 || libCCAI_CatalogNodes[node].rule < 4) { return; }
+        if (UnitGroupCount(libCCAI_Construction[p].placementCandidates, c_unitCountAll) > 0) {
+            candidate = UnitGroupUnit(libCCAI_Construction[p].placementCandidates, 1);
+            UnitGroupRemove(libCCAI_Construction[p].placementCandidates, candidate);
+            ability = libCCAI_CatalogNodes[libCCAI_Construction[p].node].id;
+            command = OrderTargetingUnit(AbilityCommand(ability, libCCAI_Construction[p].command), candidate);
+            if (UnitIsAlive(candidate) && UnitOrderIsValid(builder, command)) {
+                libCCAI_Construction[p].placementUnit = candidate;
+                libCCAI_Construction[p].placementOnUnit = true;
+                libCCAI_Construction[p].placementBuiltOn = false;
+                libCCAI_Construction[p].placementCandidates = null;
+            }
+            return;
+        }
+        edge = libCCAI_Construction[p].placementEdge;
+        if (edge == -1) { edge = libCCAI_CatalogNodes[node].outgoing; }
+        for (i = 0; i < 8 && edge > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+            child = libCCAI_CatalogEdges[edge].child;
+            edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+            libCCAI_Construction[p].placementEdge = edge;
+            if (libCCAI_CatalogNodes[child].catalog == c_gameCatalogUnit) {
+                libCCAI_Construction[p].placementCandidates = UnitGroup(libCCAI_CatalogNodes[child].id, c_playerAny, RegionCircle(libCCAI_Construction[p].anchor, 24.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 8);
+                return;
+            }
+        }
+        if (edge == 0) {
+            node = libCCAI_Construction[p].demandIndex;
+            ability = libCCAI_Construction[p].product;
+            libCCAI_gf_TaskFinish(p, builder, serial, false);
+            // An unavailable resource must not starve other construction goals.
+            if (libCCAI_gf_ConstructionDemandFailed(p, node, ability)) { libCCAI_ConstructionRetryAt[p][node] = libCCAI_Clock + 256; }
+        }
+        return;
+    }
+    probe = libCCAI_Construction[p].probe;
+    if (probe >= 72) { libCCAI_gf_TaskFinish(p, builder, serial, false); return; }
+    libCCAI_Construction[p].probe += 1;
+    libCCAI_ConstructionProbes[p] += 1;
+    node = libCCAI_Construction[p].node;
+    ability = libCCAI_CatalogNodes[node].id;
+    if (libCCAI_Construction[p].placementOnUnit) {
+        target = UnitGetPosition(libCCAI_Construction[p].placementUnit);
+        command = OrderTargetingUnit(AbilityCommand(ability, libCCAI_Construction[p].command), libCCAI_Construction[p].placementUnit);
+    }
+    else {
+        if (libCCAI_TopologyReady && libCCAI_Construction[p].product == libCCAI_EconomyBaseProduct[p]) {
+            // Probe the analyzed centre first; never wander through a nearby wall.
+            target = libCCAI_Construction[p].anchor;
+        }
+        else { target = PointWithOffsetPolar(libCCAI_Construction[p].anchor, 3.0 + IntToFixed(probe / 24) * 2.0, IntToFixed(ModI(probe, 24)) * 15.0); }
+        target = UnitTypePlacementFromPoint(libCCAI_Construction[p].product, p, target, 1.0);
+        if (target == null || DistanceBetweenPoints(target, libCCAI_Construction[p].anchor) > 9.0) { return; }
+        if (libCCAI_TopologyReady && libCCAI_Construction[p].product == libCCAI_EconomyBaseProduct[p] && DistanceBetweenPoints(target, libCCAI_Construction[p].anchor) > 1.0) { return; }
+        if (libCCAI_Construction[p].entry != null && !libCCAI_gf_PlacementClearCorridor(target, libCCAI_Construction[p].clearance, libCCAI_Construction[p].entry, libCCAI_Construction[p].exit, libCCAI_Construction[p].halfWidth)) { return; }
+        command = OrderTargetingPoint(AbilityCommand(ability, libCCAI_Construction[p].command), target);
+    }
+    if (!UnitOrderIsValid(builder, command) || !libCCAI_gf_TaskReserve(p, builder, serial, minerals, vespene, supply)) { return; }
+    // Mark before native issue so an immediate creation event can correlate.
+    libCCAI_Construction[p].target = target;
+    libCCAI_Construction[p].issuedAt = MaxI(1, libCCAI_Clock);
+    if (libCCAI_gf_TryPaidAbility(p, builder, command, minerals, vespene, supply, false, c_orderQueueReplace, serial)) { libCCAI_ConstructionAccepted[p] += 1; }
+    else { libCCAI_Construction[p].issuedAt = 0; }
+    libCCAI_gf_TaskReserve(p, builder, serial, 0, 0, 0.0);
+}
+
+// Automatic worker construction shares ProductionDemands and the harvest owner's
+// worker registry. Non-harvesting/custom builders use ConstructionRequest/hooks.
+struct libCCAI_ConstructionSearchState {
+    unit builder;
+    int revision;
+    int epoch;
+    int version;
+    int worker;
+    int stage;
+    int unitNode;
+    int unitEdge;
+    int abilityNode;
+    int recipeEdge;
+    int selected;
+    int priority;
+};
+libCCAI_ConstructionSearchState[16] libCCAI_ConstructionSearch;
+void libCCAI_gf_ConstructionSearchReset(int p) {
+    libCCAI_ConstructionSearch[p].builder = null;
+    libCCAI_ConstructionSearch[p].stage = 0;
+    libCCAI_ConstructionSearch[p].selected = 0;
+    libCCAI_ConstructionSearch[p].priority = -1;
+    libCCAI_ConstructionSearch[p].revision = libCCAI_Revision[p];
+    libCCAI_ConstructionSearch[p].epoch = libCCAI_CatalogEpoch;
+    libCCAI_ConstructionSearch[p].version = libCCAI_ProductionSelectionVersion[p];
+}
+// Exactly one actor/at most8graph edges per step, inside the shared scan budget.
+// No whole-map query, ability-list parser, catalog-wide enumeration or wait.
+void libCCAI_gf_ConstructionAutoWork(int p, point anchor, fixed clearance, point entry, point exit, fixed halfWidth) {
+    int count;
+    int slot;
+    int edge;
+    int child;
+    int demand;
+    int i;
+    unit u;
+    string product;
+    string ability;
+    bool requested;
+    point buildAnchor;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_ProductionRevision[p] != libCCAI_Revision[p] || libCCAI_HarvestRevision[p] != libCCAI_Revision[p]) { return; }
+    if (libCCAI_Construction[p].serial != 0) { libCCAI_gf_ConstructionWork(p); return; }
+    if (!libCCAI_gf_TrySpendMacro(p)) { return; }
+    libCCAI_gf_HarvestDiscover(p);
+    // Goal changes are rechecked at commit; keep partial metadata traversal.
+    if (libCCAI_ConstructionSearch[p].revision != libCCAI_Revision[p] || libCCAI_ConstructionSearch[p].epoch != libCCAI_CatalogEpoch) { libCCAI_gf_ConstructionSearchReset(p); }
+    if (libCCAI_ConstructionSearch[p].stage == 0) {
+        count = UnitGroupCount(libCCAI_HarvestWorkers[p], c_unitCountAll);
+        if (count == 0 || !libCCAI_gf_TrySpendScan(p)) { return; }
+        libCCAI_ConstructionSearch[p].worker += 1;
+        if (libCCAI_ConstructionSearch[p].worker > count) { libCCAI_ConstructionSearch[p].worker = 1; }
+        u = UnitGroupUnit(libCCAI_HarvestWorkers[p], libCCAI_ConstructionSearch[p].worker);
+        if (!UnitIsAlive(u) || UnitGetOwner(u) != p) { return; }
+        slot = libCCAI_gf_TaskSlot(u);
+        if (slot > 0 && libCCAI_Tasks[slot].job != libCCAI_WorkerJob) { return; }
+        libCCAI_ConstructionSearch[p].builder = u;
+        libCCAI_ConstructionSearch[p].unitNode = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, UnitGetType(u));
+        libCCAI_ConstructionSearch[p].stage = 1;
+    }
+    u = libCCAI_ConstructionSearch[p].builder;
+    slot = libCCAI_gf_TaskSlot(u);
+    if (!UnitIsAlive(u) || UnitGetOwner(u) != p || libCCAI_ConstructionSearch[p].unitNode == 0 || UnitGetType(u) != libCCAI_CatalogNodes[libCCAI_ConstructionSearch[p].unitNode].id || (slot > 0 && libCCAI_Tasks[slot].job != libCCAI_WorkerJob)) { libCCAI_gf_ConstructionSearchReset(p); return; }
+    if (libCCAI_ConstructionSearch[p].stage == 1) {
+        libCCAI_gf_CatalogAdvance(p, libCCAI_ConstructionSearch[p].unitNode, 4);
+        if (libCCAI_CatalogNodes[libCCAI_ConstructionSearch[p].unitNode].phase == 0 || libCCAI_CatalogNodes[libCCAI_ConstructionSearch[p].unitNode].rule == 0) { return; }
+        libCCAI_ConstructionSearch[p].unitEdge = libCCAI_CatalogNodes[libCCAI_ConstructionSearch[p].unitNode].outgoing;
+        libCCAI_ConstructionSearch[p].stage = 2;
+        return;
+    }
+    if (libCCAI_ConstructionSearch[p].stage == 2) {
+        edge = libCCAI_ConstructionSearch[p].unitEdge;
+        for (i = 0; i < 8 && edge > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+            child = libCCAI_CatalogEdges[edge].child;
+            edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+            libCCAI_ConstructionSearch[p].unitEdge = edge;
+            if (libCCAI_CatalogNodes[child].catalog == c_gameCatalogAbil && libCCAI_CatalogNodes[child].classId == c_classIdCAbilBuild) {
+                ability = libCCAI_CatalogNodes[child].id;
+                if (UnitAbilityExists(u, ability) && UnitAbilityCheck(u, ability, true)) {
+                    libCCAI_ConstructionSearch[p].abilityNode = child;
+                    libCCAI_ConstructionSearch[p].recipeEdge = -1;
+                    libCCAI_ConstructionSearch[p].stage = 3;
+                    return;
+                }
+            }
+        }
+        if (edge == 0) { libCCAI_ConstructionSearch[p].stage = 4; }
+        return;
+    }
+    if (libCCAI_ConstructionSearch[p].stage == 3) {
+        child = libCCAI_ConstructionSearch[p].abilityNode;
+        libCCAI_gf_CatalogAdvance(p, child, 16);
+        if (libCCAI_CatalogNodes[child].phase == 0 || libCCAI_CatalogNodes[child].rule == 0) { return; }
+        edge = libCCAI_ConstructionSearch[p].recipeEdge;
+        if (edge == -1) { edge = libCCAI_CatalogNodes[child].outgoing; }
+        for (i = 0; i < 8 && edge > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+            if (!libCCAI_gf_EconomyObserveRecipe(p, u, edge)) { return; }
+            if (!libCCAI_gf_ArmyPolicyObserve(p, u, edge)) { return; }
+            product = libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id;
+            demand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+            if (libCCAI_gf_TechObserveRecipe(p, u, edge) && libCCAI_CatalogEdges[edge].kind == 1 && libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].catalog == c_gameCatalogUnit && demand >= 0 && demand < libCCAI_ProductionDemandCount[p] && libCCAI_ProductionDemands[p][demand].priority > libCCAI_ConstructionSearch[p].priority && libCCAI_gf_CatalogRecipeComplete(child, libCCAI_CatalogEdges[edge].command)) {
+                if (!(libCCAI_ConstructionRetryRevision[p][demand] == libCCAI_Revision[p] && libCCAI_ConstructionRetryProduct[p][demand] == product && libCCAI_ConstructionRetryAt[p][demand] > libCCAI_Clock) && libCCAI_ProductionDemands[p][demand].desired > TechTreeUnitCount(p, product, c_techCountQueuedOrBetter)) {
+                    libCCAI_ConstructionSearch[p].selected = edge;
+                    libCCAI_ConstructionSearch[p].priority = libCCAI_ProductionDemands[p][demand].priority;
+                }
+            }
+            edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+        }
+        libCCAI_ConstructionSearch[p].recipeEdge = edge;
+        if (edge == 0) { libCCAI_ConstructionSearch[p].stage = 2; }
+        return;
+    }
+    edge = libCCAI_ConstructionSearch[p].selected;
+    if (edge > 0 && !libCCAI_gf_TrySpendScan(p)) { return; }
+    if (edge > 0) {
+        product = libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id;
+        demand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+        if (libCCAI_gf_TechObserveRecipe(p, u, edge) && demand >= 0 && demand < libCCAI_ProductionDemandCount[p] && libCCAI_ProductionDemands[p][demand].priority >= libCCAI_ConstructionSearch[p].priority && libCCAI_ProductionDemands[p][demand].desired > TechTreeUnitCount(p, product, c_techCountQueuedOrBetter)) {
+            if (libCCAI_gf_ConstructionQuoteRecipe(p, u, libCCAI_CatalogEdges[edge].parent, libCCAI_CatalogEdges[edge].command) && ((libCCAI_EconomyAdaptiveWorkers[p] && product == libCCAI_EconomyBaseProduct[p]) || libCCAI_gf_ResourceCanAfford(p, libCCAI_QuoteMinerals, libCCAI_QuoteVespene, libCCAI_QuoteSupply, 0))) {
+                if ((libCCAI_gf_SettingsApplyRoles(p, product, libCCAI_gf_CatalogBaseRoles(product)) & libCCAI_ROLE_Refinery) != 0 && (libCCAI_gf_CatalogBaseRoles(product) & libCCAI_ROLE_Refinery) != 0) { requested = libCCAI_gf_ConstructionRequestOnBuiltOn(p, u, libCCAI_CatalogEdges[edge].parent, libCCAI_CatalogEdges[edge].command, anchor); }
+                else if (libCCAI_EconomyAdaptiveWorkers[p] && product == libCCAI_EconomyBaseProduct[p]) {
+                    buildAnchor = libCCAI_gf_MapExpansionAnchor(p);
+                    if (buildAnchor == null) { libCCAI_gf_ConstructionSearchReset(p); return; }
+                    requested = libCCAI_gf_ConstructionRequest(p, u, libCCAI_CatalogEdges[edge].parent, libCCAI_CatalogEdges[edge].command, buildAnchor, clearance, null, null, 0.0);
+                    if (requested) { libCCAI_Construction[p].saveForCost = true; }
+                }
+                else { requested = libCCAI_gf_ConstructionRequest(p, u, libCCAI_CatalogEdges[edge].parent, libCCAI_CatalogEdges[edge].command, anchor, clearance, entry, exit, halfWidth); }
+                if (requested) {
+                    libCCAI_Construction[p].demandIndex = demand;
+                    libCCAI_ConstructionRetryAt[p][demand] = 0;
+                }
+            }
+        }
+    }
+    libCCAI_gf_ConstructionSearchReset(p);
+}

@@ -1,0 +1,64 @@
+// Giving up: a tactics script of the universal AI (game build only), for any race.
+//
+// A game that is plainly lost is ended sooner (the user): from sr_From seconds on, every sr_Every
+// seconds the player's chances are judged, and when all of these hold for sr_Hold seconds in a row
+// the player says so in chat and leaves (a defeat):
+//   - the army is worth less than sr_ArmyShare hundredths of the enemy's known fighters (and less
+//     than sr_ArmyLeast);
+//   - the workers are fewer than sr_Workers, or fewer than sr_WorkerShare hundredths of the most
+//     the player had;
+//   - a base of its own is in danger now (the enemy is at it: SiteDangerUntil), or no hall is left.
+// ponytail: no look at what the enemy has at home, nor at money in the bank.
+
+const int libCCAI_sr_From = 480;
+const int libCCAI_sr_Every = 10;
+const int libCCAI_sr_Hold = 60;
+const int libCCAI_sr_ArmyShare = 10;
+const int libCCAI_sr_ArmyLeast = 1000;
+const int libCCAI_sr_Workers = 12;
+const int libCCAI_sr_WorkerShare = 25;
+// ... and at least half the halls it ever had are lost (three games ended at 13:41 with 64 workers
+// and three halls: too soon).
+int[16] libCCAI_sr_MostHalls;
+trigger libCCAI_sr_Tick;
+int[16] libCCAI_sr_Since;
+int[16] libCCAI_sr_MostWorkers;
+bool[16] libCCAI_sr_Gone;
+
+void libCCAI_sr_Player(int p) {
+    int k;
+    int now;
+    int workers;
+    bool lost;
+    bool danger;
+    now = libCCAI_port_Time();
+    workers = libCCAI_EcoWorkers[p];
+    if (workers > libCCAI_sr_MostWorkers[p]) { libCCAI_sr_MostWorkers[p] = workers; }
+    if (libCCAI_EcoHalls[p] > libCCAI_sr_MostHalls[p]) { libCCAI_sr_MostHalls[p] = libCCAI_EcoHalls[p]; }
+    if (now < libCCAI_sr_From || libCCAI_sr_Gone[p]) { return; }
+    danger = libCCAI_EcoHalls[p] == 0;
+    for (k = 0; k < libCCAI_SiteCount; k += 1) {
+        if (libCCAI_SiteOwner[k] == p + 1 && now < libCCAI_SiteDangerUntil[k]) { danger = true; }
+    }
+    lost = libCCAI_OwnValue[p] < libCCAI_sr_ArmyLeast && libCCAI_OwnValue[p] * 100 < libCCAI_FoeValue[p] * libCCAI_sr_ArmyShare
+        && (workers < libCCAI_sr_Workers || workers * 100 < libCCAI_sr_MostWorkers[p] * libCCAI_sr_WorkerShare) && danger
+        && libCCAI_EcoHalls[p] * 2 <= libCCAI_sr_MostHalls[p];
+    if (!lost) { libCCAI_sr_Since[p] = 0; return; }
+    if (libCCAI_sr_Since[p] == 0) { libCCAI_sr_Since[p] = now; return; }
+    if (now - libCCAI_sr_Since[p] < libCCAI_sr_Hold) { return; }
+    libCCAI_sr_Gone[p] = true;
+    UIDisplayMessage(PlayerGroupAll(), c_messageAreaChat, StringToText("gg"));
+    GameOver(p, c_gameOverDefeat, true, true);
+}
+bool libCCAI_sr_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p]) { libCCAI_sr_Player(p); }
+    }
+    return true;
+}
+void libCCAI_sr_Init() {
+    libCCAI_sr_Tick = TriggerCreate("libCCAI_sr_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_sr_Tick, IntToFixed(libCCAI_sr_Every), c_timeGame);
+}

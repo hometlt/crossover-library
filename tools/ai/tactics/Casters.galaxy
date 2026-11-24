@@ -1,0 +1,195 @@
+// Abilities: a tactics script of the universal AI (game build only), for any race.
+//
+// Every unit of the player that has abilities for a fight uses them, read from the catalog, nothing
+// named (energy spells and cooldown abilities alike: a storm, a fungal growth, an EMP, a yamato
+// cannon, a snipe, a guardian shield, a stim):
+//   - an ability on the enemy (CAbilEffectTarget whose filters do not exclude enemies) is an area
+//     one when its effects (followed through sets, persistents and missiles) search an area
+//     (CEffectEnumArea), else a single-target one:
+//       area: on the enemy unit in reach with the most enemies round it (cs_Blast), when they are
+//         cs_Crowd or more and fewer than cs_Own of ours are there;
+//       single: on the most dangerous enemy in reach (the highest worth: a tank, a battlecruiser),
+//         when it is worth cs_Worth or more;
+//   - an ability with no target (CAbilEffectInstant) when cs_Crowd enemies or more are within
+//     cs_Near; not for a unit that changes form (a liberator's way back to the air is one);
+//   - one for its own side (heal, transfusion) is left to autocast and the race scripts.
+// A unit uses one at most every cs_Rest seconds; a refused order (no energy, cooling down)
+// costs nothing.
+// ponytail: no look at what an ability does beyond area or single (damage, slow, shield, cloak).
+
+const fixed libCCAI_cs_Near = 7.0;
+const fixed libCCAI_cs_Reach = 2.0;
+const fixed libCCAI_cs_Blast = 2.5;
+const int libCCAI_cs_Crowd = 2;
+const int libCCAI_cs_Own = 2;
+const int libCCAI_cs_Rest = 3;
+const int libCCAI_cs_Worth = 100;
+// After an ability with no target (a stim, a shield: they last a while and some cost life).
+const int libCCAI_cs_RestInstant = 12;
+trigger libCCAI_cs_Tick;
+// Per type, read once: its abilities (4 at most), and of each the kind (1 no target, 2 area on
+// the enemy, 3 single on the enemy) and range.
+bool[2048] libCCAI_cs_Known;
+string[8192] libCCAI_cs_Abil;
+int[8192] libCCAI_cs_Kind;
+fixed[8192] libCCAI_cs_Range;
+int[4096] libCCAI_cs_RestUntil;
+int[16] libCCAI_cs_Cast;
+string[16] libCCAI_cs_Queue;
+
+// Whether an ability's effects search an area (followed 16 effects deep at most).
+bool libCCAI_cs_Area(string abil) {
+    int head;
+    int tail;
+    int k;
+    int n;
+    int cls;
+    string e;
+    string link;
+    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogAbil, abil), "Effect")) { return false; }
+    head = 0;
+    tail = 0;
+    n = CatalogFieldValueCount(c_gameCatalogAbil, abil, "Effect", c_playerAny);
+    for (k = 0; k < n && tail < 16; k += 1) {
+        link = CatalogFieldValueGet(c_gameCatalogAbil, abil, "Effect[" + IntToString(k) + "]", c_playerAny);
+        if (link != null && link != "") { libCCAI_cs_Queue[tail] = link; tail += 1; }
+    }
+    while (head < tail) {
+        e = libCCAI_cs_Queue[head];
+        head += 1;
+        if (!CatalogEntryIsValid(c_gameCatalogEffect, e)) { continue; }
+        cls = CatalogEntryClass(c_gameCatalogEffect, e);
+        if (cls == c_classIdCEffectEnumArea) { return true; }
+        if (cls == c_classIdCEffectSet) {
+            n = CatalogFieldValueCount(c_gameCatalogEffect, e, "EffectArray", c_playerAny);
+            for (k = 0; k < n && tail < 16; k += 1) { libCCAI_cs_Queue[tail] = CatalogFieldValueGet(c_gameCatalogEffect, e, "EffectArray[" + IntToString(k) + "]", c_playerAny); tail += 1; }
+        }
+        if (cls == c_classIdCEffectCreatePersistent) {
+            n = CatalogFieldValueCount(c_gameCatalogEffect, e, "PeriodicEffectArray", c_playerAny);
+            for (k = 0; k < n && tail < 16; k += 1) { libCCAI_cs_Queue[tail] = CatalogFieldValueGet(c_gameCatalogEffect, e, "PeriodicEffectArray[" + IntToString(k) + "]", c_playerAny); tail += 1; }
+            link = CatalogFieldValueGet(c_gameCatalogEffect, e, "InitialEffect", c_playerAny);
+            if (tail < 16 && link != null && link != "") { libCCAI_cs_Queue[tail] = link; tail += 1; }
+        }
+        if (cls == c_classIdCEffectLaunchMissile) {
+            link = CatalogFieldValueGet(c_gameCatalogEffect, e, "ImpactEffect", c_playerAny);
+            if (tail < 16 && link != null && link != "") { libCCAI_cs_Queue[tail] = link; tail += 1; }
+        }
+    }
+    return false;
+}
+void libCCAI_cs_Learn(int type) {
+    int i;
+    int n;
+    int k;
+    int cls;
+    int cut;
+    string id;
+    string abil;
+    string filters;
+    libCCAI_cs_Known[type] = true;
+    if (!libCCAI_fm_Known[type]) { libCCAI_fm_Learn(type); }
+    id = libCCAI_port_TypeName[type];
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny);
+    k = 0;
+    for (i = 0; i < n && k < 4; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil)) { continue; }
+        cls = CatalogEntryClass(c_gameCatalogAbil, abil);
+        if (cls == c_classIdCAbilEffectInstant) {
+            // Not for a unit that changes form (its instant may be the way back: a liberator).
+            if (libCCAI_fm_To[type * 4] != 0 || libCCAI_fm_Back[type] != "") { continue; }
+            // One that costs life (a stim) is the race script's (Stimpack), used with more care.
+            if (StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, abil, "Cost[0].Vital[Life]", c_playerAny)) > 0.0) { continue; }
+            libCCAI_cs_Abil[type * 4 + k] = abil;
+            libCCAI_cs_Kind[type * 4 + k] = 1;
+            k += 1;
+            continue;
+        }
+        if (cls != c_classIdCAbilEffectTarget) { continue; }
+        filters = CatalogFieldValueGet(c_gameCatalogAbil, abil, "TargetFilters[0]", c_playerAny);
+        cut = StringFind(filters, ";", c_stringCase);
+        if (cut > 0 && StringFind(StringSub(filters, cut + 1, StringLength(filters)), "Enemy", c_stringCase) > 0) { continue; }
+        libCCAI_cs_Abil[type * 4 + k] = abil;
+        libCCAI_cs_Kind[type * 4 + k] = 3;
+        if (libCCAI_cs_Area(abil)) { libCCAI_cs_Kind[type * 4 + k] = 2; }
+        libCCAI_cs_Range[type * 4 + k] = StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, abil, "Range[0]", c_playerAny));
+        if (libCCAI_cs_Range[type * 4 + k] <= 0.0) { libCCAI_cs_Range[type * 4 + k] = 6.0; }
+        k += 1;
+    }
+}
+unitgroup libCCAI_cs_Foes(int p, point at, fixed r) {
+    return UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, r), UnitFilter(1 << c_targetFilterVisible, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0);
+}
+void libCCAI_cs_Player(int p) {
+    int i;
+    int j;
+    int k;
+    int u;
+    int t;
+    int at;
+    int n;
+    int best;
+    int count;
+    int now;
+    unit w;
+    unit e;
+    unit pick;
+    unitgroup foes;
+    now = libCCAI_port_Time();
+    count = libCCAI_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        t = libCCAI_port_UnitType(u);
+        if (u < 0 || u >= 4096 || t <= 0 || t >= 2048 || now < libCCAI_cs_RestUntil[u] || !libCCAI_port_UnitReady(u) || libCCAI_port_TypeIsStructure(t) || libCCAI_port_TypeGathers(t)) { continue; }
+        if (libCCAI_fm_Stock(p, t)) { continue; }
+        if (!libCCAI_cs_Known[t]) { libCCAI_cs_Learn(t); }
+        if (libCCAI_cs_Kind[t * 4] == 0) { continue; }
+        w = libCCAI_port_UnitBy(u);
+        if (w == null) { continue; }
+        for (k = 0; k < 4; k += 1) {
+            at = t * 4 + k;
+            if (libCCAI_cs_Kind[at] == 0) { break; }
+            if (libCCAI_cs_Kind[at] == 1) {
+                if (UnitGroupCount(libCCAI_cs_Foes(p, UnitGetPosition(w), libCCAI_cs_Near), c_unitCountAll) < libCCAI_cs_Crowd) { continue; }
+                if (UnitIssueOrder(w, Order(AbilityCommand(libCCAI_cs_Abil[at], 0)), c_orderQueueAddToFront)) {
+                    libCCAI_cs_Cast[p] += 1;
+                    libCCAI_cs_RestUntil[u] = now + libCCAI_cs_RestInstant;
+                    break;
+                }
+                continue;
+            }
+            foes = libCCAI_cs_Foes(p, UnitGetPosition(w), libCCAI_cs_Range[at] + libCCAI_cs_Reach);
+            pick = null;
+            best = 0;
+            for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
+                e = UnitGroupUnit(foes, j);
+                // Area: the thickest crowd; single: the most dangerous (the dearest).
+                if (libCCAI_cs_Kind[at] == 2) { n = UnitGroupCount(libCCAI_cs_Foes(p, UnitGetPosition(e), libCCAI_cs_Blast), c_unitCountAll); }
+                else { n = libCCAI_gf_ArmyValue(libCCAI_port_TypeOf(UnitGetType(e))); }
+                if (n > best) { best = n; pick = e; }
+            }
+            if (pick == null) { continue; }
+            if (libCCAI_cs_Kind[at] == 2 && best < libCCAI_cs_Crowd) { continue; }
+            if (libCCAI_cs_Kind[at] == 3 && best < libCCAI_cs_Worth) { continue; }
+            if (libCCAI_cs_Kind[at] == 2 && UnitGroupCount(UnitGroup(null, p, RegionCircle(UnitGetPosition(pick), libCCAI_cs_Blast), UnitFilter(0, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll) >= libCCAI_cs_Own) { continue; }
+            if (UnitIssueOrder(w, OrderTargetingUnit(AbilityCommand(libCCAI_cs_Abil[at], 0), pick), c_orderQueueAddToFront)
+                || UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand(libCCAI_cs_Abil[at], 0), UnitGetPosition(pick)), c_orderQueueAddToFront)) {
+                libCCAI_cs_Cast[p] += 1;
+                libCCAI_cs_RestUntil[u] = now + libCCAI_cs_Rest;
+                break;
+            }
+        }
+    }
+}
+bool libCCAI_cs_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p]) { libCCAI_cs_Player(p); }
+    }
+    return true;
+}
+void libCCAI_cs_Init() {
+    libCCAI_cs_Tick = TriggerCreate("libCCAI_cs_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_cs_Tick, 1.0, c_timeGame);
+}

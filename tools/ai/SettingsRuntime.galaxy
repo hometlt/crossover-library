@@ -1,0 +1,476 @@
+// Optional typed UserData overlay. Shared by (type,selector,mode), not copied per bot.
+// AI is the existing AllRaces-compatible schema; other CUser types use Unit/AddRoles/
+// RemoveRoles arrays. No faction identifiers or execution from arbitrary strings.
+struct libCCAI_SettingsType {
+    string name;
+    int status;
+    int field;
+    int count;
+    bool capped;
+};
+struct libCCAI_SettingsProfile {
+    string key;
+    string selector;
+    string instance;
+    int type;
+    int status;
+    int phase;
+    int candidate;
+    int candidateCount;
+    int field;
+    int position;
+    bool byRace;
+    bool matched;
+    bool capped;
+};
+struct libCCAI_SettingsPatch {
+    string key;
+    int add;
+    int remove;
+};
+libCCAI_SettingsType[9] libCCAI_SettingsTypes;
+libCCAI_SettingsProfile[33] libCCAI_SettingsProfiles;
+libCCAI_SettingsPatch[2049] libCCAI_SettingsPatches;
+string[2049] libCCAI_SettingsMetaKeys;
+int libCCAI_SettingsTypeCount = 0;
+int libCCAI_SettingsProfileCount = 0;
+int libCCAI_SettingsPatchCount = 0;
+int libCCAI_SettingsMetaCount = 0;
+int libCCAI_SettingsCursor = 0;
+int libCCAI_SettingsEpoch = 1;
+int libCCAI_SettingsWork = 0;
+int libCCAI_SettingsResetIndex = 1;
+int libCCAI_SettingsResetPhase = 0;
+bool libCCAI_SettingsResetting = false;
+int[16] libCCAI_SettingsPlayerProfile;
+int[16] libCCAI_SettingsPlayerEpoch;
+string[16] libCCAI_SettingsPlayerType;
+string[16] libCCAI_SettingsPlayerSelector;
+bool[16] libCCAI_SettingsPlayerByRace;
+bool[16] libCCAI_SettingsPlayerFailed;
+bool[16] libCCAI_SettingsPlayerAuto;
+bool[16] libCCAI_SettingsPlayerFallback;
+unit libCCAI_CapabilityUnit;
+string libCCAI_CapabilityId;
+
+bool libCCAI_gf_TryAbility(int p, unit caster, order command, bool macro, int queue);
+string libCCAI_gf_SettingsMetaKey(int type, string field) {
+    return IntToString(type) + "/" + field;
+}
+int libCCAI_gf_SettingsFieldType(int type, string field) {
+    return DataTableGetInt(true, "libCCAI_Settings/fieldType/" + libCCAI_gf_SettingsMetaKey(type, field)) - 1;
+}
+int libCCAI_gf_SettingsFieldCount(int type, string field) {
+    return DataTableGetInt(true, "libCCAI_Settings/fieldCount/" + libCCAI_gf_SettingsMetaKey(type, field));
+}
+int libCCAI_gf_SettingsTypeRequest(string name) {
+    int i;
+    if (name == null || name == "" || StringLength(name) > 128) { return 0; }
+    for (i = 1; i <= libCCAI_SettingsTypeCount; i += 1) {
+        if (libCCAI_SettingsTypes[i].name == name) { return i; }
+    }
+    if (!CatalogEntryIsValid(c_gameCatalogUser, name) || libCCAI_SettingsTypeCount == 8) { return 0; }
+    libCCAI_SettingsTypeCount += 1;
+    i = libCCAI_SettingsTypeCount;
+    libCCAI_SettingsTypes[i].name = name;
+    libCCAI_SettingsTypes[i].field = 0;
+    libCCAI_SettingsTypes[i].count = CatalogFieldValueCount(c_gameCatalogUser, name, "Fields", c_playerAny);
+    libCCAI_SettingsTypes[i].capped = libCCAI_SettingsTypes[i].count > 256;
+    libCCAI_SettingsTypes[i].count = MinI(256, libCCAI_SettingsTypes[i].count);
+    libCCAI_SettingsTypes[i].status = 1;
+    return i;
+}
+bool libCCAI_gf_SettingsBind(int p, string typeName, string selector, bool byRace) {
+    int type;
+    int profile;
+    string key;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_SettingsResetting || libCCAI_TaskNotifying) { return false; }
+    if (selector == null || selector == "" || StringLength(selector) > 128) { return false; }
+    type = libCCAI_gf_SettingsTypeRequest(typeName);
+    libCCAI_SettingsPlayerAuto[p] = false;
+    libCCAI_SettingsPlayerType[p] = typeName;
+    libCCAI_SettingsPlayerSelector[p] = selector;
+    libCCAI_SettingsPlayerByRace[p] = byRace;
+    libCCAI_SettingsPlayerEpoch[p] = libCCAI_SettingsEpoch;
+    libCCAI_SettingsPlayerProfile[p] = 0;
+    libCCAI_SettingsPlayerFailed[p] = false;
+    if (type == 0) {
+        libCCAI_SettingsPlayerFailed[p] = CatalogEntryIsValid(c_gameCatalogUser, typeName);
+        return false;
+    }
+    key = "libCCAI_Settings/profile/" + IntToString(type) + "/";
+    if (byRace) { key += "race/"; }
+    else { key += "instance/"; }
+    key += selector;
+    profile = DataTableGetInt(true, key);
+    if (profile == 0) {
+        if (libCCAI_SettingsProfileCount == 32) { libCCAI_SettingsPlayerFailed[p] = true; return false; }
+        libCCAI_SettingsProfileCount += 1;
+        profile = libCCAI_SettingsProfileCount;
+        libCCAI_SettingsProfiles[profile].key = key;
+        libCCAI_SettingsProfiles[profile].selector = selector;
+        libCCAI_SettingsProfiles[profile].type = type;
+        libCCAI_SettingsProfiles[profile].status = 1;
+        libCCAI_SettingsProfiles[profile].phase = 0;
+        libCCAI_SettingsProfiles[profile].candidate = 1;
+        libCCAI_SettingsProfiles[profile].candidateCount = MinI(1024, UserDataInstanceCount(typeName));
+        libCCAI_SettingsProfiles[profile].field = 0;
+        libCCAI_SettingsProfiles[profile].position = 1;
+        libCCAI_SettingsProfiles[profile].byRace = byRace;
+        libCCAI_SettingsProfiles[profile].matched = false;
+        libCCAI_SettingsProfiles[profile].instance = null;
+        libCCAI_SettingsProfiles[profile].capped = UserDataInstanceCount(typeName) > 1024;
+        DataTableSetInt(true, key, profile);
+    }
+    libCCAI_SettingsPlayerProfile[p] = profile;
+    return true;
+}
+void libCCAI_gf_SettingsUnbind(int p) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return; }
+    libCCAI_SettingsPlayerProfile[p] = 0;
+    libCCAI_SettingsPlayerEpoch[p] = libCCAI_SettingsEpoch;
+    libCCAI_SettingsPlayerAuto[p] = false;
+    libCCAI_SettingsPlayerFallback[p] = false;
+    libCCAI_SettingsPlayerType[p] = null;
+    libCCAI_SettingsPlayerSelector[p] = null;
+    libCCAI_SettingsPlayerFailed[p] = false;
+}
+void libCCAI_gf_SettingsBindDefault(int p) {
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_SettingsResetting) { return; }
+    if (CatalogEntryIsValid(c_gameCatalogUser, "UniversalAI") && UserDataInstanceCount("UniversalAI") > 0) {
+        libCCAI_gf_SettingsBind(p, "UniversalAI", PlayerRace(p), true);
+        libCCAI_SettingsPlayerFallback[p] = false;
+    }
+    else {
+        libCCAI_gf_SettingsBind(p, "AI", PlayerRace(p), true);
+        libCCAI_SettingsPlayerFallback[p] = true;
+    }
+    libCCAI_SettingsPlayerAuto[p] = true;
+}
+void libCCAI_gf_SettingsEnsurePlayer(int p) {
+    int profile;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_SettingsResetting) { return; }
+    if (libCCAI_SettingsPlayerEpoch[p] != libCCAI_SettingsEpoch) {
+        if (libCCAI_SettingsPlayerAuto[p]) { libCCAI_gf_SettingsBindDefault(p); }
+        else if (libCCAI_SettingsPlayerType[p] != null) {
+            libCCAI_gf_SettingsBind(p, libCCAI_SettingsPlayerType[p], libCCAI_SettingsPlayerSelector[p], libCCAI_SettingsPlayerByRace[p]);
+        }
+        else { libCCAI_SettingsPlayerEpoch[p] = libCCAI_SettingsEpoch; }
+    }
+    profile = libCCAI_SettingsPlayerProfile[p];
+    if (libCCAI_SettingsPlayerAuto[p] && !libCCAI_SettingsPlayerFallback[p] && profile > 0 &&
+        libCCAI_SettingsProfiles[profile].status >= 2 && !libCCAI_SettingsProfiles[profile].matched) {
+        libCCAI_gf_SettingsBind(p, "AI", PlayerRace(p), true);
+        libCCAI_SettingsPlayerAuto[p] = true;
+        libCCAI_SettingsPlayerFallback[p] = true;
+    }
+}
+
+void libCCAI_gf_SettingsSchemaStep(int type) {
+    string name;
+    string field;
+    string key;
+    int count;
+    name = libCCAI_SettingsTypes[type].name;
+    if (libCCAI_SettingsTypes[type].field >= libCCAI_SettingsTypes[type].count) {
+        libCCAI_SettingsTypes[type].status = 2;
+        if (libCCAI_SettingsTypes[type].capped) { libCCAI_SettingsTypes[type].status = 3; }
+        return;
+    }
+    field = CatalogFieldValueGet(c_gameCatalogUser, name, "Fields[" + IntToString(libCCAI_SettingsTypes[type].field) + "].Id", c_playerAny);
+    libCCAI_SettingsTypes[type].field += 1;
+    if (field == null || field == "") { return; }
+    if (libCCAI_SettingsMetaCount == 2048) { libCCAI_SettingsTypes[type].capped = true; return; }
+    key = libCCAI_gf_SettingsMetaKey(type, field);
+    libCCAI_SettingsMetaCount += 1;
+    libCCAI_SettingsMetaKeys[libCCAI_SettingsMetaCount] = key;
+    count = UserDataFieldValueCount(name, field);
+    if (count > 1024) { libCCAI_SettingsTypes[type].capped = true; count = 1024; }
+    DataTableSetInt(true, "libCCAI_Settings/fieldType/" + key, UserDataFieldType(name, field) + 1);
+    DataTableSetInt(true, "libCCAI_Settings/fieldCount/" + key, count);
+}
+string libCCAI_gf_SettingsLegacyField(int field) {
+    if (field == 0) { return "Unit Worker"; }
+    if (field == 1) { return "Unit Supply"; }
+    if (field == 2) { return "Unit Refinery"; }
+    if (field == 3) { return "Unit Detector"; }
+    if (field == 4) { return "Unit StaticDetector"; }
+    if (field == 5) { return "Unit Power"; }
+    if (field == 6) { return "Unit PowerPlant"; }
+    if (field == 7) { return "Unit Creep"; }
+    if (field == 8) { return "Unit Healer"; }
+    if (field == 9) { return "Unit Transport"; }
+    if (field == 10) { return "Unit Combat"; }
+    if (field == 11) { return "Unit Support"; }
+    if (field == 12) { return "Unit Ignored"; }
+    if (field == 13) { return "Unit Production"; }
+    if (field == 14) { return "Unit ConstructionYard"; }
+    if (field == 15) { return "Unit Builder"; }
+    if (field == 16) { return "Unit StaticDefense"; }
+    return "";
+}
+int libCCAI_gf_SettingsLegacyRole(int field) {
+    if (field == 0) { return libCCAI_ROLE_Worker; }
+    if (field == 1) { return libCCAI_ROLE_Supply; }
+    if (field == 2) { return libCCAI_ROLE_Refinery; }
+    if (field == 3 || field == 4) { return libCCAI_ROLE_Detector; }
+    if (field == 5 || field == 6) { return libCCAI_ROLE_Power; }
+    if (field == 7) { return libCCAI_ROLE_Creep; }
+    if (field == 8) { return libCCAI_ROLE_Healer; }
+    if (field == 9) { return libCCAI_ROLE_Transport; }
+    if (field == 10) { return libCCAI_ROLE_Combat; }
+    if (field == 11) { return libCCAI_ROLE_Support; }
+    if (field == 12) { return libCCAI_ROLE_Ignored; }
+    if (field == 13) { return libCCAI_ROLE_Production; }
+    if (field == 14) { return libCCAI_ROLE_Production | libCCAI_ROLE_Builder; }
+    if (field == 15) { return libCCAI_ROLE_Builder; }
+    if (field == 16) { return libCCAI_ROLE_Structure | libCCAI_ROLE_Combat; }
+    return 0;
+}
+void libCCAI_gf_SettingsPatch(int profile, string unitType, int add, int remove) {
+    string key;
+    int patch;
+    key = "libCCAI_Settings/unit/" + IntToString(profile) + "/" + unitType;
+    patch = DataTableGetInt(true, key);
+    if (patch == 0) {
+        if (libCCAI_SettingsPatchCount == 2048) { libCCAI_SettingsProfiles[profile].capped = true; return; }
+        libCCAI_SettingsPatchCount += 1;
+        patch = libCCAI_SettingsPatchCount;
+        libCCAI_SettingsPatches[patch].key = key;
+        libCCAI_SettingsPatches[patch].add = 0;
+        libCCAI_SettingsPatches[patch].remove = 0;
+        DataTableSetInt(true, key, patch);
+    }
+    libCCAI_SettingsPatches[patch].add |= add;
+    libCCAI_SettingsPatches[patch].remove |= remove;
+}
+void libCCAI_gf_SettingsProfileStep(int profile) {
+    int type;
+    int kind;
+    int count;
+    int add;
+    int remove;
+    int pos;
+    string name;
+    string instance;
+    string race;
+    string field;
+    string unitType;
+    type = libCCAI_SettingsProfiles[profile].type;
+    name = libCCAI_SettingsTypes[type].name;
+    if (libCCAI_SettingsTypes[type].status == 3) { libCCAI_SettingsProfiles[profile].capped = true; }
+    if (libCCAI_SettingsProfiles[profile].phase == 0) {
+        if (libCCAI_SettingsProfiles[profile].candidate > libCCAI_SettingsProfiles[profile].candidateCount) {
+            libCCAI_SettingsProfiles[profile].status = 2;
+            if (!libCCAI_SettingsProfiles[profile].byRace || libCCAI_SettingsProfiles[profile].capped) { libCCAI_SettingsProfiles[profile].status = 3; }
+            return;
+        }
+        instance = UserDataInstance(name, libCCAI_SettingsProfiles[profile].candidate);
+        libCCAI_SettingsProfiles[profile].candidate += 1;
+        race = "";
+        kind = libCCAI_gf_SettingsFieldType(type, "Race");
+        if (libCCAI_SettingsProfiles[profile].byRace && kind == c_userTypeGameLink) { race = UserDataGetGameLink(name, instance, "Race", 1); }
+        if (libCCAI_SettingsProfiles[profile].byRace && kind == c_userTypeString) { race = UserDataGetString(name, instance, "Race", 1); }
+        if (instance != libCCAI_SettingsProfiles[profile].selector && race != libCCAI_SettingsProfiles[profile].selector) { return; }
+        libCCAI_SettingsProfiles[profile].instance = instance;
+        libCCAI_SettingsProfiles[profile].matched = true;
+        libCCAI_SettingsProfiles[profile].phase = 1;
+        return;
+    }
+    field = "Unit";
+    if (name == "AI") { field = libCCAI_gf_SettingsLegacyField(libCCAI_SettingsProfiles[profile].field); }
+    else if (libCCAI_SettingsProfiles[profile].field > 0) { field = ""; }
+    if (field == "") {
+        libCCAI_SettingsProfiles[profile].status = 2;
+        if (libCCAI_SettingsProfiles[profile].capped) { libCCAI_SettingsProfiles[profile].status = 3; }
+        return;
+    }
+    kind = libCCAI_gf_SettingsFieldType(type, field);
+    count = libCCAI_gf_SettingsFieldCount(type, field);
+    pos = libCCAI_SettingsProfiles[profile].position;
+    if (kind != c_userTypeUnit || pos > count) {
+        if (kind >= 0 && kind != c_userTypeUnit) { libCCAI_SettingsProfiles[profile].capped = true; }
+        libCCAI_SettingsProfiles[profile].field += 1;
+        libCCAI_SettingsProfiles[profile].position = 1;
+        return;
+    }
+    libCCAI_SettingsProfiles[profile].position += 1;
+    instance = libCCAI_SettingsProfiles[profile].instance;
+    unitType = UserDataGetUnit(name, instance, field, pos);
+    if (unitType == null || unitType == "" || unitType == "$Null") { return; }
+    if (!CatalogEntryIsValid(c_gameCatalogUnit, unitType)) { libCCAI_SettingsProfiles[profile].capped = true; return; }
+    add = 0;
+    remove = 0;
+    if (name == "AI") { add = libCCAI_gf_SettingsLegacyRole(libCCAI_SettingsProfiles[profile].field); }
+    else {
+        if ((libCCAI_gf_SettingsFieldType(type, "AddRoles") >= 0 && libCCAI_gf_SettingsFieldType(type, "AddRoles") != c_userTypeInt) || (libCCAI_gf_SettingsFieldType(type, "RemoveRoles") >= 0 && libCCAI_gf_SettingsFieldType(type, "RemoveRoles") != c_userTypeInt)) { libCCAI_SettingsProfiles[profile].capped = true; }
+        if (libCCAI_gf_SettingsFieldType(type, "AddRoles") == c_userTypeInt && pos <= libCCAI_gf_SettingsFieldCount(type, "AddRoles")) { add = UserDataGetInt(name, instance, "AddRoles", pos); }
+        if (libCCAI_gf_SettingsFieldType(type, "RemoveRoles") == c_userTypeInt && pos <= libCCAI_gf_SettingsFieldCount(type, "RemoveRoles")) { remove = UserDataGetInt(name, instance, "RemoveRoles", pos); }
+    }
+    libCCAI_gf_SettingsPatch(profile, unitType, add, remove);
+    libCCAI_gf_CatalogRequest(c_gameCatalogUnit, unitType);
+}
+bool libCCAI_gf_SettingsReload() {
+    if (libCCAI_SettingsResetting || libCCAI_SettingsEpoch == 2147483647) { return false; }
+    libCCAI_SettingsEpoch += 1;
+    libCCAI_SettingsResetting = true;
+    libCCAI_SettingsResetPhase = 0;
+    libCCAI_SettingsResetIndex = 1;
+    return true;
+}
+void libCCAI_gf_SettingsResetStep() {
+    int i;
+    i = libCCAI_SettingsResetIndex;
+    if (libCCAI_SettingsResetPhase == 0 && i <= libCCAI_SettingsPatchCount) {
+        DataTableValueRemove(true, libCCAI_SettingsPatches[i].key);
+        libCCAI_SettingsPatches[i].key = null;
+        libCCAI_SettingsResetIndex += 1;
+        return;
+    }
+    if (libCCAI_SettingsResetPhase == 0) { libCCAI_SettingsResetPhase = 1; libCCAI_SettingsResetIndex = 1; return; }
+    if (libCCAI_SettingsResetPhase == 1 && i <= libCCAI_SettingsMetaCount) {
+        DataTableValueRemove(true, "libCCAI_Settings/fieldType/" + libCCAI_SettingsMetaKeys[i]);
+        DataTableValueRemove(true, "libCCAI_Settings/fieldCount/" + libCCAI_SettingsMetaKeys[i]);
+        libCCAI_SettingsMetaKeys[i] = null;
+        libCCAI_SettingsResetIndex += 1;
+        return;
+    }
+    if (libCCAI_SettingsResetPhase == 1) { libCCAI_SettingsResetPhase = 2; libCCAI_SettingsResetIndex = 1; return; }
+    if (i <= libCCAI_SettingsProfileCount) {
+        DataTableValueRemove(true, libCCAI_SettingsProfiles[i].key);
+        libCCAI_SettingsProfiles[i].key = null;
+        libCCAI_SettingsProfiles[i].instance = null;
+        libCCAI_SettingsProfiles[i].selector = null;
+        libCCAI_SettingsResetIndex += 1;
+        return;
+    }
+    for (i = 1; i <= libCCAI_SettingsTypeCount; i += 1) { libCCAI_SettingsTypes[i].name = null; }
+    for (i = 1; i <= 15; i += 1) { libCCAI_SettingsPlayerProfile[i] = 0; }
+    libCCAI_SettingsTypeCount = 0;
+    libCCAI_SettingsProfileCount = 0;
+    libCCAI_SettingsPatchCount = 0;
+    libCCAI_SettingsMetaCount = 0;
+    libCCAI_SettingsCursor = 0;
+    libCCAI_SettingsResetting = false;
+}
+bool libCCAI_gf_SettingsPending() {
+    int i;
+    if (libCCAI_SettingsResetting) { return true; }
+    for (i = 1; i <= libCCAI_SettingsTypeCount; i += 1) { if (libCCAI_SettingsTypes[i].status == 1) { return true; } }
+    for (i = 1; i <= libCCAI_SettingsProfileCount; i += 1) { if (libCCAI_SettingsProfiles[i].status == 1) { return true; } }
+    return false;
+}
+void libCCAI_gf_SettingsSlice(int budget) {
+    int work;
+    int i;
+    int selected;
+    if (budget < 1 || budget > 64) { return; }
+    for (work = 0; work < budget; work += 1) {
+        if (libCCAI_SettingsResetting) { libCCAI_gf_SettingsResetStep(); libCCAI_SettingsWork += 1; continue; }
+        selected = 0;
+        for (i = 1; i <= libCCAI_SettingsTypeCount; i += 1) {
+            if (libCCAI_SettingsTypes[i].status == 1) { selected = i; break; }
+        }
+        if (selected > 0) { libCCAI_gf_SettingsSchemaStep(selected); libCCAI_SettingsWork += 1; continue; }
+        if (libCCAI_SettingsProfileCount == 0) { return; }
+        for (i = 0; i < libCCAI_SettingsProfileCount; i += 1) {
+            libCCAI_SettingsCursor = ModI(libCCAI_SettingsCursor, libCCAI_SettingsProfileCount) + 1;
+            if (libCCAI_SettingsProfiles[libCCAI_SettingsCursor].status == 1) { selected = libCCAI_SettingsCursor; break; }
+        }
+        if (selected == 0) { return; }
+        libCCAI_gf_SettingsProfileStep(selected);
+        libCCAI_SettingsWork += 1;
+    }
+}
+int libCCAI_gf_SettingsStatus(int p) {
+    int profile;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_SettingsResetting || libCCAI_SettingsPlayerEpoch[p] != libCCAI_SettingsEpoch) { return 1; }
+    profile = libCCAI_SettingsPlayerProfile[p];
+    if (libCCAI_SettingsPlayerFailed[p]) { return 3; }
+    if (profile == 0) { return 2; } // No configuration: use structural defaults.
+    return libCCAI_SettingsProfiles[profile].status;
+}
+int libCCAI_gf_SettingsApplyRoles(int p, string unitType, int roles) {
+    int profile;
+    int patch;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_SettingsResetting || libCCAI_SettingsPlayerEpoch[p] != libCCAI_SettingsEpoch) { return roles; }
+    profile = libCCAI_SettingsPlayerProfile[p];
+    if (profile == 0) { return roles; }
+    patch = DataTableGetInt(true, "libCCAI_Settings/unit/" + IntToString(profile) + "/" + unitType);
+    if (patch == 0) { return roles; }
+    return (roles | libCCAI_SettingsPatches[patch].add) & ~libCCAI_SettingsPatches[patch].remove;
+}
+int libCCAI_gf_SettingsRoles(int p, string unitType) {
+    return libCCAI_gf_SettingsApplyRoles(p, unitType, libCCAI_gf_CatalogBaseRoles(unitType));
+}
+// Typed raw selectors retain distinctions such as TownHall vs DropOff and CNC
+// primary/support queues; they are not collapsed into inferred unit-role flags.
+bool libCCAI_gf_SettingsCanRead(int p, string field, int index, int expected) {
+    int profile;
+    int type;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_SettingsResetting || libCCAI_SettingsPlayerEpoch[p] != libCCAI_SettingsEpoch || index < 1) { return false; }
+    profile = libCCAI_SettingsPlayerProfile[p];
+    if (profile == 0 || !libCCAI_SettingsProfiles[profile].matched) { return false; }
+    type = libCCAI_SettingsProfiles[profile].type;
+    return libCCAI_gf_SettingsFieldType(type, field) == expected && index <= libCCAI_gf_SettingsFieldCount(type, field);
+}
+string libCCAI_gf_SettingsUnit(int p, string field, int index) {
+    int profile;
+    string value;
+    if (!libCCAI_gf_SettingsCanRead(p, field, index, c_userTypeUnit)) { return ""; }
+    profile = libCCAI_SettingsPlayerProfile[p];
+    value = UserDataGetUnit(libCCAI_SettingsTypes[libCCAI_SettingsProfiles[profile].type].name, libCCAI_SettingsProfiles[profile].instance, field, index);
+    if (value == null || value == "" || value == "$Null" || !CatalogEntryIsValid(c_gameCatalogUnit, value)) { return ""; }
+    return value;
+}
+string libCCAI_gf_SettingsString(int p, string field, int index) {
+    int profile;
+    if (!libCCAI_gf_SettingsCanRead(p, field, index, c_userTypeString)) { return ""; }
+    profile = libCCAI_SettingsPlayerProfile[p];
+    return UserDataGetString(libCCAI_SettingsTypes[libCCAI_SettingsProfiles[profile].type].name, libCCAI_SettingsProfiles[profile].instance, field, index);
+}
+abilcmd libCCAI_gf_SettingsAbility(int p, int index) {
+    int profile;
+    if (!libCCAI_gf_SettingsCanRead(p, "Ability", index, c_userTypeAbilCmd)) { return null; }
+    profile = libCCAI_SettingsPlayerProfile[p];
+    return UserDataGetAbilCmd(libCCAI_SettingsTypes[libCCAI_SettingsProfiles[profile].type].name, libCCAI_SettingsProfiles[profile].instance, "Ability", index);
+}
+int libCCAI_gf_SettingsInt(int p, string field, int index) {
+    int profile;
+    if (!libCCAI_gf_SettingsCanRead(p, field, index, c_userTypeInt)) { return 0; }
+    profile = libCCAI_SettingsPlayerProfile[p];
+    return UserDataGetInt(libCCAI_SettingsTypes[libCCAI_SettingsProfiles[profile].type].name, libCCAI_SettingsProfiles[profile].instance, field, index);
+}
+fixed libCCAI_gf_SettingsFixed(int p, string field, int index) {
+    int profile;
+    if (!libCCAI_gf_SettingsCanRead(p, field, index, c_userTypeFixed)) { return 0.0; }
+    profile = libCCAI_SettingsPlayerProfile[p];
+    return UserDataGetFixed(libCCAI_SettingsTypes[libCCAI_SettingsProfiles[profile].type].name, libCCAI_SettingsProfiles[profile].instance, field, index);
+}
+string libCCAI_gf_SettingsGameLink(int p, string field, int index) {
+    int profile;
+    if (!libCCAI_gf_SettingsCanRead(p, field, index, c_userTypeGameLink)) { return ""; }
+    profile = libCCAI_SettingsPlayerProfile[p];
+    return UserDataGetGameLink(libCCAI_SettingsTypes[libCCAI_SettingsProfiles[profile].type].name, libCCAI_SettingsProfiles[profile].instance, field, index);
+}
+
+bool libCCAI_gf_RegisterCapability(string id, trigger handler) {
+    if (id == null || id == "" || StringLength(id) > 128) { return false; }
+    if (handler == null) { DataTableValueRemove(true, "libCCAI_Settings/capability/" + id); }
+    else { DataTableSetTrigger(true, "libCCAI_Settings/capability/" + id, handler); }
+    return true;
+}
+bool libCCAI_gf_TryCapability(int p, unit u, string id) {
+    trigger handler;
+    if (!libCCAI_gf_ValidPlayer(p) || id == null || id == "" || u == null) { return false; }
+    if (!libCCAI_Enabled[p] || !libCCAI_Busy || libCCAI_CurrentPlayer != p || libCCAI_TaskNotifying || libCCAI_CapabilityUnit != null) { return false; }
+    if (!UnitIsAlive(u) || UnitGetOwner(u) != p) { return false; }
+    handler = DataTableGetTrigger(true, "libCCAI_Settings/capability/" + id);
+    if (handler == null || !libCCAI_gf_TrySpendScan(p)) { return false; }
+    libCCAI_CapabilityUnit = u;
+    libCCAI_CapabilityId = id;
+    TriggerExecute(handler, false, true);
+    libCCAI_CapabilityUnit = null;
+    libCCAI_CapabilityId = null;
+    return true;
+}

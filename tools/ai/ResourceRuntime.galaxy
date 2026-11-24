@@ -1,0 +1,222 @@
+// Standard SC2 resources reserved by the existing task owner; no second job pool.
+// Extra scripted currencies remain the adapter's atomic preflight responsibility.
+int[16] libCCAI_ReservedMinerals;
+int[16] libCCAI_ReservedVespene;
+fixed[16] libCCAI_ReservedSupply;
+int[16] libCCAI_ResourceFloorMinerals;
+int[16] libCCAI_ResourceFloorVespene;
+fixed[16] libCCAI_ResourceFloorSupply;
+
+bool libCCAI_gf_TryAbility(int p, unit caster, order command, bool macro, int queue);
+
+bool libCCAI_gf_ResourceCostValid(int minerals, int vespene, fixed supply) {
+    return minerals >= 0 && minerals <= 1000000 && vespene >= 0 && vespene <= 1000000 && supply >= 0.0 && supply <= 10000.0;
+}
+
+// Strategic stock is distinct from live task allocations. It may exceed cash
+// while savings accumulate; zero-cost actions remain available. The caller
+// temporarily releases it only around a specific critical purchase.
+bool libCCAI_gf_ResourceSetFloor(int p, int revision, int minerals, int vespene, fixed supply) {
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || revision != libCCAI_Revision[p] || libCCAI_TaskNotifying || !libCCAI_Busy || libCCAI_CurrentPlayer != p || !libCCAI_gf_ResourceCostValid(minerals, vespene, supply)) { return false; }
+    libCCAI_ResourceFloorMinerals[p] = minerals;
+    libCCAI_ResourceFloorVespene[p] = vespene;
+    libCCAI_ResourceFloorSupply[p] = supply;
+    return true;
+}
+int libCCAI_gf_ResourceSpendableMoney(int current, int reserved, int floorAmount, int credit) {
+    int available;
+    available = current - reserved;
+    return MaxI(0, available - MinI(floorAmount, MaxI(0, available)) + credit);
+}
+// slot is zero for ordinary spending. A reservation credits only its own job.
+bool libCCAI_gf_ResourceCanAfford(int p, int minerals, int vespene, fixed supply, int slot) {
+    int creditMinerals;
+    int creditVespene;
+    fixed creditSupply;
+    int freeMinerals;
+    int freeVespene;
+    fixed freeSupply;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_gf_ResourceCostValid(minerals, vespene, supply)) { return false; }
+    creditMinerals = 0;
+    creditVespene = 0;
+    creditSupply = 0.0;
+    if (slot != 0) {
+        if (slot < 1 || slot > libCCAI_TaskHighWater || libCCAI_Tasks[slot].subject == null || libCCAI_Tasks[slot].owner != p) { return false; }
+        creditMinerals = libCCAI_Tasks[slot].reservedMinerals;
+        creditVespene = libCCAI_Tasks[slot].reservedVespene;
+        creditSupply = libCCAI_Tasks[slot].reservedSupply;
+    }
+    // Protect only unallocated cash: a later saving target cannot steal a
+    // live task's allocation or manufacture funds after an external loss.
+    if (minerals > 0) {
+        freeMinerals = libCCAI_gf_ResourceSpendableMoney(PlayerGetPropertyInt(p, c_playerPropMinerals), libCCAI_ReservedMinerals[p], libCCAI_ResourceFloorMinerals[p], creditMinerals);
+        if (minerals > freeMinerals) { return false; }
+    }
+    if (vespene > 0) {
+        freeVespene = libCCAI_gf_ResourceSpendableMoney(PlayerGetPropertyInt(p, c_playerPropVespene), libCCAI_ReservedVespene[p], libCCAI_ResourceFloorVespene[p], creditVespene);
+        if (vespene > freeVespene) { return false; }
+    }
+    if (supply > 0.0) {
+        freeSupply = PlayerGetPropertyFixed(p, c_playerPropSuppliesMade) - PlayerGetPropertyFixed(p, c_playerPropSuppliesUsed) - libCCAI_ReservedSupply[p];
+        if (supply > freeSupply - MinF(libCCAI_ResourceFloorSupply[p], MaxF(0.0, freeSupply)) + creditSupply) { return false; }
+    }
+    return true;
+}
+
+// Private constant-work release runs before external cleanup, including its fault path.
+void libCCAI_gf_ResourceReleaseSlot(int slot) {
+    int p;
+    p = libCCAI_Tasks[slot].owner;
+    libCCAI_ReservedMinerals[p] -= libCCAI_Tasks[slot].reservedMinerals;
+    libCCAI_ReservedVespene[p] -= libCCAI_Tasks[slot].reservedVespene;
+    libCCAI_ReservedSupply[p] -= libCCAI_Tasks[slot].reservedSupply;
+    libCCAI_Tasks[slot].reservedMinerals = 0;
+    libCCAI_Tasks[slot].reservedVespene = 0;
+    libCCAI_Tasks[slot].reservedSupply = 0.0;
+}
+
+// Set the entire desired allocation, rather than accumulating on each retry.
+// Call within the player's existing work slice. Resizing is atomic on rejection.
+bool libCCAI_gf_TaskReserve(int p, unit u, int serial, int minerals, int vespene, fixed supply) {
+    int slot;
+    int totalMinerals;
+    int totalVespene;
+    fixed totalSupply;
+    if (!libCCAI_Busy || libCCAI_CurrentPlayer != p || !libCCAI_gf_TaskMatches(p, u, serial)) { return false; }
+    slot = libCCAI_gf_TaskSlot(u);
+    if (!libCCAI_gf_ResourceCanAfford(p, minerals, vespene, supply, slot)) { return false; }
+    totalMinerals = libCCAI_ReservedMinerals[p] - libCCAI_Tasks[slot].reservedMinerals + minerals;
+    totalVespene = libCCAI_ReservedVespene[p] - libCCAI_Tasks[slot].reservedVespene + vespene;
+    totalSupply = libCCAI_ReservedSupply[p] - libCCAI_Tasks[slot].reservedSupply + supply;
+    if (totalMinerals > 1000000000 || totalVespene > 1000000000 || totalSupply > 10000.0) { return false; }
+    libCCAI_ReservedMinerals[p] = totalMinerals;
+    libCCAI_ReservedVespene[p] = totalVespene;
+    libCCAI_ReservedSupply[p] = totalSupply;
+    libCCAI_Tasks[slot].reservedMinerals = minerals;
+    libCCAI_Tasks[slot].reservedVespene = vespene;
+    libCCAI_Tasks[slot].reservedSupply = supply;
+    return true;
+}
+
+// Accumulate an admitted task's price using the same reservation/floor owner.
+bool libCCAI_gf_TaskSaveForCost(int p, unit u, int serial, int minerals, int vespene) {
+    int slot;
+    int availableMinerals;
+    int availableVespene;
+    if (!libCCAI_Busy || libCCAI_CurrentPlayer != p || !libCCAI_gf_TaskMatches(p, u, serial) || !libCCAI_gf_ResourceCostValid(minerals, vespene, 0.0)) { return false; }
+    slot = libCCAI_gf_TaskSlot(u);
+    availableMinerals = libCCAI_gf_ResourceSpendableMoney(PlayerGetPropertyInt(p, c_playerPropMinerals), libCCAI_ReservedMinerals[p], libCCAI_ResourceFloorMinerals[p], libCCAI_Tasks[slot].reservedMinerals);
+    availableVespene = libCCAI_gf_ResourceSpendableMoney(PlayerGetPropertyInt(p, c_playerPropVespene), libCCAI_ReservedVespene[p], libCCAI_ResourceFloorVespene[p], libCCAI_Tasks[slot].reservedVespene);
+    return libCCAI_gf_TaskReserve(p, u, serial, MinI(minerals, availableMinerals), MinI(vespene, availableVespene), 0.0);
+}
+// serial=0 spends only unreserved funds. Explicit serial spends its allocation;
+// rejected engine orders retain that allocation for another bounded retry.
+bool libCCAI_gf_TryPaidAbility(int p, unit caster, order command, int minerals, int vespene, fixed supply, bool macro, int queue, int serial) {
+    int slot;
+    slot = 0;
+    if (serial != 0) {
+        if (!libCCAI_gf_TaskMatches(p, caster, serial)) { return false; }
+        slot = libCCAI_gf_TaskSlot(caster);
+        if (minerals > libCCAI_Tasks[slot].reservedMinerals || vespene > libCCAI_Tasks[slot].reservedVespene || supply > libCCAI_Tasks[slot].reservedSupply) { return false; }
+    }
+    if (!libCCAI_gf_ResourceCanAfford(p, minerals, vespene, supply, slot)) { return false; }
+    if (!libCCAI_gf_TryAbility(p, caster, command, macro, queue)) { return false; }
+    libCCAI_gf_RequirementInvalidate(p);
+    if (slot > 0) {
+        libCCAI_Tasks[slot].reservedMinerals -= minerals;
+        libCCAI_Tasks[slot].reservedVespene -= vespene;
+        libCCAI_Tasks[slot].reservedSupply -= supply;
+        libCCAI_ReservedMinerals[p] -= minerals;
+        libCCAI_ReservedVespene[p] -= vespene;
+        libCCAI_ReservedSupply[p] -= supply;
+    }
+    return true;
+}
+
+
+// Native catalog money is fixed; round upward before protecting an integer pool.
+int libCCAI_gf_ResourceMoneyCeiling(string value) {
+    int result;
+    int dot;
+    if (value == null || value == "") { return 0; }
+    if (StringSub(value, 1, 1) == "-") { return -1; }
+    dot = StringFind(value, ".", c_stringCase);
+    if (dot > 0) { result = StringToInt(StringSub(value, 1, dot - 1)); }
+    else { result = StringToInt(value); }
+    if (result < 0 || result > 1000000) { return -1; }
+    if (dot > 0 && StringToFixed("0" + StringSub(value, dot, StringLength(value))) > 0.0) { result += 1; }
+    return result;
+}
+// Signed ability resource offsets can discount a unit price. Invalid values
+// use a sentinel outside the accepted -1e6..1e6 range; refunds are not funds.
+int libCCAI_gf_ResourceSignedMoneyCeiling(string value) {
+    int amount;
+    int dot;
+    string magnitude;
+    if (value == null || value == "") { return 0; }
+    if (StringSub(value, 1, 1) != "-") {
+        amount = libCCAI_gf_ResourceMoneyCeiling(value);
+        if (amount < 0 || amount > 1000000) { return -1000001; }
+        return amount;
+    }
+    magnitude = StringSub(value, 2, StringLength(value));
+    amount = libCCAI_gf_ResourceMoneyCeiling(magnitude);
+    if (amount < 0 || amount > 1000000) { return -1000001; }
+    dot = StringFind(magnitude, ".", c_stringCase);
+    if (dot > 0 && StringToFixed("0" + StringSub(magnitude, dot, StringLength(magnitude))) > 0.0) { amount -= 1; }
+    return -amount;
+}
+int libCCAI_QuoteMinerals;
+int libCCAI_QuoteVespene;
+fixed libCCAI_QuoteSupply;
+bool libCCAI_gf_ResourceQuoteUnit(int p, string product, int quantity) {
+    int minerals;
+    int vespene;
+    fixed food;
+    if (!libCCAI_gf_ValidPlayer(p) || product == null || product == "" || quantity < 1 || quantity > 32767 || !CatalogEntryIsValid(c_gameCatalogUnit, product)) { return false; }
+    minerals = UnitTypeGetCost(product, c_unitCostMinerals);
+    vespene = UnitTypeGetCost(product, c_unitCostVespene);
+    if (CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, product), "CostResource")) {
+        minerals = libCCAI_gf_ResourceMoneyCeiling(CatalogFieldValueGet(c_gameCatalogUnit, product, "CostResource[Minerals]", p));
+        vespene = libCCAI_gf_ResourceMoneyCeiling(CatalogFieldValueGet(c_gameCatalogUnit, product, "CostResource[Vespene]", p));
+        if (StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, product, "CostResource[Terrazine]", p)) != 0.0 || StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, product, "CostResource[Custom]", p)) != 0.0) { return false; }
+    }
+    if (minerals < 0 || vespene < 0 || minerals > 1000000 / quantity || vespene > 1000000 / quantity) { return false; }
+    food = MaxF(0.0, libNtve_gf_CatalogFieldValueGetAsReal(c_gameCatalogUnit, product, "Food", p) * -1.0);
+    if (food > 10000.0 / quantity) { return false; }
+    libCCAI_QuoteMinerals = minerals * quantity;
+    libCCAI_QuoteVespene = vespene * quantity;
+    libCCAI_QuoteSupply = food * quantity;
+    return true;
+}
+
+// One owner for effective InfoArray resource adjustments across build/train/research.
+// Signed rows are combined with base unit value by the construction caller.
+bool libCCAI_gf_ResourceQuoteAbilityResources(int p, string ability, int command, bool allowNegative) {
+    string scope;
+    string path;
+    int minerals;
+    int vespene;
+    libCCAI_QuoteMinerals = 0;
+    libCCAI_QuoteVespene = 0;
+    libCCAI_QuoteSupply = 0.0;
+    if (!libCCAI_gf_ValidPlayer(p) || ability == null || ability == "" || command < 0 || command >= 1024 || !CatalogEntryIsValid(c_gameCatalogAbil, ability)) { return false; }
+    scope = CatalogEntryScope(c_gameCatalogAbil, ability);
+    if (!CatalogFieldExists(scope, "InfoArray")) { return false; }
+    scope = CatalogFieldType(scope, "InfoArray");
+    if (!CatalogFieldExists(scope, "Resource")) { return true; }
+    path = "InfoArray[" + IntToString(command) + "].Resource";
+    if (allowNegative) {
+        minerals = libCCAI_gf_ResourceSignedMoneyCeiling(CatalogFieldValueGet(c_gameCatalogAbil, ability, path + "[Minerals]", p));
+        vespene = libCCAI_gf_ResourceSignedMoneyCeiling(CatalogFieldValueGet(c_gameCatalogAbil, ability, path + "[Vespene]", p));
+    }
+    else {
+        minerals = libCCAI_gf_ResourceMoneyCeiling(CatalogFieldValueGet(c_gameCatalogAbil, ability, path + "[Minerals]", p));
+        vespene = libCCAI_gf_ResourceMoneyCeiling(CatalogFieldValueGet(c_gameCatalogAbil, ability, path + "[Vespene]", p));
+    }
+    if (minerals < -1000000 || minerals > 1000000 || vespene < -1000000 || vespene > 1000000 || (!allowNegative && (minerals < 0 || vespene < 0))) { return false; }
+    if (StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, ability, path + "[Terrazine]", p)) != 0.0 || StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, ability, path + "[Custom]", p)) != 0.0) { return false; }
+    libCCAI_QuoteMinerals = minerals;
+    libCCAI_QuoteVespene = vespene;
+    return true;
+}

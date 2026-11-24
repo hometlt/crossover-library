@@ -1,0 +1,106 @@
+// Proxy pylon: a race unit script of the universal AI (game build only).
+//
+// Warp-ins go to the power source nearest where the core wants units (port_WarpSpot: the army's
+// target while it attacks). This script keeps one power source of the player standing out on the
+// way to the enemy, pp_Out from the enemy's base, so that the army's reinforcements warp in there
+// and not at home: a worker off the minerals walks there and builds it, from pp_From seconds of
+// game on, again pp_Again seconds after it is lost.
+//
+// What it builds is the race's supply structure where that one powers warp-ins (PowerReach, from
+// the catalog), not a pylon by name: a race whose supply does not power anything is left alone.
+// Woken by "GAME START Prot".
+// ponytail: the place is on the straight line from the rally to the enemy, not hidden from its
+// sight and not behind its base; a warp prism as a moving power source is the drop stage's.
+
+const fixed libCCAI_pp_Out = 30.0;
+const int libCCAI_pp_From = 300;
+const int libCCAI_pp_Again = 60;
+// Seconds the worker is given to get there and start it.
+const int libCCAI_pp_WalkTime = 90;
+trigger libCCAI_pp_Start;
+trigger libCCAI_pp_Tick;
+int[16] libCCAI_pp_Worker;
+int[16] libCCAI_pp_Since;
+int[16] libCCAI_pp_LostAt;
+fixed[16] libCCAI_pp_X;
+fixed[16] libCCAI_pp_Y;
+int[16] libCCAI_pp_Built;
+
+void libCCAI_pp_Player(int p) {
+    int i;
+    int u;
+    int count;
+    int type;
+    int worker;
+    fixed ex;
+    fixed ey;
+    fixed dx;
+    fixed dy;
+    fixed d;
+    point at;
+    string name;
+    type = libCCAI_ModelType[p * 8 + libCCAI_ROLE_Supply];
+    worker = libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker];
+    if (type <= 0 || worker <= 0 || libCCAI_port_PowerReach(type) < 4.5 || libCCAI_port_Time() < libCCAI_pp_From) { return; }
+    name = libCCAI_port_TypeName[type];
+    ex = libCCAI_ArmyEnemyX[p];
+    ey = libCCAI_ArmyEnemyY[p];
+    if (ex == 0.0 && ey == 0.0) { return; }
+    // A worker on the way: started (a structure of the type there), or out of time.
+    if (libCCAI_pp_Worker[p] > 0) {
+        u = libCCAI_pp_Worker[p] - 1;
+        at = Point(libCCAI_pp_X[p], libCCAI_pp_Y[p]);
+        if (UnitGroupCount(UnitGroup(name, p, RegionCircle(at, 3.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { libCCAI_pp_Built[p] += 1; }
+        else if (libCCAI_port_Time() - libCCAI_pp_Since[p] < libCCAI_pp_WalkTime && libCCAI_port_UnitBy(u) != null) { return; }
+        if (libCCAI_port_UnitBy(u) != null) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
+        libCCAI_pp_Worker[p] = 0;
+        return;
+    }
+    // One out already (within pp_Out and a bit of the enemy's base).
+    if (UnitGroupCount(UnitGroup(name, p, RegionCircle(Point(ex, ey), libCCAI_pp_Out + 10.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) {
+        libCCAI_pp_LostAt[p] = libCCAI_port_Time();
+        return;
+    }
+    if (libCCAI_port_Time() - libCCAI_pp_LostAt[p] < libCCAI_pp_Again && libCCAI_pp_LostAt[p] > 0) { return; }
+    if (libCCAI_port_Stock(p, 0) - libCCAI_ArmyKeep[p] < libCCAI_port_TypeCost(type, 0) + 100) { return; }
+    // The place: pp_Out from the enemy's base towards the rally.
+    dx = libCCAI_ArmyRallyX[p] - ex;
+    dy = libCCAI_ArmyRallyY[p] - ey;
+    d = DistanceBetweenPoints(Point(ex, ey), Point(libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]));
+    if (d < libCCAI_pp_Out + 10.0) { return; }
+    at = UnitTypePlacementFromPoint(name, p, Point(ex + dx * libCCAI_pp_Out / d, ey + dy * libCCAI_pp_Out / d), 8.0);
+    if (at == null) { return; }
+    // A worker off the minerals.
+    count = libCCAI_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (libCCAI_port_UnitType(u) != worker || libCCAI_UnitJob[u] != libCCAI_JOB_Gather) { continue; }
+        if (!libCCAI_port_OrderBuild(u, type, PointGetX(at), PointGetY(at))) { continue; }
+        libCCAI_UnitJob[u] = libCCAI_JOB_Away;
+        libCCAI_pp_Worker[p] = u + 1;
+        libCCAI_pp_Since[p] = libCCAI_port_Time();
+        libCCAI_pp_X[p] = PointGetX(at);
+        libCCAI_pp_Y[p] = PointGetY(at);
+        return;
+    }
+}
+bool libCCAI_pp_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p] && PlayerRace(p) == "Prot") { libCCAI_pp_Player(p); }
+    }
+    return true;
+}
+bool libCCAI_pp_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libCCAI_pp_Tick == null) {
+        libCCAI_pp_Tick = TriggerCreate("libCCAI_pp_Tick_Func");
+        TriggerAddEventTimePeriodic(libCCAI_pp_Tick, 2.0, c_timeGame);
+    }
+    return true;
+}
+void libCCAI_pp_Init() {
+    libCCAI_pp_Start = TriggerCreate("libCCAI_pp_Start_Func");
+    TriggerAddEventGeneric(libCCAI_pp_Start, "GAME START Prot");
+}

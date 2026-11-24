@@ -1,0 +1,292 @@
+// Drops: a tactics script of the universal AI (game build only), for any race.
+//
+// A transport of the player (a unit that flies and carries: an ability CAbilTransport, from the
+// catalog - a medivac, a warp prism, a transport overlord) carries ground fighters of the army to
+// an enemy base and drops them by its workers (the user: drops look for the enemy's mining, land
+// when there is no defence, go back when they meet one and mark the place dangerous for a while).
+// One drop at a time per player:
+//   0 by the rally: from dr_From seconds on, the bases not under attack and the army waiting
+//     (Gather), a transport and dr_Min fighters or more by the rally: the place is chosen (as the
+//     raids choose: the most needed site, see Raids), the fighters load (Load, command 0) up to
+//     the transport's free space; all taken out of the army (JOB_Away);
+//   1 loading: until full or dr_LoadTime seconds, then away;
+//   2 flying there (a move): by the place, or with enemy fighters worth dr_Danger of the cargo in
+//     sight before it, it turns back (the place marked dangerous);
+//   3 dropped (UnloadAt, command 2): the fighters go for the workers in sight, the nearest first;
+//     when the enemy's fighters there are worth dr_Danger hundredths of what is left, or no worker
+//     is left, they load again (dr_LoadTime) and fly back (the place marked when driven off);
+//   4 back to the rally, where the transport unloads (UnloadAll, command 1) and all go back to the
+//     army.
+// ponytail: no path round air defences; a transport lost with its cargo is simply lost.
+
+const int libVISE_dr_From = 360;
+const int libVISE_dr_Min = 4;
+const int libVISE_dr_LoadTime = 12;
+const int libVISE_dr_Danger = 80;
+const int libVISE_dr_Rest = 60;
+// Only with what the army can spare: from dr_Halls halls, the army at least dr_Ahead against the
+// enemy known (ArmyPowerKnown, 100 even), the cargo at most dr_Share hundredths of its units.
+const int libVISE_dr_Halls = 3;
+const int libVISE_dr_Ahead = 150;
+const int libVISE_dr_Share = 20;
+const fixed libVISE_dr_Look = 12.0;
+trigger libVISE_dr_Tick;
+// Per type: its transport ability ("" none), read once.
+string[2048] libVISE_dr_Abil;
+bool[2048] libVISE_dr_Known;
+// Per player: the transport (uid + 1), the cargo (uid + 1, 8 at most), the state, the place
+// (site, x, y), since when in this state, rest until.
+int[16] libVISE_dr_Ship;
+int[128] libVISE_dr_Cargo;
+int[16] libVISE_dr_State;
+int[16] libVISE_dr_Site;
+fixed[16] libVISE_dr_X;
+fixed[16] libVISE_dr_Y;
+int[16] libVISE_dr_Since;
+int[16] libVISE_dr_RestUntil;
+int[16] libVISE_dr_Drops;
+int[16] libVISE_dr_Backs;
+
+string libVISE_dr_Transport(int type) {
+    int i;
+    int n;
+    string abil;
+    if (type <= 0 || type >= 2048) { return ""; }
+    if (!libVISE_dr_Known[type]) {
+        libVISE_dr_Known[type] = true;
+        if ((libVISE_port_TypeHits(type) / 512) % 2 == 1) {
+            n = CatalogFieldValueCount(c_gameCatalogUnit, libVISE_port_TypeName[type], "AbilArray", c_playerAny);
+            for (i = 0; i < n; i += 1) {
+                abil = CatalogFieldValueGet(c_gameCatalogUnit, libVISE_port_TypeName[type], "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+                if (abil != null && abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilTransport) { libVISE_dr_Abil[type] = abil; break; }
+            }
+        }
+    }
+    return libVISE_dr_Abil[type];
+}
+// Unload everyone at a point: UnloadAt (command 2) is what a flying transport's "unload all" is (its button face in the
+// data); where it hovers when that point is refused; the in-place UnloadAll (command 1, a bunker's) only last: a
+// medivac given it kept the order with its load over the island (J1, 400 seconds and more).
+bool libVISE_dr_Unload(unit ship, string abil, point at) {
+    if (UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand(abil, 2), at), c_orderQueueReplace)) { return true; }
+    if (UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand(abil, 2), UnitGetPosition(ship)), c_orderQueueReplace)) { return true; }
+    return UnitIssueOrder(ship, Order(AbilityCommand(abil, 1)), c_orderQueueReplace);
+}
+// Everyone of the drop back to the army; the drop over.
+void libVISE_dr_Release(int p) {
+    int k;
+    int u;
+    for (k = 0; k < 8; k += 1) {
+        u = libVISE_dr_Cargo[p * 8 + k] - 1;
+        libVISE_dr_Cargo[p * 8 + k] = 0;
+        if (u >= 0 && libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+    }
+    u = libVISE_dr_Ship[p] - 1;
+    if (u >= 0 && libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+    libVISE_dr_Ship[p] = 0;
+    libVISE_dr_State[p] = 0;
+    libVISE_dr_RestUntil[p] = libVISE_port_Time() + libVISE_dr_Rest;
+}
+// Mark the place dangerous (the raids' memory) and turn back: load again where they stand.
+void libVISE_dr_Back(int p, int foe, unit ship, string abil) {
+    int k;
+    unit c;
+    if (libVISE_dr_Site[p] >= 0) {
+        libVISE_rd_DangerAt[p * 64 + libVISE_dr_Site[p]] = libVISE_port_Time();
+        libVISE_rd_DangerWorth[p * 64 + libVISE_dr_Site[p]] = foe;
+        libVISE_rd_SiteAt[p * 64 + libVISE_dr_Site[p]] = libVISE_port_Time();
+    }
+    for (k = 0; k < 8; k += 1) {
+        if (libVISE_dr_Cargo[p * 8 + k] == 0) { continue; }
+        c = libVISE_port_UnitBy(libVISE_dr_Cargo[p * 8 + k] - 1);
+        if (c != null && UnitIsAlive(c)) { UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), c), c_orderQueueAddToEnd); }
+    }
+    libVISE_dr_State[p] = 4;
+    libVISE_dr_Since[p] = libVISE_port_Time();
+    libVISE_dr_Backs[p] += 1;
+}
+void libVISE_dr_Player(int p) {
+    int i;
+    int k;
+    int u;
+    int t;
+    int s;
+    int now;
+    int count;
+    int own;
+    int foe;
+    int space;
+    int size;
+    unit ship;
+    unit c;
+    unit e;
+    unit near;
+    unitgroup foes;
+    string abil;
+    point at;
+    now = libVISE_port_Time();
+    count = libVISE_port_UnitCount(p);
+    ship = null;
+    abil = "";
+    if (libVISE_dr_Ship[p] > 0) {
+        ship = libVISE_port_UnitBy(libVISE_dr_Ship[p] - 1);
+        if (ship == null || !UnitIsAlive(ship)) { libVISE_dr_Release(p); return; }
+        abil = libVISE_dr_Transport(libVISE_port_UnitType(libVISE_dr_Ship[p] - 1));
+    }
+    // 0: a drop to begin.
+    if (libVISE_dr_State[p] == 0) {
+        if (now < libVISE_dr_From || now < libVISE_dr_RestUntil[p] || libVISE_ArmyMode[p] != libVISE_ARMY_Gather || libVISE_EcoHalls[p] < libVISE_dr_Halls || libVISE_ArmyPowerKnown[p] < libVISE_dr_Ahead) { return; }
+        for (i = 0; i < count && ship == null; i += 1) {
+            u = libVISE_port_UnitAt(p, i);
+            t = libVISE_port_UnitType(u);
+            if (libVISE_dr_Transport(t) == "" || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u)) { continue; }
+            ship = libVISE_port_UnitBy(u);
+            if (ship == null || UnitCargoValue(ship, c_unitCargoUnitCount) > 0) { ship = null; continue; }
+            libVISE_dr_Ship[p] = u + 1;
+            abil = libVISE_dr_Transport(t);
+        }
+        if (ship == null) { return; }
+        space = UnitCargoValue(ship, c_unitCargoSpaceFree);
+        // Ground fighters of the army by the rally, while they fit.
+        k = 0;
+        for (i = 0; i < count && k < 8 && space > 0 && (k + 1) * 100 <= libVISE_ArmyCount[p] * libVISE_dr_Share; i += 1) {
+            u = libVISE_port_UnitAt(p, i);
+            t = libVISE_port_UnitType(u);
+            if (libVISE_gf_ArmyOptionOf(p, t) < 0 || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u) || !libVISE_port_TypeAttacks(t)) { continue; }
+            if ((libVISE_port_TypeHits(t) / 512) % 2 == 1) { continue; }
+            if (libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]) > 12.0) { continue; }
+            size = CatalogFieldValueGetAsInt(c_gameCatalogUnit, libVISE_port_TypeName[t], "CargoSize", c_playerAny);
+            if (size <= 0 || size > space) { continue; }
+            libVISE_dr_Cargo[p * 8 + k] = u + 1;
+            k += 1;
+            space -= size;
+        }
+        if (k < libVISE_dr_Min) {
+            for (i = 0; i < 8; i += 1) { libVISE_dr_Cargo[p * 8 + i] = 0; }
+            libVISE_dr_Ship[p] = 0;
+            return;
+        }
+        // The place: the most needed raid site (Raids keeps what was seen and where it was dangerous).
+        // (the raid's own target is kept: a raid may be on its way)
+        libVISE_rd_Q = p;
+        at = Point(libVISE_rd_X[p], libVISE_rd_Y[p]);
+        s = libVISE_rd_Target(p);
+        libVISE_dr_Site[p] = s;
+        libVISE_dr_X[p] = libVISE_rd_X[p];
+        libVISE_dr_Y[p] = libVISE_rd_Y[p];
+        libVISE_rd_X[p] = PointGetX(at);
+        libVISE_rd_Y[p] = PointGetY(at);
+        libVISE_UnitJob[libVISE_dr_Ship[p] - 1] = libVISE_JOB_Away;
+        for (i = 0; i < k; i += 1) {
+            u = libVISE_dr_Cargo[p * 8 + i] - 1;
+            libVISE_UnitJob[u] = libVISE_JOB_Away;
+            c = libVISE_port_UnitBy(u);
+            if (c != null) { UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), c), c_orderQueueAddToEnd); }
+        }
+        libVISE_dr_State[p] = 1;
+        libVISE_dr_Since[p] = now;
+        return;
+    }
+    // Who is still there, and the cargo's worth.
+    own = 0;
+    size = 0;
+    for (k = 0; k < 8; k += 1) {
+        u = libVISE_dr_Cargo[p * 8 + k] - 1;
+        if (u < 0) { continue; }
+        c = libVISE_port_UnitBy(u);
+        if (c == null || !UnitIsAlive(c)) { libVISE_dr_Cargo[p * 8 + k] = 0; continue; }
+        own += libVISE_gf_ArmyValue(libVISE_port_UnitType(u));
+        size += 1;
+    }
+    if (size == 0 && libVISE_dr_State[p] != 4) { libVISE_dr_Release(p); return; }
+    // The enemy by the ship (in the air or dropped) or by the place.
+    at = UnitGetPosition(ship);
+    foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, libVISE_dr_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    foe = 0;
+    near = null;
+    for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
+        e = UnitGroupUnit(foes, i);
+        t = libVISE_port_TypeOf(UnitGetType(e));
+        if (t <= 0) { continue; }
+        if (libVISE_port_TypeGathers(t)) {
+            if (near == null || DistanceBetweenPoints(UnitGetPosition(e), at) < DistanceBetweenPoints(UnitGetPosition(near), at)) { near = e; }
+            continue;
+        }
+        if (libVISE_port_TypeAttacks(t) && !UnitTestState(e, c_unitStateUnderConstruction)) { foe += libVISE_gf_ArmyValue(t); }
+    }
+    // The bases under attack while a drop is out: back and unload to fight there (the user: a drop
+    // that is no use must give its army back to the fight).
+    if (libVISE_ArmyMode[p] == libVISE_ARMY_Defend && (libVISE_dr_State[p] == 1 || libVISE_dr_State[p] == 2)) {
+        if (libVISE_dr_State[p] == 1) { libVISE_dr_Unload(ship, abil, UnitGetPosition(ship)); libVISE_dr_Release(p); return; }
+        UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])), c_orderQueueReplace);
+        libVISE_dr_State[p] = 4;
+        libVISE_dr_Since[p] = now - libVISE_dr_LoadTime;
+        return;
+    }
+    // 1: loading, then away.
+    if (libVISE_dr_State[p] == 1) {
+        if (UnitCargoValue(ship, c_unitCargoUnitCount) >= size || now - libVISE_dr_Since[p] >= libVISE_dr_LoadTime) {
+            if (UnitCargoValue(ship, c_unitCargoUnitCount) == 0) { libVISE_dr_Release(p); return; }
+            UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_dr_X[p], libVISE_dr_Y[p])), c_orderQueueReplace);
+            libVISE_dr_State[p] = 2;
+            libVISE_dr_Since[p] = now;
+            libVISE_dr_Drops[p] += 1;
+        }
+        return;
+    }
+    // 2: flying there; defended on the way or there: back.
+    if (libVISE_dr_State[p] == 2) {
+        if (foe * 100 >= own * libVISE_dr_Danger) {
+            UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])), c_orderQueueReplace);
+            libVISE_dr_Back(p, foe, ship, abil);
+            return;
+        }
+        if (DistanceBetweenPoints(at, Point(libVISE_dr_X[p], libVISE_dr_Y[p])) < 6.0 || near != null) {
+            libVISE_dr_Unload(ship, abil, at);
+            libVISE_dr_State[p] = 3;
+            libVISE_dr_Since[p] = now;
+            if (libVISE_dr_Site[p] >= 0) { libVISE_rd_SiteAt[p * 64 + libVISE_dr_Site[p]] = now; }
+        }
+        else if (UnitOrderCount(ship) == 0) { UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_dr_X[p], libVISE_dr_Y[p])), c_orderQueueReplace); }
+        return;
+    }
+    // 3: dropped: the workers; defended or nothing left: load and back.
+    if (libVISE_dr_State[p] == 3) {
+        if (now - libVISE_dr_Since[p] > 3 && (foe * 100 >= own * libVISE_dr_Danger || near == null)) {
+            libVISE_dr_Back(p, foe, ship, abil);
+            return;
+        }
+        for (k = 0; k < 8; k += 1) {
+            if (libVISE_dr_Cargo[p * 8 + k] == 0 || near == null) { continue; }
+            c = libVISE_port_UnitBy(libVISE_dr_Cargo[p * 8 + k] - 1);
+            if (c == null) { continue; }
+            if (UnitOrderCount(c) == 0 || OrderGetTargetUnit(UnitOrder(c, 0)) == null) { UnitIssueOrder(c, OrderTargetingUnit(AbilityCommand("attack", 0), near), c_orderQueueReplace); }
+        }
+        // The ship stays over its men.
+        if (UnitOrderCount(ship) == 0) { UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), at), c_orderQueueReplace); }
+        return;
+    }
+    // 4: loading again, then back to the rally, and out there.
+    if (libVISE_dr_State[p] == 4) {
+        if (now - libVISE_dr_Since[p] >= libVISE_dr_LoadTime && DistanceBetweenPoints(at, Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])) > 8.0) {
+            if (UnitOrderCount(ship) == 0) { UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])), c_orderQueueReplace); }
+            return;
+        }
+        if (DistanceBetweenPoints(at, Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])) <= 8.0) {
+            libVISE_dr_Unload(ship, abil, at);
+            libVISE_dr_Release(p);
+        }
+    }
+}
+bool libVISE_dr_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p]) { libVISE_dr_Player(p); }
+    }
+    return true;
+}
+void libVISE_dr_Init() {
+    libVISE_dr_Tick = TriggerCreate("libVISE_dr_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_dr_Tick, 1.0, c_timeGame);
+}

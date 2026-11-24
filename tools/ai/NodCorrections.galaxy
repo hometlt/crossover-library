@@ -1,0 +1,18 @@
+// Replacement bodies for active CAI1, NOT a standalone library or enabled adapter.
+// Rebind typed GUI definitions to their existing IDs/callers during Nod migration.
+// The staged shared core occupies CAI2. Its experimental old Nod functions are retired;
+// their reservation/owner-change defects remain documented in the project report.
+// These calls require the shared scheduler's active macro context. Never install
+// them into the old per-unit loops before those loops have been migrated.
+
+void libCAI1_gf_BuildUnit(unit lp_unit, int lp_player, string lp_unitType, abilcmd lp_abilCmd, int lp_count) {
+    libCAI2_gf_TryTrain(lp_player, lp_unit, lp_unitType, lp_abilCmd, lp_count);
+}
+
+void libCAI1_gf_BuildPriorityUnit(unit lp_unit, int lp_player, string lp_unitType, abilcmd lp_abilCmd) {
+    if (!libCAI2_gf_ValidPlayer(lp_player)) { return; }
+    if (libCAI1_gv_aIPlayerData[lp_player].lv_priorityUnit == lp_unitType &&
+        libCAI2_gf_TryTrain(lp_player, lp_unit, lp_unitType, lp_abilCmd, 1)) {
+        libCAI1_gv_aIPlayerData[lp_player].lv_priorityUnit = null;
+    }
+}

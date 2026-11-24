@@ -1,0 +1,61 @@
+// Standalone Void test fixture. build.py --native-map emits direct Galaxy.
+// Player 2 is a computer; player 1 is the API observer. No mod/old-AI dependency.
+trigger gt_RunStrategyTests;
+const int c_AITestArmySize = 128;
+
+bool gt_RunStrategyTests_Func(bool testConds, bool runActions) {
+    int i;
+    bool passed;
+    if (!runActions) { return true; }
+    Wait(0.5, c_timeGame);
+    passed = libCCAI_gf_RunStrategyTests();
+    // Observable through the existing SC2 API, without reading process memory.
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_gv_TestPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_gv_TestFailed);
+    if (!passed) {
+        UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 88.0), 0.0);
+        UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_gv_TestFirstFailure));
+        return true;
+    }
+    libCCAI_gf_StartNativeFixture(2);
+    libCCAI_gf_SetGoals(2, libCCAI_gv_Revision[2], Point(90.0, 32.0), Point(20.0, 32.0));
+    i = 0;
+    while (i < c_AITestArmySize) {
+        UnitCreate(1, "Marine", 0, 2, Point(24.0 + IntToFixed(ModI(i, 16)), 24.0 + IntToFixed(i / 16)), 0.0);
+        libCCAI_gf_RegisterCombat(2, UnitLastCreated());
+        i += 1;
+    }
+    Wait(6.0 + IntToFixed(c_AITestArmySize) / 64.0, c_timeGame);
+    // Enemy orders are not available to the observer in this fixture. Publish
+    // native counters on friendly marker units instead of inferring from them.
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 96.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_gv_CoreAcceptedOrders[2]) / 16.0);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 104.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_gv_PeakOrdersPerSlice[2]));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 112.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_gv_SlicesServed[2]));
+    return true;
+}
+
+void gt_RunStrategyTests_Init() {
+    gt_RunStrategyTests = TriggerCreate("gt_RunStrategyTests_Func");
+    TriggerAddEventMapInit(gt_RunStrategyTests);
+}
+
+void InitTriggers() {
+    gt_RunStrategyTests_Init();
+}
+
+void InitLibs() {
+    libNtve_InitLib();
+    libCCAI_InitLib();
+}
+
+void InitGlobals() {
+}
+
+void InitMap() {
+    InitLibs();
+    InitGlobals();
+    InitTriggers();
+}

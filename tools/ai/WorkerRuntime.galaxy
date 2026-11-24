@@ -1,0 +1,517 @@
+// Native harvest supervision. Existing catalog/lifecycle events enroll units;
+// resource discovery stays local to owned dropoffs, with no faction identifiers.
+const int libCCAI_WorkerJob = 1001;
+const int libCCAI_WorkerSafetyJob = 1003;
+point[16] libCCAI_HarvestDanger;
+point[16] libCCAI_HarvestSafePoint;
+int[16] libCCAI_HarvestSafetyUntil;
+int[16] libCCAI_HarvestSafetyOrders;
+
+unitgroup[16] libCCAI_HarvestWorkers;
+unitgroup[16] libCCAI_HarvestWake;
+unitgroup[16] libCCAI_HarvestSites;
+unitgroup[16] libCCAI_HarvestAvailable;
+unitgroup[16] libCCAI_HarvestPending;
+unitgroup[16] libCCAI_HarvestBases;
+int[16] libCCAI_HarvestPendingCursor;
+int[16] libCCAI_HarvestDiscoveryCapped;
+int[16] libCCAI_HarvestRevision;
+int[16] libCCAI_HarvestCapacity;
+int[16] libCCAI_HarvestCapacityCursor;
+bool libCCAI_gf_TopologyOwnsSite(int p, unit site);
+int[16] libCCAI_HarvestCursor;
+int[16] libCCAI_HarvestTasks;
+int[16] libCCAI_HarvestOrders;
+int[16] libCCAI_HarvestCargoEvents;
+trigger libCCAI_gt_HarvestCleanup;
+trigger libCCAI_gt_HarvestCargo;
+void libCCAI_gf_HarvestConsider(int p, unit u);
+void libCCAI_gf_HarvestChanged(unit u);
+void libCCAI_gf_HarvestDiscover(int p);
+void libCCAI_gf_HarvestForget(int p, unit u);
+
+string libCCAI_gf_HarvestKeyFromTag(int p, int tag, string field) {
+    return "libCCAI_Harvest/" + IntToString(p) + "/" + IntToString(tag) + "/" + field;
+}
+string libCCAI_gf_HarvestKey(int p, unit u, string field) {
+    return libCCAI_gf_HarvestKeyFromTag(p, UnitGetTag(u), field);
+}
+int libCCAI_gf_HarvestSiteSlots(int p, unit u) {
+    int roles;
+    roles = libCCAI_gf_SettingsApplyRoles(p, UnitGetType(u), libCCAI_gf_CatalogBaseRoles(UnitGetType(u)));
+    if ((roles & (libCCAI_ROLE_GasSource | libCCAI_ROLE_Refinery)) != 0) { return 3; }
+    return 2;
+}
+bool libCCAI_gf_HarvestSiteValid(unit u) {
+    return u != null && UnitIsAlive(u) && UnitGetPropertyInt(u, c_unitPropResources, true) > 0;
+}
+void libCCAI_gf_HarvestRelease(int p, unit u) {
+    unit site;
+    string key;
+    site = DataTableGetUnit(true, libCCAI_gf_HarvestKey(p, u, "site"));
+    if (site != null) {
+        key = libCCAI_gf_HarvestKey(p, site, "assigned");
+        DataTableSetInt(true, key, MaxI(0, DataTableGetInt(true, key) - 1));
+        if (libCCAI_gf_HarvestSiteValid(site) && UnitGroupHasUnit(libCCAI_HarvestSites[p], site) && DataTableGetInt(true, key) < DataTableGetInt(true, libCCAI_gf_HarvestKey(p, site, "slots"))) { UnitGroupAdd(libCCAI_HarvestAvailable[p], site); }
+        if (DataTableGetInt(true, key) == 0) { DataTableValueRemove(true, key); }
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "site"));
+    }
+}
+bool libCCAI_gt_HarvestCleanup_Func(bool testConds, bool runActions) {
+    int slot;
+    int p;
+    unit u;
+    if (!runActions) { return true; }
+    slot = libCCAI_CurrentTask;
+    if (libCCAI_Tasks[slot].job != libCCAI_WorkerJob) { return true; }
+    p = libCCAI_Tasks[slot].owner;
+    u = libCCAI_Tasks[slot].subject;
+    if (libCCAI_Tasks[slot].reason == libCCAI_TASK_Stalled) {
+        DataTableSetUnit(true, libCCAI_gf_HarvestKey(p, u, "avoid"), DataTableGetUnit(true, libCCAI_gf_HarvestKey(p, u, "site")));
+        DataTableSetInt(true, libCCAI_gf_HarvestKey(p, u, "avoidUntil"), libCCAI_Clock + 240);
+    }
+    libCCAI_gf_HarvestRelease(p, u);
+    DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "candidates"));
+    libCCAI_HarvestTasks[p] -= 1;
+    if (libCCAI_Tasks[slot].reason == libCCAI_TASK_Stalled || libCCAI_Tasks[slot].reason == libCCAI_TASK_TargetLost) {
+        DataTableSetBool(true, libCCAI_gf_HarvestKey(p, u, "recover"), true);
+        if (UnitIsAlive(u) && UnitGetOwner(u) == p) { UnitGroupAdd(libCCAI_HarvestWake[p], u); }
+    }
+    return true;
+}
+bool libCCAI_gt_HarvestCargo_Func(bool testConds, bool runActions) {
+    unit u;
+    int slot;
+    int p;
+    if (!runActions || libCCAI_TaskNotifying) { return true; }
+    u = EventUnit();
+    slot = libCCAI_gf_TaskSlot(u);
+    if (slot == 0 || libCCAI_Tasks[slot].job != libCCAI_WorkerJob) { return true; }
+    p = libCCAI_Tasks[slot].owner;
+    if (libCCAI_gf_TaskProgress(p, u, libCCAI_Tasks[slot].serial, libCCAI_Tasks[slot].metric + 0.00390625)) {
+        libCCAI_HarvestCargoEvents[p] += 1;
+    }
+    return true;
+}
+// Configuration boundary, never in a per-worker loop. Old tasks must drain first.
+int libCCAI_gf_HarvestKnownTypeCount(int p, string type) {
+    if (!libCCAI_gf_ValidPlayer(p) || type == null || type == "") { return 0; }
+    return DataTableGetInt(true, "libCCAI_Harvest/type/" + IntToString(p) + "/" + type);
+}
+void libCCAI_gf_HarvestAdjustTypeCount(int p, string type, int delta) {
+    string key;
+    int count;
+    if (type == null || type == "") { return; }
+    key = "libCCAI_Harvest/type/" + IntToString(p) + "/" + type;
+    count = DataTableGetInt(true, key) + delta;
+    if (count <= 0) { DataTableValueRemove(true, key); }
+    else { DataTableSetInt(true, key, count); }
+}
+bool libCCAI_gf_HarvestStart(int p) {
+    int i;
+    unit u;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_TaskNotifying || libCCAI_HarvestTasks[p] != 0) { return false; }
+    if (libCCAI_gt_HarvestCleanup == null) {
+        libCCAI_gt_HarvestCleanup = TriggerCreate("libCCAI_gt_HarvestCleanup_Func");
+        libCCAI_gt_HarvestCargo = TriggerCreate("libCCAI_gt_HarvestCargo_Func");
+        TriggerAddEventUnitProperty(libCCAI_gt_HarvestCargo, null, c_unitPropCarriedMinerals);
+        TriggerAddEventUnitProperty(libCCAI_gt_HarvestCargo, null, c_unitPropCarriedVespene);
+        TriggerAddEventUnitProperty(libCCAI_gt_HarvestCargo, null, c_unitPropCarriedTerrazine);
+        TriggerAddEventUnitProperty(libCCAI_gt_HarvestCargo, null, c_unitPropCarriedCustom);
+    }
+    if (!libCCAI_gf_RegisterTaskCleanup(libCCAI_WorkerJob, libCCAI_gt_HarvestCleanup)) { return false; }
+    if (!libCCAI_gf_RegisterTaskCleanup(libCCAI_WorkerSafetyJob, libCCAI_gt_HarvestCleanup)) { return false; }
+    for (i = 1; i <= UnitGroupCount(libCCAI_HarvestWorkers[p], c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(libCCAI_HarvestWorkers[p], i);
+        libCCAI_gf_HarvestAdjustTypeCount(p, DataTableGetString(true, libCCAI_gf_HarvestKey(p, u, "type")), -1);
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "type"));
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "ability"));
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "probe"));
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "recover"));
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "candidates"));
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "avoid"));
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "avoidUntil"));
+        if (DataTableGetInt(true, "libCCAI_HarvestOwner/" + IntToString(UnitGetTag(u))) == p) { DataTableValueRemove(true, "libCCAI_HarvestOwner/" + IntToString(UnitGetTag(u))); }
+    }
+    for (i = 1; i <= UnitGroupCount(libCCAI_HarvestSites[p], c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(libCCAI_HarvestSites[p], i);
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "slots"));
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "assigned"));
+    }
+    for (i = 1; i <= UnitGroupCount(libCCAI_HarvestPending[p], c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(libCCAI_HarvestPending[p], i);
+        DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "nearby"));
+    }
+    for (i = 1; i <= UnitGroupCount(libCCAI_HarvestBases[p], c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(libCCAI_HarvestBases[p], i);
+        if (DataTableGetInt(true, "libCCAI_HarvestOwner/" + IntToString(UnitGetTag(u))) == p) { DataTableValueRemove(true, "libCCAI_HarvestOwner/" + IntToString(UnitGetTag(u))); }
+    }
+    libCCAI_HarvestWorkers[p] = UnitGroupEmpty();
+    libCCAI_HarvestWake[p] = UnitGroupEmpty();
+    libCCAI_HarvestSites[p] = UnitGroupEmpty();
+    libCCAI_HarvestCapacity[p] = 0;
+    libCCAI_HarvestCapacityCursor[p] = 1;
+    libCCAI_HarvestAvailable[p] = UnitGroupEmpty();
+    libCCAI_HarvestPending[p] = UnitGroupEmpty();
+    libCCAI_HarvestBases[p] = UnitGroupEmpty();
+    libCCAI_HarvestPendingCursor[p] = 1;
+    libCCAI_HarvestDiscoveryCapped[p] = 0;
+    libCCAI_HarvestRevision[p] = libCCAI_Revision[p];
+    libCCAI_HarvestCursor[p] = 1;
+    libCCAI_HarvestOrders[p] = 0;
+    libCCAI_HarvestCargoEvents[p] = 0;
+    libCCAI_HarvestDanger[p] = null;
+    libCCAI_HarvestSafePoint[p] = null;
+    libCCAI_HarvestSafetyUntil[p] = 0;
+    libCCAI_HarvestSafetyOrders[p] = 0;
+    if (libCCAI_CatalogSeedUnits[p] == null) { libCCAI_gf_CatalogStartPlayer(p); }
+    return true;
+}
+bool libCCAI_gf_HarvestRegister(int p, unit u) {
+    string previousType;
+    if (!libCCAI_gf_ValidPlayer(p) || u == null || libCCAI_TaskNotifying) { return false; }
+    if (!libCCAI_Enabled[p] || libCCAI_HarvestRevision[p] != libCCAI_Revision[p] || !UnitIsAlive(u) || UnitGetOwner(u) != p) { return false; }
+    previousType = DataTableGetString(true, libCCAI_gf_HarvestKey(p, u, "type"));
+    if (UnitGroupHasUnit(libCCAI_HarvestWorkers[p], u) && previousType == UnitGetType(u)) { return true; }
+    if (previousType != null && previousType != "") { libCCAI_gf_HarvestForget(p, u); }
+    if (UnitGroupCount(libCCAI_HarvestWorkers[p], c_unitCountAll) >= 512) { return false; }
+    UnitGroupAdd(libCCAI_HarvestWorkers[p], u);
+    UnitGroupAdd(libCCAI_HarvestWake[p], u);
+    DataTableSetString(true, libCCAI_gf_HarvestKey(p, u, "type"), UnitGetType(u));
+    libCCAI_gf_HarvestAdjustTypeCount(p, UnitGetType(u), 1);
+    DataTableSetInt(true, "libCCAI_HarvestOwner/" + IntToString(UnitGetTag(u)), p);
+    return true;
+}
+void libCCAI_gf_HarvestRemoveSite(int p, unit u) {
+    libCCAI_HarvestCapacity[p] = MaxI(0, libCCAI_HarvestCapacity[p] - DataTableGetInt(true, libCCAI_gf_HarvestKey(p, u, "slots")));
+    UnitGroupRemove(libCCAI_HarvestSites[p], u);
+    UnitGroupRemove(libCCAI_HarvestAvailable[p], u);
+    DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "slots"));
+}
+bool libCCAI_gf_HarvestAddSite(int p, unit u, int slots) {
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_TaskNotifying || slots < 1 || slots > 16) { return false; }
+    if (!libCCAI_Enabled[p] || libCCAI_HarvestRevision[p] != libCCAI_Revision[p] || !libCCAI_gf_HarvestSiteValid(u)) { return false; }
+    if (!UnitGroupHasUnit(libCCAI_HarvestSites[p], u) && UnitGroupCount(libCCAI_HarvestSites[p], c_unitCountAll) >= 512) { return false; }
+    if (!libCCAI_gf_TopologyOwnsSite(p, u)) { return false; }
+    libCCAI_HarvestCapacity[p] += slots - DataTableGetInt(true, libCCAI_gf_HarvestKey(p, u, "slots"));
+    DataTableSetInt(true, libCCAI_gf_HarvestKey(p, u, "slots"), slots);
+    UnitGroupAdd(libCCAI_HarvestSites[p], u);
+    DataTableSetBool(true, "libCCAI_HarvestResource/" + IntToString(UnitGetTag(u)), true);
+    if (DataTableGetInt(true, libCCAI_gf_HarvestKey(p, u, "assigned")) < slots) { UnitGroupAdd(libCCAI_HarvestAvailable[p], u); }
+    else { UnitGroupRemove(libCCAI_HarvestAvailable[p], u); }
+    return true;
+}
+// Feed only from the existing catalog seed/created and task lifecycle owners.
+void libCCAI_gf_HarvestConsider(int p, unit u) {
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_HarvestRevision[p] != libCCAI_Revision[p] || u == null || !UnitIsAlive(u) || UnitGetOwner(u) != p) { return; }
+    if (UnitGroupHasUnit(libCCAI_HarvestPending[p], u)) { return; }
+    if (UnitGroupCount(libCCAI_HarvestPending[p], c_unitCountAll) >= 1024) { libCCAI_HarvestDiscoveryCapped[p] += 1; return; }
+    UnitGroupAdd(libCCAI_HarvestPending[p], u);
+}
+void libCCAI_gf_HarvestForgetCaptured(int p, unit u, int tag) {
+    string registeredType;
+    if (!libCCAI_gf_ValidPlayer(p) || tag <= 0) { return; }
+    // Native groups may already have removed a consumed/deleted unit.
+    // The captured registration is the one-shot authority for its type count.
+    registeredType = DataTableGetString(true, libCCAI_gf_HarvestKeyFromTag(p, tag, "type"));
+    if (registeredType != null && registeredType != "") { libCCAI_gf_HarvestAdjustTypeCount(p, registeredType, -1); }
+    DataTableValueRemove(true, libCCAI_gf_HarvestKeyFromTag(p, tag, "type"));
+    if (u != null) {
+        if (DataTableGetInt(true, libCCAI_gf_HarvestKey(p, u, "slots")) > 0) { libCCAI_gf_HarvestRemoveSite(p, u); }
+        UnitGroupRemove(libCCAI_HarvestWorkers[p], u);
+        UnitGroupRemove(libCCAI_HarvestWake[p], u);
+        UnitGroupRemove(libCCAI_HarvestBases[p], u);
+        UnitGroupRemove(libCCAI_HarvestPending[p], u);
+    }
+    DataTableValueRemove(true, libCCAI_gf_HarvestKeyFromTag(p, tag, "ability"));
+    DataTableValueRemove(true, libCCAI_gf_HarvestKeyFromTag(p, tag, "probe"));
+    DataTableValueRemove(true, libCCAI_gf_HarvestKeyFromTag(p, tag, "recover"));
+    DataTableValueRemove(true, libCCAI_gf_HarvestKeyFromTag(p, tag, "candidates"));
+    DataTableValueRemove(true, libCCAI_gf_HarvestKeyFromTag(p, tag, "avoid"));
+    DataTableValueRemove(true, libCCAI_gf_HarvestKeyFromTag(p, tag, "avoidUntil"));
+    DataTableValueRemove(true, libCCAI_gf_HarvestKeyFromTag(p, tag, "nearby"));
+    if (DataTableGetInt(true, "libCCAI_HarvestOwner/" + IntToString(tag)) == p) { DataTableValueRemove(true, "libCCAI_HarvestOwner/" + IntToString(tag)); }
+}
+void libCCAI_gf_HarvestForget(int p, unit u) {
+    if (u != null) { libCCAI_gf_HarvestForgetCaptured(p, u, UnitGetTag(u)); }
+}
+void libCCAI_gf_HarvestChanged(unit u) {
+    int p;
+    int previous;
+    unit base;
+    if (u == null) { return; }
+    previous = DataTableGetInt(true, "libCCAI_HarvestOwner/" + IntToString(UnitGetTag(u)));
+    p = UnitGetOwner(u);
+    if (previous > 0 && (!UnitIsAlive(u) || p != previous)) { libCCAI_gf_HarvestForget(previous, u); }
+    if (libCCAI_gf_ValidPlayer(p) && libCCAI_Enabled[p] && UnitIsAlive(u)) {
+        libCCAI_gf_HarvestConsider(p, u);
+    }
+    if (!libCCAI_gf_HarvestSiteValid(u) && !DataTableGetBool(true, "libCCAI_HarvestResource/" + IntToString(UnitGetTag(u)))) { return; }
+    // Resource creations/deaths are uncommon; max15 known local anchor checks.
+    for (p = 1; p <= 15; p += 1) {
+        if (!libCCAI_Enabled[p] || libCCAI_HarvestRevision[p] != libCCAI_Revision[p]) { continue; }
+        if (!libCCAI_gf_HarvestSiteValid(u)) {
+            if (DataTableGetInt(true, libCCAI_gf_HarvestKey(p, u, "slots")) > 0) {
+                libCCAI_gf_HarvestRemoveSite(p, u);
+            }
+        }
+        else if (UnitGroupCount(libCCAI_HarvestBases[p], c_unitCountAll) > 0 && UnitFilterMatch(u, p, UnitFilter(1 << c_targetFilterHarvestableResource, 0, 0, 0))) {
+            base = UnitGroupClosestToPoint(libCCAI_HarvestBases[p], UnitGetPosition(u));
+            if (UnitIsAlive(base) && UnitGetOwner(base) == p && DistanceBetweenPoints(UnitGetPosition(base), UnitGetPosition(u)) <= 24.0) { libCCAI_gf_HarvestAddSite(p, u, libCCAI_gf_HarvestSiteSlots(p, u)); }
+        }
+    }
+    if (!libCCAI_gf_HarvestSiteValid(u)) { DataTableValueRemove(true, "libCCAI_HarvestResource/" + IntToString(UnitGetTag(u))); }
+}
+void libCCAI_gf_HarvestDiscover(int p) {
+    int i;
+    int node;
+    int roles;
+    string scope;
+    int count;
+    unit u;
+    unitgroup sites;
+    for (i = 0; i < 4; i += 1) {
+        count = UnitGroupCount(libCCAI_HarvestPending[p], c_unitCountAll);
+        if (count == 0 || !libCCAI_gf_TrySpendScan(p)) { return; }
+        if (libCCAI_HarvestPendingCursor[p] > count) { libCCAI_HarvestPendingCursor[p] = 1; }
+        u = UnitGroupUnit(libCCAI_HarvestPending[p], libCCAI_HarvestPendingCursor[p]);
+        libCCAI_HarvestPendingCursor[p] += 1;
+        if (!UnitIsAlive(u) || UnitGetOwner(u) != p) { libCCAI_gf_HarvestForget(p, u); continue; }
+        node = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, UnitGetType(u));
+        if (libCCAI_gf_SettingsStatus(p) == 1) { continue; }
+        scope = CatalogEntryScope(c_gameCatalogUnit, UnitGetType(u));
+        roles = libCCAI_gf_CatalogBaseRoles(UnitGetType(u)) | libCCAI_gf_CatalogUnitDirectRoles(UnitGetType(u), scope);
+        roles = libCCAI_gf_SettingsApplyRoles(p, UnitGetType(u), roles);
+        if ((roles & libCCAI_ROLE_Ignored) == 0 && (roles & libCCAI_ROLE_Worker) != 0 && ((roles & (libCCAI_ROLE_Refinery | libCCAI_ROLE_GasSource)) == 0 || UnitTypeTestFlag(UnitGetType(u), c_unitFlagWorker))) { libCCAI_gf_HarvestRegister(p, u); }
+        if ((roles & libCCAI_ROLE_Ignored) == 0 && (roles & libCCAI_ROLE_Dropoff) != 0) {
+            if (!UnitCheckProgressState(u, c_unitProgressTypeConstruct, c_unitProgressStateEmpty)) { continue; }
+            if (!UnitGroupHasUnit(libCCAI_HarvestBases[p], u) && UnitGroupCount(libCCAI_HarvestBases[p], c_unitCountAll) < 64) {
+                UnitGroupAdd(libCCAI_HarvestBases[p], u);
+                DataTableSetInt(true, "libCCAI_HarvestOwner/" + IntToString(UnitGetTag(u)), p);
+                sites = UnitGroup(null, c_playerAny, RegionCircle(UnitGetPosition(u), 24.0), UnitFilter(1 << c_targetFilterHarvestableResource, 0, 0, 0), 64);
+                // Native query is capped64; add only4 sites per later visit below.
+                DataTableSetUnitGroup(true, libCCAI_gf_HarvestKey(p, u, "nearby"), sites);
+            }
+            sites = DataTableGetUnitGroup(true, libCCAI_gf_HarvestKey(p, u, "nearby"));
+            for (count = 0; count < 4 && UnitGroupCount(sites, c_unitCountAll) > 0 && libCCAI_gf_TrySpendScan(p); count += 1) {
+                libCCAI_gf_HarvestAddSite(p, UnitGroupUnit(sites, 1), libCCAI_gf_HarvestSiteSlots(p, UnitGroupUnit(sites, 1)));
+                UnitGroupRemove(sites, UnitGroupUnit(sites, 1));
+            }
+            if (UnitGroupCount(sites, c_unitCountAll) > 0) { continue; }
+            DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "nearby"));
+        }
+        if ((roles & (libCCAI_ROLE_Worker | libCCAI_ROLE_Dropoff | libCCAI_ROLE_Ignored)) != 0 || node == 0 || libCCAI_gf_CatalogStatus(node, libCCAI_CatalogEpoch) >= 2) {
+            if (node == 0) { libCCAI_HarvestDiscoveryCapped[p] += 1; }
+            UnitGroupRemove(libCCAI_HarvestPending[p], u);
+        }
+    }
+}
+// Count already-running native assignments as well as newly issued orders.
+void libCCAI_gf_HarvestClaim(int p, unit u, unit site) {
+    int assigned;
+    if (site == null || !libCCAI_gf_HarvestSiteValid(site) || DataTableGetUnit(true, libCCAI_gf_HarvestKey(p, u, "site")) == site) { return; }
+    libCCAI_gf_HarvestRelease(p, u);
+    if (!UnitGroupHasUnit(libCCAI_HarvestSites[p], site) && !libCCAI_gf_HarvestAddSite(p, site, 2)) { return; }
+    DataTableSetUnit(true, libCCAI_gf_HarvestKey(p, u, "site"), site);
+    assigned = DataTableGetInt(true, libCCAI_gf_HarvestKey(p, site, "assigned")) + 1;
+    DataTableSetInt(true, libCCAI_gf_HarvestKey(p, site, "assigned"), assigned);
+    if (assigned >= DataTableGetInt(true, libCCAI_gf_HarvestKey(p, site, "slots"))) { UnitGroupRemove(libCCAI_HarvestAvailable[p], site); }
+}
+// Discover enabled native Harvest abilities in bounded batches; custom abilities
+// can use a capability callback instead of pretending to be native Harvest.
+string libCCAI_gf_HarvestAbility(int p, unit u) {
+    string ability;
+    int i;
+    int probe;
+    ability = DataTableGetString(true, libCCAI_gf_HarvestKey(p, u, "ability"));
+    if (ability != "" && UnitAbilityCheck(u, ability, true)) { return ability; }
+    probe = DataTableGetInt(true, libCCAI_gf_HarvestKey(p, u, "probe"));
+    for (i = 0; i < 8 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        if (probe >= UnitAbilityCount(u)) { probe = 0; }
+        ability = UnitAbilityGet(u, probe + 1);
+        probe += 1;
+        if (ability != "" && UnitAbilityCheck(u, ability, true) && CatalogEntryClass(c_gameCatalogAbil, ability) == c_classIdCAbilHarvest) {
+            DataTableSetString(true, libCCAI_gf_HarvestKey(p, u, "ability"), ability);
+            DataTableSetInt(true, libCCAI_gf_HarvestKey(p, u, "probe"), probe);
+            return ability;
+        }
+    }
+    DataTableSetInt(true, libCCAI_gf_HarvestKey(p, u, "probe"), probe);
+    return "";
+}
+// The threat planner supplies visible/remembered danger and a pathable refuge.
+// Safety expires unless refreshed, and uses the existing worker visit budget.
+bool libCCAI_gf_HarvestSetSafety(int p, point danger, point refuge, int ticks) {
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_HarvestRevision[p] != libCCAI_Revision[p] || libCCAI_TaskNotifying || ticks < 0 || ticks > 240) { return false; }
+    if (danger != null && (refuge == null || ticks == 0 || !RegionContainsPoint(RegionPlayableMap(), refuge))) { return false; }
+    libCCAI_HarvestDanger[p] = danger;
+    libCCAI_HarvestSafePoint[p] = refuge;
+    libCCAI_HarvestSafetyUntil[p] = libCCAI_Clock + ticks;
+    return true;
+}
+bool libCCAI_gf_HarvestSafetyVisit(int p, unit u) {
+    int slot;
+    int serial;
+    string ability;
+    order command;
+    bool active;
+    slot = libCCAI_gf_TaskSlot(u);
+    active = libCCAI_HarvestDanger[p] != null && libCCAI_HarvestSafePoint[p] != null && libCCAI_Clock < libCCAI_HarvestSafetyUntil[p];
+    if (slot > 0 && libCCAI_Tasks[slot].job == libCCAI_WorkerSafetyJob) {
+        if (active) { return true; }
+        libCCAI_gf_TaskFinish(p, u, libCCAI_Tasks[slot].serial, true);
+        return false;
+    }
+    if (!active || DistanceBetweenPoints(UnitGetPosition(u), libCCAI_HarvestDanger[p]) > 14.0) { return false; }
+    if (slot > 0 && libCCAI_Tasks[slot].job != libCCAI_WorkerJob) { return false; }
+    if (UnitOrderCount(u) > 0) {
+        ability = AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(u, 0)));
+        if (CatalogEntryClass(c_gameCatalogAbil, ability) != c_classIdCAbilHarvest && OrderGetAbilityCommand(UnitOrder(u, 0)) != libCCAI_MoveCommand[p]) { return false; }
+    }
+    command = OrderTargetingPoint(libCCAI_MoveCommand[p], libCCAI_HarvestSafePoint[p]);
+    if (!UnitOrderIsValid(u, command)) { return false; }
+    // Replacement releases its old harvest occupancy through the captured job hook.
+    serial = libCCAI_gf_TaskAssign(p, u, libCCAI_WorkerSafetyJob, 0, 80, null, 0.0);
+    if (serial == 0) { return false; }
+    if (!libCCAI_gf_TryAbility(p, u, command, false, c_orderQueueReplace)) {
+        libCCAI_gf_TaskFinish(p, u, serial, false);
+        return false;
+    }
+    libCCAI_HarvestSafetyOrders[p] += 1;
+    return true;
+}
+// One visit consumes the shared scan budget. Max four native nearest candidates;
+// native order validation handles access/resource compatibility for each worker.
+void libCCAI_gf_HarvestVisit(int p, unit u) {
+    int slot;
+    int serial;
+    int i;
+    int assigned;
+    string ability;
+    string current;
+    unit site;
+    unit old;
+    unit target;
+    unitgroup candidates;
+    order command;
+    bool recover;
+    if (!UnitIsAlive(u) || UnitGetOwner(u) != p) {
+        libCCAI_gf_HarvestForget(p, u);
+        return;
+    }
+    if (libCCAI_gf_HarvestSafetyVisit(p, u)) { return; }
+    slot = libCCAI_gf_TaskSlot(u);
+    if (slot != 0 && libCCAI_Tasks[slot].job != libCCAI_WorkerJob) { return; }
+    recover = DataTableGetBool(true, libCCAI_gf_HarvestKey(p, u, "recover"));
+    current = "";
+    if (UnitOrderCount(u) > 0) {
+        current = AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(u, 0)));
+        if (CatalogEntryClass(c_gameCatalogAbil, current) != c_classIdCAbilHarvest) {
+            if (slot > 0) { libCCAI_gf_TaskEnd(slot, libCCAI_TASK_OrderLost); }
+            return;
+        }
+    }
+    target = null;
+    if (current != "") { target = OrderGetTargetUnit(UnitOrder(u, 0)); }
+    if (slot > 0) {
+        old = DataTableGetUnit(true, libCCAI_gf_HarvestKey(p, u, "site"));
+        if (libCCAI_gf_HarvestSiteValid(target)) { libCCAI_gf_HarvestClaim(p, u, target); }
+        else if (old != null && !libCCAI_gf_HarvestSiteValid(old)) {
+            libCCAI_gf_HarvestRelease(p, u);
+            if (current != "" && AbilityCommandGetCommand(OrderGetAbilityCommand(UnitOrder(u, 0))) == 0) {
+                libCCAI_gf_TaskEnd(slot, libCCAI_TASK_TargetLost);
+                slot = 0;
+                recover = true;
+            }
+        }
+    }
+    if (slot > 0) {
+        if (!libCCAI_gf_TaskMatches(p, u, libCCAI_Tasks[slot].serial)) { return; }
+        if (DistanceBetweenPoints(UnitGetPosition(u), libCCAI_Tasks[slot].position) > 0.5) {
+            libCCAI_gf_TaskProgress(p, u, libCCAI_Tasks[slot].serial, libCCAI_Tasks[slot].metric + 0.00390625);
+            libCCAI_Tasks[slot].position = UnitGetPosition(u);
+        }
+        if (current != "" && libCCAI_Tasks[slot].metric < 16000.0) { return; }
+        libCCAI_gf_TaskEnd(slot, libCCAI_TASK_Complete);
+    }
+    // Adopt a valid engine harvest loop, including return cargo, without orders.
+    if (current != "" && !recover) {
+        serial = libCCAI_gf_TaskAssign(p, u, libCCAI_WorkerJob, 240, 0, null, 0.0);
+        if (serial > 0) { libCCAI_HarvestTasks[p] += 1; libCCAI_gf_HarvestClaim(p, u, target); }
+        return;
+    }
+    ability = libCCAI_gf_HarvestAbility(p, u);
+    if (ability == "") { return; }
+    candidates = DataTableGetUnitGroup(true, libCCAI_gf_HarvestKey(p, u, "candidates"));
+    if (candidates == null) { candidates = UnitGroupCopy(libCCAI_HarvestAvailable[p]); DataTableSetUnitGroup(true, libCCAI_gf_HarvestKey(p, u, "candidates"), candidates); }
+    if (libCCAI_Clock < DataTableGetInt(true, libCCAI_gf_HarvestKey(p, u, "avoidUntil"))) { UnitGroupRemove(candidates, DataTableGetUnit(true, libCCAI_gf_HarvestKey(p, u, "avoid"))); }
+    site = null;
+    for (i = 0; i < 4 && UnitGroupCount(candidates, c_unitCountAll) > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        old = UnitGroupClosestToPoint(candidates, UnitGetPosition(u));
+        UnitGroupRemove(candidates, old);
+        if (!libCCAI_gf_HarvestSiteValid(old) || !libCCAI_gf_TopologyOwnsSite(p, old)) {
+            libCCAI_gf_HarvestRemoveSite(p, old);
+            continue;
+        }
+        assigned = DataTableGetInt(true, libCCAI_gf_HarvestKey(p, old, "assigned"));
+        if (assigned >= DataTableGetInt(true, libCCAI_gf_HarvestKey(p, old, "slots"))) { continue; }
+        command = OrderTargetingUnit(AbilityCommand(ability, 0), old);
+        if (UnitOrderIsValid(u, command)) { site = old; break; }
+    }
+    if (site == null) { if (UnitGroupCount(candidates, c_unitCountAll) == 0) { DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "candidates")); } return; }
+    serial = libCCAI_gf_TaskAssign(p, u, libCCAI_WorkerJob, 240, 0, null, 0.0);
+    if (serial == 0) { return; }
+    libCCAI_HarvestTasks[p] += 1;
+    libCCAI_gf_HarvestClaim(p, u, site);
+    if (!libCCAI_gf_TryAbility(p, u, command, false, c_orderQueueReplace)) {
+        libCCAI_gf_TaskEnd(libCCAI_gf_TaskSlot(u), libCCAI_TASK_Cancelled);
+        return;
+    }
+    if (DataTableGetInt(true, libCCAI_gf_HarvestKey(p, site, "assigned")) >= DataTableGetInt(true, libCCAI_gf_HarvestKey(p, site, "slots"))) { UnitGroupRemove(libCCAI_HarvestAvailable[p], site); }
+    DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "recover"));
+    DataTableValueRemove(true, libCCAI_gf_HarvestKey(p, u, "candidates"));
+    libCCAI_HarvestOrders[p] += 1;
+}
+// Capacity maintenance is incremental even when every worker has a native order.
+void libCCAI_gf_HarvestRefreshCapacity(int p) {
+    int i;
+    int count;
+    unit site;
+    unit base;
+    for (i = 0; i < 4 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        count = UnitGroupCount(libCCAI_HarvestSites[p], c_unitCountAll);
+        if (count == 0) { return; }
+        if (libCCAI_HarvestCapacityCursor[p] > count) { libCCAI_HarvestCapacityCursor[p] = 1; }
+        site = UnitGroupUnit(libCCAI_HarvestSites[p], libCCAI_HarvestCapacityCursor[p]);
+        base = UnitGroupClosestToPoint(libCCAI_HarvestBases[p], UnitGetPosition(site));
+        if (!libCCAI_gf_HarvestSiteValid(site) || !libCCAI_gf_TopologyOwnsSite(p, site) || base == null || !UnitIsAlive(base) || DistanceBetweenPoints(UnitGetPosition(base), UnitGetPosition(site)) > 24.0) {
+            libCCAI_gf_HarvestRemoveSite(p, site);
+        }
+        else { libCCAI_HarvestCapacityCursor[p] += 1; }
+    }
+}
+void libCCAI_gf_HarvestWork(int p) {
+    int i;
+    int count;
+    unit u;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_HarvestRevision[p] != libCCAI_Revision[p] || !libCCAI_gf_TrySpendMacro(p)) { return; }
+    libCCAI_gf_HarvestDiscover(p);
+    libCCAI_gf_HarvestRefreshCapacity(p);
+    for (i = 0; i < 4; i += 1) {
+        count = UnitGroupCount(libCCAI_HarvestWorkers[p], c_unitCountAll);
+        if (count == 0 || !libCCAI_gf_TrySpendScan(p)) { return; }
+        // Two wake slots avoid waiting for the full roster; two retain background fairness.
+        if (i < 2 && UnitGroupCount(libCCAI_HarvestWake[p], c_unitCountAll) > 0) {
+            u = UnitGroupUnit(libCCAI_HarvestWake[p], 1);
+            UnitGroupRemove(libCCAI_HarvestWake[p], u);
+        }
+        else {
+            if (libCCAI_HarvestCursor[p] > count) { libCCAI_HarvestCursor[p] = 1; }
+            u = UnitGroupUnit(libCCAI_HarvestWorkers[p], libCCAI_HarvestCursor[p]);
+            libCCAI_HarvestCursor[p] += 1;
+            UnitGroupRemove(libCCAI_HarvestWake[p], u);
+        }
+        libCCAI_gf_HarvestVisit(p, u);
+        if (UnitIsAlive(u) && UnitGetOwner(u) == p && libCCAI_gf_TaskSlot(u) == 0 && UnitOrderCount(u) == 0) { UnitGroupAdd(libCCAI_HarvestWake[p], u); }
+    }
+}

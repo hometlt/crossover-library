@@ -1,0 +1,299 @@
+// Passages between the strategic areas, and the cheapest way through them for a force of a
+// given frontage. Computed once after MapAreas and shared by every bot; RouteFind is a query.
+// Same model as the lattice routes: areas are hubs, every passage is a link between two hubs;
+// a link narrower than ChokeWidth is a choke. A route costs walking time, plus a penalty for every
+// passage narrower than the force's front, plus a penalty for every climb to higher ground, plus
+// the danger on the way as far as the force is cautious.
+// Call RoutesBegin once after the areas are ready, then RoutesStep until it returns false.
+//
+// Danger is what a player's knowledge reports: ThreatClear, then ThreatAdd for every known enemy
+// position (a defence, an army). A threat endangers the area it stands in and every passage
+// within its range; a passage into the threat's own area counts both. Danger is in seconds a
+// fully cautious force (caution 100) would rather walk than face it.
+//
+// ponytail: seams within 12 map units (or the passage's width) are one passage, so one very wide
+// opening may be several parallel links; a threat is weighed per area and per passage, not per
+// position inside an area (a threat grid when harassment needs to slip past inside one area);
+// a link's width is twice the seam clearance, so it is right to about 2 map units; a link is as
+// long as the walk hub - passage - hub, not the walk between the passages a force really uses
+// (portal-to-portal legs when routes need to be tighter). Caps: 1023 links, 255 areas.
+const int libVISE_ROUTE_ChokeWidth = 14;
+// Map units per second of a typical ground force; penalties are seconds.
+const fixed libVISE_ROUTE_Speed = 3.0;
+const fixed libVISE_ROUTE_NarrowPenalty = 4.0;
+const fixed libVISE_ROUTE_Uphill = 6.0;
+
+// Links are numbered from 1; 0 is "no link".
+int libVISE_LinkCount;
+int[1024] libVISE_LinkA;
+int[1024] libVISE_LinkB;
+int[1024] libVISE_LinkWidth;
+fixed[1024] libVISE_LinkX;
+fixed[1024] libVISE_LinkY;
+int[1024] libVISE_LinkWalk;
+// Ground level of each area's centre, in hundredths of a cliff level.
+int[256] libVISE_AreaGround;
+// Every link is listed at both of its areas: AreaEdge is the head of an area's chain.
+int[256] libVISE_AreaEdge;
+int[2048] libVISE_EdgeTo;
+int[2048] libVISE_EdgeLink;
+int[2048] libVISE_EdgeNext;
+int libVISE_EdgeCount;
+int libVISE_RouteStage;
+int libVISE_RouteCursor;
+bool libVISE_RoutesReady;
+// The last route found: its areas in order and the link that leads into each (0 for the first).
+int[256] libVISE_RouteArea;
+int[256] libVISE_RouteLink;
+fixed libVISE_RouteCost;
+fixed[256] libVISE_RouteBest;
+bool[256] libVISE_RouteSeen;
+bool[256] libVISE_RouteDone;
+int[256] libVISE_RoutePrev;
+int[256] libVISE_RouteVia;
+// Danger as each player (0..15) sees it: index player * 256 + area and player * 1024 + link.
+fixed[4096] libVISE_AreaDanger;
+fixed[16384] libVISE_LinkDanger;
+
+// The passage between two areas at a position: seams of one passage lie close together, a second
+// entrance between the same two areas is a link of its own.
+int libVISE_gf_LinkNear(int a, int b, fixed x, fixed y) {
+    int e;
+    int link;
+    fixed dx;
+    fixed dy;
+    fixed reach;
+    e = libVISE_AreaEdge[a];
+    while (e != 0) {
+        if (libVISE_EdgeTo[e] == b) {
+            link = libVISE_EdgeLink[e];
+            dx = libVISE_LinkX[link] - x;
+            dy = libVISE_LinkY[link] - y;
+            reach = IntToFixed(libVISE_LinkWidth[link]);
+            if (reach < 12.0) { reach = 12.0; }
+            if (dx * dx + dy * dy <= reach * reach) { return link; }
+        }
+        e = libVISE_EdgeNext[e];
+    }
+    return 0;
+}
+void libVISE_gf_EdgeAdd(int from, int to, int link) {
+    libVISE_EdgeCount += 1;
+    libVISE_EdgeTo[libVISE_EdgeCount] = to;
+    libVISE_EdgeLink[libVISE_EdgeCount] = link;
+    libVISE_EdgeNext[libVISE_EdgeCount] = libVISE_AreaEdge[from];
+    libVISE_AreaEdge[from] = libVISE_EdgeCount;
+}
+bool libVISE_gf_LinkIsChoke(int link) { return libVISE_LinkWidth[link] <= libVISE_ROUTE_ChokeWidth; }
+// The area at a position. A hall or a cliff edge has no area of its own: the nearest ground
+// within two grid cells answers for it. 0 when there is none.
+int libVISE_gf_AreaAt(fixed x, fixed y) {
+    int cx;
+    int cy;
+    int ring;
+    int dx;
+    int dy;
+    int nx;
+    int ny;
+    cx = FloorI(x) / libVISE_AREA_Cell;
+    cy = FloorI(y) / libVISE_AREA_Cell;
+    for (ring = 0; ring <= 2; ring += 1) {
+        for (dy = -ring; dy <= ring; dy += 1) {
+            for (dx = -ring; dx <= ring; dx += 1) {
+                nx = cx + dx;
+                ny = cy + dy;
+                if (nx < 0 || ny < 0 || nx >= libVISE_AreaGW || ny >= libVISE_AreaGH) { continue; }
+                if (libVISE_AreaOf[ny * libVISE_AreaGW + nx] != 0) { return libVISE_AreaOf[ny * libVISE_AreaGW + nx]; }
+            }
+        }
+    }
+    return 0;
+}
+void libVISE_gf_RoutesBegin() {
+    int i;
+    libVISE_LinkCount = 0;
+    libVISE_EdgeCount = 0;
+    libVISE_RouteStage = 0;
+    libVISE_RouteCursor = 0;
+    libVISE_RoutesReady = false;
+    for (i = 0; i < 256; i += 1) { libVISE_AreaEdge[i] = 0; }
+}
+// Stage 0: every seam that still separates two areas is part of a passage between them; the
+// widest seam of a passage gives its place and width.
+void libVISE_gf_LinkSeams(int budget) {
+    int slot;
+    int a;
+    int b;
+    int c;
+    int link;
+    int width;
+    fixed x;
+    fixed y;
+    while (budget > 0 && libVISE_RouteCursor < 8191) {
+        slot = libVISE_RouteCursor;
+        libVISE_RouteCursor += 1;
+        budget -= 1;
+        if (libVISE_SeamKey[slot] == 0) { continue; }
+        a = libVISE_BasinArea[libVISE_gf_BasinFind((libVISE_SeamKey[slot] - 1) / 2048)];
+        b = libVISE_BasinArea[libVISE_gf_BasinFind((libVISE_SeamKey[slot] - 1) % 2048)];
+        if (a == 0 || b == 0 || a == b) { continue; }
+        c = libVISE_SeamCell[slot];
+        x = IntToFixed((c % libVISE_AreaGW) * libVISE_AREA_Cell) + 1.0;
+        y = IntToFixed((c / libVISE_AreaGW) * libVISE_AREA_Cell) + 1.0;
+        width = libVISE_SeamWidth[slot] * 2;
+        link = libVISE_gf_LinkNear(a, b, x, y);
+        if (link == 0) {
+            if (libVISE_LinkCount >= 1023) { continue; }
+            libVISE_LinkCount += 1;
+            link = libVISE_LinkCount;
+            libVISE_LinkA[link] = a;
+            libVISE_LinkB[link] = b;
+            libVISE_LinkWidth[link] = 0;
+            libVISE_LinkWalk[link] = 0;
+            libVISE_gf_EdgeAdd(a, b, link);
+            libVISE_gf_EdgeAdd(b, a, link);
+        }
+        if (width > libVISE_LinkWidth[link]) {
+            libVISE_LinkWidth[link] = width;
+            libVISE_LinkX[link] = x;
+            libVISE_LinkY[link] = y;
+        }
+    }
+}
+// Stage 1: how high each area's centre stands.
+void libVISE_gf_AreaGrounds() {
+    int area;
+    int x;
+    int y;
+    for (area = 1; area <= libVISE_AreaCount; area += 1) {
+        x = FloorI(libVISE_AreaCenterX[area]) / libVISE_AREA_Cell;
+        y = FloorI(libVISE_AreaCenterY[area]) / libVISE_AREA_Cell;
+        libVISE_AreaGround[area] = 0;
+        if (x >= 0 && y >= 0 && x < libVISE_AreaGW && y < libVISE_AreaGH) { libVISE_AreaGround[area] = libVISE_AreaLevel[y * libVISE_AreaGW + x]; }
+    }
+}
+// The walk from an area's centre to a passage; the straight distance where the engine finds no
+// path (a centre under a standing hall).
+int libVISE_gf_LinkLeg(int area, int link) {
+    int cost;
+    cost = libVISE_port_PathCost(libVISE_AreaCenterX[area], libVISE_AreaCenterY[area], libVISE_LinkX[link], libVISE_LinkY[link]);
+    if (cost < 0) { cost = FloorI(libVISE_port_Distance(libVISE_AreaCenterX[area], libVISE_AreaCenterY[area], libVISE_LinkX[link], libVISE_LinkY[link])); }
+    return cost;
+}
+// One bounded piece of work per call; false when the links are ready.
+bool libVISE_gf_RoutesStep() {
+    int link;
+    if (libVISE_RoutesReady) { return false; }
+    if (libVISE_RouteStage == 0) {
+        libVISE_gf_LinkSeams(512);
+        if (libVISE_RouteCursor >= 8191) { libVISE_RouteStage = 1; }
+    }
+    else if (libVISE_RouteStage == 1) { libVISE_gf_AreaGrounds(); libVISE_RouteCursor = 1; libVISE_RouteStage = 2; }
+    else if (libVISE_RouteCursor <= libVISE_LinkCount) {
+        // Stage 2: one link's length per step, two path queries.
+        link = libVISE_RouteCursor;
+        libVISE_LinkWalk[link] = libVISE_gf_LinkLeg(libVISE_LinkA[link], link) + libVISE_gf_LinkLeg(libVISE_LinkB[link], link);
+        libVISE_RouteCursor += 1;
+    }
+    else {
+        libVISE_RoutesReady = true;
+        return false;
+    }
+    return true;
+}
+// Forget what a player knew about danger.
+void libVISE_gf_ThreatClear(int player) {
+    int i;
+    if (player < 0 || player > 15) { return; }
+    for (i = 0; i < 256; i += 1) { libVISE_AreaDanger[player * 256 + i] = 0.0; }
+    for (i = 0; i < 1024; i += 1) { libVISE_LinkDanger[player * 1024 + i] = 0.0; }
+}
+// A known enemy position: it endangers its area and every passage within its range.
+void libVISE_gf_ThreatAdd(int player, fixed x, fixed y, fixed range, fixed power) {
+    int area;
+    int link;
+    fixed dx;
+    fixed dy;
+    if (player < 0 || player > 15) { return; }
+    area = libVISE_gf_AreaAt(x, y);
+    if (area != 0) { libVISE_AreaDanger[player * 256 + area] = libVISE_AreaDanger[player * 256 + area] + power; }
+    for (link = 1; link <= libVISE_LinkCount; link += 1) {
+        dx = libVISE_LinkX[link] - x;
+        dy = libVISE_LinkY[link] - y;
+        if (dx > range || dx + range < 0.0 || dy > range || dy + range < 0.0) { continue; }
+        if (dx * dx + dy * dy <= range * range) { libVISE_LinkDanger[player * 1024 + link] = libVISE_LinkDanger[player * 1024 + link] + power; }
+    }
+}
+// Seconds a force with this front needs to pass a link in the given direction; front 0 is a
+// single unit, for which width does not matter. Caution is how much of the player's known danger
+// counts, in percent; 0 ignores it.
+fixed libVISE_gf_LinkCost(int link, int from, int to, int front, int player, int caution) {
+    fixed cost;
+    int width;
+    cost = IntToFixed(libVISE_LinkWalk[link]) / libVISE_ROUTE_Speed;
+    width = libVISE_LinkWidth[link];
+    if (width < 1) { width = 1; }
+    if (front > width) { cost += libVISE_ROUTE_NarrowPenalty * (IntToFixed(front) / IntToFixed(width) - 1.0); }
+    if (libVISE_AreaGround[to] - libVISE_AreaGround[from] >= 75) { cost += libVISE_ROUTE_Uphill; }
+    if (caution > 0 && player >= 0 && player <= 15) {
+        cost += (libVISE_LinkDanger[player * 1024 + link] + libVISE_AreaDanger[player * 256 + to]) * IntToFixed(caution) / 100.0;
+    }
+    return cost;
+}
+// The cheapest route between two areas for a force with this front, as cautious as asked about
+// the danger this player knows. Returns how many areas it passes (0: no route) and leaves them in
+// RouteArea / RouteLink, its cost in RouteCost.
+// ponytail: a plain scan picks the next area, at most 255 * 255 looks per query.
+int libVISE_gf_RouteFind(int from, int to, int front, int player, int caution) {
+    int i;
+    int pick;
+    int e;
+    int n;
+    int count;
+    fixed cost;
+    if (from < 1 || to < 1 || from > libVISE_AreaCount || to > libVISE_AreaCount) { return 0; }
+    for (i = 1; i <= libVISE_AreaCount; i += 1) {
+        libVISE_RouteSeen[i] = false;
+        libVISE_RouteDone[i] = false;
+        libVISE_RoutePrev[i] = 0;
+        libVISE_RouteVia[i] = 0;
+    }
+    libVISE_RouteSeen[from] = true;
+    libVISE_RouteBest[from] = 0.0;
+    pick = 0;
+    for (count = 0; count < libVISE_AreaCount; count += 1) {
+        pick = 0;
+        for (i = 1; i <= libVISE_AreaCount; i += 1) {
+            if (!libVISE_RouteSeen[i] || libVISE_RouteDone[i]) { continue; }
+            if (pick == 0 || libVISE_RouteBest[i] < libVISE_RouteBest[pick]) { pick = i; }
+        }
+        if (pick == 0 || pick == to) { break; }
+        libVISE_RouteDone[pick] = true;
+        e = libVISE_AreaEdge[pick];
+        while (e != 0) {
+            n = libVISE_EdgeTo[e];
+            if (!libVISE_RouteDone[n]) {
+                cost = libVISE_RouteBest[pick] + libVISE_gf_LinkCost(libVISE_EdgeLink[e], pick, n, front, player, caution);
+                if (!libVISE_RouteSeen[n] || cost < libVISE_RouteBest[n]) {
+                    libVISE_RouteSeen[n] = true;
+                    libVISE_RouteBest[n] = cost;
+                    libVISE_RoutePrev[n] = pick;
+                    libVISE_RouteVia[n] = libVISE_EdgeLink[e];
+                }
+            }
+            e = libVISE_EdgeNext[e];
+        }
+    }
+    if (pick != to) { return 0; }
+    count = 1;
+    n = to;
+    while (n != from) { n = libVISE_RoutePrev[n]; count += 1; }
+    n = to;
+    for (i = count - 1; i >= 0; i -= 1) {
+        libVISE_RouteArea[i] = n;
+        libVISE_RouteLink[i] = libVISE_RouteVia[n];
+        n = libVISE_RoutePrev[n];
+    }
+    libVISE_RouteCost = libVISE_RouteBest[to];
+    return count;
+}

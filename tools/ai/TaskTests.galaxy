@@ -1,0 +1,271 @@
+// Isolated native task ownership tests. No live mod startup calls this suite.
+int libCCAI_TestTaskNotifications = 0;
+int libCCAI_TestTaskReason = 0;
+int libCCAI_TestTaskJob = 0;
+bool libCCAI_TestTaskCleanupGuarded = false;
+trigger libCCAI_gt_TestTaskCleanup;
+
+bool libCCAI_gt_TestTaskCleanup_Func(bool testConds, bool runActions) {
+    int slot;
+    int p;
+    if (!runActions) { return true; }
+    slot = libCCAI_CurrentTask;
+    p = libCCAI_Tasks[slot].owner;
+    libCCAI_TestTaskNotifications += 1;
+    libCCAI_TestTaskReason = libCCAI_Tasks[slot].reason;
+    libCCAI_TestTaskJob = libCCAI_Tasks[slot].job;
+    libCCAI_TestTaskCleanupGuarded = libCCAI_TaskNotifying &&
+        libCCAI_Tasks[slot].reservedMinerals == 0 && libCCAI_Tasks[slot].reservedVespene == 0 && libCCAI_Tasks[slot].reservedSupply == 0.0 &&
+        libCCAI_gf_TaskAssign(p, libCCAI_Tasks[slot].subject, 9999, 4, 0, null, 0.0) == 0 &&
+        !libCCAI_gf_TrySpendOrder(p);
+    return true;
+}
+void libCCAI_gt_TestTaskCleanup_Init() {
+    libCCAI_gt_TestTaskCleanup = TriggerCreate("libCCAI_gt_TestTaskCleanup_Func");
+}
+
+// A test-owned suspended invocation proves active-count recovery guards.
+trigger libCCAI_gt_TestHeldSlice;
+trigger libCCAI_gt_TestAbandonedCleanup;
+bool libCCAI_gt_TestHeldSlice_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    libCCAI_Busy = true;
+    libCCAI_CurrentPlayer = 2;
+    libCCAI_ServiceOwner = TriggerGetCurrent();
+    Wait(10.0, c_timeGame);
+    return true;
+}
+bool libCCAI_gt_TestAbandonedCleanup_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    libCCAI_Busy = true;
+    libCCAI_CurrentPlayer = 2;
+    libCCAI_ServiceOwner = TriggerGetCurrent();
+    libCCAI_TaskNotifying = true;
+    libCCAI_TaskNotifyOwner = TriggerGetCurrent();
+    return true;
+}
+
+void libCCAI_gf_RunTaskTests() {
+    unit a;
+    unit b;
+    unit target;
+    unit other;
+    unitgroup extras;
+    int token;
+    int oldToken;
+    int slot;
+    int clock;
+    int highWater;
+    int i;
+    int count;
+    int savedFree;
+    order move;
+    extras = UnitGroupEmpty();
+    clock = libCCAI_Clock;
+    libCCAI_TestTaskNotifications = 0;
+    libCCAI_TestTaskCleanupGuarded = false;
+    libCCAI_gf_StartNativeFixture(2);
+    libCCAI_gf_SetTaskHook(2, libCCAI_gt_TestTaskCleanup);
+    UnitCreate(1, "Marine", 0, 2, Point(64.0, 100.0), 0.0);
+    a = UnitLastCreated();
+    UnitCreate(1, "Marine", 0, 2, Point(68.0, 100.0), 0.0);
+    b = UnitLastCreated();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskAssign(0, a, 1, 4, 0, null, 0.0) == 0);
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskAssign(2, null, 1, 4, 0, null, 0.0) == 0);
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskAssign(1, a, 1, 4, 0, null, 0.0) == 0);
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskAssign(2, a, 1, -1, 0, null, 0.0) == 0);
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskAssign(2, a, 1, 0, 0, null, 0.0) == 0);
+    token = libCCAI_gf_TaskAssign(2, a, 101, 4, 0, null, 0.0);
+    libCCAI_gf_TestExpect(token > 0 && libCCAI_TaskCount == 1 && libCCAI_TaskOwnerCount[2] == 1);
+    slot = libCCAI_gf_TaskSlot(a);
+    libCCAI_Clock += 3;
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskProgress(2, a, token, 0.5));
+    libCCAI_gf_TestExpect(!libCCAI_gf_TaskProgress(2, a, token, 0.5));
+    libCCAI_gf_TestExpect(!libCCAI_gf_TaskProgress(2, a, token - 1, 0.75));
+    libCCAI_Clock += 3;
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == slot);
+    libCCAI_Clock += 1;
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == 0 && libCCAI_TestTaskReason == libCCAI_TASK_Stalled);
+    libCCAI_gf_TestExpect(libCCAI_TestTaskJob == 101 && libCCAI_TestTaskCleanupGuarded && libCCAI_CurrentTask == 0);
+    libCCAI_gf_TestExpect(libCCAI_TaskHead == 0 && libCCAI_TaskOwnerHead[2] == 0 && libCCAI_TaskCount == 0);
+    highWater = libCCAI_TaskHighWater;
+    oldToken = libCCAI_gf_TaskAssign(2, a, 102, 4, 0, null, 0.0);
+    libCCAI_gf_TestExpect(!libCCAI_gf_TaskPause(2, a, oldToken, 1, 0, false));
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskPause(2, a, oldToken, 1, 8, false));
+    libCCAI_Clock += 7;
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) > 0);
+    libCCAI_Clock += 1;
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == 0 && libCCAI_TestTaskReason == libCCAI_TASK_Wake);
+    token = libCCAI_gf_TaskAssign(2, a, 103, 4, 0, null, 0.0);
+    libCCAI_gf_TestExpect(token != oldToken && libCCAI_TaskHighWater == highWater);
+    libCCAI_gf_TaskPause(2, a, token, 2, 0, true);
+    libCCAI_Clock += 100;
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskMatches(2, a, token));
+    libCCAI_gf_TestExpect(!libCCAI_gf_TaskFinish(2, a, oldToken, true));
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskFinish(2, a, token, true) && libCCAI_TestTaskReason == libCCAI_TASK_Complete);
+    // Explicit ambush ownership survives the ordinary army controller.
+    token = libCCAI_gf_TaskAssign(2, a, 150, 1000, 0, null, 0.0);
+    libCCAI_gf_TaskPause(2, a, token, 4, 0, true);
+    libCCAI_gf_RegisterCombat(2, a);
+    libCCAI_Mode[2] = libCCAI_MODE_Attack;
+    libCCAI_AttackGoal[2] = Point(96.0, 100.0);
+    libCCAI_Busy = true;
+    libCCAI_CurrentPlayer = 2;
+    libCCAI_OrdersLeft[2] = 2;
+    libCCAI_ScansLeft[2] = 8;
+    libCCAI_gf_ArmySlice(2);
+    libCCAI_gf_TestExpect(libCCAI_OrdersLeft[2] == 2 && UnitOrderCount(a) == 0);
+    libCCAI_gf_TaskFinish(2, a, token, false);
+    libCCAI_gf_ArmySlice(2);
+    libCCAI_gf_TestExpect(libCCAI_OrdersLeft[2] == 1);
+    libCCAI_Busy = false;
+    libCCAI_gf_UnregisterCombat(2, a);
+    UnitIssueOrder(a, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    // Deleting a middle/head node leaves both live rings usable.
+    oldToken = libCCAI_gf_TaskAssign(2, a, 104, 1000, 0, null, 0.0);
+    libCCAI_gf_TaskAssign(2, b, 105, 1000, 0, null, 0.0);
+    token = libCCAI_gf_TaskAssign(2, a, 106, 1000, 0, null, 0.0);
+    libCCAI_gf_TestExpect(libCCAI_TaskCount == 2 && libCCAI_TestTaskReason == libCCAI_TASK_Replaced);
+    libCCAI_gf_TestExpect(!libCCAI_gf_TaskProgress(2, a, oldToken, 1.0));
+    libCCAI_gf_TaskFinish(2, a, token, false);
+    libCCAI_gf_TestExpect(libCCAI_TaskCount == 1 && libCCAI_Tasks[libCCAI_TaskHead].subject == b);
+    libCCAI_Busy = true;
+    libCCAI_CurrentPlayer = 2;
+    libCCAI_ScansLeft[2] = 1;
+    libCCAI_gf_TaskSlice(2);
+    libCCAI_gf_TestExpect(libCCAI_ScansLeft[2] == 0 && libCCAI_TaskCount == 1);
+    libCCAI_Busy = false;
+    token = libCCAI_gf_TaskAssign(2, a, 107, 4, 0, Order(AbilityCommand("move", 0)), 0.0);
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == 0 && libCCAI_TestTaskReason == libCCAI_TASK_OrderLost);
+    // Engine movement advances the task without an adapter heartbeat.
+    move = OrderTargetingPoint(AbilityCommand("move", 0), Point(76.0, 100.0));
+    UnitIssueOrder(a, move, c_orderQueueReplace);
+    token = libCCAI_gf_TaskAssign(2, a, 108, 4, 0, move, 0.0);
+    UnitSetPosition(a, Point(70.0, 100.0), false);
+    libCCAI_Clock += 4;
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskMatches(2, a, token));
+    UnitSetPosition(a, Point(76.0, 100.0), false);
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == 0 && libCCAI_TestTaskReason == libCCAI_TASK_Complete);
+    // A real live unit changes owner; no fake event accessor is used.
+    token = libCCAI_gf_TaskAssign(2, a, 109, 1000, 0, null, 0.0);
+    UnitSetOwner(a, 1, true);
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == 0 && libCCAI_TestTaskReason == libCCAI_TASK_OwnerChanged);
+    UnitSetOwner(a, 2, true);
+    token = libCCAI_gf_TaskAssign(2, a, 110, 1000, 0, null, 0.0);
+    // Metadata simulates a morph mismatch; actual faction morphs are tested later.
+    libCCAI_Tasks[libCCAI_gf_TaskSlot(a)].unitType = "SCV";
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == 0 && libCCAI_TestTaskReason == libCCAI_TASK_Morphed);
+    UnitCreate(1, "Marine", 0, 1, Point(80.0, 100.0), 0.0);
+    target = UnitLastCreated();
+    token = libCCAI_gf_TaskAssign(2, a, 111, 1000, 0, OrderTargetingUnit(AbilityCommand("attack", 0), target), 0.0);
+    UnitKill(target);
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == 0 && libCCAI_TestTaskReason == libCCAI_TASK_TargetLost);
+    token = libCCAI_gf_TaskAssign(2, a, 112, 0, 4, null, 0.0);
+    libCCAI_gf_TaskPause(2, a, token, 3, 0, true);
+    libCCAI_Clock += 4;
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == 0 && libCCAI_TestTaskReason == libCCAI_TASK_Deadline);
+    token = libCCAI_gf_TaskAssign(2, a, 113, 1000, 0, null, 0.0);
+    libCCAI_Revision[2] += 1;
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_TaskCount == 0 && libCCAI_TestTaskReason == libCCAI_TASK_ProfileChanged);
+    token = libCCAI_gf_TaskAssign(2, b, 114, 1000, 0, null, 0.0);
+    UnitKill(b);
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_TaskCount == 0 && libCCAI_TestTaskReason == libCCAI_TASK_Dead);
+    // More than16 live tasks ensure maintenance does not drain the whole pool.
+    for (i = 0; i < 20; i += 1) {
+        UnitCreate(1, "Marine", 0, 2, Point(64.0 + IntToFixed(ModI(i, 5)), 108.0 + IntToFixed(i / 5)), 0.0);
+        UnitGroupAdd(extras, UnitLastCreated());
+        libCCAI_gf_TaskAssign(2, UnitLastCreated(), 200 + i, 1000, 0, null, 0.0);
+    }
+    libCCAI_Enabled[2] = false;
+    count = libCCAI_TaskCount;
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(count == 20 && libCCAI_TaskCount == 4);
+    libCCAI_gf_TaskSweep();
+    libCCAI_gf_TestExpect(libCCAI_TaskCount == 0 && libCCAI_TaskOwnerCount[2] == 0 && libCCAI_TaskHead == 0);
+    // Exhaustion refuses the claim without overwriting another task.
+    highWater = libCCAI_TaskHighWater;
+    savedFree = libCCAI_TaskFree;
+    libCCAI_TaskHighWater = libCCAI_TASK_Capacity;
+    libCCAI_TaskFree = 0;
+    libCCAI_Enabled[2] = true;
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskAssign(2, a, 300, 4, 0, null, 0.0) == 0 && libCCAI_gf_TaskSlot(a) == 0);
+    libCCAI_TaskHighWater = highWater;
+    libCCAI_TaskFree = savedFree;
+    // Two owners share the pool but retain independent task rings.
+    libCCAI_gf_StartNativeFixture(1);
+    UnitCreate(1, "Marine", 0, 1, Point(60.0, 112.0), 0.0);
+    other = UnitLastCreated();
+    oldToken = libCCAI_gf_TaskAssign(1, other, 400, 1000, 0, null, 0.0);
+    token = libCCAI_gf_TaskAssign(2, a, 401, 1000, 0, null, 0.0);
+    libCCAI_gf_TestExpect(libCCAI_TaskCount == 2 && libCCAI_TaskOwnerCount[1] == 1 && libCCAI_TaskOwnerCount[2] == 1);
+    libCCAI_gf_TaskFinish(2, a, token, false);
+    libCCAI_gf_TestExpect(libCCAI_TaskCount == 1 && libCCAI_gf_TaskMatches(1, other, oldToken));
+    libCCAI_gf_TaskFinish(1, other, oldToken, true);
+    UnitKill(other);
+    libCCAI_gf_Detach(1);
+    // Disable the periodic sweep to prove delivery by the actual native events.
+    TriggerEnable(libCCAI_gt_StrategicPulse, false);
+    count = libCCAI_TaskLifecycleEvents[2];
+    token = libCCAI_gf_TaskAssign(2, a, 402, 1000, 0, null, 0.0);
+    UnitSetOwner(a, 1, true);
+    Wait(0.25, c_timeGame);
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == 0 && libCCAI_TaskLifecycleEvents[2] == count + 1 && libCCAI_TestTaskReason == libCCAI_TASK_OwnerChanged);
+    UnitSetOwner(a, 2, true);
+    Wait(0.25, c_timeGame);
+    count = libCCAI_TaskLifecycleEvents[2];
+    token = libCCAI_gf_TaskAssign(2, a, 403, 1000, 0, null, 0.0);
+    UnitKill(a);
+    Wait(0.25, c_timeGame);
+    libCCAI_gf_TestExpect(libCCAI_gf_TaskSlot(a) == 0 && libCCAI_TaskLifecycleEvents[2] == count + 1 && libCCAI_TestTaskReason == libCCAI_TASK_Dead);
+    TriggerEnable(libCCAI_gt_StrategicPulse, true);
+    // Leave a lock owned by a real live thread, then terminate only that test thread.
+    libCCAI_gt_TestHeldSlice = TriggerCreate("libCCAI_gt_TestHeldSlice_Func");
+    TriggerExecute(libCCAI_gt_TestHeldSlice, false, false);
+    Wait(0.125, c_timeGame);
+    libCCAI_gf_TestExpect(libCCAI_Busy && TriggerActiveCount(libCCAI_gt_TestHeldSlice) == 1);
+    Wait(0.25, c_timeGame);
+    libCCAI_gf_TestExpect(libCCAI_Busy && TriggerActiveCount(libCCAI_gt_TestHeldSlice) == 1);
+    count = libCCAI_ServiceFaults[2];
+    TriggerStop(libCCAI_gt_TestHeldSlice);
+    Wait(0.5, c_timeGame);
+    libCCAI_gf_TestExpect(!libCCAI_Busy && libCCAI_CurrentPlayer == 0 && libCCAI_ServiceFaults[2] == count + 1);
+    TriggerDestroy(libCCAI_gt_TestHeldSlice);
+    // An ended cleanup thread is released without replaying its partial effects.
+    TriggerEnable(libCCAI_gt_StrategicPulse, false);
+    UnitCreate(1, "Marine", 0, 2, Point(60.0, 112.0), 0.0);
+    other = UnitLastCreated();
+    UnitGroupAdd(extras, other);
+    libCCAI_gf_TaskAssign(2, other, 500, 1000, 0, null, 0.0);
+    libCCAI_CurrentTask = libCCAI_gf_TaskSlot(other);
+    libCCAI_gt_TestAbandonedCleanup = TriggerCreate("libCCAI_gt_TestAbandonedCleanup_Func");
+    count = libCCAI_TestTaskNotifications;
+    TriggerExecute(libCCAI_gt_TestAbandonedCleanup, false, false);
+    Wait(0.125, c_timeGame);
+    TriggerEnable(libCCAI_gt_StrategicPulse, true);
+    Wait(0.5, c_timeGame);
+    libCCAI_gf_TestExpect(!libCCAI_Busy && !libCCAI_TaskNotifying && libCCAI_TaskCount == 0 && libCCAI_TaskLastReason[2] == libCCAI_TASK_CleanupFault && libCCAI_TestTaskNotifications == count);
+    TriggerDestroy(libCCAI_gt_TestAbandonedCleanup);
+    // Test-owned units are killed after their task handles have been released.
+    UnitGroupLoopBegin(extras);
+    while (!UnitGroupLoopDone()) { UnitKill(UnitGroupLoopCurrent()); UnitGroupLoopStep(); }
+    UnitGroupLoopEnd();
+    UnitKill(a);
+    UnitKill(b);
+    libCCAI_CurrentPlayer = 0;
+    libCCAI_Clock = clock;
+    libCCAI_gf_Detach(2);
+}

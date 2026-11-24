@@ -1,0 +1,237 @@
+// Unit forms: a tactics script of the universal AI (game build only), for any race.
+//
+// A unit that can morph into other forms (CAbilMorph: a siege tank and its siege mode, a viking in
+// the air and on the ground, a hellion and a hellbat, a widow mine and a lurker burrowed or not, a
+// thor's two modes) is kept in the form that suits what is round it, read from the catalog, nothing
+// named:
+//   - with enemies in sight within fm_Near: the form with the most damage against them (its damage
+//     a second against ground times the worth of the enemy's ground there, plus against air times
+//     the air); a form that cannot move (speed 0: siege, burrowed) only with an enemy within its
+//     reach, and not while the unit is moving away (a move order: a retreat);
+//   - with none: the fastest form (it goes with the army; the core moves the forms it trains).
+// A unit changes form only when the new one is clearly better (fm_Better), and rests fm_Rest
+// seconds after a change. A change the game refuses (a requirement: a hellbat wants an armory)
+// costs nothing but the rest.
+// Structures are left out (a spine crawler roots by placement, not by this).
+// ponytail: worth counts what is near, not what each form can reach first; no leapfrogging.
+
+const fixed libVISE_fm_Near = 12.0;
+const int libVISE_fm_Rest = 4;
+// Hundredths: a new form must do this much more than the present one.
+const int libVISE_fm_Better = 130;
+const int libVISE_fm_AirBonus = 250;
+trigger libVISE_fm_Tick;
+// Per type, read once: up to four forms it morphs into and the abilities.
+bool[2048] libVISE_fm_Known;
+int[8192] libVISE_fm_To;
+string[8192] libVISE_fm_Abil;
+fixed[2048] libVISE_fm_Speed;
+int[4096] libVISE_fm_RestUntil;
+// A standing unit (speed 0, no structure) whose way back is no morph but an ability with no
+// target (a liberator's way back to the air: LiberatorAATarget), read once; and since when nothing
+// is in its reach.
+string[2048] libVISE_fm_Back;
+int[4096] libVISE_fm_IdleSince;
+const int libVISE_fm_Calm = 5;
+int[16] libVISE_fm_Changes;
+
+void libVISE_fm_Learn(int type) {
+    int i;
+    int n;
+    int k;
+    int to;
+    string id;
+    string abil;
+    libVISE_fm_Known[type] = true;
+    id = libVISE_port_TypeName[type];
+    libVISE_fm_Speed[type] = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, id, "Speed", c_playerAny));
+    if (libVISE_port_TypeIsStructure(type)) { return; }
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny);
+    // A form with no move ability stands, whatever its speed field says (a liberator in its ground
+    // mode has a speed, and no way to move: it stayed so all game, the user).
+    k = 0;
+    for (i = 0; i < n; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil != null && abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilMove) { k = 1; break; }
+    }
+    if (k == 0) { libVISE_fm_Speed[type] = 0.0; }
+    if (libVISE_fm_Speed[type] <= 0.0) {
+        for (i = 0; i < n; i += 1) {
+            abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+            if (abil != null && abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilEffectInstant) { libVISE_fm_Back[type] = abil; break; }
+        }
+    }
+    k = 0;
+    for (i = 0; i < n && k < 4; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilMorph) { continue; }
+        to = libVISE_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[0].Unit", c_playerAny));
+        if (to <= 0 || to >= 2048 || to == type || libVISE_port_TypeIsStructure(to)) { continue; }
+        libVISE_fm_To[type * 4 + k] = to;
+        libVISE_fm_Abil[type * 4 + k] = abil;
+        k += 1;
+        if (!libVISE_fm_Known[to]) { libVISE_fm_Known[to] = true; libVISE_fm_Learn(to); }
+    }
+}
+// Whether the game's own tactical AI looks after a unit type for a player (the unit data names a
+// TacticalAIThink function - TriggerLibs/Tactical, about 60 of them - or the engine's own
+// TacticalAI, a siege tank's) and the player is a computer: the engine calls those for computer
+// players only (probe, 16.11.2026), whatever runs the macro. The unit scripts of this library leave
+// such units to it (Forms, Siege, Casters, Cloak, Hold). In a user's slot (the test harness: the
+// API client) nothing calls them, so ours act there.
+// The engine calls those functions for the player the universal AI plays about twenty times less
+// than for the game's own AI (probe ob3, 240 s: 213 calls of an SCV's think function for player 1
+// against 4147 for player 2) because the game marks a unit a script orders as script controlled and
+// its tactical AI skips such units; Unflag.galaxy takes the mark off every second (3920 calls), and
+// our scripts yield again (a plain global: see ck_ToEnd). Set false to have ours act on everything.
+bool libVISE_fm_Yield = true;
+bool[2048] libVISE_fm_StockKnown;
+bool[2048] libVISE_fm_StockOf;
+bool libVISE_fm_Stock(int p, int type) {
+    string id;
+    if (!libVISE_fm_Yield || type <= 0 || type >= 2048 || PlayerType(p) != c_playerTypeComputer) { return false; }
+    if (!libVISE_fm_StockKnown[type]) {
+        libVISE_fm_StockKnown[type] = true;
+        id = libVISE_port_TypeName[type];
+        libVISE_fm_StockOf[type] = CatalogFieldValueGet(c_gameCatalogUnit, id, "TacticalAIThink", c_playerAny) != "" || CatalogFieldValueGet(c_gameCatalogUnit, id, "TacticalAI", c_playerAny) != "";
+    }
+    return libVISE_fm_StockOf[type];
+}
+// Whether a type is one of a pair with a form that cannot move (a siege tank and its siege mode):
+// those are Siege's (tactics/Siege.galaxy), not decided here by the enemy near.
+bool libVISE_fm_Pair(int type) {
+    int k;
+    if (libVISE_fm_To[type * 4] < 0) { return true; }
+    for (k = 0; k < 4; k += 1) {
+        if (libVISE_fm_To[type * 4 + k] <= 0) { break; }
+        if (libVISE_fm_Speed[libVISE_fm_To[type * 4 + k]] <= 0.0) { return true; }
+    }
+    return false;
+}
+// How well a form does against what is near: damage a second times worth, ground and air. A form
+// in the air counts fm_AirBonus hundredths (faster, sees further, fewer things hit it: the user).
+// With enemies in the air near, a form that cannot hit them scores nothing when another can.
+int libVISE_fm_Score(int type, int ground, int air) {
+    int score;
+    score = libVISE_port_TypeFight(type, 0) * ground / 10 + libVISE_port_TypeFight(type, 1) * air / 10;
+    if ((libVISE_port_TypeHits(type) / 512) % 2 == 1) { score = score * libVISE_fm_AirBonus / 100; }
+    if (air > 0 && libVISE_port_TypeFight(type, 1) <= 0) { score = score / 4; }
+    return score;
+}
+void libVISE_fm_Player(int p) {
+    int i;
+    int j;
+    int k;
+    int u;
+    int t;
+    int to;
+    int e;
+    int count;
+    int now;
+    int ground;
+    int air;
+    int score;
+    int best;
+    int bestK;
+    int here;
+    unit w;
+    unit f;
+    unitgroup foes;
+    fixed reach;
+    fixed nearest;
+    bool moving;
+    point at;
+    now = libVISE_port_Time();
+    count = libVISE_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        t = libVISE_port_UnitType(u);
+        if (u < 0 || u >= 4096 || t <= 0 || t >= 2048 || now < libVISE_fm_RestUntil[u] || !libVISE_port_UnitReady(u) || libVISE_UnitJob[u] == libVISE_JOB_Away) { continue; }
+        if (!libVISE_fm_Known[t]) { libVISE_fm_Learn(t); }
+        if (libVISE_fm_Stock(p, t)) { continue; }
+        // A standing unit with an ability back: used after fm_Calm seconds with nothing in reach.
+        if (libVISE_fm_Back[t] != "") {
+            w = libVISE_port_UnitBy(u);
+            if (w == null) { continue; }
+            reach = IntToFixed(libVISE_port_TypeFight(t, 3)) / 10.0 + 2.0;
+            if (UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), reach), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { libVISE_fm_IdleSince[u] = now; continue; }
+            if (libVISE_fm_IdleSince[u] == 0) { libVISE_fm_IdleSince[u] = now; }
+            if (now - libVISE_fm_IdleSince[u] < libVISE_fm_Calm) { continue; }
+            libVISE_fm_RestUntil[u] = now + libVISE_fm_Rest;
+            libVISE_fm_IdleSince[u] = 0;
+            if (UnitIssueOrder(w, Order(AbilityCommand(libVISE_fm_Back[t], 0)), c_orderQueueReplace)) { libVISE_fm_Changes[p] += 1; }
+            continue;
+        }
+        if (libVISE_fm_To[t * 4] == 0 || libVISE_fm_Pair(t)) { continue; }
+        w = libVISE_port_UnitBy(u);
+        if (w == null) { continue; }
+        moving = UnitOrderCount(w) > 0 && OrderGetAbilityCommand(UnitOrder(w, 0)) == AbilityCommand("move", 0);
+        // What is near: the worth of the enemy on the ground and in the air, and the nearest one.
+        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libVISE_fm_Near), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        ground = 0;
+        air = 0;
+        nearest = 100.0;
+        at = null;
+        for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
+            f = UnitGroupUnit(foes, j);
+            e = libVISE_port_TypeOf(UnitGetType(f));
+            if (e <= 0) { continue; }
+            if (UnitTestState(f, c_unitStateUnderConstruction) || (libVISE_port_TypeIsStructure(e) && !libVISE_port_TypeAttacks(e))) { k = 25; }
+            else { k = libVISE_gf_ArmyValue(e); if (k < 25) { k = 25; } }
+            if (UnitFilterMatch(f, p, UnitFilter(1 << c_targetFilterAir, 0, 0, 0))) { air += k; }
+            else {
+                ground += k;
+                if (DistanceBetweenPoints(UnitGetPosition(f), UnitGetPosition(w)) < nearest) { nearest = DistanceBetweenPoints(UnitGetPosition(f), UnitGetPosition(w)); at = UnitGetPosition(f); }
+            }
+        }
+        // The present form, and the best of the others.
+        // Nothing near: a form in the air first (the user: a landed viking is slower and more
+        // exposed), then the fastest.
+        if (ground + air == 0) {
+            here = FixedToInt(libVISE_fm_Speed[t] * 100.0);
+            if ((libVISE_port_TypeHits(t) / 512) % 2 == 1) { here += 100000; }
+        }
+        else { here = libVISE_fm_Score(t, ground, air); }
+        best = here;
+        bestK = -1;
+        for (k = 0; k < 4; k += 1) {
+            to = libVISE_fm_To[t * 4 + k];
+            if (to == 0) { break; }
+            if (ground + air == 0) {
+                // Nothing near: the fastest form, never one that cannot move.
+                if (libVISE_fm_Speed[to] <= 0.0) { continue; }
+                score = FixedToInt(libVISE_fm_Speed[to] * 100.0);
+                if ((libVISE_port_TypeHits(to) / 512) % 2 == 1) { score += 100000; }
+                if (score > best) { best = score; bestK = k; }
+                continue;
+            }
+            if (libVISE_fm_Speed[to] <= 0.0) {
+                // A form that stands: an enemy on the ground within its reach, and no retreat.
+                reach = IntToFixed(libVISE_port_TypeFight(to, 3)) / 10.0;
+                if (moving || nearest > reach) { continue; }
+            }
+            score = libVISE_fm_Score(to, ground, air);
+            if (score * 100 > best * libVISE_fm_Better && score > 0) { best = score; bestK = k; }
+        }
+        if (bestK < 0) { continue; }
+        // A standing form whose present form stands too gives way when nothing is in reach (the
+        // fastest-form rule above covers that with nothing near at all).
+        libVISE_fm_RestUntil[u] = now + libVISE_fm_Rest;
+        if (UnitIssueOrder(w, Order(AbilityCommand(libVISE_fm_Abil[t * 4 + bestK], 0)), c_orderQueueReplace)
+            || (at != null && UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand(libVISE_fm_Abil[t * 4 + bestK], 0), at), c_orderQueueReplace))) {
+            libVISE_fm_Changes[p] += 1;
+        }
+    }
+}
+bool libVISE_fm_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p]) { libVISE_fm_Player(p); }
+    }
+    return true;
+}
+void libVISE_fm_Init() {
+    libVISE_fm_Tick = TriggerCreate("libVISE_fm_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_fm_Tick, 1.0, c_timeGame);
+}

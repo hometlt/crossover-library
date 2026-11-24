@@ -1,0 +1,170 @@
+{
+  "status": "source-verified-not-game-qualified",
+  "source": {
+    "path": "Base.SC2Data/GameData/Nod/Buildings/NodConstructionYard.xml",
+    "sha256": "b2f36978780d6f65495d2ce14f44fc0240e006c37984e3af1e1380a5cbf30d72",
+    "readbackLedger": "C:/MKTEMP/tib-universal-ai-20261102/nod-adapter-20261102/current-ledger.json"
+  },
+  "blueprints": [
+    {
+      "index": 0,
+      "product": "NodTiberiumRefinery",
+      "ability": "NodConstructionYardBuild",
+      "queue": "primary",
+      "minerals": 300,
+      "vespene": 0
+    },
+    {
+      "index": 1,
+      "product": "NodPowerPlant",
+      "ability": "NodConstructionYardBuild",
+      "queue": "primary",
+      "minerals": 100,
+      "vespene": 0
+    },
+    {
+      "index": 2,
+      "product": "NodVespeneRefinery",
+      "ability": "NodConstructionYardBuild",
+      "queue": "support",
+      "minerals": 75,
+      "vespene": 0
+    },
+    {
+      "index": 3,
+      "product": "NodHand",
+      "ability": "NodConstructionYardBuild",
+      "queue": "primary",
+      "minerals": 150,
+      "vespene": 0
+    },
+    {
+      "index": 4,
+      "product": "NodWarFactory",
+      "ability": "NodConstructionYardBuild",
+      "queue": "primary",
+      "minerals": 150,
+      "vespene": 100
+    },
+    {
+      "index": 5,
+      "product": "NodOperationsCenter",
+      "ability": "NodConstructionYardBuild",
+      "queue": "primary",
+      "minerals": 150,
+      "vespene": 0
+    },
+    {
+      "index": 6,
+      "product": "NodAirTower",
+      "ability": "NodConstructionYardBuild",
+      "queue": "primary",
+      "minerals": 150,
+      "vespene": 100
+    },
+    {
+      "index": 7,
+      "product": "NodShrine",
+      "ability": "NodConstructionYardBuild",
+      "queue": "primary",
+      "minerals": 150,
+      "vespene": 100
+    },
+    {
+      "index": 8,
+      "product": "NodTechLab",
+      "ability": "NodConstructionYardBuild",
+      "queue": "primary",
+      "minerals": 150,
+      "vespene": 100
+    },
+    {
+      "index": 9,
+      "product": "NodChemicalPlant",
+      "ability": "NodConstructionYardBuild",
+      "queue": "primary",
+      "minerals": 150,
+      "vespene": 150
+    },
+    {
+      "index": 10,
+      "product": "NodCrane",
+      "ability": "NodConstructionYardBuild",
+      "queue": "primary",
+      "minerals": 100,
+      "vespene": 0
+    },
+    {
+      "index": 11,
+      "product": "NodTurretsHub",
+      "ability": "NodConstructionYardBuild",
+      "queue": "support",
+      "minerals": 150,
+      "vespene": 0
+    },
+    {
+      "index": 12,
+      "product": "NodObelisk",
+      "ability": "NodConstructionYardBuild",
+      "queue": "support",
+      "minerals": 150,
+      "vespene": 150
+    },
+    {
+      "index": 13,
+      "product": "NodDisruptionTower",
+      "ability": "NodConstructionYardBuild",
+      "queue": "support",
+      "minerals": 100,
+      "vespene": 150
+    },
+    {
+      "index": 14,
+      "product": "NodVoiceOfKane",
+      "ability": "NodConstructionYardBuild",
+      "queue": "support",
+      "minerals": 100,
+      "vespene": 150
+    },
+    {
+      "index": 15,
+      "product": "NodTemple",
+      "ability": "NodConstructionYardBuildAdvanced",
+      "queue": "support",
+      "minerals": 300,
+      "vespene": 300
+    },
+    {
+      "index": 16,
+      "product": "NodAirSupport",
+      "ability": "NodConstructionYardBuild",
+      "queue": "support",
+      "minerals": 150,
+      "vespene": 100
+    },
+    {
+      "index": 17,
+      "product": "NodTiberiumSilo",
+      "ability": "NodConstructionYardBuild",
+      "queue": "support",
+      "minerals": 100,
+      "vespene": 0
+    },
+    {
+      "index": 18,
+      "product": "NodRedeemerFacility",
+      "ability": "NodConstructionYardBuildAdvanced",
+      "queue": "primary",
+      "minerals": 200,
+      "vespene": 150
+    },
+    {
+      "index": 19,
+      "product": "NodEmissary",
+      "ability": "NodConstructionYardBuildAdvanced",
+      "queue": "support",
+      "minerals": 50,
+      "vespene": 0
+    }
+  ]
+}

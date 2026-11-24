@@ -1,0 +1,170 @@
+// Terran static defence: a race script of the universal AI (game build only).
+//
+// Each race has its own list of static defences and a script that decides where and how many (the user):
+// for the Terran bunkers (marines inside), planetary fortresses (a command center turned into one) and, from
+// the Turrets script, missile turrets against the air. The core's own defence (a structure that fights by
+// itself) finds none for a Terran; this script is what it has.
+//   - Danger of a base (0 to 3): 2 while an enemy force is by it or was lately (SiteDangerUntil), 1 for the
+//     base nearest the enemy (the front), 1 more when a known enemy hall or defence is within 60 of it.
+//   - Bunkers: as many by a base's way in as its danger (up to df_Bunkers), marines sent into each (four).
+//   - A planetary fortress: only at a base of danger 3 (up to df_Fortresses of them), on a command center that
+//     is not an orbital: the front base's command center is left alone by the orbital script from 6:00 on.
+// The army, the production and the tech come first (the user): none of this while the army is behind the
+// enemy, the army is under df_ArmyMin units, the tech chain waits for money, or less than df_Spare is
+// left after what the army keeps.
+// Woken by "VISE START Terr". Every df_Every seconds.
+// ponytail: no repair or salvage of bunkers, no tower on a hill, no sensor tower.
+
+const string libVISE_df_Race = "Terr";
+const int libVISE_df_Every = 10;
+const int libVISE_df_Bunkers = 3;
+const int libVISE_df_Fortresses = 2;
+const int libVISE_df_ArmyMin = 12;
+const int libVISE_df_Spare = 350;
+const int libVISE_df_From = 360;
+const int libVISE_df_Wait = 40;
+trigger libVISE_df_Start;
+trigger libVISE_df_Tick;
+int[16] libVISE_df_At;
+int[1024] libVISE_df_AskedAt;
+int[16] libVISE_df_BunkersBuilt;
+int[16] libVISE_df_Forts;
+int[16] libVISE_df_Loaded;
+
+// The danger of a base site, 0 to 3.
+int libVISE_df_Danger(int p, int site) {
+    int k;
+    int level;
+    level = 0;
+    if (libVISE_port_Time() < libVISE_SiteDangerUntil[site]) { level += 2; }
+    if (site == libVISE_StratFront[p]) { level += 1; }
+    for (k = 0; k < libVISE_KnownCount[p]; k += 1) {
+        if (!libVISE_port_TypeDropOff(libVISE_KnownType[p * 64 + k]) && !libVISE_port_TypeAttacks(libVISE_KnownType[p * 64 + k])) { continue; }
+        if (libVISE_port_Distance(libVISE_KnownX[p * 64 + k], libVISE_KnownY[p * 64 + k], libVISE_SiteX[site], libVISE_SiteY[site]) < 60.0) { level += 1; break; }
+    }
+    if (level > 3) { level = 3; }
+    return level;
+}
+// Defences of a type near a place (done and going up).
+int libVISE_df_Count(int p, string type, point at, fixed r) {
+    return UnitGroupCount(UnitGroup(type, p, RegionCircle(at, r), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll);
+}
+// Build one of a type at a place by a worker of the site; true when ordered.
+bool libVISE_df_Build(int p, int site, string type, point at) {
+    int i;
+    int u;
+    int count;
+    int worker;
+    int ty;
+    point spot;
+    if (libVISE_port_Time() - libVISE_df_AskedAt[site * 4] < libVISE_df_Wait) { return false; }
+    ty = libVISE_port_TypeOf(type);
+    if (ty <= 0) { return false; }
+    if (libVISE_gf_ArmyMoney(p, libVISE_ArmyKeep[p]) < libVISE_port_TypeCost(ty, 0) + libVISE_df_Spare) { return false; }
+    spot = UnitTypePlacementFromPoint(type, p, at, 5.0);
+    if (spot == null) { return false; }
+    worker = libVISE_ModelType[p * 8 + libVISE_ROLE_Worker];
+    count = libVISE_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (libVISE_port_UnitType(u) != worker || libVISE_UnitJob[u] != libVISE_JOB_Gather) { continue; }
+        if (libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_SiteX[site], libVISE_SiteY[site]) > 16.0) { continue; }
+        if (!libVISE_port_OrderBuild(u, ty, PointGetX(spot), PointGetY(spot))) { continue; }
+        libVISE_df_AskedAt[site * 4] = libVISE_port_Time();
+        libVISE_df_BunkersBuilt[p] += 1;
+        return true;
+    }
+    return false;
+}
+// Marines into the bunkers that have room: idle marines of the army within 25, four to a bunker.
+void libVISE_df_Load(int p) {
+    unitgroup bunkers;
+    unitgroup marines;
+    unit b;
+    unit m;
+    int i;
+    int j;
+    int sent;
+    bunkers = UnitGroup("Bunker", p, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (i = 1; i <= UnitGroupCount(bunkers, c_unitCountAll); i += 1) {
+        b = UnitGroupUnit(bunkers, i);
+        if (UnitTestState(b, c_unitStateUnderConstruction) || UnitGroupCount(UnitCargoGroup(b), c_unitCountAll) >= 4) { continue; }
+        marines = UnitGroup("Marine", p, RegionCircle(UnitGetPosition(b), 25.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        sent = 0;
+        for (j = 1; j <= UnitGroupCount(marines, c_unitCountAll) && sent < 4 - UnitGroupCount(UnitCargoGroup(b), c_unitCountAll); j += 1) {
+            m = UnitGroupUnit(marines, j);
+            if (UnitIsAlive(m) && UnitTestState(m, c_unitStateIdle)) {
+                if (UnitIssueOrder(m, OrderTargetingUnit(AbilityCommand("smart", 0), b), c_orderQueueReplace)) { sent += 1; libVISE_df_Loaded[p] += 1; }
+            }
+        }
+    }
+}
+void libVISE_df_Player(int p) {
+    int s;
+    int level;
+    int forts;
+    int best;
+    int bestLevel;
+    unit u;
+    unitgroup halls;
+    int i;
+    fixed rx;
+    fixed ry;
+    fixed d;
+    point at;
+    libVISE_df_Load(p);
+    if (libVISE_port_Time() < libVISE_df_From || libVISE_port_Time() < libVISE_df_At[p]) { return; }
+    libVISE_df_At[p] = libVISE_port_Time() + libVISE_df_Every;
+    // The army, the production and the tech come first.
+    if (libVISE_EcoArmyFirst[p] || libVISE_ArmyCount[p] < libVISE_df_ArmyMin || libVISE_TechWantA[p] > 0) { return; }
+    // A planetary fortress at a base of danger 3 (the greatest danger first).
+    forts = libVISE_df_Count(p, "PlanetaryFortress", Point(libVISE_SiteX[libVISE_EcoHome[p] - 1], libVISE_SiteY[libVISE_EcoHome[p] - 1]), 1000.0);
+    best = -1;
+    bestLevel = 2;
+    for (s = 0; s < libVISE_SiteCount && s < 64; s += 1) {
+        if (libVISE_SiteOwner[s] != p + 1 || !libVISE_SiteHallReady[s] || s == libVISE_EcoHome[p] - 1) { continue; }
+        level = libVISE_df_Danger(p, s);
+        if (level > bestLevel) { bestLevel = level; best = s; }
+    }
+    if (best >= 0 && forts < libVISE_df_Fortresses && libVISE_df_Count(p, "EngineeringBay", Point(libVISE_SiteX[libVISE_EcoHome[p] - 1], libVISE_SiteY[libVISE_EcoHome[p] - 1]), 1000.0) > 0 && libVISE_gf_ArmyMoney(p, libVISE_ArmyKeep[p]) >= 150 + libVISE_df_Spare && libVISE_port_Stock(p, 1) >= 150) {
+        halls = UnitGroup("CommandCenter", p, RegionCircle(Point(libVISE_SiteX[best], libVISE_SiteY[best]), 8.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        for (i = 1; i <= UnitGroupCount(halls, c_unitCountAll); i += 1) {
+            u = UnitGroupUnit(halls, i);
+            if (UnitTestState(u, c_unitStateUnderConstruction) || UnitQueueItemCount(u, 1) > 0) { continue; }
+            if (UnitIssueOrder(u, Order(AbilityCommand("UpgradeToPlanetaryFortress", 0)), c_orderQueueReplace)) { libVISE_df_Forts[p] += 1; return; }
+        }
+    }
+    // Bunkers by the way in of every base, as many as its danger.
+    for (s = 0; s < libVISE_SiteCount && s < 64; s += 1) {
+        if (libVISE_SiteOwner[s] != p + 1 || !libVISE_SiteHallReady[s]) { continue; }
+        level = libVISE_df_Danger(p, s);
+        if (level > libVISE_df_Bunkers) { level = libVISE_df_Bunkers; }
+        if (level == 0) { continue; }
+        rx = libVISE_ArmyEnemyX[p] - libVISE_SiteX[s];
+        ry = libVISE_ArmyEnemyY[p] - libVISE_SiteY[s];
+        d = SquareRoot(rx * rx + ry * ry);
+        if (d < 2.0) { continue; }
+        at = Point(libVISE_SiteX[s] + rx * 9.0 / d, libVISE_SiteY[s] + ry * 9.0 / d);
+        if (libVISE_df_Count(p, "Bunker", at, 10.0) < level && libVISE_df_Build(p, s, "Bunker", at)) { return; }
+    }
+}
+bool libVISE_df_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p] && PlayerRace(p) == libVISE_df_Race && libVISE_EcoHome[p] > 0) { libVISE_df_Player(p); }
+    }
+    return true;
+}
+bool libVISE_df_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libVISE_df_Tick == null) {
+        libVISE_df_Tick = TriggerCreate("libVISE_df_Tick_Func");
+        TriggerAddEventTimePeriodic(libVISE_df_Tick, 2.0, c_timeGame);
+    }
+    return true;
+}
+void libVISE_df_Init() {
+    libVISE_df_Start = TriggerCreate("libVISE_df_Start_Func");
+    TriggerAddEventGeneric(libVISE_df_Start, "VISE START " + libVISE_df_Race);
+}

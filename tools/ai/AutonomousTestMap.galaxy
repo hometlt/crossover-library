@@ -1,0 +1,157 @@
+// Controlled Terran start:12SCV/HQ/50minerals; no subsequent player2 funding.
+int libCCAI_ColdPassed;
+int libCCAI_ColdFailed;
+int libCCAI_ColdFirst;
+int[10] libCCAI_ColdMasks;
+trigger libCCAI_gt_ColdRun;
+void libCCAI_gf_ColdExpect(bool value) {
+    int number;
+    number = libCCAI_ColdPassed + libCCAI_ColdFailed;
+    if (value) { libCCAI_ColdPassed += 1; }
+    else { libCCAI_ColdMasks[number / 15] |= 1 << ModI(number, 15); libCCAI_ColdFailed += 1; if (libCCAI_ColdFirst == 0) { libCCAI_ColdFirst = number + 1; } }
+}
+void libCCAI_gf_ColdMarker(point location, fixed life) {
+    UnitCreate(1, "CommandCenter", 0, 1, location, 0.0);
+    UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, life);
+}
+void libCCAI_gf_ColdMetric(int index, int value) {
+    libCCAI_gf_ColdMarker(Point(80.0 + IntToFixed(index / 12) * 8.0, 16.0 + IntToFixed(ModI(index, 12)) * 8.0), 1000.0 + IntToFixed(MinI(4096, MaxI(0, value))) / 16.0);
+}
+void libCCAI_gf_ColdFlag(int index, bool value) {
+    int number;
+    number = 0; if (value) { number = 1; }
+    libCCAI_gf_ColdMetric(index, number);
+}
+bool libCCAI_gt_ColdRun_Func(bool testConds, bool runActions) {
+    int i;
+    int income;
+    int mineralBank;
+    int workers;
+    int army;
+    int producer;
+    int capped;
+    int registered;
+    int trained;
+    unit headquarters;
+    string trainAbility;
+    string candidate;
+    int workerDemand;
+    bool initialRestrictions;
+    bool initialSCVAllowed;
+    bool initialBarracksAllowed;
+    bool initialRequirements;
+    if (!runActions) { return true; }
+    Wait(0.5, c_timeGame);
+    libCCAI_gf_StopLegacyFixtureAI();
+    initialRestrictions = TechTreeRestrictionsEnabled(2);
+    initialSCVAllowed = TechTreeUnitIsAllowed(2, "SCV");
+    initialBarracksAllowed = TechTreeUnitIsAllowed(2, "Barracks");
+    initialRequirements = TechTreeRequirementsEnabled(2);
+    UnitCreate(1, "CommandCenter", 0, 2, Point(32.0, 32.0), 0.0);
+    headquarters = UnitLastCreated();
+    for (i = 0; i < 12; i += 1) { UnitCreate(1, "SCV", 0, 2, Point(24.0 + IntToFixed(ModI(i, 6)) * 2.0, 36.0 + IntToFixed(i / 6) * 2.0), 0.0); }
+    for (i = 0; i < 8; i += 1) { UnitCreate(1, "MineralField", 0, 0, Point(21.0 + IntToFixed(i) * 3.0, 43.0), 0.0); }
+    UnitCreate(1, "VespeneGeyser", 0, 0, Point(43.0, 32.0), 0.0);
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 50);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    libCCAI_gf_ColdExpect(libCCAI_Revision[2] == 0 && !libCCAI_Enabled[2]);
+    libCCAI_gf_ColdExpect(!libCCAI_gf_DefaultStart(0, null, null));
+    libCCAI_gf_ColdExpect(libCCAI_gf_DefaultStart(2, Point(32.0, 32.0), Point(42.0, 42.0)));
+    libCCAI_gf_ColdExpect(libCCAI_gf_DefaultStart(2, null, null));
+    libCCAI_gf_ColdExpect(libCCAI_Enabled[2] && libCCAI_DefaultRevision[2] == libCCAI_Revision[2]);
+    libCCAI_gf_ColdExpect(libCCAI_SenseHook[2] == libCCAI_gt_DefaultSense && libCCAI_MacroHook[2] == libCCAI_gt_DefaultMacro && libCCAI_ArmyHook[2] == libCCAI_gt_DefaultArmy);
+    libCCAI_gf_ColdExpect(libCCAI_ProductionDemandCount[2] == 0);
+    for (i = 0; i < 1200; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (TechTreeUnitCount(2, "Marine", c_techCountCompleteOnly) >= 8 && TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly) >= 16 && libCCAI_Construction[2].serial == 0) { break; }
+    }
+    Wait(30.0, c_timeGame);
+    income = PlayerGetPropertyInt(2, c_playerPropMineralsCollected);
+    mineralBank = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    workers = TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly);
+    army = TechTreeUnitCount(2, "Marine", c_techCountCompleteOnly);
+    producer = TechTreeUnitCount(2, "Barracks", c_techCountCompleteOnly);
+    registered = libCCAI_gf_HarvestKnownTypeCount(2, "SCV");
+    trained = libCCAI_ProductionAccepted[2];
+    libCCAI_gf_ColdExpect(income > 0);
+    libCCAI_gf_ColdExpect(workers == 16 && registered == workers);
+    libCCAI_gf_ColdExpect(mineralBank >= 0 && mineralBank < income + 50);
+    libCCAI_gf_ColdExpect(libCCAI_EconomySupplyProduct[2] != null && libCCAI_EconomySupplyProduct[2] != "");
+    libCCAI_gf_ColdExpect(libCCAI_ArmyPolicyProduct[2] == "Marine");
+    libCCAI_gf_ColdExpect(producer >= 1);
+    libCCAI_gf_ColdExpect(army >= 8 && TechTreeUnitCount(2, "Marine", c_techCountQueuedOrBetter) >= army);
+    libCCAI_gf_ColdExpect(trained >= 12);
+    libCCAI_gf_ColdExpect(UnitGroupCount(libCCAI_CombatUnits[2], c_unitCountAlive) >= 8 && UnitGroupCount(libCCAI_CombatUnits[2], c_unitCountAlive) <= army);
+    libCCAI_gf_ColdExpect(libCCAI_ReservedMinerals[2] >= 0 && (libCCAI_Construction[2].serial != 0 || libCCAI_ReservedMinerals[2] == 0));
+    libCCAI_gf_ColdExpect(libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    libCCAI_gf_ColdExpect(libCCAI_CatalogFocusSteps[2] <= 256 && !libCCAI_CatalogCapped);
+    libCCAI_gf_ColdExpect(initialRequirements && TechTreeRequirementsEnabled(2) && TechTreeRestrictionsEnabled(2) == initialRestrictions);
+    // Complete ability metadata distinguishes workers from actual Train producers.
+    libCCAI_gf_ColdExpect(!libCCAI_CatalogNodes[libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "SCV")].hasTrain);
+    libCCAI_gf_ColdExpect(libCCAI_CatalogNodes[libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "CommandCenter")].hasTrain);
+    libCCAI_gf_ColdMetric(0, libCCAI_ArmyPolicyTarget[2]);
+    libCCAI_gf_ColdMetric(1, UnitGroupCount(libCCAI_CombatUnits[2], c_unitCountAlive));
+    libCCAI_gf_ColdMetric(2, libCCAI_ArmyPolicyScore[2]);
+    libCCAI_gf_ColdMetric(3, income);
+    libCCAI_gf_ColdMetric(4, mineralBank);
+    libCCAI_gf_ColdMetric(5, libCCAI_ServiceFaults[2]);
+    libCCAI_gf_ColdMetric(6, workers);
+    libCCAI_gf_ColdMetric(7, producer);
+    libCCAI_gf_ColdMetric(8, army);
+    libCCAI_gf_ColdMetric(9, libCCAI_Revision[2]);
+    libCCAI_gf_ColdMetric(10, libCCAI_PeakOrdersPerSlice[2]);
+    libCCAI_gf_ColdMetric(11, libCCAI_CatalogNodeCount);
+    capped = 0; if (libCCAI_CatalogCapped) { capped = 1; }
+    libCCAI_gf_ColdMetric(12, capped);
+    libCCAI_gf_ColdMetric(13, libCCAI_CatalogFocusSteps[2]);
+    libCCAI_gf_ColdMetric(14, UnitGroupCount(libCCAI_ArmyPolicyPending[2], c_unitCountAll));
+    libCCAI_gf_ColdMetric(15, libCCAI_ArmyPolicyScanRoot[2]);
+    libCCAI_gf_ColdFlag(16, TechTreeUnitIsAllowed(2, "SCV"));
+    libCCAI_gf_ColdFlag(17, TechTreeUnitIsAllowed(2, "Barracks"));
+    libCCAI_gf_ColdFlag(18, TechTreeUnitIsAllowed(2, "Marine"));
+    libCCAI_gf_ColdFlag(19, (libCCAI_gf_CatalogBaseRoles("Barracks") & libCCAI_ROLE_Structure) != 0);
+    libCCAI_gf_ColdFlag(20, libCCAI_EconomyWorkerProduct[2] != null && libCCAI_EconomyWorkerProduct[2] != "");
+    libCCAI_gf_ColdMetric(21, UnitGroupCount(libCCAI_ProductionUnits[2], c_unitCountAll));
+    libCCAI_gf_ColdMetric(22, DataTableGetInt(true, libCCAI_gf_ProductionKey(2, headquarters, "blocked")));
+    libCCAI_gf_ColdMetric(23, UnitOrderCount(headquarters));
+    libCCAI_gf_ColdMetric(24, UnitQueueGetProperty(headquarters, c_unitQueuePropertyUsed));
+    libCCAI_gf_ColdMetric(25, UnitGroupCount(libCCAI_HarvestSites[2], c_unitCountAlive));
+    libCCAI_gf_ColdMetric(26, FixedToInt(PlayerGetPropertyFixed(2, c_playerPropSuppliesLimit)));
+    libCCAI_gf_ColdMetric(27, libCCAI_ArmyPolicyObserveVisits[2]);
+    libCCAI_gf_ColdMetric(28, libCCAI_ArmyPolicyScanStarts[2]);
+    libCCAI_gf_ColdMetric(29, libCCAI_ArmyPolicyWorkRuns[2]);
+    trainAbility = "";
+    for (i = 1; i <= UnitAbilityCount(headquarters) && i <= 64; i += 1) {
+        candidate = UnitAbilityGet(headquarters, i);
+        if (CatalogEntryClass(c_gameCatalogAbil, candidate) == c_classIdCAbilTrain) { trainAbility = candidate; break; }
+    }
+    libCCAI_gf_ColdFlag(30, trainAbility != "");
+    libCCAI_gf_ColdFlag(31, trainAbility != "" && UnitAbilityCheck(headquarters, trainAbility, true));
+    libCCAI_gf_ColdFlag(32, trainAbility != "" && UnitOrderIsValid(headquarters, Order(AbilityCommand(trainAbility, 0))));
+    workerDemand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(2, "SCV")) - 1;
+    i = 0; if (workerDemand >= 0) { i = libCCAI_ProductionDemands[2][workerDemand].desired; }
+    libCCAI_gf_ColdMetric(33, i);
+    libCCAI_gf_ColdFlag(34, initialRestrictions);
+    libCCAI_gf_ColdFlag(35, initialSCVAllowed);
+    libCCAI_gf_ColdFlag(36, initialBarracksAllowed);
+    libCCAI_gf_ColdFlag(37, initialRequirements);
+    libCCAI_gf_ColdMetric(38, libCCAI_gf_SettingsStatus(2));
+    libCCAI_gf_ColdMetric(39, registered);
+    libCCAI_gf_ColdMetric(40, libCCAI_DefaultPhase[2]);
+    libCCAI_gf_ColdFlag(41, libCCAI_EconomyRevision[2] == libCCAI_Revision[2]);
+    libCCAI_gf_ColdFlag(42, libCCAI_ArmyPolicyRevision[2] == libCCAI_Revision[2]);
+    libCCAI_gf_ColdMetric(43, UnitGroupCount(libCCAI_ProductionCandidates[2], c_unitCountAll));
+    libCCAI_gf_ColdMetric(44, libCCAI_ConstructionSearch[2].stage);
+    libCCAI_gf_Detach(2);
+    Wait(1.0, c_timeGame);
+    libCCAI_gf_ColdExpect(!libCCAI_Enabled[2] && libCCAI_TaskOwnerCount[2] == 0 && libCCAI_ReservedMinerals[2] == 0 && libCCAI_ReservedVespene[2] == 0);
+    libCCAI_gf_ColdMarker(Point(16.0, 16.0), 1000.0 + IntToFixed(libCCAI_ColdFirst));
+    for (i = 0; i < 10; i += 1) { libCCAI_gf_ColdMarker(Point(16.0, 24.0 + IntToFixed(i) * 8.0), 1000.0 + IntToFixed(libCCAI_ColdMasks[i]) / 128.0); }
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_ColdPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_ColdFailed);
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); libCCAI_gf_StopLegacyFixtureAI(); }
+void InitTriggers() { libCCAI_gt_ColdRun = TriggerCreate("libCCAI_gt_ColdRun_Func"); TriggerAddEventMapInit(libCCAI_gt_ColdRun); }
+void InitMap() { InitLibs(); InitTriggers(); }

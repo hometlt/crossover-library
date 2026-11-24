@@ -1,0 +1,167 @@
+// Repairers: a Terran unit script of the universal AI (game build only).
+//
+// Workers there is no mining for go to the army's rally as repairers (the user: only when no resources are
+// left to mine AND there is no site to put a new base on; repair only in safe places): up to rp_Max of them,
+// taken from the bases that hold more than their nodes have room for, once the surplus is rp_Over or more.
+// They stand at the rally (the front base, where the army gathers) and repair the damaged mechanical unit or
+// structure nearest it (the ability "Repair"), as long as no enemy fighter is within rp_Safe of the rally; else
+// they wait by the home hall. They never follow the army out to fight. When the bases have room again, or a
+// site for a hall is free, they are let go and mine.
+// Woken by "GAME START Terr". Every second.
+// ponytail: no repair of what is far from the army, no supply of minerals counted for it, no pull back of a
+// repairer from a lost fight.
+
+const string libCCAI_rp_Race = "Terr";
+const int libCCAI_rp_Max = 8;
+const int libCCAI_rp_Over = 4;
+const fixed libCCAI_rp_Reach = 18.0;
+const fixed libCCAI_rp_Safe = 24.0;
+int[16] libCCAI_rp_RoomAt;
+bool[16] libCCAI_rp_RoomOk;
+trigger libCCAI_rp_Start;
+trigger libCCAI_rp_Tick;
+int[256] libCCAI_rp_Unit;
+int[16] libCCAI_rp_Repairs;
+int[16] libCCAI_rp_Taken;
+
+// Hand every repairer back to the economy.
+void libCCAI_rp_Release(int p) {
+    int k;
+    int u;
+    for (k = 0; k < libCCAI_rp_Max; k += 1) {
+        u = libCCAI_rp_Unit[p * 16 + k] - 1;
+        libCCAI_rp_Unit[p * 16 + k] = 0;
+        if (u >= 0 && libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
+    }
+}
+// Is there a free site a hall fits on (looked at every 10 seconds).
+bool libCCAI_rp_Room(int p) {
+    int site;
+    if (libCCAI_port_Time() < libCCAI_rp_RoomAt[p]) { return libCCAI_rp_RoomOk[p]; }
+    libCCAI_rp_RoomAt[p] = libCCAI_port_Time() + 10;
+    libCCAI_rp_RoomOk[p] = false;
+    for (site = 0; site < libCCAI_SiteCount && !libCCAI_rp_RoomOk[p]; site += 1) {
+        if (!libCCAI_SiteValid[site] || libCCAI_SiteOwner[site] != 0) { continue; }
+        if (libCCAI_port_Fits(p, libCCAI_ModelType[p * 8 + libCCAI_ROLE_Hall], libCCAI_SiteX[site], libCCAI_SiteY[site])) { libCCAI_rp_RoomOk[p] = true; }
+    }
+    return libCCAI_rp_RoomOk[p];
+}
+void libCCAI_rp_Player(int p) {
+    int k;
+    int i;
+    int u;
+    int n;
+    int node;
+    int count;
+    int worker;
+    int surplus;
+    int t;
+    int life;
+    int best;
+    unit w;
+    unit h;
+    unit target;
+    unitgroup near;
+    fixed mx;
+    fixed my;
+    fixed bestLife;
+    fixed pct;
+    worker = libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker];
+    if (worker == 0 || libCCAI_ArmyCount[p] < 8 || !libCCAI_ArmyRallySet[p]) {
+        libCCAI_rp_Release(p);
+        return;
+    }
+    surplus = libCCAI_EcoWorkers[p] - libCCAI_EcoCapacity[p];
+    // The ones that are: the dead out.
+    n = 0;
+    for (k = 0; k < libCCAI_rp_Max; k += 1) {
+        u = libCCAI_rp_Unit[p * 16 + k] - 1;
+        if (u < 0) { continue; }
+        if (libCCAI_port_UnitBy(u) == null || !libCCAI_port_UnitAlive(u)) { libCCAI_rp_Unit[p * 16 + k] = 0; continue; }
+        n += 1;
+    }
+    // The bases have room again: let them go.
+    if (surplus <= 0 || libCCAI_rp_Room(p)) {
+        libCCAI_rp_Release(p);
+        return;
+    }
+    // More wanted: workers by nodes that hold more than they have room for, or idle ones.
+    if (n < libCCAI_rp_Max && surplus - n >= libCCAI_rp_Over) {
+        count = libCCAI_port_UnitCount(p);
+        for (i = 0; i < count && n < libCCAI_rp_Max; i += 1) {
+            u = libCCAI_port_UnitAt(p, i);
+            if (libCCAI_port_UnitType(u) != worker || !libCCAI_port_UnitReady(u)) { continue; }
+            if (libCCAI_UnitJob[u] == libCCAI_JOB_Gather) {
+                node = libCCAI_UnitNode[u] - 1;
+                if (node < 0 || libCCAI_NodeWorkers[node] <= libCCAI_gf_EcoNodeRoom(p, node)) { continue; }
+                libCCAI_NodeWorkers[node] = libCCAI_NodeWorkers[node] - 1;
+            }
+            else if (libCCAI_UnitJob[u] != libCCAI_JOB_None || !libCCAI_port_UnitIdle(u)) { continue; }
+            for (k = 0; k < libCCAI_rp_Max; k += 1) {
+                if (libCCAI_rp_Unit[p * 16 + k] == 0) {
+                    libCCAI_rp_Unit[p * 16 + k] = u + 1;
+                    libCCAI_UnitJob[u] = libCCAI_JOB_Away;
+                    libCCAI_rp_Taken[p] += 1;
+                    n += 1;
+                    break;
+                }
+            }
+        }
+    }
+    if (n == 0) { return; }
+    // What is hurt near the army: the lowest of the mechanical units and structures (not the workers).
+    mx = libCCAI_ArmyRallyX[p];
+    my = libCCAI_ArmyRallyY[p];
+    // Safe: no enemy fighter near the rally; else the repairers wait by the home hall and repair nothing.
+    near = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(Point(mx, my), libCCAI_rp_Safe), UnitFilter(1 << c_targetFilterVisible, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0);
+    if (UnitGroupCount(near, c_unitCountAll) > 0 && libCCAI_EcoHome[p] > 0) {
+        mx = libCCAI_SiteX[libCCAI_EcoHome[p] - 1];
+        my = libCCAI_SiteY[libCCAI_EcoHome[p] - 1];
+        for (k = 0; k < libCCAI_rp_Max; k += 1) {
+            u = libCCAI_rp_Unit[p * 16 + k] - 1;
+            if (u >= 0 && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), mx, my) > 10.0) { libCCAI_port_OrderMove(u, mx, my); }
+        }
+        return;
+    }
+    near = UnitGroup(null, p, RegionCircle(Point(mx, my), libCCAI_rp_Reach), UnitFilter(1 << c_targetFilterMechanical, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    target = null;
+    bestLife = 85.0;
+    for (i = 1; i <= UnitGroupCount(near, c_unitCountAll); i += 1) {
+        h = UnitGroupUnit(near, i);
+        t = libCCAI_port_TypeOf(UnitGetType(h));
+        if (t == worker || UnitTestState(h, c_unitStateUnderConstruction)) { continue; }
+        pct = UnitGetPropertyFixed(h, c_unitPropLifePercent, c_unitPropCurrent);
+        if (pct < bestLife) { bestLife = pct; target = h; }
+    }
+    for (k = 0; k < libCCAI_rp_Max; k += 1) {
+        u = libCCAI_rp_Unit[p * 16 + k] - 1;
+        if (u < 0) { continue; }
+        w = libCCAI_port_UnitBy(u);
+        if (target != null && libCCAI_port_UnitIdle(u)) {
+            if (UnitIssueOrder(w, OrderTargetingUnit(AbilityCommand("Repair", 0), target), c_orderQueueReplace)) { libCCAI_rp_Repairs[p] += 1; }
+        }
+        else if (target == null && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), mx, my) > 8.0 && libCCAI_port_UnitIdle(u)) {
+            libCCAI_port_OrderMove(u, mx, my);
+        }
+    }
+}
+bool libCCAI_rp_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p] && PlayerRace(p) == libCCAI_rp_Race) { libCCAI_rp_Player(p); }
+    }
+    return true;
+}
+bool libCCAI_rp_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libCCAI_rp_Tick == null) {
+        libCCAI_rp_Tick = TriggerCreate("libCCAI_rp_Tick_Func");
+        TriggerAddEventTimePeriodic(libCCAI_rp_Tick, 1.0, c_timeGame);
+    }
+    return true;
+}
+void libCCAI_rp_Init() {
+    libCCAI_rp_Start = TriggerCreate("libCCAI_rp_Start_Func");
+    TriggerAddEventGeneric(libCCAI_rp_Start, "GAME START " + libCCAI_rp_Race);
+}

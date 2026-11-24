@@ -1,0 +1,233 @@
+//==================================================================================================
+//  The switch: the entry points the game calls for a computer of a stock race, by the player's
+//  mode (DataTable "UniversalAI/Mode/<player>": 1 or none the game's AI, 2 off, 3 custom).
+//  A mod's own race: include its AI before this file and add its race id the same way.
+//==================================================================================================
+int UniversalAIMode (int player) {
+    string key = "UniversalAI/Mode/" + IntToString(player);
+    if (!DataTableValueExists(true, key)) { return 1; }
+    return DataTableGetInt(true, key);
+}
+// ViseAI: the mode of a computer that starts its melee AI with none set: 1 (the game's AI) for a stock race, 3 (the universal AI) for any other;
+// the choice is kept for the rest of the game.
+int UniversalAIMeleeMode (int player) {
+    string key = "UniversalAI/Mode/" + IntToString(player);
+    string race = PlayerRace(player);
+    if (!DataTableValueExists(true, key)) {
+        if (race == "Terr" || race == "Zerg" || race == "Prot") { DataTableSetInt(true, key, 1); return 1; }
+        DataTableSetInt(true, key, 3);
+        return 3;
+    }
+    return DataTableGetInt(true, key);
+}
+// A probe for the tests: how often the game called each entry point, by player (read from the map script).
+void UniversalAICount (string entry, int player) {
+    string key = "UniversalAI/Calls/" + entry + "/" + IntToString(player);
+    DataTableSetInt(true, key, DataTableGetInt(true, key) + 1);
+    // The state of the game AI's own machine after the calls so far (Init, Open, Mid, Late: where a stalled AI stands).
+    if (entry == "AIMelee") { DataTableSetInt(true, "UniversalAI/State/" + IntToString(player), AIState(player, e_mainState)); }
+}
+void DebugCallbackTerr (int player) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("DebugCallback", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomDebug(player); return; }
+    if (stock == "Zerg") { DebugCallbackZergNative(player); return; }
+    if (stock == "Prot") { DebugCallbackProtNative(player); return; }
+    DebugCallbackTerrNative(player);
+}
+void AINewUnitTerr (int player, unit u) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AINewUnit", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomNewUnit(player, u); return; }
+    if (stock == "Zerg") { AINewUnitZergNative(player, u); return; }
+    if (stock == "Prot") { AINewUnitProtNative(player, u); return; }
+    AINewUnitTerrNative(player, u);
+}
+unit AIGetScoutTerr (int player, int index, unit prev, bool allowWorkers) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIGetScout", player);
+    if (mode == 2) { return null; }
+    if (mode == 3) { return UniversalAICustomScout(player, index, prev, allowWorkers); }
+    if (stock == "Zerg") { return AIGetScoutZergNative(player, index, prev, allowWorkers); }
+    if (stock == "Prot") { return AIGetScoutProtNative(player, index, prev, allowWorkers); }
+    return AIGetScoutTerrNative(player, index, prev, allowWorkers);
+}
+unit AIEarlyDefScoutTerr (int player, unit prev, bool allowWorkers) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIEarlyDefScout", player);
+    if (mode == 2) { return null; }
+    if (mode == 3) { return UniversalAICustomEarlyScout(player, prev, allowWorkers); }
+    if (stock == "Zerg") { return AIEarlyDefScoutZergNative(player, prev, allowWorkers); }
+    if (stock == "Prot") { return AIEarlyDefScoutProtNative(player, prev, allowWorkers); }
+    return AIEarlyDefScoutTerrNative(player, prev, allowWorkers);
+}
+void AIWaveThinkTerr (int player, wave w, int type) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIWaveThink", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomWaveThink(player, w, type); return; }
+    if (stock == "Zerg") { AIWaveThinkZergNative(player, w, type); return; }
+    if (stock == "Prot") { AIWaveThinkProtNative(player, w, type); return; }
+    AIWaveThinkTerrNative(player, w, type);
+}
+void AIMeleeTerr (int player) {
+    int mode = UniversalAIMeleeMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIMelee", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomMelee(player); return; }
+    if (stock == "Zerg") { AIMeleeZergNative(player); return; }
+    if (stock == "Prot") { AIMeleeProtNative(player); return; }
+    AIMeleeTerrNative(player);
+}
+void DebugCallbackZerg (int player) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("DebugCallback", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomDebug(player); return; }
+    if (stock == "Zerg") { DebugCallbackZergNative(player); return; }
+    if (stock == "Prot") { DebugCallbackProtNative(player); return; }
+    DebugCallbackTerrNative(player);
+}
+void AINewUnitZerg (int player, unit u) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AINewUnit", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomNewUnit(player, u); return; }
+    if (stock == "Zerg") { AINewUnitZergNative(player, u); return; }
+    if (stock == "Prot") { AINewUnitProtNative(player, u); return; }
+    AINewUnitTerrNative(player, u);
+}
+unit AIGetScoutZerg (int player, int index, unit prev, bool allowWorkers) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIGetScout", player);
+    if (mode == 2) { return null; }
+    if (mode == 3) { return UniversalAICustomScout(player, index, prev, allowWorkers); }
+    if (stock == "Zerg") { return AIGetScoutZergNative(player, index, prev, allowWorkers); }
+    if (stock == "Prot") { return AIGetScoutProtNative(player, index, prev, allowWorkers); }
+    return AIGetScoutTerrNative(player, index, prev, allowWorkers);
+}
+unit AIEarlyDefScoutZerg (int player, unit prev, bool allowWorkers) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIEarlyDefScout", player);
+    if (mode == 2) { return null; }
+    if (mode == 3) { return UniversalAICustomEarlyScout(player, prev, allowWorkers); }
+    if (stock == "Zerg") { return AIEarlyDefScoutZergNative(player, prev, allowWorkers); }
+    if (stock == "Prot") { return AIEarlyDefScoutProtNative(player, prev, allowWorkers); }
+    return AIEarlyDefScoutTerrNative(player, prev, allowWorkers);
+}
+void AIWaveThinkZerg (int player, wave w, int type) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIWaveThink", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomWaveThink(player, w, type); return; }
+    if (stock == "Zerg") { AIWaveThinkZergNative(player, w, type); return; }
+    if (stock == "Prot") { AIWaveThinkProtNative(player, w, type); return; }
+    AIWaveThinkTerrNative(player, w, type);
+}
+void AIMeleeZerg (int player) {
+    int mode = UniversalAIMeleeMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIMelee", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomMelee(player); return; }
+    if (stock == "Zerg") { AIMeleeZergNative(player); return; }
+    if (stock == "Prot") { AIMeleeProtNative(player); return; }
+    AIMeleeTerrNative(player);
+}
+void DebugCallbackProt (int player) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("DebugCallback", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomDebug(player); return; }
+    if (stock == "Zerg") { DebugCallbackZergNative(player); return; }
+    if (stock == "Prot") { DebugCallbackProtNative(player); return; }
+    DebugCallbackTerrNative(player);
+}
+void AINewUnitProt (int player, unit u) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AINewUnit", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomNewUnit(player, u); return; }
+    if (stock == "Zerg") { AINewUnitZergNative(player, u); return; }
+    if (stock == "Prot") { AINewUnitProtNative(player, u); return; }
+    AINewUnitTerrNative(player, u);
+}
+unit AIGetScoutProt (int player, int index, unit prev, bool allowWorkers) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIGetScout", player);
+    if (mode == 2) { return null; }
+    if (mode == 3) { return UniversalAICustomScout(player, index, prev, allowWorkers); }
+    if (stock == "Zerg") { return AIGetScoutZergNative(player, index, prev, allowWorkers); }
+    if (stock == "Prot") { return AIGetScoutProtNative(player, index, prev, allowWorkers); }
+    return AIGetScoutTerrNative(player, index, prev, allowWorkers);
+}
+unit AIEarlyDefScoutProt (int player, unit prev, bool allowWorkers) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIEarlyDefScout", player);
+    if (mode == 2) { return null; }
+    if (mode == 3) { return UniversalAICustomEarlyScout(player, prev, allowWorkers); }
+    if (stock == "Zerg") { return AIEarlyDefScoutZergNative(player, prev, allowWorkers); }
+    if (stock == "Prot") { return AIEarlyDefScoutProtNative(player, prev, allowWorkers); }
+    return AIEarlyDefScoutTerrNative(player, prev, allowWorkers);
+}
+void AIWaveThinkProt (int player, wave w, int type) {
+    int mode = UniversalAIMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIWaveThink", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomWaveThink(player, w, type); return; }
+    if (stock == "Zerg") { AIWaveThinkZergNative(player, w, type); return; }
+    if (stock == "Prot") { AIWaveThinkProtNative(player, w, type); return; }
+    AIWaveThinkTerrNative(player, w, type);
+}
+void AIMeleeProt (int player) {
+    int mode = UniversalAIMeleeMode(player);
+    string stock = PlayerRace(player);
+    UniversalAICount("AIMelee", player);
+    if (mode == 2) { return; }
+    if (mode == 3) { UniversalAICustomMelee(player); return; }
+    if (stock == "Zerg") { AIMeleeZergNative(player); return; }
+    if (stock == "Prot") { AIMeleeProtNative(player); return; }
+    AIMeleeTerrNative(player);
+}
+
+//==================================================================================================
+//  E8 probe (PLAN_RACE_AGNOSTIC_2026-11-20.md): the six entry points without a race suffix. If the
+//  game calls them for a computer whose race has no AIMelee<race>, the universal AI starts here.
+//==================================================================================================
+void E8Mark (string entry, int player) {
+    UniversalAICount(entry + "Generic", player);
+    if (DataTableGetInt(true, "UniversalAI/Calls/" + entry + "Generic/" + IntToString(player)) != 1) { return; }
+    TriggerDebugOutput(1, StringToText("E8 generic " + entry + " player " + IntToString(player) + " race " + PlayerRace(player)), true);
+}
+void DebugCallback (int player) { UniversalAICount("DebugCallbackGeneric", player); }
+void AINewUnit (int player, unit u) { UniversalAICount("AINewUnitGeneric", player); }
+unit AIGetScout (int player, int index, unit prev, bool allowWorkers) { E8Mark("AIGetScout", player); return null; }
+unit AIEarlyDefScout (int player, unit prev, bool allowWorkers) { E8Mark("AIEarlyDefScout", player); return null; }
+void AIWaveThink (int player, wave w, int type) { UniversalAICount("AIWaveThinkGeneric", player); }
+void AIMelee (int player) {
+    int mode = UniversalAIMeleeMode(player);
+    E8Mark("AIMelee", player);
+    // Readable through the harness telemetry: 684 counts UniversalAI/Calls/AIMelee/<p>, 553 publishes UniversalAI/State/2.
+    // State 99 is not a game AI state: it marks that the last melee call of the player came here, not to AIMelee<race>.
+    UniversalAICount("AIMelee", player);
+    DataTableSetInt(true, "UniversalAI/State/" + IntToString(player), 99);
+    if (mode == 3) { UniversalAICustomMelee(player); }
+}

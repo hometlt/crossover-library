@@ -1,0 +1,35 @@
+include "TriggerLibs/AI"
+// Preserved-ladder pilot: original world/dependencies, mirror Elite7.
+// No unit spawns, resource gifts, debug commands or scripted victory.
+trigger libCCAI_gt_LadderInit;
+bool libCCAI_gt_LadderInit_Func(bool testConds, bool runActions) {
+    int initialOne;
+    int initialTwo;
+    bool ready;
+    if (!runActions) { return true; }
+    PlayerSetDifficulty(1, 7); PlayerSetDifficulty(2, 7);
+    MeleeInitResources();
+    MeleeInitUnits();
+    initialOne = PlayerGetPropertyInt(1, c_playerPropMinerals);
+    initialTwo = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    PlayerSetAllowAIControl(2, false); PlayerSetUnderAIControl(2, false);
+    // Invoke the existing stock routine for the opponent only.
+    AIMeleeStart(1);
+    PlayerSetAllowAIControl(2, false); PlayerSetUnderAIControl(2, false);
+    MeleeInitOptions();
+    Wait(0.25, c_timeGame);
+    ready = PlayerType(1) == c_playerTypeComputer && PlayerType(2) == c_playerTypeComputer;
+    ready = ready && PlayerDifficulty(1) == 7 && PlayerDifficulty(2) == 7 && PlayerRace(1) == PlayerRace(2);
+    ready = ready && !PlayerIsUnderAIControl(2) && !PlayerAIControlAllowed(2);
+    ready = ready && initialOne == 50 && initialTwo == 50 && PlayerGetPropertyInt(2, c_playerPropMinerals) >= initialTwo && TechTreeRequirementsEnabled(2);
+    ready = ready && PlayerGetPropertyFixed(1, c_playerPropSuppliesUsed) > 0.0 && PlayerGetPropertyFixed(2, c_playerPropSuppliesUsed) > 0.0;
+    if (!ready || !libCCAI_gf_DefaultStart(2, null, null)) {
+        // Early tie means rejected setup, never an accepted ordinary match result.
+        GameOver(1, c_gameResultTie, false, false);
+        GameOver(2, c_gameResultTie, false, false);
+    }
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); }
+void InitTriggers() { libCCAI_gt_LadderInit = TriggerCreate("libCCAI_gt_LadderInit_Func"); TriggerAddEventMapInit(libCCAI_gt_LadderInit); }
+void InitMap() { InitLibs(); InitTriggers(); }

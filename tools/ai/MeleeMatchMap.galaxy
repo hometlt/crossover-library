@@ -1,0 +1,39 @@
+// Stock melee pilot. Resources are baked placements; no debug orders/funding.
+trigger libCCAI_gt_EliteInit;
+bool libCCAI_gt_EliteInit_Func(bool testConds, bool runActions) {
+    int p;
+    int initialOne;
+    int initialTwo;
+    int i;
+    bool ready;
+    unitgroup minerals;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 2; p += 1) { PlayerSetDifficulty(p, 7); }
+    MeleeInitResources();
+    MeleeInitUnits();
+    initialOne = PlayerGetPropertyInt(1, c_playerPropMinerals);
+    initialTwo = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    PlayerSetAllowAIControl(2, false);
+    PlayerSetUnderAIControl(2, false);
+    MeleeInitAI();
+    PlayerSetAllowAIControl(2, false);
+    PlayerSetUnderAIControl(2, false);
+    MeleeInitOptions();
+    Wait(0.25, c_timeGame);
+    ready = PlayerType(1) == c_playerTypeComputer && PlayerType(2) == c_playerTypeComputer && PlayerDifficulty(1) == 7 && PlayerIsUnderAIControl(1) && !PlayerIsUnderAIControl(2) && !PlayerAIControlAllowed(2);
+    ready = ready && initialOne == 50 && initialTwo == 50 && PlayerGetPropertyInt(2, c_playerPropMinerals) >= initialTwo && TechTreeRequirementsEnabled(2);
+    ready = ready && PlayerGetPropertyFixed(1, c_playerPropSuppliesUsed) > 0.0 && PlayerGetPropertyFixed(2, c_playerPropSuppliesUsed) > 0.0;
+    minerals = UnitGroup("MineralField", c_playerAny, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 0);
+    ready = ready && UnitGroupCount(minerals, c_unitCountAlive) == 32;
+    for (i = 1; i <= UnitGroupCount(minerals, c_unitCountAlive); i += 1) {
+        if (UnitGetPropertyInt(UnitGroupUnit(minerals, i), c_unitPropResources, true) <= 0) { ready = false; }
+    }
+    if (!ready || !libCCAI_gf_DefaultStart(2, null, null)) {
+        // A rejected setup can only lose; victory is exclusively the melee result.
+        GameOver(2, c_gameResultDefeat, false, false);
+    }
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); }
+void InitTriggers() { libCCAI_gt_EliteInit = TriggerCreate("libCCAI_gt_EliteInit_Func"); TriggerAddEventMapInit(libCCAI_gt_EliteInit); }
+void InitMap() { InitLibs(); InitTriggers(); }

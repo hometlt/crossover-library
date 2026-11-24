@@ -1,0 +1,104 @@
+include "TriggerLibs/natives"
+const int libCAI2_gv_MODE_Recover = 0;
+const int libCAI2_gv_MODE_Defend = 1;
+const int libCAI2_gv_MODE_Rebuild = 2;
+const int libCAI2_gv_MODE_Attack = 3;
+const int libCAI2_gv_MODE_Develop = 4;
+bool[16] libCAI2_gv_Enabled;
+bool[16] libCAI2_gv_Ready;
+int[16] libCAI2_gv_Revision;
+int[16] libCAI2_gv_SnapshotRevision;
+int[16] libCAI2_gv_LastServed;
+int[16] libCAI2_gv_NextAttack;
+int[16] libCAI2_gv_Mode;
+int[16] libCAI2_gv_Workers;
+int[16] libCAI2_gv_WorkerTarget;
+int[16] libCAI2_gv_Bases;
+int[16] libCAI2_gv_BaseTarget;
+int[16] libCAI2_gv_Army;
+int[16] libCAI2_gv_EnemyArmy;
+int[16] libCAI2_gv_Threat;
+int[16] libCAI2_gv_FreeSupply;
+int[16] libCAI2_gv_SupplyBuffer;
+int[16] libCAI2_gv_Power;
+int[16] libCAI2_gv_AttackMinimum;
+int[16] libCAI2_gv_AttackRatio;
+int[16] libCAI2_gv_RetreatRatio;
+int[16] libCAI2_gv_AttackDelay;
+int[16] libCAI2_gv_OrderLimit;
+int[16] libCAI2_gv_ScanLimit;
+int[16] libCAI2_gv_MacroLimit;
+bool[16] libCAI2_gv_UsesSupply;
+bool[16] libCAI2_gv_UsesPower;
+bool[16] libCAI2_gv_HasTarget;
+bool[16] libCAI2_gv_CanExpand;
+bool[16] libCAI2_gv_NeedWorkers;
+bool[16] libCAI2_gv_NeedSupply;
+bool[16] libCAI2_gv_NeedPower;
+bool[16] libCAI2_gv_NeedExpansion;
+bool[16] libCAI2_gv_NeedArmy;
+int[16] libCAI2_gv_OrdersLeft;
+int[16] libCAI2_gv_ScansLeft;
+int[16] libCAI2_gv_MacroLeft;
+int[16] libCAI2_gv_CoreAcceptedOrders;
+int[16] libCAI2_gv_PeakOrdersPerSlice;
+int[16] libCAI2_gv_SlicesServed;
+trigger[16] libCAI2_gv_SenseHook;
+trigger[16] libCAI2_gv_MacroHook;
+trigger[16] libCAI2_gv_ArmyHook;
+unitgroup[16] libCAI2_gv_CombatUnits;
+int[16] libCAI2_gv_ArmyCursor;
+point[16] libCAI2_gv_AttackGoal;
+point[16] libCAI2_gv_DefenseGoal;
+abilcmd[16] libCAI2_gv_AttackCommand;
+abilcmd[16] libCAI2_gv_MoveCommand;
+int libCAI2_gv_CurrentPlayer;
+int libCAI2_gv_Cursor;
+int libCAI2_gv_Clock;
+bool libCAI2_gv_Busy;
+trigger libCAI2_gt_StrategicPulse;
+void libCAI2_InitVariables ();
+
+bool libCAI2_gf_TrySpendScan (int lp_p);
+
+bool libCAI2_gf_ConfigureWarcraftExample (int lp_p);
+
+bool libCAI2_gf_Configure (int lp_p, int lp_workers, int lp_bases, int lp_supplyBuffer, bool lp_usesSupply, bool lp_usesPower, int lp_attackMinimum, int lp_attackRatio, int lp_retreatRatio, int lp_attackDelay, int lp_orders, int lp_scans, int lp_macro);
+
+void libCAI2_gf_UnregisterCombat (int lp_p, unit lp_u);
+
+bool libCAI2_gf_ServicePlayer (int lp_p);
+
+bool libCAI2_gf_ValidPlayer (int lp_p);
+
+void libCAI2_gf_Plan (int lp_p);
+
+void libCAI2_gf_Detach (int lp_p);
+
+bool libCAI2_gf_TryAbility (int lp_p, unit lp_caster, order lp_command, bool lp_macro, int lp_queue);
+
+void libCAI2_gf_AttackAccepted (int lp_p);
+
+bool libCAI2_gf_ConfigureNod (int lp_p);
+
+bool libCAI2_gf_ConfigureTerranExample (int lp_p);
+
+bool libCAI2_gf_TrySpendMacro (int lp_p);
+
+bool libCAI2_gf_Attach (int lp_p, trigger lp_sense, trigger lp_macro, trigger lp_army);
+
+bool libCAI2_gf_Observe (int lp_p, int lp_revision, int lp_workers, int lp_bases, int lp_army, int lp_enemyArmy, int lp_threat, int lp_freeSupply, int lp_power, bool lp_hasTarget, bool lp_canExpand);
+
+bool libCAI2_gf_TrySpendOrder (int lp_p);
+
+bool libCAI2_gf_RegisterCombat (int lp_p, unit lp_u);
+
+bool libCAI2_gf_SetGoals (int lp_p, int lp_revision, point lp_attack, point lp_defense);
+
+void libCAI2_gf_ArmySlice (int lp_p);
+
+bool libCAI2_gf_TryProduction (int lp_p, unit lp_producer, order lp_command);
+
+bool libCAI2_gf_TryTrain (int lp_p, unit lp_producer, string lp_product, abilcmd lp_command, int lp_quantity);
+
+

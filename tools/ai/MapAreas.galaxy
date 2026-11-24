@@ -1,0 +1,445 @@
+// Strategic areas of any map: rooms of open ground separated by real narrowings, every base
+// owning its resource neighbourhood. Computed once after MapSites and shared by every bot.
+// Same rules as the lattice partition (a watershed over wall clearance, as BWEM does):
+//   1. sample the ground on a coarse grid; 2. distance of every cell to the nearest wall;
+//   3. basins grow from the roomiest ground; where two first touch, that clearance is the
+//      half-width of the passage between them; 4. basins merge unless a real narrowing separates
+//      them; 5. a room whose only neighbour is one base belongs to that base.
+// Call AreasBegin once after the sites are ready, then AreasStep until it returns false.
+//
+// Dialect: no compound assignment to an array element (the Runtime projection refuses it).
+// ponytail: the grid is 2 map units per cell and samples each cell's centre, so a wall thinner
+// than a cell can be missed; clearance is a 2/3 chamfer distance; one flood step handles a whole
+// clearance value (slice finer when measured in the game). Caps: 16384 cells (a 256x256 map),
+// 2047 basins, 8191 seams, 255 areas; beyond a cap ground stays unassigned rather than wrong.
+const int libCCAI_AREA_Cell = 2;
+// A passage must be this narrow, in percent of the smaller room, to separate two areas.
+const int libCCAI_AREA_SeamPercent = 85;
+// Smaller (in grid cells) or tighter (clearance) than this is a nook, not a room.
+const int libCCAI_AREA_MinCells = 10;
+const int libCCAI_AREA_MinClearance = 3;
+// A base may grow to this many grid cells by absorbing the dead-end room behind it.
+const int libCCAI_AREA_BaseCap = 382;
+// Ground radius, in map units, a base owns around its hall.
+const int libCCAI_AREA_BaseRadius = 11;
+
+int libCCAI_AreaGW;
+int libCCAI_AreaGH;
+int libCCAI_AreaCells;
+bool[16384] libCCAI_AreaWalk;
+int[16384] libCCAI_AreaLevel;
+int[16384] libCCAI_AreaClear;
+int[16384] libCCAI_AreaOf;
+int[16384] libCCAI_AreaLink;
+int[260] libCCAI_AreaBucket;
+int libCCAI_AreaMaxClear;
+int[2048] libCCAI_BasinPeak;
+int[2048] libCCAI_BasinCells;
+int[2048] libCCAI_BasinSite;
+int[2048] libCCAI_BasinParent;
+int[2048] libCCAI_BasinNear;
+int[2048] libCCAI_BasinArea;
+int libCCAI_BasinCount;
+int[8192] libCCAI_SeamKey;
+int[8192] libCCAI_SeamWidth;
+int[8192] libCCAI_SeamLink;
+int[8192] libCCAI_SeamCell;
+int[101] libCCAI_SeamBucket;
+int[1024] libCCAI_AreaQueue;
+int[1024] libCCAI_AreaQueueDistance;
+int libCCAI_AreaStage;
+int libCCAI_AreaCursor;
+bool libCCAI_AreaChanged;
+bool libCCAI_AreasReady;
+int libCCAI_AreaCount;
+fixed[256] libCCAI_AreaCenterX;
+fixed[256] libCCAI_AreaCenterY;
+int[256] libCCAI_AreaCellCount;
+int[256] libCCAI_AreaSite;
+int[256] libCCAI_AreaPeak;
+
+bool libCCAI_gf_AreaStepAllowed(int from, int to) {
+    int difference;
+    if (!libCCAI_AreaWalk[from] || !libCCAI_AreaWalk[to]) { return false; }
+    difference = libCCAI_AreaLevel[from] - libCCAI_AreaLevel[to];
+    return difference < 75 && difference > -75;
+}
+// Clearance a cell gets through one neighbour: a wall or a forbidden step counts as distance 0.
+int libCCAI_gf_AreaReach(int from, int x, int y, int add) {
+    int to;
+    if (x < 0 || y < 0 || x >= libCCAI_AreaGW || y >= libCCAI_AreaGH) { return add; }
+    to = y * libCCAI_AreaGW + x;
+    if (!libCCAI_gf_AreaStepAllowed(from, to)) { return add; }
+    return libCCAI_AreaClear[to] + add;
+}
+int libCCAI_gf_BasinFind(int basin) {
+    while (libCCAI_BasinParent[basin] != basin) { basin = libCCAI_BasinParent[basin]; }
+    return basin;
+}
+void libCCAI_gf_BasinJoin(int keep, int drop) {
+    libCCAI_BasinParent[drop] = keep;
+    libCCAI_BasinCells[keep] = libCCAI_BasinCells[keep] + libCCAI_BasinCells[drop];
+    if (libCCAI_BasinPeak[drop] > libCCAI_BasinPeak[keep]) { libCCAI_BasinPeak[keep] = libCCAI_BasinPeak[drop]; }
+}
+int libCCAI_gf_BasinNew(int peak, int site) {
+    if (libCCAI_BasinCount >= 2047) { return 0; }
+    libCCAI_BasinCount += 1;
+    libCCAI_BasinPeak[libCCAI_BasinCount] = peak;
+    libCCAI_BasinCells[libCCAI_BasinCount] = 0;
+    libCCAI_BasinSite[libCCAI_BasinCount] = site;
+    libCCAI_BasinParent[libCCAI_BasinCount] = libCCAI_BasinCount;
+    libCCAI_BasinArea[libCCAI_BasinCount] = 0;
+    return libCCAI_BasinCount;
+}
+// Remember where two basins first touch: the widest point of the passage between them, and its cell.
+void libCCAI_gf_SeamTouch(int first, int second, int width, int cell) {
+    int key;
+    int slot;
+    int tries;
+    if (first > second) { key = second * 2048 + first; }
+    else { key = first * 2048 + second; }
+    slot = key % 8191;
+    for (tries = 0; tries < 8191; tries += 1) {
+        if (libCCAI_SeamKey[slot] == key + 1) {
+            if (width > libCCAI_SeamWidth[slot]) { libCCAI_SeamWidth[slot] = width; libCCAI_SeamCell[slot] = cell; }
+            return;
+        }
+        if (libCCAI_SeamKey[slot] == 0) {
+            libCCAI_SeamKey[slot] = key + 1;
+            libCCAI_SeamWidth[slot] = width;
+            libCCAI_SeamCell[slot] = cell;
+            return;
+        }
+        slot += 1;
+        if (slot >= 8191) { slot = 0; }
+    }
+}
+void libCCAI_gf_AreasBegin() {
+    int i;
+    libCCAI_AreaGW = (FloorI(libCCAI_port_MapWidth()) + libCCAI_AREA_Cell - 1) / libCCAI_AREA_Cell;
+    libCCAI_AreaGH = (FloorI(libCCAI_port_MapHeight()) + libCCAI_AREA_Cell - 1) / libCCAI_AREA_Cell;
+    if (libCCAI_AreaGW > 128) { libCCAI_AreaGW = 128; }
+    if (libCCAI_AreaGH > 128) { libCCAI_AreaGH = 128; }
+    libCCAI_AreaCells = libCCAI_AreaGW * libCCAI_AreaGH;
+    libCCAI_BasinCount = 0;
+    libCCAI_AreaCount = 0;
+    libCCAI_AreaMaxClear = 0;
+    libCCAI_AreaStage = 0;
+    libCCAI_AreaCursor = 0;
+    libCCAI_AreasReady = false;
+    for (i = 0; i < 260; i += 1) { libCCAI_AreaBucket[i] = 0; }
+    for (i = 0; i < 101; i += 1) { libCCAI_SeamBucket[i] = 0; }
+    for (i = 0; i < 8192; i += 1) { libCCAI_SeamKey[i] = 0; }
+}
+// Stage 0: what the ground is, cell by cell.
+void libCCAI_gf_AreaSample(int budget) {
+    int c;
+    fixed x;
+    fixed y;
+    while (budget > 0 && libCCAI_AreaCursor < libCCAI_AreaCells) {
+        c = libCCAI_AreaCursor;
+        x = IntToFixed((c % libCCAI_AreaGW) * libCCAI_AREA_Cell) + 1.0;
+        y = IntToFixed((c / libCCAI_AreaGW) * libCCAI_AREA_Cell) + 1.0;
+        libCCAI_AreaWalk[c] = libCCAI_port_Passable(x, y);
+        libCCAI_AreaLevel[c] = FloorI(libCCAI_port_Ground(x, y) * 100.0);
+        libCCAI_AreaOf[c] = 0;
+        if (libCCAI_AreaWalk[c]) { libCCAI_AreaClear[c] = 9999; }
+        else { libCCAI_AreaClear[c] = 0; }
+        libCCAI_AreaCursor += 1;
+        budget -= 1;
+    }
+}
+// Stages 1 and 2: two chamfer sweeps give every walkable cell its distance to the nearest wall.
+void libCCAI_gf_AreaSweep(bool forward) {
+    int c;
+    int i;
+    int x;
+    int y;
+    int d;
+    int v;
+    int side;
+    for (i = 0; i < libCCAI_AreaCells; i += 1) {
+        if (forward) { c = i; side = -1; }
+        else { c = libCCAI_AreaCells - 1 - i; side = 1; }
+        if (!libCCAI_AreaWalk[c]) { continue; }
+        x = c % libCCAI_AreaGW;
+        y = c / libCCAI_AreaGW;
+        d = libCCAI_AreaClear[c];
+        v = libCCAI_gf_AreaReach(c, x + side, y, 2);
+        if (v < d) { d = v; }
+        v = libCCAI_gf_AreaReach(c, x, y + side, 2);
+        if (v < d) { d = v; }
+        v = libCCAI_gf_AreaReach(c, x + side, y + side, 3);
+        if (v < d) { d = v; }
+        v = libCCAI_gf_AreaReach(c, x - side, y + side, 3);
+        if (v < d) { d = v; }
+        libCCAI_AreaClear[c] = d;
+    }
+}
+// Stage 3: cells chained by clearance, so the flood can take the roomiest first.
+void libCCAI_gf_AreaBuckets() {
+    int c;
+    int v;
+    for (c = libCCAI_AreaCells - 1; c >= 0; c -= 1) {
+        if (!libCCAI_AreaWalk[c]) { continue; }
+        v = libCCAI_AreaClear[c];
+        if (v > 255) { v = 255; }
+        if (v > libCCAI_AreaMaxClear) { libCCAI_AreaMaxClear = v; }
+        libCCAI_AreaLink[c] = libCCAI_AreaBucket[v];
+        libCCAI_AreaBucket[v] = c + 1;
+    }
+}
+// Stage 4: a base owns the ground within a short walk of its hall.
+void libCCAI_gf_AreaSeedBase(int site) {
+    int head;
+    int tail;
+    int c;
+    int n;
+    int x;
+    int y;
+    int k;
+    int nx;
+    int ny;
+    int distance;
+    int basin;
+    if (!libCCAI_SiteValid[site]) { return; }
+    x = FloorI(libCCAI_SiteX[site]) / libCCAI_AREA_Cell;
+    y = FloorI(libCCAI_SiteY[site]) / libCCAI_AREA_Cell;
+    if (x < 0 || y < 0 || x >= libCCAI_AreaGW || y >= libCCAI_AreaGH) { return; }
+    c = y * libCCAI_AreaGW + x;
+    if (!libCCAI_AreaWalk[c] || libCCAI_AreaOf[c] != 0) { return; }
+    basin = libCCAI_gf_BasinNew(0, site + 1);
+    if (basin == 0) { return; }
+    libCCAI_AreaOf[c] = basin;
+    libCCAI_AreaQueue[0] = c;
+    libCCAI_AreaQueueDistance[0] = 0;
+    head = 0;
+    tail = 1;
+    while (head < tail) {
+        c = libCCAI_AreaQueue[head];
+        distance = libCCAI_AreaQueueDistance[head];
+        head += 1;
+        libCCAI_BasinCells[basin] = libCCAI_BasinCells[basin] + 1;
+        if (libCCAI_AreaClear[c] > libCCAI_BasinPeak[basin]) { libCCAI_BasinPeak[basin] = libCCAI_AreaClear[c]; }
+        if (distance + libCCAI_AREA_Cell > libCCAI_AREA_BaseRadius) { continue; }
+        x = c % libCCAI_AreaGW;
+        y = c / libCCAI_AreaGW;
+        for (k = 0; k < 4; k += 1) {
+            nx = x;
+            ny = y;
+            if (k == 0) { nx = x + 1; }
+            else if (k == 1) { nx = x - 1; }
+            else if (k == 2) { ny = y + 1; }
+            else { ny = y - 1; }
+            if (nx < 0 || ny < 0 || nx >= libCCAI_AreaGW || ny >= libCCAI_AreaGH || tail >= 1024) { continue; }
+            n = ny * libCCAI_AreaGW + nx;
+            if (libCCAI_AreaOf[n] != 0 || !libCCAI_gf_AreaStepAllowed(c, n)) { continue; }
+            libCCAI_AreaOf[n] = basin;
+            libCCAI_AreaQueue[tail] = n;
+            libCCAI_AreaQueueDistance[tail] = distance + libCCAI_AREA_Cell;
+            tail += 1;
+        }
+    }
+}
+// Stage 5: every cell of one clearance value joins the roomiest basin it touches.
+void libCCAI_gf_AreaFlood(int clearance) {
+    int c;
+    int n;
+    int x;
+    int y;
+    int k;
+    int nx;
+    int ny;
+    int chosen;
+    int other;
+    c = libCCAI_AreaBucket[clearance] - 1;
+    while (c >= 0) {
+        if (libCCAI_AreaOf[c] == 0) {
+            x = c % libCCAI_AreaGW;
+            y = c / libCCAI_AreaGW;
+            chosen = 0;
+            for (k = 0; k < 4; k += 1) {
+                nx = x;
+                ny = y;
+                if (k == 0) { nx = x + 1; }
+                else if (k == 1) { nx = x - 1; }
+                else if (k == 2) { ny = y + 1; }
+                else { ny = y - 1; }
+                if (nx < 0 || ny < 0 || nx >= libCCAI_AreaGW || ny >= libCCAI_AreaGH) { continue; }
+                n = ny * libCCAI_AreaGW + nx;
+                other = libCCAI_AreaOf[n];
+                if (other == 0 || !libCCAI_gf_AreaStepAllowed(c, n)) { continue; }
+                if (chosen == 0 || libCCAI_BasinPeak[other] > libCCAI_BasinPeak[chosen] || (libCCAI_BasinPeak[other] == libCCAI_BasinPeak[chosen] && other < chosen)) { chosen = other; }
+            }
+            if (chosen == 0) { chosen = libCCAI_gf_BasinNew(clearance, 0); }
+            if (chosen != 0) {
+                libCCAI_AreaOf[c] = chosen;
+                libCCAI_BasinCells[chosen] = libCCAI_BasinCells[chosen] + 1;
+                for (k = 0; k < 4; k += 1) {
+                    nx = x;
+                    ny = y;
+                    if (k == 0) { nx = x + 1; }
+                    else if (k == 1) { nx = x - 1; }
+                    else if (k == 2) { ny = y + 1; }
+                    else { ny = y - 1; }
+                    if (nx < 0 || ny < 0 || nx >= libCCAI_AreaGW || ny >= libCCAI_AreaGH) { continue; }
+                    n = ny * libCCAI_AreaGW + nx;
+                    other = libCCAI_AreaOf[n];
+                    if (other != 0 && other != chosen && libCCAI_gf_AreaStepAllowed(c, n)) { libCCAI_gf_SeamTouch(chosen, other, clearance, c); }
+                }
+            }
+        }
+        c = libCCAI_AreaLink[c] - 1;
+    }
+}
+// Stage 6: seams chained by how wide the passage is relative to the smaller room.
+void libCCAI_gf_AreaRankSeams() {
+    int slot;
+    int a;
+    int b;
+    int small;
+    int ratio;
+    for (slot = 8190; slot >= 0; slot -= 1) {
+        if (libCCAI_SeamKey[slot] == 0) { continue; }
+        a = (libCCAI_SeamKey[slot] - 1) / 2048;
+        b = (libCCAI_SeamKey[slot] - 1) % 2048;
+        small = libCCAI_BasinPeak[a];
+        if (libCCAI_BasinPeak[b] < small) { small = libCCAI_BasinPeak[b]; }
+        if (small < 1) { small = 1; }
+        ratio = libCCAI_SeamWidth[slot] * 100 / small;
+        if (ratio > 100) { ratio = 100; }
+        libCCAI_SeamLink[slot] = libCCAI_SeamBucket[ratio];
+        libCCAI_SeamBucket[ratio] = slot + 1;
+    }
+}
+// Stage 7: widest relative seams first, basins merge where no real narrowing separates them.
+void libCCAI_gf_AreaMerge(int ratio) {
+    int slot;
+    int a;
+    int b;
+    int small;
+    int big;
+    bool nook;
+    slot = libCCAI_SeamBucket[ratio] - 1;
+    while (slot >= 0) {
+        a = libCCAI_gf_BasinFind((libCCAI_SeamKey[slot] - 1) / 2048);
+        b = libCCAI_gf_BasinFind((libCCAI_SeamKey[slot] - 1) % 2048);
+        if (a != b && (libCCAI_BasinSite[a] == 0 || libCCAI_BasinSite[b] == 0)) {
+            small = b;
+            big = a;
+            if (libCCAI_BasinPeak[a] < libCCAI_BasinPeak[b] || (libCCAI_BasinPeak[a] == libCCAI_BasinPeak[b] && libCCAI_BasinCells[a] < libCCAI_BasinCells[b])) { small = a; big = b; }
+            nook = libCCAI_BasinCells[small] < libCCAI_AREA_MinCells || libCCAI_BasinPeak[small] < libCCAI_AREA_MinClearance;
+            if (libCCAI_BasinSite[a] != 0 || libCCAI_BasinSite[b] != 0) {
+                // A base takes only nooks here: which room it would absorb depends on the scan order.
+                if (nook && libCCAI_BasinSite[small] == 0) { libCCAI_gf_BasinJoin(big, small); }
+            }
+            else if (nook || libCCAI_SeamWidth[slot] * 100 >= libCCAI_AREA_SeamPercent * libCCAI_BasinPeak[small]) {
+                if (a < b) { libCCAI_gf_BasinJoin(a, b); }
+                else { libCCAI_gf_BasinJoin(b, a); }
+            }
+        }
+        slot = libCCAI_SeamLink[slot] - 1;
+    }
+}
+// Stage 8: a room whose only neighbour is one base (the rest of a main's plateau) joins it.
+void libCCAI_gf_AreaDeadEnds() {
+    int slot;
+    int a;
+    int b;
+    int i;
+    int near;
+    libCCAI_AreaChanged = false;
+    for (i = 1; i <= libCCAI_BasinCount; i += 1) { libCCAI_BasinNear[i] = 0; }
+    for (slot = 0; slot < 8191; slot += 1) {
+        if (libCCAI_SeamKey[slot] == 0) { continue; }
+        a = libCCAI_gf_BasinFind((libCCAI_SeamKey[slot] - 1) / 2048);
+        b = libCCAI_gf_BasinFind((libCCAI_SeamKey[slot] - 1) % 2048);
+        if (a == b) { continue; }
+        if (libCCAI_BasinNear[a] == 0) { libCCAI_BasinNear[a] = b; }
+        else if (libCCAI_BasinNear[a] != b) { libCCAI_BasinNear[a] = -1; }
+        if (libCCAI_BasinNear[b] == 0) { libCCAI_BasinNear[b] = a; }
+        else if (libCCAI_BasinNear[b] != a) { libCCAI_BasinNear[b] = -1; }
+    }
+    for (i = 1; i <= libCCAI_BasinCount; i += 1) {
+        near = libCCAI_BasinNear[i];
+        if (libCCAI_BasinParent[i] != i || libCCAI_BasinSite[i] != 0 || near <= 0) { continue; }
+        near = libCCAI_gf_BasinFind(near);
+        if (libCCAI_BasinSite[near] == 0 || libCCAI_BasinCells[near] + libCCAI_BasinCells[i] > libCCAI_AREA_BaseCap) { continue; }
+        libCCAI_gf_BasinJoin(near, i);
+        libCCAI_AreaChanged = true;
+    }
+}
+// Stage 9: number the areas (bases first, in site order) and find each one's roomiest cell.
+void libCCAI_gf_AreaFinish() {
+    int c;
+    int root;
+    int area;
+    int site;
+    int i;
+    for (i = 1; i <= libCCAI_BasinCount; i += 1) {
+        if (libCCAI_BasinParent[i] != i || libCCAI_BasinSite[i] == 0 || libCCAI_AreaCount >= 255) { continue; }
+        site = libCCAI_BasinSite[i] - 1;
+        libCCAI_AreaCount += 1;
+        libCCAI_BasinArea[i] = libCCAI_AreaCount;
+        libCCAI_AreaSite[libCCAI_AreaCount] = site + 1;
+        libCCAI_AreaCenterX[libCCAI_AreaCount] = libCCAI_SiteX[site];
+        libCCAI_AreaCenterY[libCCAI_AreaCount] = libCCAI_SiteY[site];
+        libCCAI_AreaCellCount[libCCAI_AreaCount] = 0;
+        libCCAI_AreaPeak[libCCAI_AreaCount] = libCCAI_BasinPeak[i];
+    }
+    for (c = 0; c < libCCAI_AreaCells; c += 1) {
+        if (libCCAI_AreaOf[c] == 0) { continue; }
+        root = libCCAI_gf_BasinFind(libCCAI_AreaOf[c]);
+        area = libCCAI_BasinArea[root];
+        if (area == 0) {
+            if (libCCAI_AreaCount >= 255) { libCCAI_AreaOf[c] = 0; continue; }
+            libCCAI_AreaCount += 1;
+            area = libCCAI_AreaCount;
+            libCCAI_BasinArea[root] = area;
+            libCCAI_AreaSite[area] = 0;
+            libCCAI_AreaCellCount[area] = 0;
+            libCCAI_AreaPeak[area] = -1;
+        }
+        libCCAI_AreaOf[c] = area;
+        libCCAI_AreaCellCount[area] = libCCAI_AreaCellCount[area] + 1;
+        if (libCCAI_AreaSite[area] == 0 && libCCAI_AreaClear[c] > libCCAI_AreaPeak[area]) {
+            libCCAI_AreaPeak[area] = libCCAI_AreaClear[c];
+            libCCAI_AreaCenterX[area] = IntToFixed((c % libCCAI_AreaGW) * libCCAI_AREA_Cell) + 1.0;
+            libCCAI_AreaCenterY[area] = IntToFixed((c / libCCAI_AreaGW) * libCCAI_AREA_Cell) + 1.0;
+        }
+    }
+}
+// One bounded piece of work per call; false when the areas are ready.
+bool libCCAI_gf_AreasStep() {
+    if (libCCAI_AreasReady) { return false; }
+    if (libCCAI_AreaStage == 0) {
+        libCCAI_gf_AreaSample(1024);
+        if (libCCAI_AreaCursor >= libCCAI_AreaCells) { libCCAI_AreaStage = 1; }
+    }
+    else if (libCCAI_AreaStage == 1) { libCCAI_gf_AreaSweep(true); libCCAI_AreaStage = 2; }
+    else if (libCCAI_AreaStage == 2) { libCCAI_gf_AreaSweep(false); libCCAI_AreaStage = 3; }
+    else if (libCCAI_AreaStage == 3) { libCCAI_gf_AreaBuckets(); libCCAI_AreaCursor = 0; libCCAI_AreaStage = 4; }
+    else if (libCCAI_AreaStage == 4) {
+        if (libCCAI_AreaCursor < libCCAI_SiteCount) { libCCAI_gf_AreaSeedBase(libCCAI_AreaCursor); libCCAI_AreaCursor += 1; }
+        else { libCCAI_AreaCursor = libCCAI_AreaMaxClear; libCCAI_AreaStage = 5; }
+    }
+    else if (libCCAI_AreaStage == 5) {
+        if (libCCAI_AreaCursor >= 1) { libCCAI_gf_AreaFlood(libCCAI_AreaCursor); libCCAI_AreaCursor -= 1; }
+        else { libCCAI_AreaStage = 6; }
+    }
+    else if (libCCAI_AreaStage == 6) { libCCAI_gf_AreaRankSeams(); libCCAI_AreaCursor = 100; libCCAI_AreaStage = 7; }
+    else if (libCCAI_AreaStage == 7) {
+        if (libCCAI_AreaCursor >= 0) { libCCAI_gf_AreaMerge(libCCAI_AreaCursor); libCCAI_AreaCursor -= 1; }
+        else { libCCAI_AreaStage = 8; }
+    }
+    else if (libCCAI_AreaStage == 8) {
+        libCCAI_gf_AreaDeadEnds();
+        if (!libCCAI_AreaChanged) { libCCAI_AreaStage = 9; }
+    }
+    else {
+        libCCAI_gf_AreaFinish();
+        libCCAI_AreasReady = true;
+        return false;
+    }
+    return true;
+}

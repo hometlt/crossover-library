@@ -1,0 +1,88 @@
+// Controlled Terran start:12SCV/HQ/50minerals; no subsequent player2 funding.
+int libCCAI_AutoGasPassed;
+int libCCAI_AutoGasFailed;
+int libCCAI_AutoGasFirst;
+int[10] libCCAI_AutoGasMasks;
+trigger libCCAI_gt_AutoGasRun;
+void libCCAI_gf_AutoGasExpect(bool value) {
+    int n;
+    n = libCCAI_AutoGasPassed + libCCAI_AutoGasFailed;
+    if (value) { libCCAI_AutoGasPassed += 1; }
+    else { libCCAI_AutoGasFailed += 1; libCCAI_AutoGasMasks[n / 15] |= 1 << ModI(n, 15); if (libCCAI_AutoGasFirst == 0) { libCCAI_AutoGasFirst = n + 1; } }
+}
+bool libCCAI_gt_AutoGasRun_Func(bool testConds, bool runActions) {
+    int i;
+    int workers;
+    int node;
+    int demand;
+    string builtOn;
+    unit headquarters;
+    unit gas;
+    if (!runActions) { return true; }
+    Wait(0.5, c_timeGame);
+    UnitCreate(1, "CommandCenter", 0, 2, Point(32.0, 32.0), 0.0); headquarters = UnitLastCreated();
+    for (i = 0; i < 12; i += 1) { UnitCreate(1, "SCV", 0, 2, Point(24.0 + IntToFixed(ModI(i, 6)) * 2.0, 36.0 + IntToFixed(i / 6) * 2.0), 0.0); }
+    for (i = 0; i < 8; i += 1) { UnitCreate(1, "MineralField", 0, 0, Point(21.0 + IntToFixed(i) * 3.0, 43.0), 0.0); }
+    UnitCreate(1, "VespeneGeyser", 0, 0, Point(20.0, 32.0), 0.0);
+    UnitCreate(1, "VespeneGeyser", 0, 0, Point(44.0, 32.0), 0.0);
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 50);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    libCCAI_gf_AutoGasExpect(libCCAI_gf_DefaultStart(2, Point(32.0, 32.0), Point(42.0, 42.0)));
+    libCCAI_gf_AutoGasExpect(TechTreeRequirementsEnabled(2));
+    for (i = 0; i < 900; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (PlayerGetPropertyInt(2, c_playerPropVespeneCollected) >= 32 && TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly) == 19 && libCCAI_gf_HarvestKnownTypeCount(2, "SCV") == 19 && libCCAI_Construction[2].serial == 0) { break; }
+    }
+    workers = TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly);
+    gas = UnitGroupUnit(UnitGroup("Refinery", 2, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), 1);
+    libCCAI_gf_AutoGasExpect(PlayerGetPropertyInt(2, c_playerPropVespeneCollected) >= 32);
+    libCCAI_gf_AutoGasExpect(TechTreeUnitCount(2, "Refinery", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_AutoGasExpect(workers == 19);
+    libCCAI_gf_AutoGasExpect(libCCAI_gf_HarvestKnownTypeCount(2, "SCV") == workers);
+    libCCAI_gf_AutoGasExpect(UnitGroupCount(libCCAI_HarvestSites[2], c_unitCountAlive) == 9);
+    libCCAI_gf_AutoGasExpect(libCCAI_EconomyGasProduct[2] == "Refinery");
+    libCCAI_gf_AutoGasExpect(gas != null && DataTableGetInt(true, libCCAI_gf_HarvestKey(2, gas, "slots")) == 3);
+    libCCAI_gf_AutoGasExpect(gas != null && DataTableGetInt(true, libCCAI_gf_HarvestKey(2, gas, "assigned")) > 0 && DataTableGetInt(true, libCCAI_gf_HarvestKey(2, gas, "assigned")) <= 3);
+    libCCAI_gf_AutoGasExpect(PlayerGetPropertyInt(2, c_playerPropMineralsCollected) > 0);
+    libCCAI_gf_AutoGasExpect(TechTreeUnitCount(2, "Marine", c_techCountCompleteOnly) >= 1 && UnitGroupCount(libCCAI_CombatUnits[2], c_unitCountAlive) >= 1);
+    libCCAI_gf_AutoGasExpect(libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    libCCAI_gf_AutoGasExpect(!libCCAI_CatalogCapped);
+    libCCAI_gf_AutoGasExpect(TechTreeRequirementsEnabled(2));
+    node = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "Refinery");
+    demand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(2, "Refinery")) - 1;
+    builtOn = CatalogFieldValueGet(c_gameCatalogUnit, "Refinery", "BuiltOn[0]", 2);
+    for (i = 0; i < 26; i += 1) {
+        if (i >= 13 && i < 22) { continue; }
+        workers = 0;
+        if (i == 0 && libCCAI_EconomyGasProduct[2] == "Refinery") { workers = 1; }
+        if (i == 1 && (libCCAI_CatalogNodes[node].roles & libCCAI_ROLE_Refinery) != 0) { workers = 1; }
+        if (i == 2) { workers = libCCAI_CatalogNodes[node].phase; }
+        if (i == 3) { workers = libCCAI_CatalogNodes[node].rule; }
+        if (i == 4) { workers = CatalogFieldValueCount(c_gameCatalogUnit, "Refinery", "BuiltOn", 2); }
+        if (i == 5 && builtOn != "" && CatalogFieldValueGet(c_gameCatalogUnit, builtOn, "ResourceType", 2) == "Vespene") { workers = 1; }
+        if (i == 6 && demand >= 0) { workers = libCCAI_ProductionDemands[2][demand].desired; }
+        if (i == 7 && demand >= 0) { workers = libCCAI_ProductionDemands[2][demand].priority; }
+        if (i == 8 && libCCAI_Construction[2].placementBuiltOn) { workers = 1; }
+        if (i == 9) { workers = libCCAI_ConstructionSearch[2].stage; }
+        if (i == 10) { workers = TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly); }
+        if (i == 11) { workers = PlayerGetPropertyInt(2, c_playerPropVespeneCollected); }
+        if (i == 12 && (libCCAI_CatalogNodes[node].roles & libCCAI_ROLE_Ignored) != 0) { workers = 1; }
+        if (i == 22) { workers = libCCAI_gf_HarvestKnownTypeCount(2, "Refinery"); }
+        if (i == 23) { workers = UnitGroupCount(libCCAI_HarvestWorkers[2], c_unitCountAlive); }
+        if (i == 24 && UnitTypeTestFlag("Refinery", c_unitFlagWorker)) { workers = 1; }
+        if (i == 25 && (libCCAI_CatalogNodes[node].roles & libCCAI_ROLE_Worker) != 0) { workers = 1; }
+        if (i < 13) { UnitCreate(1, "CommandCenter", 0, 1, Point(112.0, 16.0 + IntToFixed(i) * 8.0), 0.0); }
+        else { UnitCreate(1, "CommandCenter", 0, 1, Point(104.0, 16.0 + IntToFixed(i - 13) * 8.0), 0.0); }
+        UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(MinI(4096, MaxI(0, workers))) / 16.0);
+    }
+    libCCAI_gf_Detach(2); Wait(1.0, c_timeGame);
+    libCCAI_gf_AutoGasExpect(!libCCAI_Enabled[2] && libCCAI_TaskOwnerCount[2] == 0 && libCCAI_ReservedMinerals[2] == 0 && libCCAI_ReservedVespene[2] == 0);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 16.0), 0.0); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_AutoGasFirst));
+    for (i = 0; i < 10; i += 1) { UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 24.0 + IntToFixed(i) * 8.0), 0.0); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_AutoGasMasks[i]) / 128.0); }
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_AutoGasPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_AutoGasFailed);
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); }
+void InitTriggers() { libCCAI_gt_AutoGasRun = TriggerCreate("libCCAI_gt_AutoGasRun_Func"); TriggerAddEventMapInit(libCCAI_gt_AutoGasRun); }
+void InitMap() { InitLibs(); InitTriggers(); }

@@ -1,0 +1,333 @@
+// The unit model: which of a player's unit types plays which role in its economy and how each
+// is made, worked out from catalog facts and the units the player starts with. No race, unit or
+// ability is named anywhere: a race the AI has never seen gets its model the same way.
+// Call ModelBegin once per player before EcoBegin, with the player's starting units in place.
+//
+// How a role finds its type:
+//   - the worker is a starting type that gathers (or, failing that, something a starting type
+//     makes that gathers);
+//   - a hall is something a starting type can make that takes deliveries, the cheapest;
+//   - an extractor is something it can make that is itself a gatherable resource;
+//   - supply is something it can make that provides supply and is not a hall, the most supply
+//     for the money; never something that is itself put down to become a maker (an MCV);
+//   - a starting type that is put down to become another type (an MCV, a drone ship) brings that
+//     type's recipes with it: the yard is a maker the player does not have yet;
+//   and the recipe (cost, time, whether it is trained or placed, whether its maker is used up)
+//   comes with the entry that makes it. Something behind a requirement is taken only when the
+//   role has nothing without one (a supply structure that asks for a hall to stand).
+//
+// A race's config (race-config.json, compiled into RaceConfig.galaxy) can correct the model where
+// the catalog does not tell enough; it is applied before ModelBegin through the Config functions:
+//   - a role's type is named outright;
+//   - the race's builder is not trained but called in by another unit with an ability;
+//   - the unit types that scout early.
+//
+// ponytail: makers are the types the player starts with (a hall that upgrades into another type
+// stops being known as a maker of workers until makers are refreshed from new units); a role has
+// at most 4 maker types; types are below 2048.
+const int libVISE_CLASS_Plain = 1;
+const int libVISE_CLASS_Hall = 2;
+const int libVISE_CLASS_Extractor = 3;
+const int libVISE_CLASS_Supplier = 4;
+// One more slot of the model beside the roles: the maker a starting unit has to be put down to
+// become (a construction yard out of an MCV). Its "maker" is the type that is put down.
+const int libVISE_ROLE_Deployed = 5;
+
+// What a type is by itself, whoever owns it: 0 until first asked.
+int[2048] libVISE_TypeClass;
+// The model, index player * 8 + role: the type, what it costs and uses, how long it takes,
+// how it is made (libVISE_MAKE_*), and whether its maker is used up.
+int[128] libVISE_ModelType;
+int[128] libVISE_ModelCostA;
+int[128] libVISE_ModelCostB;
+int[128] libVISE_ModelSupply;
+int[128] libVISE_ModelProvides;
+int[128] libVISE_ModelTime;
+int[128] libVISE_ModelKind;
+bool[128] libVISE_ModelConsumes;
+// How far from itself a maker that is not a worker places the type; 0 when a worker walks there.
+int[128] libVISE_ModelRange;
+// The types that can make it, index (player * 8 + role) * 4 + k; 0 ends the list.
+int[512] libVISE_ModelMaker;
+// The unit a new base begins with when structures have to stand near other structures of the
+// player (a C&C build radius): something the yard hands out that is itself put down to become a
+// structure - an emissary, a surveyor, an explorer. 0 for a race whose workers build anywhere.
+int[16] libVISE_ModelOutpost;
+// Scratch: the distinct types of the player's units.
+int[16] libVISE_ModelOwn;
+int libVISE_ModelOwnCount;
+// From the race's config, per player. A role's type when named (index player * 8 + role); the
+// builder that is called in, the type that calls it and how far from itself it may drop it;
+// the types that scout early (4 per player, 0 ends the list).
+int[128] libVISE_CfgRole;
+int[16] libVISE_CfgCalled;
+int[16] libVISE_CfgCaller;
+int[16] libVISE_CfgCallReach;
+int[64] libVISE_CfgScout;
+// Support units (8 a player): they defend and help by the bases and are not sent to attack.
+int[128] libVISE_CfgSupport;
+
+void libVISE_gf_ConfigClear(int player) {
+    int k;
+    for (k = 0; k < 8; k += 1) { libVISE_CfgRole[player * 8 + k] = 0; }
+    for (k = 0; k < 4; k += 1) { libVISE_CfgScout[player * 4 + k] = 0; }
+    for (k = 0; k < 8; k += 1) { libVISE_CfgSupport[player * 8 + k] = 0; }
+    libVISE_CfgCalled[player] = 0;
+    libVISE_CfgCaller[player] = 0;
+    libVISE_CfgCallReach[player] = 0;
+}
+void libVISE_gf_ConfigRole(int player, int role, int type) {
+    if (role > 0 && role < 8 && type > 0) { libVISE_CfgRole[player * 8 + role] = type; }
+}
+void libVISE_gf_ConfigCalled(int player, int builder, int caller, int reach) {
+    if (builder <= 0 || caller <= 0) { return; }
+    libVISE_CfgCalled[player] = builder;
+    libVISE_CfgCaller[player] = caller;
+    libVISE_CfgCallReach[player] = reach;
+}
+void libVISE_gf_ConfigScout(int player, int type) {
+    int k;
+    for (k = 0; k < 4 && type > 0; k += 1) {
+        if (libVISE_CfgScout[player * 4 + k] == type) { return; }
+        if (libVISE_CfgScout[player * 4 + k] == 0) { libVISE_CfgScout[player * 4 + k] = type; return; }
+    }
+}
+
+void libVISE_gf_ConfigSupport(int player, int type) {
+    int k;
+    for (k = 0; k < 8 && type > 0; k += 1) {
+        if (libVISE_CfgSupport[player * 8 + k] == type) { return; }
+        if (libVISE_CfgSupport[player * 8 + k] == 0) { libVISE_CfgSupport[player * 8 + k] = type; return; }
+    }
+}
+bool libVISE_gf_ConfigIsSupport(int player, int type) {
+    int k;
+    for (k = 0; k < 8; k += 1) {
+        if (libVISE_CfgSupport[player * 8 + k] == 0) { return false; }
+        if (libVISE_CfgSupport[player * 8 + k] == type) { return true; }
+    }
+    return false;
+}
+int libVISE_gf_TypeClass(int type) {
+    int kind;
+    if (type <= 0 || type >= 2048) { return libVISE_CLASS_Plain; }
+    if (libVISE_TypeClass[type] != 0) { return libVISE_TypeClass[type]; }
+    kind = libVISE_CLASS_Plain;
+    if (libVISE_port_TypeDropOff(type)) { kind = libVISE_CLASS_Hall; }
+    else if (libVISE_port_TypeResource(type) == 2) { kind = libVISE_CLASS_Extractor; }
+    else if (libVISE_port_TypeFood(type) > 0) { kind = libVISE_CLASS_Supplier; }
+    libVISE_TypeClass[type] = kind;
+    return kind;
+}
+// The role a unit of this type plays for the player.
+int libVISE_gf_ModelRole(int player, int type) {
+    int kind;
+    if (type != 0 && type == libVISE_ModelType[player * 8 + libVISE_ROLE_Worker]) { return libVISE_ROLE_Worker; }
+    kind = libVISE_gf_TypeClass(type);
+    if (kind == libVISE_CLASS_Hall) { return libVISE_ROLE_Hall; }
+    if (kind == libVISE_CLASS_Extractor) { return libVISE_ROLE_Extractor; }
+    if (kind == libVISE_CLASS_Supplier) { return libVISE_ROLE_Supply; }
+    return libVISE_ROLE_None;
+}
+bool libVISE_gf_ModelIsMaker(int player, int role, int type) {
+    int k;
+    if (type == 0) { return false; }
+    for (k = 0; k < 4; k += 1) {
+        if (libVISE_ModelMaker[(player * 8 + role) * 4 + k] == type) { return true; }
+    }
+    return false;
+}
+void libVISE_gf_ModelAddMaker(int player, int role, int type) {
+    int k;
+    for (k = 0; k < 4; k += 1) {
+        if (libVISE_ModelMaker[(player * 8 + role) * 4 + k] == type) { return; }
+        if (libVISE_ModelMaker[(player * 8 + role) * 4 + k] == 0) { libVISE_ModelMaker[(player * 8 + role) * 4 + k] = type; return; }
+    }
+}
+// One thing a starting type can make, offered for the role it would play.
+void libVISE_gf_ModelOffer(int player, int role, int maker, int entry) {
+    int slot;
+    int product;
+    int current;
+    int food;
+    int cost;
+    int k;
+    bool better;
+    slot = player * 8 + role;
+    product = libVISE_port_MakeProduct(maker, entry);
+    current = libVISE_ModelType[slot];
+    if (product == current && libVISE_ModelTime[slot] > 0) { libVISE_gf_ModelAddMaker(player, role, maker); return; }
+    food = libVISE_port_TypeFood(product);
+    cost = libVISE_port_TypeCost(product, 0);
+    if (cost < 1) { cost = 1; }
+    better = current == 0 || libVISE_ModelTime[slot] == 0;
+    if (!better && role == libVISE_ROLE_Supply) {
+        // More supply for the money.
+        k = libVISE_ModelCostA[slot];
+        if (k < 1) { k = 1; }
+        better = food * k > libVISE_ModelProvides[slot] * cost;
+    }
+    else if (!better && role != libVISE_ROLE_Worker) { better = cost < libVISE_ModelCostA[slot]; }
+    if (!better) { return; }
+    libVISE_ModelType[slot] = product;
+    libVISE_ModelCostA[slot] = libVISE_port_TypeCost(product, 0);
+    libVISE_ModelCostB[slot] = libVISE_port_TypeCost(product, 1);
+    libVISE_ModelSupply[slot] = 0;
+    libVISE_ModelProvides[slot] = 0;
+    if (food < 0) { libVISE_ModelSupply[slot] = 0 - food; }
+    else { libVISE_ModelProvides[slot] = food; }
+    libVISE_ModelTime[slot] = libVISE_port_MakeTime(maker, entry);
+    if (libVISE_ModelTime[slot] < 1) { libVISE_ModelTime[slot] = 1; }
+    libVISE_ModelKind[slot] = libVISE_port_MakeKind(maker, entry);
+    libVISE_ModelConsumes[slot] = libVISE_port_MakeConsumes(maker, entry);
+    // A worker and a called-in builder walk to the site; anything else places within its reach.
+    libVISE_ModelRange[slot] = 0;
+    if (maker != libVISE_ModelType[player * 8 + libVISE_ROLE_Worker] && maker != libVISE_CfgCalled[player]) { libVISE_ModelRange[slot] = libVISE_port_MakeRange(maker, entry); }
+    for (k = 0; k < 4; k += 1) { libVISE_ModelMaker[slot * 4 + k] = 0; }
+    libVISE_ModelMaker[slot * 4] = maker;
+    // Reading what the type makes also teaches the port its other shapes.
+    k = libVISE_port_TypeMakes(product);
+}
+// Point a slot of the model at what an entry makes, whatever it held (the army's two slots are
+// used for one structure after another).
+void libVISE_gf_ModelPoint(int player, int role, int maker, int entry) {
+    int slot;
+    int k;
+    slot = player * 8 + role;
+    if (libVISE_ModelType[slot] == libVISE_port_MakeProduct(maker, entry) && libVISE_ModelMaker[slot * 4] == maker && libVISE_ModelTime[slot] > 0) { return; }
+    libVISE_ModelType[slot] = 0;
+    libVISE_ModelTime[slot] = 0;
+    for (k = 0; k < 4; k += 1) { libVISE_ModelMaker[slot * 4 + k] = 0; }
+    libVISE_gf_ModelOffer(player, role, maker, entry);
+}
+// Work out the player's model. False when it has nothing that gathers or takes deliveries:
+// such a player has no economy this core can run.
+bool libVISE_gf_ModelBegin(int player) {
+    int count;
+    int i;
+    int k;
+    int o;
+    int type;
+    int makes;
+    int entry;
+    int product;
+    int worker;
+    int role;
+    int kind;
+    int pass;
+    int ownHall;
+    bool known;
+    bool hall;
+    if (player < 0 || player > 15) { return false; }
+    for (role = 0; role < 8; role += 1) {
+        libVISE_ModelType[player * 8 + role] = 0;
+        libVISE_ModelTime[player * 8 + role] = 0;
+        libVISE_ModelKind[player * 8 + role] = 0;
+        for (k = 0; k < 4; k += 1) { libVISE_ModelMaker[(player * 8 + role) * 4 + k] = 0; }
+    }
+    libVISE_ModelOwnCount = 0;
+    worker = 0;
+    hall = false;
+    ownHall = 0;
+    count = libVISE_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        type = libVISE_port_UnitType(libVISE_port_UnitAt(player, i));
+        known = false;
+        for (o = 0; o < libVISE_ModelOwnCount; o += 1) {
+            if (libVISE_ModelOwn[o] == type) { known = true; break; }
+        }
+        if (known || type <= 0 || libVISE_ModelOwnCount >= 16) { continue; }
+        libVISE_ModelOwn[libVISE_ModelOwnCount] = type;
+        libVISE_ModelOwnCount += 1;
+        if (worker == 0 && libVISE_port_TypeHarvests(type)) { worker = type; }
+        if (libVISE_gf_TypeClass(type) == libVISE_CLASS_Hall) {
+            hall = true;
+            if (ownHall == 0) { ownHall = type; }
+        }
+    }
+    // What a starting type becomes where it is put down makes things too.
+    count = libVISE_ModelOwnCount;
+    for (o = 0; o < count; o += 1) {
+        type = libVISE_port_TypeDeploysInto(libVISE_ModelOwn[o]);
+        if (type == 0 || libVISE_ModelOwnCount >= 16 || libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] != 0) { continue; }
+        known = false;
+        for (k = 0; k < libVISE_ModelOwnCount; k += 1) {
+            if (libVISE_ModelOwn[k] == type) { known = true; }
+        }
+        if (known) { continue; }
+        libVISE_ModelOwn[libVISE_ModelOwnCount] = type;
+        libVISE_ModelOwnCount += 1;
+        libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] = type;
+        libVISE_ModelKind[player * 8 + libVISE_ROLE_Deployed] = libVISE_MAKE_Deploy;
+        libVISE_ModelTime[player * 8 + libVISE_ROLE_Deployed] = 4;
+        libVISE_ModelRange[player * 8 + libVISE_ROLE_Deployed] = 0;
+        libVISE_ModelMaker[(player * 8 + libVISE_ROLE_Deployed) * 4] = libVISE_ModelOwn[o];
+    }
+    // A builder that is called in makes things although the player starts without one.
+    if (libVISE_CfgCalled[player] != 0 && libVISE_ModelOwnCount < 16) {
+        libVISE_ModelOwn[libVISE_ModelOwnCount] = libVISE_CfgCalled[player];
+        libVISE_ModelOwnCount += 1;
+    }
+    // No gatherer at the start: one the starting types can make.
+    for (o = 0; o < libVISE_ModelOwnCount && worker == 0; o += 1) {
+        makes = libVISE_port_TypeMakes(libVISE_ModelOwn[o]);
+        for (entry = 0; entry < makes; entry += 1) {
+            // A research's product is an upgrade, numbered apart from unit types: never a worker.
+            if (libVISE_port_MakeKind(libVISE_ModelOwn[o], entry) == libVISE_MAKE_Research) { continue; }
+            product = libVISE_port_MakeProduct(libVISE_ModelOwn[o], entry);
+            if (!libVISE_port_MakeRequires(libVISE_ModelOwn[o], entry) && libVISE_port_TypeHarvests(product)) { worker = product; break; }
+        }
+    }
+    if (worker == 0) { return false; }
+    // The worker is the worker even when nothing the player has can make more of them.
+    libVISE_ModelType[player * 8 + libVISE_ROLE_Worker] = worker;
+    libVISE_ModelCostA[player * 8 + libVISE_ROLE_Worker] = libVISE_port_TypeCost(worker, 0);
+    libVISE_ModelCostB[player * 8 + libVISE_ROLE_Worker] = libVISE_port_TypeCost(worker, 1);
+    libVISE_ModelSupply[player * 8 + libVISE_ROLE_Worker] = 0;
+    if (libVISE_port_TypeFood(worker) < 0) { libVISE_ModelSupply[player * 8 + libVISE_ROLE_Worker] = 0 - libVISE_port_TypeFood(worker); }
+    libVISE_ModelProvides[player * 8 + libVISE_ROLE_Worker] = 0;
+    // The hall the player stands on is its hall type even when nothing it has can make another.
+    libVISE_ModelType[player * 8 + libVISE_ROLE_Hall] = ownHall;
+    // First what needs nothing; then, for a role still without a recipe, what has a requirement.
+    for (pass = 0; pass < 2; pass += 1) {
+        for (o = 0; o < libVISE_ModelOwnCount; o += 1) {
+            type = libVISE_ModelOwn[o];
+            makes = libVISE_port_TypeMakes(type);
+            for (entry = 0; entry < makes; entry += 1) {
+                if (libVISE_port_MakeRequires(type, entry) != (pass == 1)) { continue; }
+                if (libVISE_port_MakeKind(type, entry) == libVISE_MAKE_Research) { continue; }
+                product = libVISE_port_MakeProduct(type, entry);
+                role = libVISE_ROLE_None;
+                if (product == worker) { role = libVISE_ROLE_Worker; }
+                else {
+                    kind = libVISE_gf_TypeClass(product);
+                    if (kind == libVISE_CLASS_Hall) { role = libVISE_ROLE_Hall; }
+                    else if (kind == libVISE_CLASS_Extractor) { role = libVISE_ROLE_Extractor; }
+                    else if (kind == libVISE_CLASS_Supplier) { role = libVISE_ROLE_Supply; }
+                    // The config's word on a role goes before what the type looks like.
+                    for (k = libVISE_ROLE_Hall; k < libVISE_ROLE_Count; k += 1) {
+                        if (libVISE_CfgRole[player * 8 + k] == product) { role = k; }
+                    }
+                    if (role != libVISE_ROLE_None && libVISE_CfgRole[player * 8 + role] != 0 && libVISE_CfgRole[player * 8 + role] != product) { role = libVISE_ROLE_None; }
+                    // What is put down to become a maker is a builder, whatever supply it carries.
+                    if (role == libVISE_ROLE_Supply && libVISE_port_TypeDeploysInto(product) != 0) { role = libVISE_ROLE_None; }
+                }
+                if (role == libVISE_ROLE_None) { continue; }
+                if (pass == 1 && libVISE_ModelTime[player * 8 + role] > 0 && libVISE_ModelType[player * 8 + role] != product) { continue; }
+                libVISE_gf_ModelOffer(player, role, type, entry);
+            }
+        }
+    }
+    libVISE_ModelOutpost[player] = 0;
+    type = libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed];
+    if (type != 0) {
+        makes = libVISE_port_TypeMakes(type);
+        for (entry = 0; entry < makes; entry += 1) {
+            product = libVISE_port_MakeProduct(type, entry);
+            if (libVISE_port_MakeKind(type, entry) != libVISE_MAKE_Train || product == 0) { continue; }
+            k = libVISE_port_TypeDeploysInto(product);
+            if (k != 0 && k != type) { libVISE_ModelOutpost[player] = product; break; }
+        }
+    }
+    return hall;
+}

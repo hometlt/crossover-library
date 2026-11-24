@@ -1,0 +1,238 @@
+// Zerg queens: a faction module of the universal AI (game build only).
+//
+// Queens are not army. They stay by the hatcheries and keep the Zerg economy and creep going:
+//   - one queen to each hatchery injects larvae (SpawnLarva) whenever it can;
+//   - the queens beyond that spread creep (QueenBuild: creep tumors) out from the front base
+//     towards the enemy;
+//   - any queen heals (Transfusion) a hurt unit of its own nearby;
+//   - they defend: when the army defends a place on creep or by a hatchery, they go there; when
+//     the army attacks, the creep queens follow it only while it stands on creep.
+// The player keeps hatcheries + 2 queens (8 at most), trained at a free hatchery.
+//
+// Woken like a faction's own triggers in All Races: the host sends "VISE START Zerg" when the race
+// is in the game. Acts for every player the universal AI plays (libVISE_EcoActive) whose race is
+// Zerg. The core leaves these queens alone (libVISE_FxSupport): they are configured as support
+// units in race-config.json.
+// ponytail: creep tumors do not spread themselves further; a tumor's own spread is the next step.
+
+const string libVISE_zq_Queen = "Queen";
+const fixed libVISE_zq_InjectReach = 8.0;
+const fixed libVISE_zq_HealReach = 7.0;
+trigger libVISE_zq_Start;
+trigger libVISE_zq_Tick;
+int[16] libVISE_zq_Injects;
+int[16] libVISE_zq_Tumors;
+int[16] libVISE_zq_Heals;
+int[16] libVISE_zq_Trained;
+
+bool libVISE_zq_IsHatch(unit u) {
+    string t;
+    t = UnitGetType(u);
+    return (t == "Hatchery" || t == "Lair" || t == "Hive") && !UnitTestState(u, c_unitStateUnderConstruction);
+}
+// Tumors keep zq_TumorGap apart (a crowd of them in one place spreads no creep), and keep off the
+// hall spot of a free base site (a tumor there keeps anyone from building the base).
+const fixed libVISE_zq_TumorGap = 8.0;
+// Where the creep cannot go on (up a ramp: the high ground is out of sight and has no creep), a
+// tumor may stand this near another one, if it stands higher (half way up the ramp it sees the top).
+const fixed libVISE_zq_CloseGap = 4.0;
+const fixed libVISE_zq_Climb = 0.5;
+const fixed libVISE_zq_SiteRoom = 6.5;
+// How far a queen looks round itself for the creep's edge.
+const fixed libVISE_zq_EdgeReach = 14.0;
+bool libVISE_zq_OnSite(point at) {
+    int k;
+    for (k = 0; k < libVISE_SiteCount; k += 1) {
+        if (libVISE_SiteOwner[k] != 0) { continue; }
+        // A site not placed yet (under a rock) is known by the middle of its resources only: the
+        // hall goes some way off it, so more room there.
+        if (libVISE_SiteValid[k] && DistanceBetweenPoints(at, Point(libVISE_SiteX[k], libVISE_SiteY[k])) < libVISE_zq_SiteRoom) { return true; }
+        if (!libVISE_SiteValid[k] && DistanceBetweenPoints(at, Point(libVISE_SiteX[k], libVISE_SiteY[k])) < libVISE_zq_SiteRoom + 5.0) { return true; }
+    }
+    return false;
+}
+// No tumor of the player (any stage) nearer a place than the gap.
+bool libVISE_zq_TumorRoom(int p, point at, fixed gap) {
+    region near;
+    near = RegionCircle(at, gap);
+    if (UnitGroupCount(UnitGroup("CreepTumorBurrowed", p, near, UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { return false; }
+    if (UnitGroupCount(UnitGroup("CreepTumor", p, near, UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { return false; }
+    if (UnitGroupCount(UnitGroup("CreepTumorQueen", p, near, UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { return false; }
+    return true;
+}
+// Where a queen puts a tumor: on the creep's edge (no creep a few steps further out) within
+// zq_EdgeReach of it, in sight, room kept from other tumors (gap) and free sites; of those, the one
+// nearest where the creep has to go (the enemy), a short walk counting a little. With the close
+// gap only a place higher than the queen counts (up a ramp). Null when there is none.
+point libVISE_zq_TumorPlace(int p, point from, fixed gap) {
+    int k;
+    int r;
+    int w;
+    fixed score;
+    fixed bestScore;
+    fixed ex;
+    fixed ey;
+    point at;
+    point best;
+    bool edge;
+    ex = libVISE_ArmyEnemyX[p];
+    ey = libVISE_ArmyEnemyY[p];
+    if (ex == 0.0 && ey == 0.0) { return null; }
+    best = null;
+    bestScore = 0.0;
+    for (r = 4; r <= FloorI(libVISE_zq_EdgeReach); r += 2) {
+        for (k = 0; k < 16; k += 1) {
+            at = PointWithOffsetPolar(from, IntToFixed(r), IntToFixed(k * 45) / 2.0);
+            if (!CreepIsPresent(at) || !PointPathingPassable(at) || !VisIsVisibleForPlayer(p, at)) { continue; }
+            if (gap < libVISE_zq_TumorGap && WorldHeight(c_heightMapGround, at) < WorldHeight(c_heightMapGround, from) + libVISE_zq_Climb) { continue; }
+            // The edge: some way out of here, four steps on, there is no creep.
+            edge = false;
+            for (w = 0; w < 8 && !edge; w += 1) {
+                if (!CreepIsPresent(PointWithOffsetPolar(at, 4.0, IntToFixed(w * 45)))) { edge = true; }
+            }
+            if (!edge) { continue; }
+            at = UnitTypePlacementFromPoint("CreepTumorQueen", p, at, 1.0);
+            if (at == null || !CreepIsPresent(at) || !VisIsVisibleForPlayer(p, at) || libVISE_zq_OnSite(at) || !libVISE_zq_TumorRoom(p, at, gap)) { continue; }
+            score = DistanceBetweenPoints(at, Point(ex, ey)) + DistanceBetweenPoints(at, from) / 2.0;
+            if (best == null || score < bestScore) { best = at; bestScore = score; }
+        }
+    }
+    return best;
+}
+void libVISE_zq_Player(int p) {
+    unitgroup queens;
+    unitgroup hatches;
+    unitgroup mine;
+    unit q;
+    unit h;
+    unit hurt;
+    unit near;
+    int i;
+    int k;
+    int n;
+    int count;
+    int want;
+    fixed d;
+    fixed best;
+    point there;
+    bool[64] used;
+    bool injector;
+    queens = UnitGroup(libVISE_zq_Queen, p, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    hatches = UnitGroup(null, p, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    n = UnitGroupCount(queens, c_unitCountAll);
+    // The core does not move these.
+    for (i = 1; i <= n; i += 1) {
+        k = libVISE_port_UnitId(UnitGroupUnit(queens, i));
+        if (k >= 0) { libVISE_UnitJob[k] = libVISE_JOB_Away; }
+    }
+    libVISE_FxSupport[p] = true;
+    for (k = 0; k < 64; k += 1) { used[k] = false; }
+    // Hatcheries and the queen nearest each one: the injectors.
+    count = 0;
+    for (k = 1; k <= UnitGroupCount(hatches, c_unitCountAll); k += 1) {
+        h = UnitGroupUnit(hatches, k);
+        if (!libVISE_zq_IsHatch(h)) { continue; }
+        count += 1;
+        near = null;
+        best = 0.0;
+        for (i = 1; i <= n && i <= 64; i += 1) {
+            q = UnitGroupUnit(queens, i);
+            if (used[i - 1]) { continue; }
+            d = DistanceBetweenPoints(UnitGetPosition(q), UnitGetPosition(h));
+            if (near == null || d < best) { near = q; best = d; }
+        }
+        if (near == null) { continue; }
+        for (i = 1; i <= n && i <= 64; i += 1) {
+            if (UnitGroupUnit(queens, i) == near) { used[i - 1] = true; }
+        }
+        if (UnitGetPropertyFixed(near, c_unitPropEnergy, c_unitPropCurrent) >= 25.0 && !UnitHasBehavior2(h, "QueenSpawnLarvaTimer") && (UnitOrderCount(near) == 0 || OrderGetAbilityCommand(UnitOrder(near, 0)) != AbilityCommand("SpawnLarva", 0))) {
+            if (UnitIssueOrder(near, OrderTargetingUnit(AbilityCommand("SpawnLarva", 0), h), c_orderQueueReplace)) { libVISE_zq_Injects[p] += 1; }
+        }
+        else if (UnitOrderCount(near) == 0 && best > libVISE_zq_InjectReach) {
+            UnitIssueOrder(near, OrderTargetingPoint(AbilityCommand("move", 0), UnitGetPosition(h)), c_orderQueueReplace);
+        }
+    }
+    // Every queen: heal a hurt unit nearby; the others spread creep or help on creep.
+    mine = UnitGroup(null, p, RegionEntireMap(), UnitFilter(0, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0);
+    for (i = 1; i <= n; i += 1) {
+        q = UnitGroupUnit(queens, i);
+        injector = i <= 64 && used[i - 1];
+        if (UnitGetPropertyFixed(q, c_unitPropEnergy, c_unitPropCurrent) >= 50.0) {
+            hurt = null;
+            for (k = 1; k <= UnitGroupCount(mine, c_unitCountAll); k += 1) {
+                h = UnitGroupUnit(mine, k);
+                if (h == q || DistanceBetweenPoints(UnitGetPosition(h), UnitGetPosition(q)) > libVISE_zq_HealReach) { continue; }
+                if (UnitGetPropertyFixed(h, c_unitPropLifePercent, c_unitPropCurrent) < 50.0 && UnitGetPropertyFixed(h, c_unitPropLifeMax, c_unitPropCurrent) - UnitGetPropertyFixed(h, c_unitPropLife, c_unitPropCurrent) >= 75.0) { hurt = h; break; }
+            }
+            if (hurt != null && UnitIssueOrder(q, OrderTargetingUnit(AbilityCommand("Transfusion", 0), hurt), c_orderQueueReplace)) {
+                libVISE_zq_Heals[p] += 1;
+                continue;
+            }
+        }
+        if (injector) { continue; }
+        // The army defends a place on creep or by a hatchery: there.
+        if (libVISE_ArmyMode[p] == libVISE_ARMY_Defend) {
+            there = Point(libVISE_ArmyTargetX[p], libVISE_ArmyTargetY[p]);
+            if (CreepIsPresent(there)) {
+                if (UnitOrderCount(q) == 0 || DistanceBetweenPoints(UnitGetPosition(q), there) > 6.0) { UnitIssueOrder(q, OrderTargetingPoint(AbilityCommand("attack", 0), there), c_orderQueueReplace); }
+                continue;
+            }
+        }
+        // The army attacks over creep: the creep queens go with it, off creep they stay.
+        if (libVISE_ArmyMode[p] == libVISE_ARMY_Attack && libVISE_ArmyGroupSet[p]) {
+            there = Point(libVISE_ArmyGroupX[p], libVISE_ArmyGroupY[p]);
+            if (CreepIsPresent(there)) {
+                if (UnitOrderCount(q) == 0) { UnitIssueOrder(q, OrderTargetingPoint(AbilityCommand("attack", 0), there), c_orderQueueReplace); }
+                continue;
+            }
+        }
+        // Creep: a tumor on the creep's edge, towards where the creep has to go.
+        if (UnitGetPropertyFixed(q, c_unitPropEnergy, c_unitPropCurrent) >= 25.0 && UnitOrderCount(q) == 0) {
+            there = libVISE_zq_TumorPlace(p, UnitGetPosition(q), libVISE_zq_TumorGap);
+            if (there == null) { there = libVISE_zq_TumorPlace(p, UnitGetPosition(q), libVISE_zq_CloseGap); }
+            if (there != null && UnitIssueOrder(q, OrderTargetingPoint(AbilityCommand("QueenBuild", 0), there), c_orderQueueReplace)) {
+                libVISE_zq_Tumors[p] += 1;
+                continue;
+            }
+            // No creep further out from here: back to the front base, where the creep is newest.
+            if (libVISE_StratFront[p] >= 0) {
+                there = Point(libVISE_SiteX[libVISE_StratFront[p]], libVISE_SiteY[libVISE_StratFront[p]]);
+                if (DistanceBetweenPoints(UnitGetPosition(q), there) > 8.0) { UnitIssueOrder(q, OrderTargetingPoint(AbilityCommand("move", 0), there), c_orderQueueReplace); }
+            }
+        }
+    }
+    // Hatcheries + 2 queens, 8 at most, trained at a free hatchery, within the supply there is now
+    // (not the most the player may ever have: 36/36 let an order through).
+    want = count + 2;
+    if (want > 8) { want = 8; }
+    if (TechTreeUnitCount(p, libVISE_zq_Queen, c_techCountQueuedOrBetter) >= want) { return; }
+    if (PlayerGetPropertyInt(p, c_playerPropMinerals) - libVISE_ArmyKeep[p] < 150 || libVISE_port_SupplyCap(p) - libVISE_port_SupplyUsed(p) < 2) { return; }
+    for (k = 1; k <= UnitGroupCount(hatches, c_unitCountAll); k += 1) {
+        h = UnitGroupUnit(hatches, k);
+        if (!libVISE_zq_IsHatch(h) || UnitQueueItemCount(h, 1) > 0) { continue; }
+        if (UnitIssueOrder(h, Order(AbilityCommand("TrainQueen", 0)), c_orderQueueReplace)) {
+            libVISE_zq_Trained[p] += 1;
+            return;
+        }
+    }
+}
+bool libVISE_zq_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p] && PlayerRace(p) == "Zerg") { libVISE_zq_Player(p); }
+    }
+    return true;
+}
+bool libVISE_zq_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libVISE_zq_Tick == null) {
+        libVISE_zq_Tick = TriggerCreate("libVISE_zq_Tick_Func");
+        TriggerAddEventTimePeriodic(libVISE_zq_Tick, 1.0, c_timeGame);
+    }
+    return true;
+}
+void libVISE_zq_Init() {
+    libVISE_zq_Start = TriggerCreate("libVISE_zq_Start_Func");
+    TriggerAddEventGeneric(libVISE_zq_Start, "VISE START Zerg");
+}

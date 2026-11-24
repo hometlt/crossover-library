@@ -1,0 +1,153 @@
+// Isolated real-Nod construction test; requires tib-data and its actual TIBW
+// ConstructionStartSwitch handler. Debug setup funds, no cheat toggles or enemy AI.
+int libCCAI_NodTestPassed = 0;
+int libCCAI_NodTestFailed = 0;
+int libCCAI_NodTestFirstFailure = 0;
+bool libCCAI_NodTestParallel = false;
+bool libCCAI_NodTestUsedOriginalMechanics = false;
+trigger libCCAI_gt_NodTestSense;
+trigger libCCAI_gt_NodTestMacro;
+trigger libCCAI_gt_NodTestNoop;
+trigger libCCAI_gt_NodTestRun;
+trigger libCCAI_gt_NodTestMechanics;
+
+void libCCAI_gf_NodTestExpect(bool pass) {
+    if (pass) { libCCAI_NodTestPassed += 1; }
+    else {
+        libCCAI_NodTestFailed += 1;
+        if (libCCAI_NodTestFirstFailure == 0) { libCCAI_NodTestFirstFailure = libCCAI_NodTestPassed + libCCAI_NodTestFailed; }
+    }
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 100 + libCCAI_NodTestPassed + libCCAI_NodTestFailed);
+}
+bool libCCAI_gt_NodTestSense_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    p = libCCAI_CurrentPlayer;
+    libCCAI_gf_NodConstructionSense(p);
+    libCCAI_gf_Observe(p, libCCAI_Revision[p], 0, 1, 0, 0, 0, 8, 0, false, false);
+    return true;
+}
+bool libCCAI_gt_NodTestMacro_Func(bool testConds, bool runActions) {
+    if (runActions) { libCCAI_gf_NodConstructionWork(libCCAI_CurrentPlayer); }
+    return true;
+}
+bool libCCAI_gt_NodTestNoop_Func(bool testConds, bool runActions) { return true; }
+bool libCCAI_gf_NodTestBuildsComplete() {
+    return TechTreeUnitCount(2, "NodPowerPlant", c_techCountCompleteOnly) >= 2 &&
+        TechTreeUnitCount(2, "NodTiberiumRefinery", c_techCountCompleteOnly) >= 1 &&
+        TechTreeUnitCount(2, "NodTiberiumSilo", c_techCountCompleteOnly) >= 1 &&
+        TechTreeUnitCount(2, "NodHand", c_techCountCompleteOnly) >= 1;
+}
+bool libCCAI_gt_NodTestRun_Func(bool testConds, bool runActions) {
+    int i;
+    int pending;
+    unit yard;
+    unit scout;
+    unit u;
+    unitgroup built;
+    bool lanes;
+    point entry;
+    point exit;
+    fixed clearance;
+    if (!runActions) { return true; }
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 20);
+    Wait(0.5, c_timeGame);
+    libCCAI_gf_StopLegacyFixtureAI();
+    entry = Point(64.0, 64.0);
+    exit = Point(64.0, 90.0);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_PlacementClearCorridor(Point(70.0, 70.0), 2.0, entry, exit, 1.5));
+    libCCAI_gf_NodTestExpect(!libCCAI_gf_PlacementClearCorridor(Point(65.0, 70.0), 2.0, entry, exit, 1.5));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_PlacementClearCorridor(Point(64.0, 58.0), 2.0, entry, exit, 1.5));
+    libCCAI_gf_NodTestExpect(!libCCAI_gf_PlacementClearCorridor(null, 2.0, entry, exit, 1.5));
+    libCCAI_gf_NodTestExpect(!libCCAI_gf_PlacementClearCorridor(entry, 2.0, entry, entry, 1.5));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_PlacementClearCorridor(Point(500.0, 510.0), 2.0, Point(0.0, 0.0), Point(1000.0, 1000.0), 1.5));
+    libCCAI_gf_NodTestExpect(libCCAI_LegacyFixtureActive == 0 && libCCAI_gf_LegacyFixtureQuiet());
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ConfigureNod(2));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_Attach(2, libCCAI_gt_NodTestSense, libCCAI_gt_NodTestMacro, libCCAI_gt_NodTestNoop));
+    UnitCreate(1, "NodConstructionYard", 0, 2, entry, 0.0);
+    yard = UnitLastCreated();
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 2000);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 1000);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodConstructionStart(2));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionCorridor(2, entry, exit, 1.5));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionDemand(2, 1, 2, 100));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionDemand(2, 0, 1, 90));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionDemand(2, 17, 1, 80));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionDemand(2, 3, 1, 70));
+    libCCAI_gf_NodTestExpect(!libCCAI_gf_NodSetConstructionDemand(2, 20, 1, 50));
+    libCCAI_gf_NodTestExpect(!libCCAI_gf_NodSetConstructionCorridor(2, entry, entry, 1.5));
+    for (i = 0; i < 180 && !libCCAI_gf_NodTestBuildsComplete(); i += 1) {
+        Wait(1.0, c_timeGame);
+        if (UnitHasBehavior2(yard, "RTSPrimaryQueueOccupied") && UnitHasBehavior2(yard, "RTSSupportQueueOccupied")) { libCCAI_NodTestParallel = true; }
+    }
+    UnitCreate(1, "Marine", 0, 2, Point(64.0, 68.0), 0.0);
+    scout = UnitLastCreated();
+    libCCAI_gf_SetGoals(2, libCCAI_Revision[2], Point(64.0, 88.0), Point(64.0, 88.0));
+    libCCAI_gf_RegisterCombat(2, scout);
+    Wait(8.0, c_timeGame);
+    libCCAI_gf_NodTestExpect(DistanceBetweenPoints(UnitGetPosition(scout), Point(64.0, 88.0)) < 3.0);
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodPowerPlant", c_techCountCompleteOnly) == 2);
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodTiberiumRefinery", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodTiberiumSilo", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodHand", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_NodTestExpect(libCCAI_NodBlueprintsAccepted[2] == 5 && libCCAI_NodPlacementsStarted[2] == 5);
+    libCCAI_gf_NodTestExpect(libCCAI_NodTestParallel);
+    libCCAI_gf_NodTestExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == 1250 && PlayerGetPropertyInt(2, c_playerPropVespene) == 1000);
+    libCCAI_gf_NodTestExpect(libCCAI_ReservedMinerals[2] == 0 && libCCAI_ReservedVespene[2] == 0 && libCCAI_ReservedSupply[2] == 0.0);
+    pending = 0;
+    for (i = 0; i < 20; i += 1) { pending += libCCAI_NodPending[2][i]; }
+    libCCAI_gf_NodTestExpect(pending == 0 && libCCAI_TaskFailures[2] == 0);
+    built = UnitGroup(null, 2, RegionCircle(entry, 14.0), UnitFilter(0, 0, 0, 0), 0);
+    lanes = true;
+    for (i = 1; i <= UnitGroupCount(built, c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(built, i);
+        if (u == yard || !UnitTypeTestAttribute(UnitGetType(u), c_unitAttributeStructure)) { continue; }
+        clearance = MaxF(2.0, libNtve_gf_CatalogFieldValueGetAsReal(c_gameCatalogUnit, UnitGetType(u), "Radius", 2) * 2.0);
+        if (!libCCAI_gf_PlacementClearCorridor(UnitGetPosition(u), clearance, entry, exit, 1.5)) { lanes = false; }
+    }
+    libCCAI_gf_NodTestExpect(lanes);
+    libCCAI_gf_NodTestExpect(PointPathingIsConnected(Point(64.0, 68.0), Point(64.0, 88.0)) && PointPathingPassable(Point(64.0, 72.0)));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_LegacyFixtureQuiet());
+    libCCAI_gf_Detach(2);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_NodTestPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_NodTestFailed);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 88.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_NodTestFirstFailure));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 96.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_NodBlueprintsAccepted[2]));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 104.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_NodPlacementsStarted[2]));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 112.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(PlayerGetPropertyInt(2, c_playerPropMinerals)) / 16.0);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 80.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_LegacyFixtureStopped));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 72.0), 0.0);
+    if (libCCAI_NodTestUsedOriginalMechanics) { UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1001.0); }
+    else { UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0); }
+
+    return true;
+}
+void InitLibs() {
+    libNtve_InitLib();
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 11);
+    libCCAI_InitLib();
+    libCCAI_gf_StopLegacyFixtureAI();
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 12);
+    libCCAI_gt_NodTestMechanics = TriggerFind("libTIBW_gt_ConstructionStartSwitch_Func");
+    libCCAI_NodTestUsedOriginalMechanics = libCCAI_gt_NodTestMechanics != null;
+    if (libCCAI_gt_NodTestMechanics == null) {
+        libCCAI_gt_TestConstructionStartSwitch_Init();
+        libCCAI_gt_NodTestMechanics = libCCAI_gt_TestConstructionStartSwitch;
+    }
+    TriggerEnable(libCCAI_gt_NodTestMechanics, true);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 13);
+    libCCAI_gt_NodTestSense = TriggerCreate("libCCAI_gt_NodTestSense_Func");
+    libCCAI_gt_NodTestMacro = TriggerCreate("libCCAI_gt_NodTestMacro_Func");
+    libCCAI_gt_NodTestNoop = TriggerCreate("libCCAI_gt_NodTestNoop_Func");
+}
+void InitGlobals() {}
+void InitTriggers() {
+    libCCAI_gt_NodTestRun = TriggerCreate("libCCAI_gt_NodTestRun_Func");
+    TriggerAddEventMapInit(libCCAI_gt_NodTestRun);
+}
+void InitMap() { PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 10); InitLibs(); InitGlobals(); InitTriggers(); }

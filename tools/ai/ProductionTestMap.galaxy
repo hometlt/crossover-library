@@ -1,0 +1,389 @@
+// Isolated real-Nod construction test; requires tib-data and its actual TIBW
+// ConstructionStartSwitch handler. Debug setup funds, no cheat toggles or enemy AI.
+int libCCAI_NodTestPassed = 0;
+int libCCAI_NodTestFailed = 0;
+int libCCAI_NodTestFirstFailure = 0;
+int[6] libCCAI_LifecycleFailureMasks;
+bool libCCAI_ProductionTestPauseHarvest = false;
+bool libCCAI_ProductionTestReserveWanted = false;
+unit libCCAI_ProductionTestReserver;
+int libCCAI_ProductionTestReserveSerial;
+bool libCCAI_NodTestParallel = false;
+bool libCCAI_WorkerTestPauseBuilder = false;
+bool libCCAI_NodTestUsedOriginalMechanics = false;
+trigger libCCAI_gt_NodTestSense;
+trigger libCCAI_gt_NodTestMacro;
+trigger libCCAI_gt_NodTestNoop;
+trigger libCCAI_gt_NodTestRun;
+trigger libCCAI_gt_NodTestMechanics;
+
+void libCCAI_gf_ProductionTestMetric(int index, int value) {
+    UnitCreate(1, "CommandCenter", 0, 1, Point(32.0, 16.0 + IntToFixed(index) * 8.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(value) / 16.0);
+}
+int libCCAI_gf_ProductionTestFlags(unit u, string ability, string product, int quantity) {
+    int flags;
+    flags = 0;
+    if (UnitAbilityExists(u, ability)) { flags |= 1; }
+    if (UnitAbilityCheck(u, ability, true)) { flags |= 2; }
+    if (UnitOrderIsValid(u, Order(AbilityCommand(ability, 0)))) { flags |= 4; }
+    if (libCCAI_gf_TaskSlot(u) > 0) { flags |= 8; }
+    if (UnitOrderCount(u) > 0) { flags |= 16; }
+    if (UnitQueueGetProperty(u, c_unitQueuePropertyUsed) > 0) { flags |= 32; }
+    if (libCCAI_gf_ResourceQuoteUnit(2, product, quantity)) {
+        flags |= 64;
+        if (libCCAI_gf_ResourceCanAfford(2, libCCAI_QuoteMinerals, libCCAI_QuoteVespene, libCCAI_QuoteSupply, 0)) { flags |= 128; }
+    }
+    if (UnitHasBehavior2(u, "RTSUnderConstruction")) { flags |= 256; }
+    return flags;
+}
+void libCCAI_gf_NodTestExpect(bool pass) {
+    if (pass) { libCCAI_NodTestPassed += 1; }
+    else {
+        libCCAI_NodTestFailed += 1;
+        libCCAI_LifecycleFailureMasks[(libCCAI_NodTestPassed + libCCAI_NodTestFailed - 1) / 15] |= 1 << ModI(libCCAI_NodTestPassed + libCCAI_NodTestFailed - 1, 15);
+        if (libCCAI_NodTestFirstFailure == 0) { libCCAI_NodTestFirstFailure = libCCAI_NodTestPassed + libCCAI_NodTestFailed; }
+    }
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 100 + libCCAI_NodTestPassed + libCCAI_NodTestFailed);
+}
+bool libCCAI_gt_NodTestSense_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    p = libCCAI_CurrentPlayer;
+    libCCAI_gf_NodConstructionSense(p);
+    libCCAI_gf_Observe(p, libCCAI_Revision[p], 0, 1, 0, 0, 0, 8, 0, false, false);
+    return true;
+}
+bool libCCAI_gt_NodTestMacro_Func(bool testConds, bool runActions) {
+    if (runActions) { if (libCCAI_ProductionTestReserveWanted) { libCCAI_gf_TaskReserve(libCCAI_CurrentPlayer, libCCAI_ProductionTestReserver, libCCAI_ProductionTestReserveSerial, 1, 0, 0.0); } if (!libCCAI_WorkerTestPauseBuilder) { libCCAI_gf_NodConstructionWork(libCCAI_CurrentPlayer); } if (!libCCAI_ProductionTestPauseHarvest) { libCCAI_gf_HarvestWork(libCCAI_CurrentPlayer); } libCCAI_gf_ProductionWork(libCCAI_CurrentPlayer); }
+    return true;
+}
+bool libCCAI_gt_NodTestNoop_Func(bool testConds, bool runActions) { return true; }
+bool libCCAI_gf_NodTestBuildsComplete() {
+    return TechTreeUnitCount(2, "NodPowerPlant", c_techCountCompleteOnly) >= 2 &&
+        TechTreeUnitCount(2, "NodTiberiumRefinery", c_techCountCompleteOnly) >= 1 &&
+        TechTreeUnitCount(2, "NodTiberiumSilo", c_techCountCompleteOnly) >= 1 &&
+        TechTreeUnitCount(2, "NodHand", c_techCountCompleteOnly) >= 1;
+}
+bool libCCAI_gt_NodTestRun_Func(bool testConds, bool runActions) {
+    int i;
+    int pending;
+    unit yard;
+    unit miner;
+    unit field;
+    unit lostField;
+    int ordersBefore;
+    int expectedCost;
+    int firstArmy;
+    int productionNode;
+    int recipeEdge;
+    int baseScvPrice;
+    int savedFunds;
+    unit trainedHarvester;
+    bool seenCargo;
+    bool producersLive;
+    int before;
+    int cargoBefore;
+    int builderSlot;
+    unit scout;
+    unit u;
+    unitgroup built;
+    bool lanes;
+    point entry;
+    point exit;
+    fixed clearance;
+    if (!runActions) { return true; }
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 20);
+    Wait(0.5, c_timeGame);
+    libCCAI_gf_StopLegacyFixtureAI();
+    entry = Point(64.0, 64.0);
+    exit = Point(64.0, 90.0);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_PlacementClearCorridor(Point(70.0, 70.0), 2.0, entry, exit, 1.5));
+    libCCAI_gf_NodTestExpect(!libCCAI_gf_PlacementClearCorridor(Point(65.0, 70.0), 2.0, entry, exit, 1.5));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_PlacementClearCorridor(Point(64.0, 58.0), 2.0, entry, exit, 1.5));
+    libCCAI_gf_NodTestExpect(!libCCAI_gf_PlacementClearCorridor(null, 2.0, entry, exit, 1.5));
+    libCCAI_gf_NodTestExpect(!libCCAI_gf_PlacementClearCorridor(entry, 2.0, entry, entry, 1.5));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_PlacementClearCorridor(Point(500.0, 510.0), 2.0, Point(0.0, 0.0), Point(1000.0, 1000.0), 1.5));
+    libCCAI_gf_NodTestExpect(libCCAI_LegacyFixtureActive == 0 && libCCAI_gf_LegacyFixtureQuiet());
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ConfigureNod(2));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_Attach(2, libCCAI_gt_NodTestSense, libCCAI_gt_NodTestMacro, libCCAI_gt_NodTestNoop));
+    UnitCreate(1, "NodConstructionYard", 0, 2, entry, 0.0);
+    yard = UnitLastCreated();
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 2000);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 1000);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodConstructionStart(2));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionCorridor(2, entry, exit, 1.5));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionDemand(2, 1, 2, 100));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionDemand(2, 0, 1, 90));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionDemand(2, 17, 1, 80));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionDemand(2, 3, 1, 70));
+    libCCAI_gf_NodTestExpect(!libCCAI_gf_NodSetConstructionDemand(2, 20, 1, 50));
+    libCCAI_gf_NodTestExpect(!libCCAI_gf_NodSetConstructionCorridor(2, entry, entry, 1.5));
+    for (i = 0; i < 180 && !libCCAI_gf_NodTestBuildsComplete(); i += 1) {
+        Wait(1.0, c_timeGame);
+        if (UnitHasBehavior2(yard, "RTSPrimaryQueueOccupied") && UnitHasBehavior2(yard, "RTSSupportQueueOccupied")) { libCCAI_NodTestParallel = true; }
+    }
+    UnitCreate(1, "Marine", 0, 2, Point(64.0, 68.0), 0.0);
+    scout = UnitLastCreated();
+    libCCAI_gf_SetGoals(2, libCCAI_Revision[2], Point(64.0, 88.0), Point(64.0, 88.0));
+    libCCAI_gf_RegisterCombat(2, scout);
+    Wait(8.0, c_timeGame);
+    libCCAI_gf_NodTestExpect(DistanceBetweenPoints(UnitGetPosition(scout), Point(64.0, 88.0)) < 3.0);
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodPowerPlant", c_techCountCompleteOnly) == 2);
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodTiberiumRefinery", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodTiberiumSilo", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodHand", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_NodTestExpect(libCCAI_NodBlueprintsAccepted[2] == 5 && libCCAI_NodPlacementsStarted[2] == 5);
+    libCCAI_gf_NodTestExpect(libCCAI_NodTestParallel);
+    libCCAI_gf_NodTestExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == 1250 && PlayerGetPropertyInt(2, c_playerPropVespene) == 1000);
+    libCCAI_gf_NodTestExpect(libCCAI_ReservedMinerals[2] == 0 && libCCAI_ReservedVespene[2] == 0 && libCCAI_ReservedSupply[2] == 0.0);
+    pending = 0;
+    for (i = 0; i < 20; i += 1) { pending += libCCAI_NodPending[2][i]; }
+    libCCAI_gf_NodTestExpect(pending == 0 && libCCAI_TaskFailures[2] == 0);
+    built = UnitGroup(null, 2, RegionCircle(entry, 14.0), UnitFilter(0, 0, 0, 0), 0);
+    lanes = true;
+    for (i = 1; i <= UnitGroupCount(built, c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(built, i);
+        if (u == yard || !UnitTypeTestAttribute(UnitGetType(u), c_unitAttributeStructure)) { continue; }
+        clearance = MaxF(2.0, libNtve_gf_CatalogFieldValueGetAsReal(c_gameCatalogUnit, UnitGetType(u), "Radius", 2) * 2.0);
+        if (!libCCAI_gf_PlacementClearCorridor(UnitGetPosition(u), clearance, entry, exit, 1.5)) { lanes = false; }
+    }
+    libCCAI_gf_NodTestExpect(lanes);
+    libCCAI_gf_NodTestExpect(PointPathingIsConnected(Point(64.0, 68.0), Point(64.0, 88.0)) && PointPathingPassable(Point(64.0, 72.0)));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_LegacyFixtureQuiet());
+    libCCAI_gf_NodTestExpect(TriggerIsEnabled(TriggerFind("libTIBW_gt_CarryMinerals_Func")) && TriggerIsEnabled(TriggerFind("libTIBW_gt_CNCHarvestersDropoff_Func")));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_HarvestStart(2));
+    UnitCreate(1, "NodTiberiumRefinery", 0, 2, Point(96.0, 40.0), 0.0);
+    UnitCreate(1, "MineralField", 0, 0, Point(104.0, 40.0), 0.0);
+    field = UnitLastCreated();
+    for (i = 0; i < 60 && !UnitGroupHasUnit(libCCAI_HarvestSites[2], field); i += 1) { Wait(0.5, c_timeGame); }
+    libCCAI_gf_NodTestExpect(UnitGroupHasUnit(libCCAI_HarvestSites[2], field));
+    UnitCreate(1, "NodHarvester", 0, 2, Point(100.0, 40.0), 0.0);
+    miner = UnitLastCreated();
+    for (i = 0; i < 60 && !UnitGroupHasUnit(libCCAI_HarvestWorkers[2], miner); i += 1) { Wait(0.5, c_timeGame); }
+    libCCAI_gf_NodTestExpect(UnitGroupHasUnit(libCCAI_HarvestWorkers[2], miner));
+    before = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    for (i = 0; i < 100 && PlayerGetPropertyInt(2, c_playerPropMinerals) < before + 25; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_gf_NodTestExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) >= before + 25);
+    libCCAI_gf_NodTestExpect(libCCAI_HarvestCargoEvents[2] > 0);
+    libCCAI_gf_NodTestExpect(libCCAI_HarvestTasks[2] == 1 && libCCAI_HarvestOrders[2] > 0);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_NodSetConstructionDemand(2, 17, 2, 100));
+    for (i = 0; i < 20 && libCCAI_NodPending[2][17] == 0; i += 1) { Wait(0.5, c_timeGame); }
+    builderSlot = libCCAI_gf_TaskSlot(yard);
+    libCCAI_WorkerTestPauseBuilder = true;
+    UnitKill(miner);
+    Wait(3.0, c_timeGame);
+    libCCAI_gf_NodTestExpect(libCCAI_HarvestTasks[2] == 0 && libCCAI_gf_TaskSlot(miner) == 0 && !UnitGroupHasUnit(libCCAI_HarvestWorkers[2], miner));
+    libCCAI_gf_NodTestExpect(builderSlot > 0 && libCCAI_gf_TaskSlot(yard) == builderSlot && libCCAI_Tasks[builderSlot].job == libCCAI_NodConstructionJob && libCCAI_NodPending[2][17] == 1);
+    libCCAI_WorkerTestPauseBuilder = false;
+    UnitCreate(1, "CommandCenter", 0, 2, Point(96.0, 104.0), 0.0);
+    UnitCreate(1, "MineralField", 0, 0, Point(104.0, 104.0), 0.0);
+    field = UnitLastCreated();
+    for (i = 0; i < 60 && !UnitGroupHasUnit(libCCAI_HarvestSites[2], field); i += 1) { Wait(0.5, c_timeGame); }
+    libCCAI_gf_NodTestExpect(UnitGroupHasUnit(libCCAI_HarvestSites[2], field));
+    UnitCreate(1, "SCV", 0, 2, Point(100.0, 104.0), 0.0);
+    miner = UnitLastCreated();
+    for (i = 0; i < 60 && !UnitGroupHasUnit(libCCAI_HarvestWorkers[2], miner); i += 1) { Wait(0.5, c_timeGame); }
+    libCCAI_gf_NodTestExpect(UnitGroupHasUnit(libCCAI_HarvestWorkers[2], miner));
+    before = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    cargoBefore = libCCAI_HarvestCargoEvents[2];
+    for (i = 0; i < 80 && PlayerGetPropertyInt(2, c_playerPropMinerals) < before + 15; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_gf_NodTestExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) >= before + 15);
+    libCCAI_gf_NodTestExpect(libCCAI_HarvestCargoEvents[2] > cargoBefore && libCCAI_HarvestTasks[2] == 1);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_LegacyFixtureQuiet());
+    for (i = 0; i < 40 && libCCAI_NodPending[2][17] > 0; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodTiberiumSilo", c_techCountCompleteOnly) == 2 && libCCAI_NodPending[2][17] == 0);
+    // Recover an existing native loop without issuing another gather order.
+    ordersBefore = libCCAI_HarvestOrders[2];
+    libCCAI_gf_NodTestExpect(libCCAI_gf_TaskFinish(2, miner, libCCAI_Tasks[libCCAI_gf_TaskSlot(miner)].serial, true));
+    for (i = 0; i < 30 && DataTableGetUnit(true, libCCAI_gf_HarvestKey(2, miner, "site")) != field; i += 1) { Wait(0.5, c_timeGame); }
+    libCCAI_gf_NodTestExpect(libCCAI_HarvestOrders[2] == ordersBefore && DataTableGetUnit(true, libCCAI_gf_HarvestKey(2, miner, "site")) == field && DataTableGetInt(true, libCCAI_gf_HarvestKey(2, field, "assigned")) == 1);
+    lostField = field;
+    UnitKill(lostField);
+    UnitCreate(1, "MineralField", 0, 0, Point(104.0, 108.0), 0.0);
+    field = UnitLastCreated();
+    before = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    for (i = 0; i < 80 && PlayerGetPropertyInt(2, c_playerPropMinerals) < before + 15; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_gf_NodTestExpect(!UnitGroupHasUnit(libCCAI_HarvestSites[2], lostField) && UnitGroupHasUnit(libCCAI_HarvestSites[2], field));
+    libCCAI_gf_NodTestExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) >= before + 15);
+    for (i = 0; i < 30 && DataTableGetUnit(true, libCCAI_gf_HarvestKey(2, miner, "site")) != field; i += 1) { Wait(0.5, c_timeGame); }
+    libCCAI_gf_NodTestExpect(DataTableGetUnit(true, libCCAI_gf_HarvestKey(2, miner, "site")) == field && DataTableGetInt(true, libCCAI_gf_HarvestKey(2, lostField, "assigned")) == 0 && DataTableGetInt(true, libCCAI_gf_HarvestKey(2, field, "assigned")) == 1);
+    UnitSetOwner(miner, 1, true);
+    Wait(2.0, c_timeGame);
+    libCCAI_gf_NodTestExpect(!UnitGroupHasUnit(libCCAI_HarvestWorkers[2], miner) && libCCAI_gf_TaskSlot(miner) == 0 && DataTableGetInt(true, libCCAI_gf_HarvestKey(2, field, "assigned")) == 0);
+    UnitSetOwner(miner, 2, true);
+    for (i = 0; i < 40 && !UnitGroupHasUnit(libCCAI_HarvestWorkers[2], miner); i += 1) { Wait(0.5, c_timeGame); }
+    libCCAI_gf_NodTestExpect(UnitGroupHasUnit(libCCAI_HarvestWorkers[2], miner));
+    before = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    for (i = 0; i < 60 && PlayerGetPropertyInt(2, c_playerPropMinerals) < before + 10; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_gf_NodTestExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) >= before + 10);
+    UnitSetOwner(miner, 1, true);
+    Wait(2.0, c_timeGame);
+    // Disable creation delivery only for this spawn, proving initial seed discovery.
+    TriggerEnable(libCCAI_gt_CatalogCreated, false);
+    UnitCreate(1, "SCV", 0, 2, Point(100.0, 104.0), 0.0);
+    miner = UnitLastCreated();
+    Wait(0.5, c_timeGame);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_HarvestStart(2));
+    TriggerEnable(libCCAI_gt_CatalogCreated, true);
+    for (i = 0; i < 60 && !UnitGroupHasUnit(libCCAI_HarvestWorkers[2], miner); i += 1) { Wait(0.5, c_timeGame); }
+    libCCAI_gf_NodTestExpect(UnitGroupHasUnit(libCCAI_HarvestWorkers[2], miner));
+    before = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    for (i = 0; i < 60 && PlayerGetPropertyInt(2, c_playerPropMinerals) < before + 10; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_gf_NodTestExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) >= before + 10 && libCCAI_HarvestDiscoveryCapped[2] == 0);
+    libCCAI_ProductionTestPauseHarvest = true;
+    UnitIssueOrder(miner, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+    Wait(1.0, c_timeGame);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ResourceMoneyCeiling("0.25") == 1 && libCCAI_gf_ResourceMoneyCeiling("50.0") == 50 && libCCAI_gf_ResourceMoneyCeiling("-1") == -1);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ProductionStart(2));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ProductionSetDemand(2, "NodHarvester", 1, 100));
+    savedFunds = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    UnitCreate(1, "Marine", 0, 2, Point(40.0, 104.0), 0.0);
+    libCCAI_ProductionTestReserver = UnitLastCreated();
+    libCCAI_ProductionTestReserveSerial = libCCAI_gf_TaskAssign(2, libCCAI_ProductionTestReserver, 9001, 0, 2000, null, 0.0);
+    libCCAI_gf_ResourceQuoteUnit(2, "NodHarvester", 1);
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, libCCAI_QuoteMinerals);
+    libCCAI_ProductionTestReserveWanted = true;
+    Wait(15.0, c_timeGame);
+    productionNode = libCCAI_gf_CatalogRequest(c_gameCatalogAbil, "NodTiberiumRefineryTrain");
+    libCCAI_gf_NodTestExpect(libCCAI_ReservedMinerals[2] == 1 && libCCAI_gf_CatalogRecipeComplete(productionNode, 0));
+    libCCAI_gf_NodTestExpect(libCCAI_ProductionAccepted[2] == 0 && TechTreeUnitCount(2, "NodHarvester", c_techCountQueuedOrBetter) == 0);
+    libCCAI_ProductionTestReserveWanted = false;
+    libCCAI_gf_TaskFinish(2, libCCAI_ProductionTestReserver, libCCAI_ProductionTestReserveSerial, true);
+    libCCAI_gf_NodTestExpect(libCCAI_ReservedMinerals[2] == 0);
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, savedFunds);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ProductionSetDemand(2, "SCV", 2, 100));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ProductionSetDemand(2, "NodMilitant", 4, 40));
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ProductionSetDemand(2, "NodMilitantRocket", 2, 90));
+    expectedCost = 0;
+    libCCAI_gf_ResourceQuoteUnit(2, "NodHarvester", 1); expectedCost += libCCAI_QuoteMinerals;
+    libCCAI_gf_ResourceQuoteUnit(2, "SCV", 1); baseScvPrice = libCCAI_QuoteMinerals; expectedCost += libCCAI_QuoteMinerals;
+    libCCAI_gf_ResourceQuoteUnit(2, "NodMilitant", 4); expectedCost += libCCAI_QuoteMinerals;
+    libCCAI_gf_ResourceQuoteUnit(2, "NodMilitantRocket", 2); expectedCost += libCCAI_QuoteMinerals;
+    before = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    firstArmy = 0;
+    for (i = 0; i < 180; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (firstArmy == 0 && TechTreeUnitCount(2, "NodMilitant", c_techCountCompleteOnly) > 0) { firstArmy = 1; }
+        if (firstArmy == 0 && TechTreeUnitCount(2, "NodMilitantRocket", c_techCountCompleteOnly) > 0) { firstArmy = 2; }
+        if (TechTreeUnitCount(2, "NodHarvester", c_techCountCompleteOnly) == 1 && TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly) == 2 && TechTreeUnitCount(2, "NodMilitant", c_techCountCompleteOnly) == 4 && TechTreeUnitCount(2, "NodMilitantRocket", c_techCountCompleteOnly) == 2) { break; }
+    }
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodHarvester", c_techCountCompleteOnly) == 1 && TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly) == 2);
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "NodMilitant", c_techCountCompleteOnly) == 4 && TechTreeUnitCount(2, "NodMilitantRocket", c_techCountCompleteOnly) == 2);
+    libCCAI_gf_NodTestExpect(firstArmy == 2);
+    libCCAI_gf_NodTestExpect(libCCAI_ProductionAccepted[2] == 5);
+    libCCAI_gf_NodTestExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == before - expectedCost);
+    libCCAI_gf_NodTestExpect(libCCAI_ReservedMinerals[2] == 0 && libCCAI_ReservedVespene[2] == 0 && libCCAI_ReservedSupply[2] == 0.0);
+    productionNode = libCCAI_gf_CatalogRequest(c_gameCatalogAbil, "NodHandTrain");
+    recipeEdge = libCCAI_gf_CatalogRecipeHead(productionNode, 0);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_CatalogRecipeComplete(productionNode, 0) && recipeEdge > 0 && libCCAI_CatalogEdges[recipeEdge].quantity == 2);
+    libCCAI_gf_NodTestExpect(libCCAI_ProductionCapped[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    libCCAI_gf_NodTestExpect(!CatalogFieldValueSet(c_gameCatalogUnit, "SCV", "CostResource[Minerals]", 2, "75.25"));
+    libCCAI_gf_NodTestExpect(CatalogFieldValueSet(c_gameCatalogUnit, "SCV", "CostResource[Minerals]", 2, "75") && libCCAI_gf_ResourceQuoteUnit(2, "SCV", 1) && libCCAI_QuoteMinerals == 75);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ResourceQuoteUnit(1, "SCV", 1) && libCCAI_QuoteMinerals == baseScvPrice);
+    libCCAI_gf_NodTestExpect(CatalogFieldValueSet(c_gameCatalogUnit, "SCV", "CostResource[Minerals]", 2, IntToString(baseScvPrice)));
+    built = UnitGroup("NodHarvester", 2, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 1);
+    trainedHarvester = UnitGroupUnit(built, 1);
+    seenCargo = false;
+    before = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    libCCAI_ProductionTestPauseHarvest = false;
+    for (i = 0; i < 90; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (UnitGetPropertyInt(trainedHarvester, c_unitPropCarriedMinerals, true) > 0) { seenCargo = true; }
+        if (seenCargo && PlayerGetPropertyInt(2, c_playerPropMinerals) >= before + 20) { break; }
+    }
+    libCCAI_gf_NodTestExpect(UnitGroupHasUnit(libCCAI_HarvestWorkers[2], trainedHarvester) && seenCargo && PlayerGetPropertyInt(2, c_playerPropMinerals) >= before + 20);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_LegacyFixtureQuiet());
+    UnitCreate(1, "Hatchery", 0, 2, Point(40.0, 40.0), 0.0);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ProductionSetDemand(2, "Drone", 1, 100));
+    for (i = 0; i < 100 && TechTreeUnitCount(2, "Drone", c_techCountCompleteOnly) < 1; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "Drone", c_techCountCompleteOnly) == 1);
+    Wait(2.0, c_timeGame);
+    producersLive = true;
+    for (i = 1; i <= UnitGroupCount(libCCAI_ProductionUnits[2], c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(libCCAI_ProductionUnits[2], i);
+        if (!UnitIsAlive(u) || UnitGetOwner(u) != 2 || UnitGetType(u) == "Drone") { producersLive = false; }
+    }
+    libCCAI_gf_NodTestExpect(producersLive);
+    UnitCreate(1, "Nexus", 0, 2, Point(40.0, 80.0), 0.0);
+    libCCAI_gf_NodTestExpect(libCCAI_gf_ProductionSetDemand(2, "Probe", 1, 100));
+    for (i = 0; i < 90 && TechTreeUnitCount(2, "Probe", c_techCountCompleteOnly) < 1; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_gf_NodTestExpect(TechTreeUnitCount(2, "Probe", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_ProductionTestMetric(0, libCCAI_ProductionAccepted[2]);
+    libCCAI_gf_ProductionTestMetric(1, UnitGroupCount(libCCAI_ProductionUnits[2], c_unitCountAll));
+    built = UnitGroup("NodTiberiumRefinery", 2, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 1); u = UnitGroupUnit(built, 1);
+    libCCAI_gf_ProductionTestMetric(2, libCCAI_gf_ProductionTestFlags(u, "NodTiberiumRefineryTrain", "NodHarvester", 1));
+    libCCAI_gf_ProductionTestMetric(7, DataTableGetInt(true, libCCAI_gf_ProductionKey(2, u, "blocked")));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(40.0, 16.0), 0.0); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(UnitQueueItemCount(u, 1)));
+    built = UnitGroup("NodHand", 2, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 1); u = UnitGroupUnit(built, 1);
+    libCCAI_gf_ProductionTestMetric(3, libCCAI_gf_ProductionTestFlags(u, "NodHandTrain", "NodMilitant", 2));
+    libCCAI_gf_ProductionTestMetric(8, DataTableGetInt(true, libCCAI_gf_ProductionKey(2, u, "blocked")));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(40.0, 24.0), 0.0); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(UnitQueueItemCount(u, 1)));
+    built = UnitGroup("CommandCenter", 2, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 1); u = UnitGroupUnit(built, 1);
+    libCCAI_gf_ProductionTestMetric(4, libCCAI_gf_ProductionTestFlags(u, "CommandCenterTrain", "SCV", 1));
+    libCCAI_gf_ProductionTestMetric(9, DataTableGetInt(true, libCCAI_gf_ProductionKey(2, u, "blocked")));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(40.0, 32.0), 0.0); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(UnitQueueItemCount(u, 1)));
+    libCCAI_gf_ProductionTestMetric(5, PlayerGetPropertyInt(2, c_playerPropSuppliesMade));
+    libCCAI_gf_ProductionTestMetric(6, PlayerGetPropertyInt(2, c_playerPropSuppliesUsed));
+    libCCAI_gf_ProductionTestMetric(10, UnitGroupCount(libCCAI_ProductionCandidates[2], c_unitCountAll));
+    libCCAI_gf_ResourceQuoteUnit(2, "NodHarvester", 1); libCCAI_gf_ProductionTestMetric(11, libCCAI_QuoteMinerals);
+    libCCAI_gf_ResourceQuoteUnit(2, "NodMilitantRocket", 2); libCCAI_gf_ProductionTestMetric(12, libCCAI_QuoteMinerals);
+    libCCAI_gf_Detach(2);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_NodTestPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_NodTestFailed);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 88.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_NodTestFirstFailure));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 96.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_NodBlueprintsAccepted[2]));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 104.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_NodPlacementsStarted[2]));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 112.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(PlayerGetPropertyInt(2, c_playerPropMinerals)) / 16.0);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 80.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_LegacyFixtureStopped));
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 72.0), 0.0);
+    if (libCCAI_NodTestUsedOriginalMechanics) { UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1001.0); }
+    else { UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0); }
+
+    for (i = 0; i < 6; i += 1) {
+        UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 24.0 + IntToFixed(i) * 8.0), 0.0);
+        UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_LifecycleFailureMasks[i]) / 128.0);
+    }
+    UnitCreate(1, "CommandCenter", 0, 1, Point(24.0, 112.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_CatalogNodeCount) / 16.0);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(24.0, 104.0), 0.0);
+    if (libCCAI_CatalogCapped) { UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1001.0); }
+    else { UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0); }
+    built = UnitGroup("NodHand", 2, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 1); u = UnitGroupUnit(built, 1);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(48.0, 16.0), 0.0);
+    if (UnitAbilityGet(u, UnitAbilityCount(u)) == "NodHandTrain") { UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1001.0); }
+    else { UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0); }
+    return true;
+}
+void InitLibs() {
+    libNtve_InitLib();
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 11);
+    libCCAI_InitLib();
+    libCCAI_gf_StopLegacyFixtureAI();
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 12);
+    libCCAI_gt_NodTestMechanics = TriggerFind("libTIBW_gt_ConstructionStartSwitch_Func");
+    libCCAI_NodTestUsedOriginalMechanics = libCCAI_gt_NodTestMechanics != null;
+    TriggerEnable(libCCAI_gt_NodTestMechanics, true);
+    TriggerEnable(TriggerFind("libTIBW_gt_HarvestVespeneRich_Func"), true);
+    TriggerEnable(TriggerFind("libTIBW_gt_CarryVespeneRich_Func"), true);
+    TriggerEnable(TriggerFind("libTIBW_gt_CarryVespene_Func"), true);
+    TriggerEnable(TriggerFind("libTIBW_gt_CarryTiberiumMinerals_Func"), true);
+    TriggerEnable(TriggerFind("libTIBW_gt_CarryMinerals_Func"), true);
+    TriggerEnable(TriggerFind("libTIBW_gt_CarryHYMinerals_Func"), true);
+    TriggerEnable(TriggerFind("libTIBW_gt_CNCHarvestersDropoff_Func"), true);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 13);
+    libCCAI_gt_NodTestSense = TriggerCreate("libCCAI_gt_NodTestSense_Func");
+    libCCAI_gt_NodTestMacro = TriggerCreate("libCCAI_gt_NodTestMacro_Func");
+    libCCAI_gt_NodTestNoop = TriggerCreate("libCCAI_gt_NodTestNoop_Func");
+}
+void InitGlobals() {}
+void InitTriggers() {
+    libCCAI_gt_NodTestRun = TriggerCreate("libCCAI_gt_NodTestRun_Func");
+    TriggerAddEventMapInit(libCCAI_gt_NodTestRun);
+}
+void InitMap() { PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 10); InitLibs(); InitGlobals(); InitTriggers(); }

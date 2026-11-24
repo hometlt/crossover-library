@@ -1,0 +1,286 @@
+// Shared initial neutral-resource geometry; per-player fog-limited economic state.
+// One startup query, incremental spatial buckets, no enemy-unit enumeration.
+struct libCCAI_MapResource {
+    unit subject;
+    point location;
+    int initialAmount;
+    int parent;
+    int treeLevel;
+    int count;
+    int memberHead;
+    int memberTail;
+    int memberNext;
+    int bucketNext;
+    int cellX;
+    int cellY;
+    fixed meanX;
+    fixed meanY;
+    fixed minX;
+    fixed maxX;
+    fixed minY;
+    fixed maxY;
+};
+libCCAI_MapResource[1025] libCCAI_MapResources;
+int[64] libCCAI_MapClusters;
+int[16][1025] libCCAI_MapKnownAmount;
+int[16][64] libCCAI_MapBlockedUntil;
+unitgroup libCCAI_MapPending;
+bool libCCAI_MapStarted;
+bool libCCAI_MapReady;
+bool libCCAI_MapCapped;
+int libCCAI_MapResourceCount;
+int libCCAI_MapClusterCount;
+int libCCAI_MapCurrent;
+int libCCAI_MapCell;
+int libCCAI_MapNeighbor = -1;
+int libCCAI_MapFinalize;
+int libCCAI_MapSteps;
+int libCCAI_MapSnapshots;
+struct libCCAI_MapPlan {
+    int revision;
+    int stage;
+    int cursor;
+    int member;
+    int remaining;
+    int active;
+    int draftActive;
+    int best;
+    int contact;
+    int at;
+    bool occupied;
+    fixed bestDistance;
+    point draftAnchor;
+    point anchor;
+    point home;
+    unitgroup bases;
+};
+libCCAI_MapPlan[16] libCCAI_MapPlans;
+string libCCAI_gf_MapCellKey(int x, int y) {
+    return "libCCAI_Map/cell/" + IntToString(x) + "/" + IntToString(y);
+}
+int libCCAI_gf_MapFind(int index) {
+    int i;
+    // Union by level bounds a1024-node tree to ten links.
+    for (i = 0; i < 11 && libCCAI_MapResources[index].parent != index; i += 1) { index = libCCAI_MapResources[index].parent; }
+    return index;
+}
+void libCCAI_gf_MapJoin(int a, int b) {
+    int temp;
+    int total;
+    fixed fraction;
+    a = libCCAI_gf_MapFind(a); b = libCCAI_gf_MapFind(b);
+    if (a == b) { return; }
+    if (libCCAI_MapResources[a].treeLevel < libCCAI_MapResources[b].treeLevel) { temp = a; a = b; b = temp; }
+    total = libCCAI_MapResources[a].count + libCCAI_MapResources[b].count;
+    fraction = IntToFixed(libCCAI_MapResources[b].count) / IntToFixed(total);
+    libCCAI_MapResources[a].meanX += (libCCAI_MapResources[b].meanX - libCCAI_MapResources[a].meanX) * fraction;
+    libCCAI_MapResources[a].meanY += (libCCAI_MapResources[b].meanY - libCCAI_MapResources[a].meanY) * fraction;
+    libCCAI_MapResources[a].minX = MinF(libCCAI_MapResources[a].minX, libCCAI_MapResources[b].minX);
+    libCCAI_MapResources[a].maxX = MaxF(libCCAI_MapResources[a].maxX, libCCAI_MapResources[b].maxX);
+    libCCAI_MapResources[a].minY = MinF(libCCAI_MapResources[a].minY, libCCAI_MapResources[b].minY);
+    libCCAI_MapResources[a].maxY = MaxF(libCCAI_MapResources[a].maxY, libCCAI_MapResources[b].maxY);
+    libCCAI_MapResources[libCCAI_MapResources[a].memberTail].memberNext = libCCAI_MapResources[b].memberHead;
+    libCCAI_MapResources[a].memberTail = libCCAI_MapResources[b].memberTail;
+    libCCAI_MapResources[a].count = total;
+    libCCAI_MapResources[b].parent = a;
+    if (libCCAI_MapResources[a].treeLevel == libCCAI_MapResources[b].treeLevel) { libCCAI_MapResources[a].treeLevel += 1; }
+}
+void libCCAI_gf_MapStart() {
+    if (libCCAI_MapStarted) { return; }
+    libCCAI_MapStarted = true;
+    libCCAI_MapSnapshots += 1;
+    // Snapshot initial map resources only; dynamic enemy-created objects are not admitted.
+    libCCAI_MapPending = UnitGroup(null, 0, RegionEntireMap(), UnitFilter(1 << c_targetFilterHarvestableResource, 0, 1 << c_targetFilterMissile, 1 << (c_targetFilterDead - 32)), 1025);
+    libCCAI_MapCapped = UnitGroupCount(libCCAI_MapPending, c_unitCountAll) >= 1025;
+}
+void libCCAI_gf_MapIndexWork(int p, int budget) {
+    int i;
+    int n;
+    int other;
+    unit u;
+    point location;
+    fixed dx;
+    fixed dy;
+    string key;
+    int site;
+    for (i = 0; i < budget && !libCCAI_MapReady && libCCAI_gf_TrySpendScan(p); i += 1) {
+        libCCAI_MapSteps += 1;
+        n = libCCAI_MapCurrent;
+        if (n == 0) {
+            if (UnitGroupCount(libCCAI_MapPending, c_unitCountAll) == 0 || libCCAI_MapResourceCount >= 1024) {
+                if (libCCAI_MapFinalize < libCCAI_MapResourceCount) {
+                    libCCAI_MapFinalize += 1; n = libCCAI_MapFinalize;
+                    if (libCCAI_MapResources[n].parent == n && libCCAI_MapResources[n].count >= 4 && libCCAI_MapClusterCount < 64) { libCCAI_MapClusters[libCCAI_MapClusterCount] = n; libCCAI_MapClusterCount += 1; }
+                }
+                else { libCCAI_MapReady = true; libCCAI_MapPending = null; }
+                continue;
+            }
+            u = UnitGroupUnit(libCCAI_MapPending, 1); UnitGroupRemove(libCCAI_MapPending, u);
+            if (!UnitIsAlive(u) || UnitGetPropertyInt(u, c_unitPropResources, true) < 100) { continue; }
+            libCCAI_MapResourceCount += 1; n = libCCAI_MapResourceCount;
+            location = UnitGetPosition(u);
+            libCCAI_MapResources[n].subject = u;
+            libCCAI_MapResources[n].location = location;
+            libCCAI_MapResources[n].initialAmount = UnitGetPropertyInt(u, c_unitPropResources, true);
+            libCCAI_MapResources[n].parent = n; libCCAI_MapResources[n].count = 1;
+            libCCAI_MapResources[n].memberHead = n; libCCAI_MapResources[n].memberTail = n;
+            libCCAI_MapResources[n].meanX = PointGetX(location); libCCAI_MapResources[n].meanY = PointGetY(location);
+            libCCAI_MapResources[n].minX = PointGetX(location); libCCAI_MapResources[n].maxX = PointGetX(location);
+            libCCAI_MapResources[n].minY = PointGetY(location); libCCAI_MapResources[n].maxY = PointGetY(location);
+            libCCAI_MapResources[n].cellX = FloorI(PointGetX(location) / 5.0); libCCAI_MapResources[n].cellY = FloorI(PointGetY(location) / 5.0);
+            if (libCCAI_TopologyReady) {
+                site = libCCAI_gf_TopologyResourceBase(location);
+                if (site > 0) {
+                    other = libCCAI_TopologyRoots[site - 1];
+                    if (other > 0) { libCCAI_gf_MapJoin(n, other); }
+                    else { libCCAI_TopologyRoots[site - 1] = n; }
+                }
+                continue;
+            }
+            libCCAI_MapCurrent = n; libCCAI_MapCell = 0; libCCAI_MapNeighbor = -1;
+            continue;
+        }
+        if (libCCAI_MapCell < 9) {
+            if (libCCAI_MapNeighbor == -1) {
+                libCCAI_MapNeighbor = DataTableGetInt(true, libCCAI_gf_MapCellKey(libCCAI_MapResources[n].cellX + ModI(libCCAI_MapCell, 3) - 1, libCCAI_MapResources[n].cellY + libCCAI_MapCell / 3 - 1));
+                if (libCCAI_MapNeighbor == 0) { libCCAI_MapNeighbor = -1; libCCAI_MapCell += 1; }
+            }
+            else {
+                other = libCCAI_MapNeighbor;
+                // Use the node's immutable coordinate, not its merged component mean.
+                dx = PointGetX(libCCAI_MapResources[n].location) - PointGetX(libCCAI_MapResources[other].location);
+                dy = PointGetY(libCCAI_MapResources[n].location) - PointGetY(libCCAI_MapResources[other].location);
+                if (AbsF(dx) <= 4.5 && AbsF(dy) <= 4.5 && dx * dx + dy * dy <= 20.25) { libCCAI_gf_MapJoin(n, other); }
+                libCCAI_MapNeighbor = libCCAI_MapResources[other].bucketNext;
+                if (libCCAI_MapNeighbor == 0) { libCCAI_MapNeighbor = -1; libCCAI_MapCell += 1; }
+            }
+            continue;
+        }
+        key = libCCAI_gf_MapCellKey(libCCAI_MapResources[n].cellX, libCCAI_MapResources[n].cellY);
+        libCCAI_MapResources[n].bucketNext = DataTableGetInt(true, key); DataTableSetInt(true, key, n);
+        libCCAI_MapCurrent = 0;
+    }
+}
+// Approach the long mineral line from its side. A home-directed offset can
+// land among the end patches when home lies along the line. Bounds are merged
+// once in the shared geometry; the existing constructor owns native placement.
+point libCCAI_gf_MapClusterAnchor(int root, point home) {
+    fixed x;
+    fixed y;
+    int site;
+    if (libCCAI_TopologyReady) {
+        site = libCCAI_gf_TopologyResourceBase(libCCAI_MapResources[root].location);
+        if (site < 1 || !libCCAI_TopologyAvailable[site - 1]) { return null; }
+        return libCCAI_TopologyCenters[site - 1];
+    }
+    x = libCCAI_MapResources[root].meanX;
+    y = libCCAI_MapResources[root].meanY;
+    if (libCCAI_MapResources[root].maxX - libCCAI_MapResources[root].minX >= libCCAI_MapResources[root].maxY - libCCAI_MapResources[root].minY) {
+        if (PointGetY(home) <= y) { y = libCCAI_MapResources[root].minY - 7.0; }
+        else { y = libCCAI_MapResources[root].maxY + 7.0; }
+    }
+    else {
+        if (PointGetX(home) <= x) { x = libCCAI_MapResources[root].minX - 7.0; }
+        else { x = libCCAI_MapResources[root].maxX + 7.0; }
+    }
+    return Point(x, y);
+}
+void libCCAI_gf_MapPlanWork(int p, point home) {
+    int i;
+    int root;
+    int member;
+    int amount;
+    int ttl;
+    unit baseUnit;
+    unit resource;
+    point center;
+    point anchor;
+    fixed distance;
+    if (!libCCAI_MapStarted || !libCCAI_gf_ValidPlayer(p) || home == null || !libCCAI_Busy || libCCAI_CurrentPlayer != p) { return; }
+    if (!libCCAI_MapReady) { libCCAI_gf_MapIndexWork(p, 16); return; }
+    if (libCCAI_MapPlans[p].revision != libCCAI_Revision[p]) {
+        libCCAI_MapPlans[p].revision = libCCAI_Revision[p]; libCCAI_MapPlans[p].stage = 0; libCCAI_MapPlans[p].active = -1; libCCAI_MapPlans[p].anchor = null;
+    }
+    if (libCCAI_MapPlans[p].stage == 4 && libCCAI_MapPlans[p].at > libCCAI_Clock) { return; }
+    for (i = 0; i < 16 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        if (libCCAI_MapPlans[p].stage == 0 || libCCAI_MapPlans[p].stage == 4) {
+            libCCAI_MapPlans[p].bases = UnitGroupFilter(null, p, libCCAI_HarvestBases[p], UnitFilter(1 << c_targetFilterGround, 0, 0, 1 << (c_targetFilterDead - 32)), 64);
+            libCCAI_MapPlans[p].cursor = 0; libCCAI_MapPlans[p].member = -1; libCCAI_MapPlans[p].draftActive = 0;
+            libCCAI_MapPlans[p].best = -1; libCCAI_MapPlans[p].bestDistance = 100000.0; libCCAI_MapPlans[p].draftAnchor = null;
+            libCCAI_MapPlans[p].home = home; libCCAI_MapPlans[p].stage = 1;
+        }
+        else if (libCCAI_MapPlans[p].stage == 1) {
+            if (libCCAI_MapPlans[p].cursor >= libCCAI_MapClusterCount) { libCCAI_MapPlans[p].contact = 0; libCCAI_MapPlans[p].stage = 2; continue; }
+            root = libCCAI_MapClusters[libCCAI_MapPlans[p].cursor];
+            center = Point(libCCAI_MapResources[root].meanX, libCCAI_MapResources[root].meanY);
+            if (libCCAI_MapPlans[p].member == -1) {
+                baseUnit = UnitGroupClosestToPoint(libCCAI_MapPlans[p].bases, center);
+                anchor = libCCAI_gf_MapClusterAnchor(root, home);
+                if (libCCAI_TopologyReady && anchor != null) { baseUnit = UnitGroupClosestToPoint(libCCAI_MapPlans[p].bases, anchor); }
+                libCCAI_MapPlans[p].occupied = baseUnit != null && UnitIsAlive(baseUnit) &&
+                    ((!libCCAI_TopologyReady && DistanceBetweenPoints(UnitGetPosition(baseUnit), center) <= 18.0) ||
+                     (libCCAI_TopologyReady && anchor != null && DistanceBetweenPoints(UnitGetPosition(baseUnit), anchor) <= 4.0));
+                libCCAI_MapPlans[p].remaining = 0; libCCAI_MapPlans[p].member = libCCAI_MapResources[root].memberHead;
+            }
+            else if (libCCAI_MapPlans[p].member > 0) {
+                member = libCCAI_MapPlans[p].member;
+                amount = libCCAI_MapKnownAmount[p][member] - 1;
+                if (amount < 0) { amount = libCCAI_MapResources[member].initialAmount; }
+                if (VisIsVisibleForPlayer(p, libCCAI_MapResources[member].location)) {
+                    resource = libCCAI_MapResources[member].subject;
+                    if (resource == null || !UnitIsAlive(resource)) { amount = 0; }
+                    else if (libNtve_gf_UnitIsVisibleToPlayer(resource, p)) { amount = UnitGetPropertyInt(resource, c_unitPropResources, true); }
+                    amount = MinI(1000000, MaxI(0, amount));
+                    libCCAI_MapKnownAmount[p][member] = amount + 1;
+                }
+                if (!libCCAI_TopologyReady || DataTableGetBool(true, libCCAI_gf_TopologyResourceKey(libCCAI_MapResources[member].location) + "/mineral")) {
+                    libCCAI_MapPlans[p].remaining = MinI(1000000, libCCAI_MapPlans[p].remaining + MinI(1000000, MaxI(0, amount)));
+                }
+                libCCAI_MapPlans[p].member = libCCAI_MapResources[member].memberNext;
+            }
+            else {
+                if (libCCAI_MapPlans[p].remaining >= 1200) {
+                    if (libCCAI_MapPlans[p].occupied) { libCCAI_MapPlans[p].draftActive += 1; }
+                    else if (libCCAI_MapBlockedUntil[p][libCCAI_MapPlans[p].cursor] <= libCCAI_Clock) {
+                        anchor = libCCAI_gf_MapClusterAnchor(root, home);
+                        distance = -1.0;
+                        if (anchor != null && RegionContainsPoint(RegionPlayableMap(), anchor) && PointPathingPassable(anchor)) { distance = PointPathingCost(home, anchor); }
+                        if (distance >= 0.0 && distance < libCCAI_MapPlans[p].bestDistance) {
+                            libCCAI_MapPlans[p].best = libCCAI_MapPlans[p].cursor; libCCAI_MapPlans[p].bestDistance = distance; libCCAI_MapPlans[p].draftAnchor = anchor;
+                        }
+                    }
+                }
+                libCCAI_MapPlans[p].cursor += 1; libCCAI_MapPlans[p].member = -1;
+            }
+        }
+        else if (libCCAI_MapPlans[p].stage == 2) {
+            if (libCCAI_MapPlans[p].draftAnchor == null || libCCAI_MapPlans[p].contact >= libCCAI_IntelHigh[p]) { libCCAI_MapPlans[p].stage = 3; continue; }
+            member = libCCAI_MapPlans[p].contact; libCCAI_MapPlans[p].contact += 1;
+            ttl = libCCAI_IntelTTL[p]; if ((libCCAI_Contacts[p][member].roles & libCCAI_ROLE_Structure) != 0) { ttl = libCCAI_IntelStructureTTL[p]; }
+            if (libCCAI_Contacts[p][member].position != null && (libCCAI_Contacts[p][member].combat || (libCCAI_Contacts[p][member].roles & libCCAI_ROLE_Structure) != 0) && libCCAI_Clock - libCCAI_Contacts[p][member].seen <= ttl && DistanceBetweenPoints(libCCAI_Contacts[p][member].position, libCCAI_MapPlans[p].draftAnchor) < 18.0) {
+                libCCAI_MapBlockedUntil[p][libCCAI_MapPlans[p].best] = MaxI(libCCAI_Clock + 64, libCCAI_Contacts[p][member].seen + ttl);
+                libCCAI_MapPlans[p].draftAnchor = null; libCCAI_MapPlans[p].stage = 3;
+            }
+        }
+        else {
+            if (libCCAI_MapPlans[p].draftAnchor != null && PointPathingCost(home, libCCAI_MapPlans[p].draftAnchor) < 0) {
+                libCCAI_MapBlockedUntil[p][libCCAI_MapPlans[p].best] = libCCAI_Clock + 256; libCCAI_MapPlans[p].draftAnchor = null;
+            }
+            libCCAI_MapPlans[p].active = libCCAI_MapPlans[p].draftActive;
+            libCCAI_MapPlans[p].anchor = libCCAI_MapPlans[p].draftAnchor;
+            libCCAI_MapPlans[p].bases = null; libCCAI_MapPlans[p].at = libCCAI_Clock + 16; libCCAI_MapPlans[p].stage = 4;
+            return;
+        }
+    }
+}
+point libCCAI_gf_MapExpansionAnchor(int p) {
+    unit nearest;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_MapReady || libCCAI_MapPlans[p].revision != libCCAI_Revision[p] || libCCAI_MapPlans[p].anchor == null) { return null; }
+    nearest = UnitGroupClosestToPoint(libCCAI_HarvestBases[p], libCCAI_MapPlans[p].anchor);
+    if (nearest != null && UnitIsAlive(nearest) && DistanceBetweenPoints(UnitGetPosition(nearest), libCCAI_MapPlans[p].anchor) < 10.0) { return null; }
+    return libCCAI_MapPlans[p].anchor;
+}
+int libCCAI_gf_MapActiveBases(int p) {
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_MapReady || libCCAI_MapPlans[p].revision != libCCAI_Revision[p]) { return -1; }
+    return libCCAI_MapPlans[p].active;
+}

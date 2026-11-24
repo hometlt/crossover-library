@@ -1,0 +1,133 @@
+// Add-ons: a tactics script of the universal AI (game build only), for any race.
+//
+// The core gets an add-on only when a unit in use cannot be trained without it anywhere (one tech
+// lab, then barracks and factories without any: the user, TvT seed 9). Here every maker of the
+// army that can take an add-on (a MAKE_Attach entry) and has none gets one, when it stands free
+// and the money is there beyond what the economy keeps (ArmyKeep):
+//   - the add-on an entry of a unit in use asks for (COND_Attached: a tech lab for marauders,
+//     tanks), until half the makers of that type have it;
+//   - else its other add-on (a reactor: two at a time), else that same one.
+// A maker the core marked as having no room for one (UnitNoAttach) is left out (StructureLift
+// moves it). Nothing is named: add-ons, their makers and what asks for them come from the catalog.
+// ponytail: one order a step per player; no look at which add-on the units in use need most.
+
+const int libVISE_ad_From = 150;
+trigger libVISE_ad_Tick;
+int[16] libVISE_ad_Ordered;
+// A maker kept from training (the core's UnitRestUntil) until it is free for its add-on: the
+// makers train without a pause, so one never stood free (uid + 1, 0 none), and till when.
+int[16] libVISE_ad_Held;
+int[16] libVISE_ad_HeldUntil;
+const int libVISE_ad_HoldTime = 25;
+
+// The add-on an entry of a unit in use trained by this maker type asks for, 0 none.
+int libVISE_ad_Wanted(int p, int maker) {
+    int at;
+    int c;
+    int n;
+    for (at = p * 30; at < p * 30 + libVISE_OptCount[p]; at += 1) {
+        if (!libVISE_OptOn[at] || libVISE_OptMaker[at] != maker) { continue; }
+        n = libVISE_port_MakeConds(maker, libVISE_OptEntry[at]);
+        for (c = 0; c < n; c += 1) {
+            if (libVISE_port_MakeCondKind(maker, libVISE_OptEntry[at], c) == libVISE_COND_Attached && libVISE_port_MakeCondWhat(maker, libVISE_OptEntry[at], c) > 0) { return libVISE_port_MakeCondWhat(maker, libVISE_OptEntry[at], c); }
+        }
+    }
+    return 0;
+}
+// Whether a type researches something (a tech lab does; a reactor does not).
+bool libVISE_ad_Researches(int type) {
+    int e;
+    int makes;
+    makes = libVISE_port_TypeMakes(type);
+    for (e = 0; e < makes; e += 1) {
+        if (libVISE_port_MakeKind(type, e) == libVISE_MAKE_Research) { return true; }
+    }
+    return false;
+}
+void libVISE_ad_Player(int p) {
+    int i;
+    int e;
+    int u;
+    int t;
+    int a;
+    int other;
+    int want;
+    int makes;
+    int count;
+    int same;
+    int with;
+    unit w;
+    if (libVISE_port_Time() < libVISE_ad_From) { return; }
+    count = libVISE_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        t = libVISE_port_UnitType(u);
+        if (u < 0 || u >= 4096 || t <= 0 || !libVISE_port_UnitReady(u) || libVISE_UnitNoAttach[u] || libVISE_port_UnitHasAddon(u)) { continue; }
+        // Its add-ons: the one units in use ask for, and another.
+        makes = libVISE_port_TypeMakes(t);
+        want = libVISE_ad_Wanted(p, t);
+        // Only an add-on this maker can build itself (not a tech alias of it).
+        other = want;
+        want = 0;
+        for (e = 0; e < makes; e += 1) {
+            if (libVISE_port_MakeKind(t, e) == libVISE_MAKE_Attach && libVISE_port_MakeProduct(t, e) == other && other != 0) { want = other; }
+        }
+        // Else the add-on that researches (a tech lab: what opens the dearer units and upgrades),
+        // not the one that only doubles the queue (a reactor: the core trains one at a time).
+        // (The condition can name a tech alias rather than the add-on itself: the AI built reactors
+        // only, the user, 16.11.2026.)
+        if (want == 0) {
+            for (e = 0; e < makes && want == 0; e += 1) {
+                if (libVISE_port_MakeKind(t, e) != libVISE_MAKE_Attach || libVISE_port_MakeProduct(t, e) == 0) { continue; }
+                if (libVISE_ad_Researches(libVISE_port_MakeProduct(t, e))) { want = libVISE_port_MakeProduct(t, e); }
+            }
+        }
+        other = 0;
+        for (e = 0; e < makes; e += 1) {
+            if (libVISE_port_MakeKind(t, e) != libVISE_MAKE_Attach || libVISE_port_MakeProduct(t, e) == 0) { continue; }
+            if (libVISE_port_MakeProduct(t, e) != want) { other = libVISE_port_MakeProduct(t, e); }
+        }
+        if (want == 0 && other == 0) { continue; }
+        // Half of this type's makers with the wanted one; the rest the other.
+        same = 0;
+        with = 0;
+        for (e = 0; e < count; e += 1) {
+            if (libVISE_port_UnitType(libVISE_port_UnitAt(p, e)) != t) { continue; }
+            same += 1;
+            w = libVISE_port_UnitBy(libVISE_port_UnitAt(p, e));
+            if (w != null && want > 0 && libVISE_port_UnitHasAddon(libVISE_port_UnitAt(p, e)) && UnitGetType(UnitAddOnChild(w, 0)) == libVISE_port_TypeName[want]) { with += 1; }
+        }
+        // The wanted one on every maker (the core trains one unit at a time: a second queue is no
+        // use to it); another only where nothing is wanted.
+        a = want;
+        if (want == 0) { a = other; }
+        if (a == 0) { continue; }
+        if (libVISE_gf_ArmyMoney(p, libVISE_ArmyKeep[p]) < libVISE_port_TypeCost(a, 0) || libVISE_port_Stock(p, 1) < libVISE_port_TypeCost(a, 1)) { return; }
+        // Busy training: held from more training (one maker at a time) until it is free.
+        if (libVISE_port_UnitQueue(u) > 0 || !libVISE_port_UnitIdle(u)) {
+            if (libVISE_ad_Held[p] == 0 || libVISE_port_Time() > libVISE_ad_HeldUntil[p]) {
+                libVISE_ad_Held[p] = u + 1;
+                libVISE_ad_HeldUntil[p] = libVISE_port_Time() + libVISE_ad_HoldTime;
+                libVISE_UnitRestUntil[u] = libVISE_ad_HeldUntil[p];
+            }
+            continue;
+        }
+        if (libVISE_port_OrderAttach(u, a)) {
+            libVISE_ad_Ordered[p] += 1;
+            if (libVISE_ad_Held[p] == u + 1) { libVISE_ad_Held[p] = 0; libVISE_UnitRestUntil[u] = 0; }
+            return;
+        }
+    }
+}
+bool libVISE_ad_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p]) { libVISE_ad_Player(p); }
+    }
+    return true;
+}
+void libVISE_ad_Init() {
+    libVISE_ad_Tick = TriggerCreate("libVISE_ad_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_ad_Tick, 2.0, c_timeGame);
+}

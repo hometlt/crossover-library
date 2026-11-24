@@ -1,0 +1,129 @@
+// Targets: a tactics script of the universal AI (game build only), for any race.
+//
+// The game picks a unit's target by itself (the nearest that hits back, mostly). Here:
+//   - every fighter of the army with an enemy within its reach (+ fc_Slack) shoots the one worth
+//     most to kill: its price over the life and shields it has left (a dear thing nearly dead
+//     first), when that is clearly better (fc_Better) than what it shoots now;
+//   - a dear structure (worth fc_Dear or more: a command center) in sight that what of ours stands
+//     within fc_Near can finish in fc_Finish seconds (their damage a second against the ground) is
+//     finished: those units attack it and stay on it (JOB_Away, so a retreat of the army does not
+//     take them), even when the enemy's army comes to save it (the user: the AI let a command
+//     center live that it had nearly killed).
+// Price and life from the catalog (port ArmyValue, TypeFight); nothing named.
+// ponytail: no look at overkill (several units on one nearly dead target), nor at kiting.
+
+const fixed libCCAI_fc_Slack = 0.5;
+const int libCCAI_fc_Better = 150;
+const int libCCAI_fc_Dear = 300;
+const fixed libCCAI_fc_Near = 10.0;
+const int libCCAI_fc_Finish = 6;
+const fixed libCCAI_fc_Look = 14.0;
+trigger libCCAI_fc_Tick;
+int[4096] libCCAI_fc_Until;
+int[16] libCCAI_fc_Retargets;
+int[16] libCCAI_fc_Finishes;
+
+// How much a target is worth killing now: its worth per point of life and shields left.
+int libCCAI_fc_Worth(unit e) {
+    int t;
+    fixed left;
+    t = libCCAI_port_TypeOf(UnitGetType(e));
+    if (t <= 0) { return 0; }
+    left = UnitGetPropertyFixed(e, c_unitPropLife, c_unitPropCurrent) + UnitGetPropertyFixed(e, c_unitPropShields, c_unitPropCurrent);
+    if (left < 1.0) { left = 1.0; }
+    return FixedToInt(IntToFixed(libCCAI_gf_ArmyValue(t) + 25) * 100.0 / left);
+}
+void libCCAI_fc_Player(int p) {
+    int i;
+    int j;
+    int u;
+    int t;
+    int count;
+    int now;
+    int w;
+    int best;
+    int here;
+    fixed dps;
+    fixed left;
+    fixed reach;
+    unit m;
+    unit e;
+    unit pick;
+    unit cur;
+    unit dear;
+    unitgroup foes;
+    now = libCCAI_port_Time();
+    count = libCCAI_port_UnitCount(p);
+    // Units kept on a structure being finished: back to the army when their time is up.
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (u >= 0 && u < 4096 && libCCAI_fc_Until[u] > 0 && now >= libCCAI_fc_Until[u]) {
+            libCCAI_fc_Until[u] = 0;
+            if (libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
+        }
+    }
+    // A dear structure in sight nearly done for: can what of ours stands by it finish it in time?
+    dear = null;
+    foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionEntireMap(), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterStructure), 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll) && dear == null; j += 1) {
+        e = UnitGroupUnit(foes, j);
+        if (libCCAI_gf_ArmyValue(libCCAI_port_TypeOf(UnitGetType(e))) < libCCAI_fc_Dear) { continue; }
+        left = UnitGetPropertyFixed(e, c_unitPropLife, c_unitPropCurrent) + UnitGetPropertyFixed(e, c_unitPropShields, c_unitPropCurrent);
+        dps = 0.0;
+        for (w = 0; w < count; w += 1) {
+            if (libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(libCCAI_port_UnitAt(p, w))) < 0) { continue; }
+            if (libCCAI_port_Distance(libCCAI_port_UnitX(libCCAI_port_UnitAt(p, w)), libCCAI_port_UnitY(libCCAI_port_UnitAt(p, w)), PointGetX(UnitGetPosition(e)), PointGetY(UnitGetPosition(e))) > libCCAI_fc_Near) { continue; }
+            dps += IntToFixed(libCCAI_port_TypeFight(libCCAI_port_UnitType(libCCAI_port_UnitAt(p, w)), 0)) / 10.0;
+        }
+        if (dps > 0.0 && left <= dps * IntToFixed(libCCAI_fc_Finish)) { dear = e; }
+    }
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        t = libCCAI_port_UnitType(u);
+        if (u < 0 || u >= 4096 || libCCAI_gf_ArmyOptionOf(p, t) < 0 || !libCCAI_port_UnitReady(u) || !libCCAI_port_TypeAttacks(t)) { continue; }
+        if (libCCAI_UnitJob[u] == libCCAI_JOB_Away && libCCAI_fc_Until[u] == 0) { continue; }
+        m = libCCAI_port_UnitBy(u);
+        if (m == null) { continue; }
+        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(m), libCCAI_fc_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        if (UnitGroupCount(foes, c_unitCountAll) == 0) { continue; }
+        if (dear != null && DistanceBetweenPoints(UnitGetPosition(dear), UnitGetPosition(m)) <= libCCAI_fc_Near) {
+            cur = null;
+            if (UnitOrderCount(m) > 0) { cur = OrderGetTargetUnit(UnitOrder(m, 0)); }
+            if (cur != dear && UnitIssueOrder(m, OrderTargetingUnit(AbilityCommand("attack", 0), dear), c_orderQueueReplace)) {
+                if (libCCAI_fc_Until[u] == 0) { libCCAI_fc_Finishes[p] += 1; }
+            }
+            libCCAI_UnitJob[u] = libCCAI_JOB_Away;
+            libCCAI_fc_Until[u] = now + 3;
+            continue;
+        }
+        // Else: the target in reach worth most to kill.
+        reach = IntToFixed(libCCAI_port_TypeFight(t, 3)) / 10.0 + libCCAI_fc_Slack;
+        if (reach < 1.5) { reach = 1.5; }
+        pick = null;
+        best = 0;
+        for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
+            e = UnitGroupUnit(foes, j);
+            if (DistanceBetweenPoints(UnitGetPosition(e), UnitGetPosition(m)) > reach + UnitGetPropertyFixed(e, c_unitPropRadius, c_unitPropCurrent)) { continue; }
+            here = libCCAI_fc_Worth(e);
+            if (here > best) { best = here; pick = e; }
+        }
+        if (pick == null) { continue; }
+        cur = null;
+        if (UnitOrderCount(m) > 0) { cur = OrderGetTargetUnit(UnitOrder(m, 0)); }
+        if (cur == pick) { continue; }
+        if (cur != null && best * 100 < libCCAI_fc_Worth(cur) * libCCAI_fc_Better) { continue; }
+        if (UnitIssueOrder(m, OrderTargetingUnit(AbilityCommand("attack", 0), pick), c_orderQueueReplace)) { libCCAI_fc_Retargets[p] += 1; }
+    }
+}
+bool libCCAI_fc_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p]) { libCCAI_fc_Player(p); }
+    }
+    return true;
+}
+void libCCAI_fc_Init() {
+    libCCAI_fc_Tick = TriggerCreate("libCCAI_fc_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_fc_Tick, 1.0, c_timeGame);
+}

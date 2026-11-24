@@ -1,0 +1,168 @@
+// Controlled research execution, not autonomous policy or a ladder match.
+int libCCAI_ResearchPassed;
+int libCCAI_ResearchFailed;
+int libCCAI_ResearchFirst;
+int[10] libCCAI_ResearchMasks;
+int libCCAI_ResearchStage;
+int libCCAI_ResearchNode;
+int libCCAI_ResearchEdge = -1;
+int libCCAI_ResearchCommand = -1;
+int libCCAI_ResearchMinerals;
+int libCCAI_ResearchVespene;
+int libCCAI_ResearchIssued;
+string libCCAI_ResearchUpgrade;
+unit libCCAI_ResearchActor;
+unit libCCAI_ResearchOther;
+unit libCCAI_ResearchForeign;
+trigger libCCAI_gt_ResearchRun;
+trigger libCCAI_gt_ResearchSense;
+trigger libCCAI_gt_ResearchMacro;
+trigger libCCAI_gt_ResearchNoop;
+void libCCAI_gf_ResearchExpect(bool value) {
+    int n;
+    n = libCCAI_ResearchPassed + libCCAI_ResearchFailed;
+    if (value) { libCCAI_ResearchPassed += 1; }
+    else { libCCAI_ResearchFailed += 1; libCCAI_ResearchMasks[n / 15] |= 1 << ModI(n, 15); if (libCCAI_ResearchFirst == 0) { libCCAI_ResearchFirst = n + 1; } }
+}
+void libCCAI_gf_ResearchBank(int minerals, int vespene) {
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, minerals);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, vespene);
+}
+bool libCCAI_gt_ResearchNoop_Func(bool testConds, bool runActions) { return true; }
+bool libCCAI_gt_ResearchSense_Func(bool testConds, bool runActions) {
+    if (runActions) { libCCAI_gf_Observe(2, libCCAI_Revision[2], 0, 1, 0, 0, 0, 100, 0, false, false); }
+    return true;
+}
+bool libCCAI_gt_ResearchMacro_Func(bool testConds, bool runActions) {
+    int i;
+    int edge;
+    int command;
+    bool accepted;
+    string upgrade;
+    if (!runActions || libCCAI_CurrentPlayer != 2 || !libCCAI_gf_TrySpendMacro(2)) { return true; }
+    if (libCCAI_ResearchStage == 0) {
+        libCCAI_gf_CatalogAdvance(2, libCCAI_ResearchNode, 16);
+        if (libCCAI_ResearchNode == 0 || libCCAI_CatalogNodes[libCCAI_ResearchNode].phase == 0 || libCCAI_CatalogNodes[libCCAI_ResearchNode].rule <= 2) { return true; }
+        edge = libCCAI_ResearchEdge;
+        if (edge == -1) { edge = libCCAI_CatalogNodes[libCCAI_ResearchNode].outgoing; }
+        for (i = 0; i < 8 && edge > 0 && libCCAI_gf_TrySpendScan(2); i += 1) {
+            libCCAI_ResearchEdge = libCCAI_CatalogEdges[edge].nextOutgoing;
+            if (libCCAI_CatalogEdges[edge].kind == 1 && libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].catalog == c_gameCatalogUpgrade) {
+                command = libCCAI_CatalogEdges[edge].command;
+                upgrade = libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id;
+                if (TechTreeUpgradeCount(2, upgrade, c_techCountQueuedOrBetter) == 0 && UnitOrderIsValid(libCCAI_ResearchActor, Order(AbilityCommand(libCCAI_CatalogNodes[libCCAI_ResearchNode].id, command))) && libCCAI_gf_ProductionQuoteRecipe(2, libCCAI_ResearchNode, command) && libCCAI_QuoteMinerals > 0 && libCCAI_QuoteMinerals <= 500 && libCCAI_QuoteVespene > 0 && libCCAI_QuoteVespene <= 500) {
+                    libCCAI_ResearchCommand = command; libCCAI_ResearchUpgrade = upgrade;
+                    libCCAI_ResearchMinerals = libCCAI_QuoteMinerals; libCCAI_ResearchVespene = libCCAI_QuoteVespene;
+                    libCCAI_gf_ResearchExpect(libCCAI_gf_ResourceSetFloor(2, libCCAI_Revision[2], 100, 100, 0.0));
+                    libCCAI_ResearchStage = 1; return true;
+                }
+            }
+            edge = libCCAI_ResearchEdge;
+        }
+        return true;
+    }
+    if (libCCAI_ResearchStage == 1) {
+        libCCAI_gf_ResearchBank(libCCAI_ResearchMinerals + 99, libCCAI_ResearchVespene + 100);
+        accepted = libCCAI_gf_ProductionTryRecipe(2, libCCAI_ResearchActor, libCCAI_ResearchNode, libCCAI_ResearchCommand);
+        libCCAI_gf_ResearchExpect(!accepted && UnitOrderCount(libCCAI_ResearchActor) == 0);
+        libCCAI_gf_ResearchExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == libCCAI_ResearchMinerals + 99 && PlayerGetPropertyInt(2, c_playerPropVespene) == libCCAI_ResearchVespene + 100);
+        libCCAI_ResearchStage = 2; return true;
+    }
+    if (libCCAI_ResearchStage == 2) {
+        libCCAI_gf_ResearchBank(libCCAI_ResearchMinerals + 100, libCCAI_ResearchVespene + 99);
+        accepted = libCCAI_gf_ProductionTryRecipe(2, libCCAI_ResearchActor, libCCAI_ResearchNode, libCCAI_ResearchCommand);
+        libCCAI_gf_ResearchExpect(!accepted && UnitOrderCount(libCCAI_ResearchActor) == 0);
+        libCCAI_gf_ResearchExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == libCCAI_ResearchMinerals + 100 && PlayerGetPropertyInt(2, c_playerPropVespene) == libCCAI_ResearchVespene + 99);
+        libCCAI_ResearchStage = 3; return true;
+    }
+    if (libCCAI_ResearchStage == 3) {
+        accepted = libCCAI_gf_ProductionTryRecipe(2, libCCAI_ResearchForeign, libCCAI_ResearchNode, libCCAI_ResearchCommand);
+        libCCAI_gf_ResearchExpect(!accepted);
+        libCCAI_gf_ResearchExpect(UnitOrderCount(libCCAI_ResearchForeign) == 0 && PlayerGetPropertyInt(1, c_playerPropMinerals) == 750 && PlayerGetPropertyInt(1, c_playerPropVespene) == 750);
+        libCCAI_ResearchStage = 4; return true;
+    }
+    if (libCCAI_ResearchStage == 4) {
+        libCCAI_gf_ResearchBank(libCCAI_ResearchMinerals + 100, libCCAI_ResearchVespene + 100);
+        accepted = libCCAI_gf_ProductionTryRecipe(2, libCCAI_ResearchActor, libCCAI_ResearchNode, libCCAI_ResearchCommand);
+        libCCAI_gf_ResearchExpect(accepted);
+        libCCAI_ResearchIssued = libCCAI_Clock; libCCAI_ResearchStage = 5; return true;
+    }
+    if (libCCAI_ResearchStage == 5) {
+        if (libCCAI_Clock <= libCCAI_ResearchIssued) { return true; }
+        libCCAI_gf_ResearchExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == 100 && PlayerGetPropertyInt(2, c_playerPropVespene) == 100);
+        libCCAI_gf_ResearchExpect(TechTreeUpgradeCount(2, libCCAI_ResearchUpgrade, c_techCountQueuedOrBetter) > 0 && UnitOrderCount(libCCAI_ResearchActor) > 0);
+        libCCAI_gf_ResearchBank(libCCAI_ResearchMinerals * 2 + 100, libCCAI_ResearchVespene * 2 + 100);
+        accepted = libCCAI_gf_ProductionTryRecipe(2, libCCAI_ResearchOther, libCCAI_ResearchNode, libCCAI_ResearchCommand);
+        libCCAI_gf_ResearchExpect(!accepted && UnitOrderCount(libCCAI_ResearchOther) == 0 && PlayerGetPropertyInt(2, c_playerPropMinerals) == libCCAI_ResearchMinerals * 2 + 100 && PlayerGetPropertyInt(2, c_playerPropVespene) == libCCAI_ResearchVespene * 2 + 100);
+        libCCAI_gf_ResearchBank(100, 100);
+        libCCAI_ResearchStage = 6; return true;
+    }
+    if (libCCAI_ResearchStage == 6) {
+        if (TechTreeUpgradeCount(2, libCCAI_ResearchUpgrade, c_techCountCompleteOnly) == 0 && libCCAI_Clock - libCCAI_ResearchIssued < 2400) { return true; }
+        libCCAI_gf_ResearchExpect(TechTreeUpgradeCount(2, libCCAI_ResearchUpgrade, c_techCountCompleteOnly) == 1);
+        libCCAI_gf_ResearchExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == 100 && PlayerGetPropertyInt(2, c_playerPropVespene) == 100);
+        libCCAI_ResearchStage = 7; return true;
+    }
+    if (libCCAI_ResearchStage == 7) {
+        libCCAI_gf_ResearchBank(libCCAI_ResearchMinerals * 2 + 100, libCCAI_ResearchVespene * 2 + 100);
+        accepted = libCCAI_gf_ProductionTryRecipe(2, libCCAI_ResearchOther, libCCAI_ResearchNode, libCCAI_ResearchCommand);
+        libCCAI_gf_ResearchExpect(!accepted && UnitOrderCount(libCCAI_ResearchOther) == 0);
+        libCCAI_gf_ResearchBank(100, 100); libCCAI_ResearchStage = 8;
+    }
+    return true;
+}
+void libCCAI_gf_ResearchMetric(int i, int value) {
+    UnitCreate(1, "CommandCenter", 0, 1, Point(112.0, 16.0 + IntToFixed(i) * 8.0), 0.0);
+    UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(MinI(4096, MaxI(0, value))) / 16.0);
+}
+bool libCCAI_gt_ResearchRun_Func(bool testConds, bool runActions) {
+    int i;
+    int count;
+    string ability;
+    string candidate;
+    if (!runActions) { return true; }
+    Wait(0.5, c_timeGame);
+    UnitCreate(1, "CommandCenter", 0, 2, Point(32.0, 32.0), 0.0);
+    UnitCreate(1, "EngineeringBay", 0, 2, Point(44.0, 32.0), 0.0); libCCAI_ResearchActor = UnitLastCreated();
+    UnitCreate(1, "EngineeringBay", 0, 2, Point(52.0, 32.0), 0.0); libCCAI_ResearchOther = UnitLastCreated();
+    UnitCreate(1, "EngineeringBay", 0, 1, Point(64.0, 32.0), 0.0); libCCAI_ResearchForeign = UnitLastCreated();
+    libCCAI_gf_ResearchBank(2000, 2000);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 750);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 750);
+    ability = "";
+    count = MinI(64, CatalogFieldValueCount(c_gameCatalogUnit, "EngineeringBay", "AbilArray", c_playerAny));
+    for (i = 0; i < count; i += 1) {
+        candidate = CatalogFieldValueGet(c_gameCatalogUnit, "EngineeringBay", "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (CatalogEntryClass(c_gameCatalogAbil, candidate) == c_classIdCAbilResearch) { ability = candidate; break; }
+    }
+    libCCAI_ResearchNode = libCCAI_gf_CatalogRequest(c_gameCatalogAbil, ability);
+    libCCAI_gf_ResearchExpect(libCCAI_gf_Configure(2, 16, 1, 4, true, false, 8, 130, 75, 480, 16, 64, 2));
+    libCCAI_gf_ResearchExpect(libCCAI_gf_Attach(2, libCCAI_gt_ResearchSense, libCCAI_gt_ResearchMacro, libCCAI_gt_ResearchNoop));
+    for (i = 0; i < 720 && libCCAI_ResearchStage < 8; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_gf_ResearchExpect(libCCAI_ResearchStage == 8);
+    libCCAI_gf_ResearchExpect(libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    libCCAI_gf_ResearchExpect(TechTreeRequirementsEnabled(2) && !libCCAI_CatalogCapped);
+    libCCAI_gf_ResearchMetric(0, libCCAI_ResearchMinerals); libCCAI_gf_ResearchMetric(1, libCCAI_ResearchVespene);
+    if (libCCAI_ResearchUpgrade != null && libCCAI_ResearchUpgrade != "") {
+        libCCAI_gf_ResearchMetric(2, TechTreeUpgradeCount(2, libCCAI_ResearchUpgrade, c_techCountCompleteOnly));
+        libCCAI_gf_ResearchMetric(3, TechTreeUpgradeCount(2, libCCAI_ResearchUpgrade, c_techCountQueuedOrBetter));
+    }
+    libCCAI_gf_ResearchMetric(4, PlayerGetPropertyInt(2, c_playerPropMinerals)); libCCAI_gf_ResearchMetric(5, PlayerGetPropertyInt(2, c_playerPropVespene));
+    libCCAI_gf_ResearchMetric(6, libCCAI_ResearchStage); libCCAI_gf_ResearchMetric(7, libCCAI_ServiceFaults[2]);
+    libCCAI_gf_Detach(2); Wait(1.0, c_timeGame);
+    libCCAI_gf_ResearchExpect(!libCCAI_Enabled[2] && libCCAI_TaskOwnerCount[2] == 0 && libCCAI_ReservedMinerals[2] == 0 && libCCAI_ReservedVespene[2] == 0);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 16.0), 0.0); UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_ResearchFirst));
+    for (i = 0; i < 10; i += 1) { UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 24.0 + IntToFixed(i) * 8.0), 0.0); UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_ResearchMasks[i]) / 128.0); }
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_ResearchPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_ResearchFailed);
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); }
+void InitTriggers() {
+    libCCAI_gt_ResearchSense = TriggerCreate("libCCAI_gt_ResearchSense_Func");
+    libCCAI_gt_ResearchMacro = TriggerCreate("libCCAI_gt_ResearchMacro_Func");
+    libCCAI_gt_ResearchNoop = TriggerCreate("libCCAI_gt_ResearchNoop_Func");
+    libCCAI_gt_ResearchRun = TriggerCreate("libCCAI_gt_ResearchRun_Func"); TriggerAddEventMapInit(libCCAI_gt_ResearchRun);
+}
+void InitMap() { InitLibs(); InitTriggers(); }

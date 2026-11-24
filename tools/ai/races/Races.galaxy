@@ -1,0 +1,49 @@
+// The faction modules of the universal AI: what a race does that the catalog-driven core cannot
+// know (a mechanic of its own). They live by race: races/<race>/units for scripts that steer a
+// kind of unit (queens, tumors, warp gates, structures that fly), races/<race>/strategy for a
+// race's own strategic triggers when one is needed (as much as can be stays in the core). Each module registers its own triggers for the "GAME START <race>"
+// event the host sends, and acts only for the players the core plays. Call libCCAI_fx_Init at map
+// initialisation, before the host sends the start events.
+// A mod that carries this AI as a dependency and plays some race its own way switches the modules it
+// replaces off before the host sends the start events: libCCAI_fx_Disable("zq") from its own
+// initialisation, ahead of libCCAI_fx_Init. Module names are the prefixes below (zq Zerg queens,
+// zc creep, zo overlords, pw Protoss warp-in, pp proxy pylon, sl structure lift, oc orbital command,
+// rp repairers, df Terran defences, wd worker defence, ug upgrades, cs casters, fm forms, ad add-ons,
+// rd raids, fc focus fire, hg high ground, sg siege, uf unflag, sk strike, ov overlay, dr drops, fy ferry,
+// sr surrender, st stimpack, ck2 cloak, hd hold, tu turrets, pt paths). Each module acts only for
+// the race its own script names, so a module of another race does nothing for a player it does not suit.
+string libCCAI_fx_Off = "|";
+void libCCAI_fx_Disable(string module) { libCCAI_fx_Off = libCCAI_fx_Off + module + "|"; }
+bool libCCAI_fx_Wanted(string module) { return StringFind(libCCAI_fx_Off, "|" + module + "|", c_stringNoCase) <= 0; }
+
+void libCCAI_fx_Init() {
+    if (libCCAI_fx_Wanted("zq")) { libCCAI_zq_Init(); }
+    if (libCCAI_fx_Wanted("zc")) { libCCAI_zc_Init(); }
+    if (libCCAI_fx_Wanted("zo")) { libCCAI_zo_Init(); }
+    if (libCCAI_fx_Wanted("pw")) { libCCAI_pw_Init(); }
+    if (libCCAI_fx_Wanted("sl")) { libCCAI_sl_Init(); }
+    if (libCCAI_fx_Wanted("oc")) { libCCAI_oc_Init(); }
+    if (libCCAI_fx_Wanted("rp")) { libCCAI_rp_Init(); }
+    if (libCCAI_fx_Wanted("df")) { libCCAI_df_Init(); }
+    if (libCCAI_fx_Wanted("pp")) { libCCAI_pp_Init(); }
+    if (libCCAI_fx_Wanted("wd")) { libCCAI_wd_Init(); }
+    if (libCCAI_fx_Wanted("ug")) { libCCAI_ug_Init(); }
+    if (libCCAI_fx_Wanted("cs")) { libCCAI_cs_Init(); }
+    if (libCCAI_fx_Wanted("fm")) { libCCAI_fm_Init(); }
+    if (libCCAI_fx_Wanted("ad")) { libCCAI_ad_Init(); }
+    if (libCCAI_fx_Wanted("rd")) { libCCAI_rd_Init(); }
+    if (libCCAI_fx_Wanted("fc")) { libCCAI_fc_Init(); }
+    if (libCCAI_fx_Wanted("hg")) { libCCAI_hg_Init(); }
+    if (libCCAI_fx_Wanted("sg")) { libCCAI_sg_Init(); }
+    if (libCCAI_fx_Wanted("uf")) { libCCAI_uf_Init(); }
+    if (libCCAI_fx_Wanted("sk")) { libCCAI_sk_Init(); }
+    if (libCCAI_fx_Wanted("ov")) { libCCAI_ov_Init(); }
+    if (libCCAI_fx_Wanted("dr")) { libCCAI_dr_Init(); }
+    if (libCCAI_fx_Wanted("fy")) { libCCAI_fy_Init(); }
+    if (libCCAI_fx_Wanted("sr")) { libCCAI_sr_Init(); }
+    if (libCCAI_fx_Wanted("st")) { libCCAI_st_Init(); }
+    if (libCCAI_fx_Wanted("ck2")) { libCCAI_ck2_Init(); }
+    if (libCCAI_fx_Wanted("hd")) { libCCAI_hd_Init(); }
+    if (libCCAI_fx_Wanted("tu")) { libCCAI_tu_Init(); }
+    if (libCCAI_fx_Wanted("pt")) { libCCAI_pt_Init(); }
+}

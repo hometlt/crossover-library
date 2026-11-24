@@ -1,0 +1,216 @@
+// Workers fight back: a tactics script of the universal AI (game build only), for any race.
+//
+// Early in the game (before wd_Until), when enemy fighters on the ground come at a base of the
+// player and what of ours fights there (army units, defence structures) is worth less than them,
+// the workers of that base fight too: up to as many workers as it takes to be worth wd_Margin of
+// the enemy there (a worker counts as its own worth), the nearest first, attack where the enemy
+// is. They go back to work (JOB_None: the economy takes them again) wd_Calm seconds after no enemy
+// fighter is left by the base, or when they stray wd_Leash from it. The economy's own worker
+// flight from a base in danger (SiteDangerUntil) does not move them while they fight (JOB_Away).
+//
+// What fights and what a thing is worth come from the catalog (port: TypeAttacks, ArmyValue).
+// ponytail: one base a step (the one with the most enemy worth), no picking of what to hit.
+
+const int libVISE_wd_Until = 480;
+const fixed libVISE_wd_Reach = 12.0;
+const fixed libVISE_wd_Leash = 18.0;
+const int libVISE_wd_Calm = 4;
+// Hundredths of the enemy's worth that ours (army there + workers sent) should come to.
+const int libVISE_wd_Margin = 130;
+// Least enemy worth that calls the workers (a lone scout does not).
+const int libVISE_wd_Least = 100;
+trigger libVISE_wd_Tick;
+// The base being defended by workers (site + 1, 0 none), when an enemy was last seen there.
+int[16] libVISE_wd_Site;
+int[16] libVISE_wd_SeenAt;
+// Workers pulled (counted when sent) and fights joined.
+int[16] libVISE_wd_Pulled;
+int[16] libVISE_wd_Fights;
+bool[4096] libVISE_wd_Pulling;
+// A worker sent to scout delivers what it carries first: the scout last seen (uid + 1), and the
+// worker type's harvest ability (CAbilHarvest, command 1: return cargo), read once.
+int[16] libVISE_wd_ScoutSeen;
+string[2048] libVISE_wd_Harvest;
+bool[2048] libVISE_wd_HarvestKnown;
+int[16] libVISE_wd_Returned;
+
+// The worth of the enemy ground fighters the player sees by a place, and where the nearest is.
+int libVISE_wd_FoeAt(int p, fixed x, fixed y) {
+    unitgroup near;
+    unit e;
+    int k;
+    int type;
+    int worth;
+    near = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(Point(x, y), libVISE_wd_Reach), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterGround), 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0);
+    worth = 0;
+    for (k = 1; k <= UnitGroupCount(near, c_unitCountAll); k += 1) {
+        e = UnitGroupUnit(near, k);
+        type = libVISE_port_TypeOf(UnitGetType(e));
+        if (type <= 0 || !libVISE_port_TypeAttacks(type) || libVISE_port_TypeGathers(type)) { continue; }
+        worth += libVISE_gf_ArmyValue(type);
+    }
+    return worth;
+}
+void libVISE_wd_Release(int p) {
+    int i;
+    int u;
+    int count;
+    count = libVISE_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (u < 0 || u >= 4096 || !libVISE_wd_Pulling[u]) { continue; }
+        libVISE_wd_Pulling[u] = false;
+        if (libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+    }
+    libVISE_wd_Site[p] = 0;
+}
+// A new scout that is a worker: its cargo back to a hall before it goes (an order put in front).
+void libVISE_wd_Scout(int p) {
+    int u;
+    int t;
+    int k;
+    int n;
+    string abil;
+    unit w;
+    point at;
+    if (libVISE_ScoutUnit[p] == libVISE_wd_ScoutSeen[p]) { return; }
+    libVISE_wd_ScoutSeen[p] = libVISE_ScoutUnit[p];
+    u = libVISE_ScoutUnit[p] - 1;
+    if (u < 0) { return; }
+    t = libVISE_port_UnitType(u);
+    if (t <= 0 || t >= 2048 || !libVISE_port_TypeGathers(t)) { return; }
+    if (!libVISE_wd_HarvestKnown[t]) {
+        libVISE_wd_HarvestKnown[t] = true;
+        n = CatalogFieldValueCount(c_gameCatalogUnit, libVISE_port_TypeName[t], "AbilArray", c_playerAny);
+        for (k = 0; k < n; k += 1) {
+            abil = CatalogFieldValueGet(c_gameCatalogUnit, libVISE_port_TypeName[t], "AbilArray[" + IntToString(k) + "].Link", c_playerAny);
+            if (abil != null && abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilHarvest) { libVISE_wd_Harvest[t] = abil; break; }
+        }
+    }
+    w = libVISE_port_UnitBy(u);
+    if (w == null || libVISE_wd_Harvest[t] == "") { return; }
+    // Where it was sent; then: cargo back (refused when it carries nothing), and on to that place.
+    at = null;
+    if (UnitOrderCount(w) > 0) { at = OrderGetTargetPoint(UnitOrder(w, 0)); }
+    if (at == null) { return; }
+    if (UnitIssueOrder(w, Order(AbilityCommand(libVISE_wd_Harvest[t], 1)), c_orderQueueReplace)) {
+        UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand("move", 0), at), c_orderQueueAddToEnd);
+        libVISE_wd_Returned[p] += 1;
+    }
+}
+void libVISE_wd_Player(int p) {
+    int i;
+    int k;
+    int u;
+    int t;
+    int site;
+    int count;
+    int foe;
+    int own;
+    int best;
+    int bestFoe;
+    int worker;
+    int want;
+    int wv;
+    fixed hx;
+    fixed hy;
+    fixed d;
+    point at;
+    unit e;
+    worker = libVISE_ModelType[p * 8 + libVISE_ROLE_Worker];
+    if (worker <= 0) { return; }
+    // A worker fights at about half its worth (melee, no armour): 22 probes pulled on ten marines
+    // all died (PvT seed 14).
+    wv = libVISE_gf_ArmyValue(worker) / 2;
+    if (wv < 25) { wv = 25; }
+    count = libVISE_port_UnitCount(p);
+    // The base with the most enemy worth by it.
+    best = -1;
+    bestFoe = 0;
+    for (site = 0; site < libVISE_SiteCount; site += 1) {
+        if (libVISE_SiteOwner[site] != p + 1) { continue; }
+        foe = libVISE_wd_FoeAt(p, libVISE_SiteX[site], libVISE_SiteY[site]);
+        if (foe > bestFoe) { best = site; bestFoe = foe; }
+    }
+    // Workers out: back to work once it is calm there, or when the time is over.
+    if (libVISE_wd_Site[p] > 0) {
+        if (best == libVISE_wd_Site[p] - 1 || (best >= 0 && bestFoe >= libVISE_wd_Least)) { libVISE_wd_SeenAt[p] = libVISE_port_Time(); }
+        if (libVISE_port_Time() - libVISE_wd_SeenAt[p] > libVISE_wd_Calm || libVISE_port_Time() > libVISE_wd_Until + 60) {
+            libVISE_wd_Release(p);
+            return;
+        }
+    }
+    if (libVISE_port_Time() > libVISE_wd_Until || best < 0 || bestFoe < libVISE_wd_Least) { return; }
+    hx = libVISE_SiteX[best];
+    hy = libVISE_SiteY[best];
+    // What fights for us there: army units and defence structures (workers already sent count
+    // as workers below).
+    own = 0;
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        t = libVISE_port_UnitType(u);
+        if (t == worker || !libVISE_port_UnitReady(u) || !libVISE_port_TypeAttacks(t)) { continue; }
+        if (libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), hx, hy) > libVISE_wd_Reach + 4.0) { continue; }
+        own += libVISE_gf_ArmyValue(t);
+    }
+    want = bestFoe * libVISE_wd_Margin / 100 - own;
+    // Only when the workers there are enough to win with what fights for us: else they keep away
+    // (the economy's flight from a base in danger) and are not thrown away.
+    k = 0;
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (libVISE_port_UnitType(u) == worker && libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), hx, hy) <= libVISE_wd_Reach) { k += wv; }
+    }
+    if (want > k) {
+        if (libVISE_wd_Site[p] > 0) { libVISE_wd_Release(p); }
+        return;
+    }
+    // Where the enemy is: the nearest enemy ground fighter to the hall.
+    e = UnitGroupClosestToPoint(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(Point(hx, hy), libVISE_wd_Reach), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterGround), 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0), Point(hx, hy));
+    if (e == null) { return; }
+    at = UnitGetPosition(e);
+    if (libVISE_wd_Site[p] == 0) { libVISE_wd_Fights[p] += 1; }
+    libVISE_wd_Site[p] = best + 1;
+    libVISE_wd_SeenAt[p] = libVISE_port_Time();
+    // Those out already: kept on the enemy, back when they stray; then more while short.
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (u < 0 || u >= 4096 || libVISE_port_UnitType(u) != worker) { continue; }
+        d = libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), hx, hy);
+        if (libVISE_wd_Pulling[u]) {
+            if (d > libVISE_wd_Leash) {
+                libVISE_wd_Pulling[u] = false;
+                if (libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+                continue;
+            }
+            want -= wv;
+            if (libVISE_port_UnitIdle(u)) { libVISE_port_OrderAttackTo(u, PointGetX(at), PointGetY(at)); }
+        }
+    }
+    for (k = 0; k < count && want > 0; k += 1) {
+        u = libVISE_port_UnitAt(p, k);
+        if (u < 0 || u >= 4096 || libVISE_wd_Pulling[u] || libVISE_port_UnitType(u) != worker || !libVISE_port_UnitReady(u)) { continue; }
+        if (libVISE_UnitJob[u] != libVISE_JOB_Gather && libVISE_UnitJob[u] != libVISE_JOB_None) { continue; }
+        if (libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), hx, hy) > libVISE_wd_Reach) { continue; }
+        if (!libVISE_port_OrderAttackTo(u, PointGetX(at), PointGetY(at))) { continue; }
+        libVISE_wd_Pulling[u] = true;
+        libVISE_UnitJob[u] = libVISE_JOB_Away;
+        libVISE_wd_Pulled[p] += 1;
+        want -= wv;
+    }
+}
+bool libVISE_wd_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p]) {
+            libVISE_wd_Scout(p);
+            libVISE_wd_Player(p);
+        }
+    }
+    return true;
+}
+void libVISE_wd_Init() {
+    libVISE_wd_Tick = TriggerCreate("libVISE_wd_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_wd_Tick, 1.0, c_timeGame);
+}

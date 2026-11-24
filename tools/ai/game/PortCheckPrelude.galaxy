@@ -1,0 +1,27 @@
+// The part of the port check's map script that depends on the faction played. This is the one
+// for the three stock races, which the game itself hands out; for a mod's race
+// build-port-check-map.mjs writes another: the race's id and the mod's libraries to start.
+const string ck_Race = "";
+// The computer opponent (player 2), set by the map itself: the game ignores the race and the
+// difficulty asked for in CreateGame on these maps (seen: always Random/Medium on Newkirk).
+const string ck_OppRace = "";
+const int ck_OppDifficulty = 0;
+// The opponent's race is set by the script (ck_OppRace): the map depends on the Universal AI Switch
+// mod (ai/mods), whose computer script carries the melee AI of every stock race. (A plain global,
+// not const: see ck_ToEnd.) Who plays the opponent (the switch's mode): 1 the game's AI, 2 the
+// universal AI of this script, 3 a custom AI.
+bool ck_OppSet = false;
+int ck_OppMode = 1;
+// Play the game to its end (the melee victory and defeat on), not to a check's deadline. A variable,
+// not a const: the engine refused the whole script (no melee start, no units) for
+// `if (ck_ToEnd && ...)` with a const bool - the offline check let it through.
+bool ck_ToEnd = false;
+// Observer mode: both players are computers' slots and the API client only observes (player 1 is
+// then run by the universal AI, switch mode 2, and set to the race ck_P1Race).
+bool ck_Observer = false;
+// Probe of the stock tactical AI's settings (bits: 1 difficulty 7 for player 1, 2 forced tactical
+// delay 0, 4 units not script controlled and tactical on); 0 only measures.
+int ck_Probe = 0;
+const string ck_P1Race = "";
+void ck_InitLibs() {
+}

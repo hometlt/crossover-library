@@ -1,0 +1,463 @@
+// Native fixture: three builder mechanics, real standard costs, debug setup only.
+int libCCAI_BuildPassed;
+int libCCAI_BuildFailed;
+int libCCAI_BuildFirstFailure;
+int[10] libCCAI_BuildFailureMasks;
+int libCCAI_BuildPhase;
+int libCCAI_BuildNode;
+int libCCAI_BuildQuotedMinerals;
+unit libCCAI_BuildWorker;
+unit libCCAI_BuildForeign;
+string libCCAI_BuildProduct;
+point libCCAI_BuildHome;
+bool libCCAI_BuildRequested;
+int libCCAI_TechBuildNode;
+int libCCAI_TechCommand = -1;
+int libCCAI_TechRecipeEdge = -1;
+int libCCAI_TechRequirement;
+int libCCAI_TechUse;
+int libCCAI_TechDependency;
+bool libCCAI_RequirementFixtureStarted;
+bool libCCAI_TechClaimSeen;
+bool libCCAI_TechEarlyFactory;
+bool libCCAI_TechTestReserve;
+trigger libCCAI_gt_BuildSense;
+trigger libCCAI_gt_BuildMacro;
+trigger libCCAI_gt_BuildNoop;
+trigger libCCAI_gt_BuildRun;
+void libCCAI_gf_BuildExpect(bool success) {
+    if (success) { libCCAI_BuildPassed += 1; }
+    else { libCCAI_BuildFailureMasks[(libCCAI_BuildPassed + libCCAI_BuildFailed) / 15] |= 1 << ModI(libCCAI_BuildPassed + libCCAI_BuildFailed, 15); libCCAI_BuildFailed += 1; if (libCCAI_BuildFirstFailure == 0) { libCCAI_BuildFirstFailure = libCCAI_BuildPassed + libCCAI_BuildFailed; } }
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 100 + libCCAI_BuildPassed + libCCAI_BuildFailed);
+}
+bool libCCAI_gt_BuildSense_Func(bool testConds, bool runActions) {
+    if (runActions) { libCCAI_gf_Observe(2, libCCAI_Revision[2], UnitGroupCount(libCCAI_HarvestWorkers[2], c_unitCountAlive), 1, 0, 0, 0, FixedToInt(PlayerGetPropertyFixed(2, c_playerPropSuppliesMade) - PlayerGetPropertyFixed(2, c_playerPropSuppliesUsed)), 0, false, false); }
+    return true;
+}
+bool libCCAI_gt_BuildNoop_Func(bool testConds, bool runActions) { return true; }
+void libCCAI_gf_TechFixtureWork() {
+    int edge;
+    int i;
+    if (libCCAI_TechBuildNode == 0) { return; }
+    libCCAI_gf_CatalogAdvance(2, libCCAI_TechBuildNode, 16);
+    if (libCCAI_TechCommand < 0) {
+        edge = libCCAI_TechRecipeEdge;
+        if (edge == -1) { edge = libCCAI_CatalogNodes[libCCAI_TechBuildNode].outgoing; }
+        for (i = 0; i < 8 && edge > 0 && libCCAI_gf_TrySpendScan(2); i += 1) {
+            if (libCCAI_CatalogEdges[edge].kind == 1 && libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id == "Factory") { libCCAI_TechCommand = libCCAI_CatalogEdges[edge].command; break; }
+            edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+        }
+        libCCAI_TechRecipeEdge = edge;
+        if (edge == 0) { libCCAI_TechRecipeEdge = -1; }
+    }
+    if (libCCAI_TechCommand < 0) { return; }
+    libCCAI_TechRequirement = libCCAI_gf_CatalogRequirementHead(libCCAI_TechBuildNode, libCCAI_TechCommand);
+    if (libCCAI_TechRequirement == 0) { return; }
+    libCCAI_gf_CatalogAdvance(2, libCCAI_TechRequirement, 16);
+    libCCAI_TechUse = libCCAI_gf_CatalogRequirementUseHead(libCCAI_TechRequirement);
+    if (libCCAI_TechUse == 0) { return; }
+    libCCAI_gf_CatalogAdvance(2, libCCAI_TechUse, 16);
+    edge = libCCAI_CatalogNodes[libCCAI_TechUse].outgoing;
+    for (i = 0; i < 8 && edge > 0 && libCCAI_gf_TrySpendScan(2); i += 1) {
+        if (libCCAI_CatalogEdges[edge].kind == 4 && libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].catalog == c_gameCatalogUnit) { libCCAI_TechDependency = libCCAI_CatalogEdges[edge].child; }
+        edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+    }
+}
+bool libCCAI_gt_BuildMacro_Func(bool testConds, bool runActions) {
+    int edge;
+    int i;
+    if (!runActions || libCCAI_BuildPhase == 0) { return true; }
+    if (libCCAI_BuildPhase == 12) {
+        if (libCCAI_TechTestReserve) { libCCAI_gf_ResourceSetFloor(2, libCCAI_Revision[2], 1000000, 0, 0.0); }
+        else { libCCAI_gf_ResourceSetFloor(2, libCCAI_Revision[2], 0, 0, 0.0); }
+        libCCAI_gf_TechWork(2);
+        libCCAI_gf_ConstructionAutoWork(2, libCCAI_BuildHome, 2.5, libCCAI_BuildHome, PointWithOffsetPolar(libCCAI_BuildHome, 10.0, 0.0), 1.0);
+        i = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(2, "Barracks")) - 1;
+        if (i >= 0 && libCCAI_ProductionDemands[2][i].policy == 2 && libCCAI_ProductionDemands[2][i].parent == "Factory" && libCCAI_ProductionDemands[2][i].desired > 0) { libCCAI_TechClaimSeen = true; }
+        if (libCCAI_Construction[2].serial > 0 && libCCAI_Construction[2].product == "Factory" && TechTreeUnitAliasCount(2, "Alias_Barracks", c_techCountCompleteOnly) == 0) { libCCAI_TechEarlyFactory = true; }
+        return true;
+    }
+    if (libCCAI_BuildPhase == 11) { libCCAI_gf_RequirementWork(2); return true; }
+    if (libCCAI_BuildPhase == 10) { libCCAI_gf_TechFixtureWork(); return true; }
+    if (libCCAI_BuildPhase == 9) { libCCAI_gf_HarvestWork(2); libCCAI_gf_ProductionWork(2); return true; }
+    if (libCCAI_BuildPhase == 8) { libCCAI_gf_ProductionWork(2); }
+    if (libCCAI_BuildPhase > 3) { libCCAI_gf_ConstructionAutoWork(2, libCCAI_BuildHome, 1.5, libCCAI_BuildHome, PointWithOffsetPolar(libCCAI_BuildHome, 10.0, 0.0), 1.0); return true; }
+    libCCAI_gf_CatalogAdvance(2, libCCAI_BuildNode, 16);
+    if (!libCCAI_BuildRequested) {
+        edge = libCCAI_CatalogNodes[libCCAI_BuildNode].outgoing;
+        for (i = 0; i < 64 && edge > 0; i += 1) {
+            if (libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id == libCCAI_BuildProduct && libCCAI_gf_CatalogRecipeComplete(libCCAI_BuildNode, libCCAI_CatalogEdges[edge].command)) {
+                libCCAI_gf_BuildExpect(!libCCAI_gf_ConstructionRequest(2, libCCAI_BuildForeign, libCCAI_BuildNode, libCCAI_CatalogEdges[edge].command, libCCAI_BuildHome, 1.5, null, null, 1.0));
+                libCCAI_gf_BuildExpect(!libCCAI_gf_ConstructionRequest(2, libCCAI_BuildWorker, libCCAI_BuildNode, libCCAI_CatalogEdges[edge].command, libCCAI_BuildHome, 1.5, libCCAI_BuildHome, null, 1.0));
+                if (libCCAI_gf_ConstructionQuoteRecipe(2, libCCAI_BuildWorker, libCCAI_BuildNode, libCCAI_CatalogEdges[edge].command)) { libCCAI_BuildQuotedMinerals = libCCAI_QuoteMinerals; }
+                libCCAI_BuildRequested = libCCAI_gf_ConstructionRequest(2, libCCAI_BuildWorker, libCCAI_BuildNode, libCCAI_CatalogEdges[edge].command, libCCAI_BuildHome, 1.5, libCCAI_BuildHome, PointWithOffsetPolar(libCCAI_BuildHome, 10.0, 0.0), 1.0);
+                libCCAI_gf_BuildExpect(libCCAI_BuildRequested);
+                libCCAI_gf_BuildExpect(!libCCAI_gf_ConstructionRequest(2, libCCAI_BuildWorker, libCCAI_BuildNode, libCCAI_CatalogEdges[edge].command, libCCAI_BuildHome, 1.5, null, null, 1.0));
+                break;
+            }
+            edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+        }
+    }
+    libCCAI_gf_ConstructionWork(2);
+    return true;
+}
+void libCCAI_gf_BuildDiagnostic(int index, int value) {
+    UnitCreate(1, "CommandCenter", 0, 1, Point(24.0 + IntToFixed(index / 12) * 8.0, 16.0 + IntToFixed(ModI(index, 12)) * 8.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(value) / 16.0);
+}
+void libCCAI_gf_RequirementFixtureAwait(int node) {
+    int i;
+    libCCAI_BuildPhase = 11;
+    libCCAI_RequirementFixtureStarted = libCCAI_gf_RequirementBegin(2, node);
+    if (libCCAI_RequirementFixtureStarted) {
+        for (i = 0; i < 80 && libCCAI_gf_RequirementStatus(2) == 1; i += 1) { Wait(0.25, c_timeGame); }
+    }
+    libCCAI_BuildPhase = 0;
+}
+bool libCCAI_gt_BuildRun_Func(bool testConds, bool runActions) {
+    int phase;
+    int i;
+    int j;
+    string workerType;
+    string ability;
+    string candidate;
+    int accepted;
+    int confirmed;
+    unit built;
+    unit idleWorker;
+    unit techBarracks;
+    int techBefore;
+    int techDemand;
+    int cached;
+    int probesBefore;
+    int bankBefore;
+    fixed supplyBefore;
+    string provider;
+    int economyDemand;
+    int manualTarget;
+    string workerProduct;
+    int collectedBefore;
+    int productionBefore;
+    point factoryPoint;
+    string requirementAlias;
+    int slot;
+    if (!runActions) { return true; }
+    Wait(0.5, c_timeGame);
+    libCCAI_gf_StopLegacyFixtureAI();
+    libCCAI_gf_BuildExpect(libCCAI_gf_ConfigureTerranExample(2));
+    libCCAI_gf_BuildExpect(libCCAI_gf_Attach(2, libCCAI_gt_BuildSense, libCCAI_gt_BuildMacro, libCCAI_gt_BuildNoop));
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 1000);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    UnitCreate(1, "SCV", 0, 1, Point(104.0, 100.0), 0.0);
+    libCCAI_BuildForeign = UnitLastCreated();
+    for (phase = 1; phase <= 3; phase += 1) {
+        workerType = StringWord("SCV Probe Drone", phase);
+        libCCAI_BuildProduct = StringWord("SupplyDepot Pylon Hatchery", phase);
+        libCCAI_BuildHome = Point(56.0, 24.0 + IntToFixed(phase) * 24.0);
+        UnitCreate(1, workerType, 0, 2, libCCAI_BuildHome, 0.0);
+        libCCAI_BuildWorker = UnitLastCreated();
+        ability = "";
+        for (j = 1; j <= UnitAbilityCount(libCCAI_BuildWorker); j += 1) {
+            candidate = UnitAbilityGet(libCCAI_BuildWorker, j);
+            if (CatalogEntryClass(c_gameCatalogAbil, candidate) == c_classIdCAbilBuild) { ability = candidate; }
+        }
+        libCCAI_gf_BuildExpect(ability != "");
+        libCCAI_BuildNode = libCCAI_gf_CatalogRequest(c_gameCatalogAbil, ability);
+        libCCAI_BuildRequested = false;
+        bankBefore = PlayerGetPropertyInt(2, c_playerPropMinerals);
+        libCCAI_BuildQuotedMinerals = -1;
+        accepted = libCCAI_ConstructionAccepted[2];
+        confirmed = libCCAI_ConstructionConfirmed[2];
+        libCCAI_BuildPhase = phase;
+        for (i = 0; i < 160; i += 1) {
+            Wait(1.0, c_timeGame);
+            if (libCCAI_BuildRequested && libCCAI_Construction[2].serial == 0 && TechTreeUnitCount(2, libCCAI_BuildProduct, c_techCountCompleteOnly) >= 1) { break; }
+        }
+        libCCAI_BuildPhase = 0;
+        libCCAI_gf_BuildExpect(libCCAI_BuildRequested);
+        libCCAI_gf_BuildExpect(libCCAI_BuildQuotedMinerals >= 0 && bankBefore - PlayerGetPropertyInt(2, c_playerPropMinerals) == libCCAI_BuildQuotedMinerals);
+        libCCAI_gf_BuildExpect(libCCAI_ConstructionAccepted[2] == accepted + 1);
+        libCCAI_gf_BuildExpect(libCCAI_ConstructionConfirmed[2] == confirmed + 1);
+        libCCAI_gf_BuildExpect(TechTreeUnitCount(2, libCCAI_BuildProduct, c_techCountCompleteOnly) == 1);
+        libCCAI_gf_BuildExpect(libCCAI_gf_TaskSlot(libCCAI_BuildWorker) == 0 && libCCAI_Construction[2].serial == 0);
+        built = UnitGroupUnit(UnitGroup(libCCAI_BuildProduct, 2, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), 1);
+        libCCAI_gf_BuildExpect(built != null && libCCAI_gf_PlacementClearCorridor(UnitGetPosition(built), 1.5, libCCAI_BuildHome, PointWithOffsetPolar(libCCAI_BuildHome, 10.0, 0.0), 1.0));
+        libCCAI_gf_BuildExpect(libCCAI_ReservedMinerals[2] == 0 && libCCAI_ReservedVespene[2] == 0 && libCCAI_ReservedSupply[2] == 0.0);
+    }
+    libCCAI_gf_BuildExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == 500);
+    libCCAI_gf_BuildExpect(libCCAI_ConstructionAccepted[2] == 3 && libCCAI_ConstructionConfirmed[2] == 3);
+    libCCAI_gf_BuildExpect(libCCAI_PeakOrdersPerSlice[2] <= 16 && libCCAI_ServiceFaults[2] == 0);
+    libCCAI_gf_BuildExpect(libCCAI_gf_ProductionStart(2));
+    libCCAI_gf_BuildExpect(libCCAI_gf_HarvestStart(2));
+    for (phase = 1; phase <= 3; phase += 1) {
+        libCCAI_BuildProduct = StringWord("SupplyDepot Pylon Hatchery", phase);
+        libCCAI_BuildHome = Point(88.0, 24.0 + IntToFixed(phase) * 24.0);
+        if (phase == 3) { UnitCreate(1, "Drone", 0, 2, libCCAI_BuildHome, 0.0); }
+        libCCAI_gf_BuildExpect(libCCAI_gf_ProductionSetDemand(2, libCCAI_BuildProduct, 2, 100));
+        accepted = libCCAI_ConstructionAccepted[2];
+        confirmed = libCCAI_ConstructionConfirmed[2];
+        libCCAI_BuildPhase = phase + 3;
+        for (i = 0; i < 200; i += 1) {
+            Wait(1.0, c_timeGame);
+            if (TechTreeUnitCount(2, libCCAI_BuildProduct, c_techCountCompleteOnly) == 2 && libCCAI_Construction[2].serial == 0) { break; }
+        }
+        libCCAI_BuildPhase = 0;
+        libCCAI_gf_BuildExpect(TechTreeUnitCount(2, libCCAI_BuildProduct, c_techCountCompleteOnly) == 2);
+        libCCAI_gf_BuildExpect(libCCAI_ConstructionAccepted[2] == accepted + 1);
+        libCCAI_gf_BuildExpect(libCCAI_ConstructionConfirmed[2] == confirmed + 1);
+        libCCAI_gf_BuildExpect(libCCAI_Construction[2].serial == 0 && libCCAI_ReservedMinerals[2] == 0);
+    }
+    libCCAI_gf_BuildExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == 0);
+    libCCAI_gf_BuildExpect(libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    libCCAI_gf_BuildExpect(libCCAI_gf_ProductionSetDemand(2, "SupplyDepot", 3, 100));
+    probesBefore = libCCAI_ConstructionProbes[2];
+    accepted = libCCAI_ConstructionAccepted[2];
+    idleWorker = UnitGroupUnit(UnitGroup("SCV", 2, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), 1);
+    libCCAI_BuildPhase = 7;
+    Wait(30.0, c_timeGame);
+    libCCAI_BuildPhase = 0;
+    libCCAI_gf_BuildExpect(idleWorker != null && libCCAI_gf_TaskSlot(idleWorker) == 0 && libCCAI_Construction[2].serial == 0);
+    libCCAI_gf_BuildExpect(libCCAI_ConstructionProbes[2] == probesBefore);
+    libCCAI_gf_BuildExpect(libCCAI_ConstructionAccepted[2] == accepted);
+    libCCAI_gf_BuildExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == 0 && libCCAI_ReservedMinerals[2] == 0);
+    // Separate funded policy scenario; previous no-funding/zero-bank assertions remain above.
+    libCCAI_gf_BuildExpect(libCCAI_gf_ProductionStart(2));
+    libCCAI_gf_BuildExpect(libCCAI_gf_EconomyStart(2));
+    supplyBefore = PlayerGetPropertyFixed(2, c_playerPropSuppliesMade);
+    PlayerModifyPropertyInt(2, c_playerPropSuppliesUsed, c_playerPropOperSetTo, FixedToInt(supplyBefore));
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 200);
+    libCCAI_BuildHome = Point(88.0, 24.0);
+    libCCAI_BuildPhase = 8;
+    for (i = 0; i < 160; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (PlayerGetPropertyFixed(2, c_playerPropSuppliesMade) > supplyBefore && libCCAI_Construction[2].serial == 0) { break; }
+    }
+    provider = libCCAI_EconomySupplyProduct[2];
+    economyDemand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(2, provider)) - 1;
+    libCCAI_gf_BuildExpect(provider != null && provider != "");
+    libCCAI_gf_BuildExpect(economyDemand >= 0 && libCCAI_ProductionDemands[2][economyDemand].policy == 1);
+    j = libCCAI_gf_SettingsApplyRoles(2, provider, libCCAI_gf_CatalogBaseRoles(provider));
+    libCCAI_gf_BuildExpect((j & libCCAI_ROLE_Supply) != 0 && (j & libCCAI_ROLE_Dropoff) == 0);
+    libCCAI_gf_BuildExpect(PlayerGetPropertyFixed(2, c_playerPropSuppliesMade) > supplyBefore);
+    libCCAI_gf_BuildExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == 100);
+    Wait(20.0, c_timeGame);
+    libCCAI_gf_BuildExpect(PlayerGetPropertyInt(2, c_playerPropMinerals) == 100);
+    manualTarget = 0;
+    if (provider != null && provider != "") { manualTarget = TechTreeUnitCount(2, provider, c_techCountQueuedOrBetter) + 1; }
+    libCCAI_gf_BuildExpect(libCCAI_gf_ProductionSetDemand(2, provider, manualTarget, 900));
+    libCCAI_gf_BuildExpect(economyDemand >= 0 && libCCAI_ProductionDemands[2][economyDemand].policy == 0);
+    PlayerModifyPropertyInt(2, c_playerPropSuppliesUsed, c_playerPropOperSetTo, 0);
+    Wait(45.0, c_timeGame);
+    libCCAI_BuildPhase = 0;
+    libCCAI_gf_BuildExpect(provider != null && provider != "" && TechTreeUnitCount(2, provider, c_techCountCompleteOnly) == manualTarget && PlayerGetPropertyInt(2, c_playerPropMinerals) == 0);
+    libCCAI_gf_BuildExpect(economyDemand >= 0 && libCCAI_ProductionDemands[2][economyDemand].policy == 0 && libCCAI_ProductionDemands[2][economyDemand].desired == manualTarget);
+    libCCAI_gf_BuildExpect(libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    if (provider != null && provider != "") { UnitCreate(1, provider, 0, 1, Point(112.0, 16.0), 0.0); }
+    libCCAI_gf_BuildExpect(libCCAI_gf_HarvestKnownTypeCount(2, "SCV") == 1 && libCCAI_gf_HarvestKnownTypeCount(2, "Probe") == 1 && libCCAI_gf_HarvestKnownTypeCount(2, "Drone") == 0);
+    // Separate100-mineral worker policy setup; later income is native harvesting.
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 100);
+    UnitCreate(1, "MineralField", 0, 0, Point(52.0, 102.0), 0.0);
+    UnitCreate(1, "MineralField", 0, 0, Point(56.0, 104.0), 0.0);
+    collectedBefore = PlayerGetPropertyInt(2, c_playerPropMineralsCollected);
+    productionBefore = libCCAI_ProductionAccepted[2];
+    libCCAI_BuildPhase = 9;
+    for (i = 0; i < 180; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (UnitGroupCount(libCCAI_HarvestWorkers[2], c_unitCountAlive) >= 4 && PlayerGetPropertyInt(2, c_playerPropMineralsCollected) > collectedBefore) { break; }
+    }
+    workerProduct = libCCAI_EconomyWorkerProduct[2];
+    libCCAI_gf_BuildExpect(workerProduct != null && workerProduct != "");
+    libCCAI_gf_BuildExpect(UnitGroupCount(libCCAI_HarvestWorkers[2], c_unitCountAlive) == 4);
+    j = 0;
+    if (workerProduct != null && workerProduct != "") { j = TechTreeUnitCount(2, workerProduct, c_techCountCompleteOnly); }
+    libCCAI_gf_BuildExpect(j == 2 && libCCAI_gf_HarvestKnownTypeCount(2, workerProduct) == j);
+    libCCAI_gf_BuildExpect(PlayerGetPropertyInt(2, c_playerPropMineralsCollected) > collectedBefore);
+    // An unaffordable excess order would hide over-recruitment; collect enough first.
+    for (i = 0; i < 200; i += 1) {
+        if (PlayerGetPropertyInt(2, c_playerPropMinerals) >= 100) { break; }
+        Wait(1.0, c_timeGame);
+    }
+    Wait(20.0, c_timeGame);
+    libCCAI_BuildPhase = 0;
+    libCCAI_gf_BuildExpect(UnitGroupCount(libCCAI_HarvestWorkers[2], c_unitCountAlive) == 4 && libCCAI_ProductionAccepted[2] == productionBefore + 2 && PlayerGetPropertyInt(2, c_playerPropMinerals) >= 100);
+    libCCAI_gf_BuildExpect(libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    // Technology graph qualification; explicit funds remove affordability as a variable.
+    for (j = 1; j <= UnitAbilityCount(idleWorker); j += 1) {
+        candidate = UnitAbilityGet(idleWorker, j);
+        if (CatalogEntryClass(c_gameCatalogAbil, candidate) == c_classIdCAbilBuild) { libCCAI_TechBuildNode = libCCAI_gf_CatalogRequest(c_gameCatalogAbil, candidate); }
+    }
+    libCCAI_gf_BuildExpect(libCCAI_TechBuildNode > 0);
+    libCCAI_BuildPhase = 10;
+    for (i = 0; i < 120; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (libCCAI_TechDependency > 0 && libCCAI_CatalogNodes[libCCAI_TechUse].scanned) { break; }
+    }
+    libCCAI_BuildPhase = 0;
+    libCCAI_gf_BuildExpect(libCCAI_TechCommand >= 0);
+    libCCAI_gf_BuildExpect(libCCAI_TechRequirement > 0);
+    libCCAI_gf_BuildExpect(libCCAI_TechRequirement > 0 && libCCAI_CatalogNodes[libCCAI_TechRequirement].catalog == c_gameCatalogRequirement);
+    libCCAI_gf_BuildExpect(libCCAI_TechUse > 0 && libCCAI_CatalogNodes[libCCAI_TechUse].catalog == c_gameCatalogRequirementNode && libCCAI_CatalogNodes[libCCAI_TechUse].classId == c_classIdCRequirementCountUnit);
+    libCCAI_gf_BuildExpect(libCCAI_TechUse > 0 && libCCAI_CatalogNodes[libCCAI_TechUse].requirementState == "CompleteOnly");
+    requirementAlias = "";
+    if (libCCAI_TechUse > 0) { requirementAlias = libCCAI_CatalogNodes[libCCAI_TechUse].requirementLink; }
+    libCCAI_gf_BuildExpect(requirementAlias != null && requirementAlias != "");
+    libCCAI_gf_BuildExpect(libCCAI_TechDependency > 0 && libCCAI_CatalogNodes[libCCAI_TechDependency].id == "Barracks");
+    libCCAI_gf_BuildExpect(libCCAI_TechRequirement > 0 && libCCAI_gf_CatalogRequest(c_gameCatalogRequirement, libCCAI_CatalogNodes[libCCAI_TechRequirement].id) == libCCAI_TechRequirement);
+    libCCAI_gf_BuildExpect(requirementAlias != null && requirementAlias != "" && TechTreeUnitAliasCount(2, requirementAlias, c_techCountCompleteOnly) == 0);
+    libCCAI_gf_RequirementFixtureAwait(libCCAI_TechUse);
+    libCCAI_gf_BuildExpect(libCCAI_RequirementFixtureStarted && libCCAI_gf_RequirementStatus(2) == 2);
+    libCCAI_gf_BuildExpect(libCCAI_RequirementValue[2] == 0);
+    TechTreeRequirementsEnable(2, true);
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 500);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 500);
+    factoryPoint = UnitTypePlacementFromPoint("Factory", 2, Point(104.0, 72.0), 1.0);
+    libCCAI_gf_BuildExpect(libCCAI_TechBuildNode > 0 && libCCAI_TechCommand >= 0 && factoryPoint != null && !UnitOrderIsValid(idleWorker, OrderTargetingPoint(AbilityCommand(libCCAI_CatalogNodes[libCCAI_TechBuildNode].id, libCCAI_TechCommand), factoryPoint)));
+    UnitCreate(1, "Barracks", 0, 2, Point(104.0, 112.0), 0.0);
+    techBarracks = UnitLastCreated();
+    Wait(1.0, c_timeGame);
+    libCCAI_gf_BuildExpect(requirementAlias != null && requirementAlias != "" && TechTreeUnitAliasCount(2, requirementAlias, c_techCountCompleteOnly) == 1);
+    libCCAI_gf_BuildExpect(libCCAI_TechBuildNode > 0 && libCCAI_TechCommand >= 0 && factoryPoint != null && UnitOrderIsValid(idleWorker, OrderTargetingPoint(AbilityCommand(libCCAI_CatalogNodes[libCCAI_TechBuildNode].id, libCCAI_TechCommand), factoryPoint)));
+    libCCAI_gf_RequirementFixtureAwait(libCCAI_TechUse);
+    libCCAI_gf_BuildExpect(libCCAI_RequirementFixtureStarted && libCCAI_gf_RequirementStatus(2) == 2);
+    libCCAI_gf_BuildExpect(libCCAI_RequirementValue[2] == 1);
+    libCCAI_gf_RequirementFixtureAwait(libCCAI_gf_CatalogRequest(c_gameCatalogRequirementNode, "0"));
+    libCCAI_gf_BuildExpect(libCCAI_RequirementFixtureStarted && libCCAI_gf_RequirementStatus(2) == 2 && libCCAI_RequirementValue[2] == 0);
+    libCCAI_gf_RequirementFixtureAwait(libCCAI_gf_CatalogRequest(c_gameCatalogRequirementNode, "1"));
+    libCCAI_gf_BuildExpect(libCCAI_RequirementFixtureStarted && libCCAI_gf_RequirementStatus(2) == 2 && libCCAI_RequirementValue[2] == 1);
+    libCCAI_gf_RequirementFixtureAwait(libCCAI_gf_CatalogRequest(c_gameCatalogRequirementNode, "CountUpgradeStimpackQueuedOrBetter"));
+    libCCAI_gf_BuildExpect(libCCAI_RequirementFixtureStarted && libCCAI_gf_RequirementStatus(2) == 2 && libCCAI_RequirementValue[2] == 0);
+    libCCAI_gf_RequirementFixtureAwait(libCCAI_gf_CatalogRequest(c_gameCatalogRequirementNode, "NotCountUpgradeStimpackQueuedOrBetter"));
+    libCCAI_gf_BuildExpect(libCCAI_RequirementFixtureStarted && libCCAI_gf_RequirementStatus(2) == 2 && libCCAI_RequirementValue[2] == 1);
+    libCCAI_gf_RequirementFixtureAwait(libCCAI_gf_CatalogRequest(c_gameCatalogRequirementNode, "AndAllowUnitMarineNotCountUpgradeStimpackQueuedOrBetter"));
+    libCCAI_gf_BuildExpect(libCCAI_RequirementFixtureStarted && libCCAI_gf_RequirementStatus(2) == 2 && libCCAI_RequirementValue[2] == 1);
+    libCCAI_gf_RequirementFixtureAwait(libCCAI_gf_CatalogRequest(c_gameCatalogRequirementNode, "CountUnitNukeQueuedOrBetterAtUnit"));
+    libCCAI_gf_BuildExpect(libCCAI_RequirementFixtureStarted && libCCAI_gf_RequirementStatus(2) == 3);
+    libCCAI_gf_BuildExpect(!libCCAI_gf_RequirementBegin(2, 0));
+    libCCAI_gf_BuildExpect(libCCAI_RequirementPeakSteps[2] <= 8);
+    // Autonomous prerequisites: only the final Factory goal is supplied.
+    cached = libCCAI_gf_RequirementCached(2, libCCAI_TechUse);
+    libCCAI_gf_BuildExpect(cached > 0);
+    UnitKill(techBarracks);
+    Wait(1.0, c_timeGame);
+    libCCAI_gf_BuildExpect(!UnitIsAlive(techBarracks));
+    libCCAI_gf_BuildExpect(libCCAI_gf_RequirementCached(2, libCCAI_TechUse) == 0);
+    libCCAI_gf_BuildExpect(libCCAI_gf_TechStart(2));
+    libCCAI_gf_BuildExpect(libCCAI_gf_ProductionSetDemand(2, "Factory", 1, 600));
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 1500);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 500);
+    libCCAI_BuildHome = Point(104.0, 92.0);
+    techBefore = libCCAI_ConstructionAccepted[2];
+    libCCAI_BuildPhase = 12;
+    for (i = 0; i < 800; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (TechTreeUnitCount(2, "Factory", c_techCountCompleteOnly) == 1 && libCCAI_Construction[2].serial == 0) { break; }
+    }
+    Wait(30.0, c_timeGame);
+    libCCAI_BuildPhase = 0;
+    libCCAI_gf_BuildExpect(TechTreeUnitCount(2, "Factory", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_BuildExpect(TechTreeUnitCount(2, "Barracks", c_techCountCompleteOnly) == 1);
+    libCCAI_gf_BuildExpect(libCCAI_TechClaimSeen);
+    libCCAI_gf_BuildExpect(!libCCAI_TechEarlyFactory);
+    libCCAI_gf_BuildExpect(libCCAI_TechRequests[2] > 0);
+    libCCAI_gf_BuildExpect(libCCAI_ConstructionAccepted[2] >= techBefore + 2);
+    libCCAI_gf_BuildExpect(libCCAI_Construction[2].serial == 0 && libCCAI_ReservedMinerals[2] == 0);
+    techDemand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(2, "Factory")) - 1;
+    libCCAI_gf_BuildExpect(techDemand >= 0 && libCCAI_ProductionDemands[2][techDemand].policy == 0 && libCCAI_ProductionDemands[2][techDemand].desired == 1 && libCCAI_ProductionDemands[2][techDemand].priority == 600);
+    libCCAI_gf_BuildExpect(TechTreeUnitCount(2, "Factory", c_techCountQueuedOrBetter) == 1 && TechTreeUnitCount(2, "Barracks", c_techCountQueuedOrBetter) == 1);
+    // Withdraw a root with an unpaid dependency: no worker may spend on it.
+    UnitKill(UnitGroupUnit(UnitGroup("Barracks", 2, RegionEntireMap(), UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32))), 0), 1));
+    Wait(1.0, c_timeGame);
+    libCCAI_TechTestReserve = true;
+    libCCAI_BuildPhase = 12;
+    Wait(1.0, c_timeGame);
+    libCCAI_BuildPhase = 0;
+    libCCAI_gf_BuildExpect(libCCAI_ResourceFloorMinerals[2] == 1000000);
+    libCCAI_gf_BuildExpect(libCCAI_gf_ProductionSetDemand(2, "Factory", 2, 600));
+    techBefore = libCCAI_ConstructionAccepted[2];
+    libCCAI_TechClaimSeen = false;
+    libCCAI_BuildPhase = 12;
+    for (i = 0; i < 120 && !libCCAI_TechClaimSeen; i += 1) { Wait(1.0, c_timeGame); }
+    libCCAI_BuildPhase = 0;
+    libCCAI_gf_BuildExpect(libCCAI_TechClaimSeen);
+    libCCAI_gf_BuildExpect(libCCAI_gf_ProductionSetDemand(2, "Factory", 0, 600));
+    libCCAI_BuildPhase = 12;
+    for (i = 0; i < 120; i += 1) {
+        Wait(1.0, c_timeGame);
+        techDemand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(2, "Barracks")) - 1;
+        if (techDemand >= 0 && libCCAI_ProductionDemands[2][techDemand].desired == 0) { break; }
+    }
+    libCCAI_BuildPhase = 0;
+    libCCAI_gf_BuildExpect(techDemand >= 0 && libCCAI_ProductionDemands[2][techDemand].policy == 2 && libCCAI_ProductionDemands[2][techDemand].desired == 0);
+    libCCAI_gf_BuildExpect(libCCAI_ConstructionAccepted[2] == techBefore);
+    // An explicit mod/caller cap must also win over a new technology claim.
+    libCCAI_gf_BuildExpect(libCCAI_gf_ProductionSetDemand(2, "Barracks", 0, 900));
+    libCCAI_gf_BuildExpect(libCCAI_gf_ProductionSetDemand(2, "Factory", 2, 600));
+    libCCAI_BuildPhase = 12;
+    Wait(40.0, c_timeGame);
+    libCCAI_BuildPhase = 0;
+    techDemand = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(2, "Barracks")) - 1;
+    libCCAI_gf_BuildExpect(techDemand >= 0 && libCCAI_ProductionDemands[2][techDemand].policy == 0 && libCCAI_ProductionDemands[2][techDemand].desired == 0 && libCCAI_ProductionDemands[2][techDemand].priority == 900);
+    libCCAI_gf_BuildExpect(libCCAI_ConstructionAccepted[2] == techBefore && libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    libCCAI_TechTestReserve = false;
+    libCCAI_BuildPhase = 12;
+    Wait(1.0, c_timeGame);
+    libCCAI_BuildPhase = 0;
+    libCCAI_gf_BuildDiagnostic(0, libCCAI_Construction[2].serial);
+    libCCAI_gf_BuildDiagnostic(1, libCCAI_ConstructionProbes[2]);
+    libCCAI_gf_BuildDiagnostic(2, libCCAI_Construction[2].probe);
+    libCCAI_gf_BuildDiagnostic(3, libCCAI_Construction[2].issuedAt);
+    libCCAI_gf_BuildDiagnostic(4, PlayerGetPropertyInt(2, c_playerPropMinerals));
+    libCCAI_gf_BuildDiagnostic(5, libCCAI_ReservedMinerals[2]);
+    libCCAI_gf_BuildDiagnostic(6, libCCAI_ConstructionSearch[2].stage);
+    libCCAI_gf_BuildDiagnostic(7, UnitGroupCount(libCCAI_HarvestWorkers[2], c_unitCountAll));
+    libCCAI_gf_BuildDiagnostic(8, libCCAI_Construction[2].demandIndex + 1);
+    libCCAI_gf_BuildDiagnostic(9, libCCAI_Construction[2].node);
+    libCCAI_gf_BuildDiagnostic(10, libCCAI_Construction[2].command);
+    i = 0;
+    if (libCCAI_Construction[2].builder != null) { i = UnitOrderCount(libCCAI_Construction[2].builder); }
+    libCCAI_gf_BuildDiagnostic(11, i);
+    i = 0;
+    if (libCCAI_Construction[2].builder != null && UnitGetType(libCCAI_Construction[2].builder) == "SCV") { i = 1; }
+    if (libCCAI_Construction[2].builder != null && UnitGetType(libCCAI_Construction[2].builder) == "Probe") { i = 2; }
+    if (libCCAI_Construction[2].builder != null && UnitGetType(libCCAI_Construction[2].builder) == "Drone") { i = 3; }
+    libCCAI_gf_BuildDiagnostic(12, i);
+    if (libCCAI_gf_ResourceQuoteUnit(2, "Hatchery", 1)) { libCCAI_gf_BuildDiagnostic(13, libCCAI_QuoteMinerals); libCCAI_gf_BuildDiagnostic(14, FixedToInt(libCCAI_QuoteSupply)); }
+    libCCAI_gf_BuildDiagnostic(15, libCCAI_TaskOwnerCount[2]);
+    libCCAI_gf_BuildDiagnostic(16, libCCAI_TaskLastReason[2]);
+    libCCAI_gf_BuildDiagnostic(17, libCCAI_TaskFailures[2]);
+    libCCAI_gf_BuildDiagnostic(18, libCCAI_gf_HarvestKnownTypeCount(2, "SCV"));
+    libCCAI_gf_BuildDiagnostic(19, libCCAI_gf_HarvestKnownTypeCount(2, "Probe"));
+    libCCAI_gf_BuildDiagnostic(20, libCCAI_gf_HarvestKnownTypeCount(2, "Drone"));
+    libCCAI_gf_BuildDiagnostic(21, PlayerGetPropertyInt(2, c_playerPropMineralsCollected) - collectedBefore);
+    libCCAI_gf_BuildDiagnostic(22, libCCAI_ProductionAccepted[2] - productionBefore);
+    libCCAI_gf_BuildDiagnostic(23, libCCAI_TechRequirement);
+    libCCAI_gf_BuildDiagnostic(24, libCCAI_TechUse);
+    libCCAI_gf_BuildDiagnostic(25, libCCAI_TechDependency);
+    libCCAI_gf_BuildDiagnostic(26, libCCAI_CatalogNodeCount);
+    i = 0;
+    if (libCCAI_CatalogCapped) { i = 1; }
+    libCCAI_gf_BuildDiagnostic(27, i);
+    libCCAI_gf_Detach(2);
+    // Disabled players are cleaned by the existing global task sweep, not a service hook.
+    Wait(1.0, c_timeGame);
+    libCCAI_gf_BuildExpect(libCCAI_TaskOwnerCount[2] == 0 && libCCAI_Construction[2].serial == 0);
+    libCCAI_gf_BuildExpect(libCCAI_gf_RequirementStatus(2) == 0);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 16.0), 0.0);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_BuildFirstFailure));
+    for (i = 0; i < 10; i += 1) {
+        UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 24.0 + IntToFixed(i) * 8.0), 0.0);
+        UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_BuildFailureMasks[i]) / 128.0);
+    }
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_BuildPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_BuildFailed);
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); libCCAI_gf_StopLegacyFixtureAI(); }
+void InitTriggers() {
+    libCCAI_gt_BuildSense = TriggerCreate("libCCAI_gt_BuildSense_Func");
+    libCCAI_gt_BuildMacro = TriggerCreate("libCCAI_gt_BuildMacro_Func");
+    libCCAI_gt_BuildNoop = TriggerCreate("libCCAI_gt_BuildNoop_Func");
+    libCCAI_gt_BuildRun = TriggerCreate("libCCAI_gt_BuildRun_Func");
+    TriggerAddEventMapInit(libCCAI_gt_BuildRun);
+}
+void InitMap() { InitLibs(); InitTriggers(); }

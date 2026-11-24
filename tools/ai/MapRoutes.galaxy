@@ -1,0 +1,299 @@
+// Passages between the strategic areas, and the cheapest way through them for a force of a
+// given frontage. Computed once after MapAreas and shared by every bot; RouteFind is a query.
+// Same model as the lattice routes: areas are hubs, every passage is a link between two hubs;
+// a link narrower than ChokeWidth is a choke. A route costs walking time, plus a penalty for every
+// passage narrower than the force's front, plus a penalty for every climb to higher ground, plus
+// the danger on the way as far as the force is cautious.
+// Call RoutesBegin once after the areas are ready, then RoutesStep until it returns false.
+//
+// Danger is what a player's knowledge reports: ThreatClear, then ThreatAdd for every known enemy
+// position (a defence, an army). A threat endangers the area it stands in and every passage
+// within its range; a passage into the threat's own area counts both. Danger is in seconds a
+// fully cautious force (caution 100) would rather walk than face it.
+//
+// ponytail: seams within 12 map units (or the passage's width) are one passage, so one very wide
+// opening may be several parallel links; a threat is weighed per area and per passage, not per
+// position inside an area (a threat grid when harassment needs to slip past inside one area);
+// a link's width is twice the seam clearance, so it is right to about 2 map units; a link is as
+// long as the walk hub - passage - hub, not the walk between the passages a force really uses
+// (portal-to-portal legs when routes need to be tighter). Caps: 1023 links, 255 areas.
+const int libCCAI_ROUTE_ChokeWidth = 14;
+// Map units per second of a typical ground force; penalties are seconds.
+const fixed libCCAI_ROUTE_Speed = 3.0;
+const fixed libCCAI_ROUTE_NarrowPenalty = 4.0;
+const fixed libCCAI_ROUTE_Uphill = 6.0;
+
+// Links are numbered from 1; 0 is "no link".
+int libCCAI_LinkCount;
+int[1024] libCCAI_LinkA;
+int[1024] libCCAI_LinkB;
+int[1024] libCCAI_LinkWidth;
+fixed[1024] libCCAI_LinkX;
+fixed[1024] libCCAI_LinkY;
+int[1024] libCCAI_LinkWalk;
+// Ground level of each area's centre, in hundredths of a cliff level.
+int[256] libCCAI_AreaGround;
+// Every link is listed at both of its areas: AreaEdge is the head of an area's chain.
+int[256] libCCAI_AreaEdge;
+int[2048] libCCAI_EdgeTo;
+int[2048] libCCAI_EdgeLink;
+int[2048] libCCAI_EdgeNext;
+int libCCAI_EdgeCount;
+int libCCAI_RouteStage;
+int libCCAI_RouteCursor;
+bool libCCAI_RoutesReady;
+// The last route found: its areas in order and the link that leads into each (0 for the first).
+int[256] libCCAI_RouteArea;
+int[256] libCCAI_RouteLink;
+fixed libCCAI_RouteCost;
+fixed[256] libCCAI_RouteBest;
+bool[256] libCCAI_RouteSeen;
+bool[256] libCCAI_RouteDone;
+int[256] libCCAI_RoutePrev;
+int[256] libCCAI_RouteVia;
+// Danger as each player (0..15) sees it: index player * 256 + area and player * 1024 + link.
+fixed[4096] libCCAI_AreaDanger;
+fixed[16384] libCCAI_LinkDanger;
+
+// The passage between two areas at a position: seams of one passage lie close together, a second
+// entrance between the same two areas is a link of its own.
+int libCCAI_gf_LinkNear(int a, int b, fixed x, fixed y) {
+    int e;
+    int link;
+    fixed dx;
+    fixed dy;
+    fixed reach;
+    e = libCCAI_AreaEdge[a];
+    while (e != 0) {
+        if (libCCAI_EdgeTo[e] == b) {
+            link = libCCAI_EdgeLink[e];
+            dx = libCCAI_LinkX[link] - x;
+            dy = libCCAI_LinkY[link] - y;
+            reach = IntToFixed(libCCAI_LinkWidth[link]);
+            if (reach < 12.0) { reach = 12.0; }
+            if (dx * dx + dy * dy <= reach * reach) { return link; }
+        }
+        e = libCCAI_EdgeNext[e];
+    }
+    return 0;
+}
+void libCCAI_gf_EdgeAdd(int from, int to, int link) {
+    libCCAI_EdgeCount += 1;
+    libCCAI_EdgeTo[libCCAI_EdgeCount] = to;
+    libCCAI_EdgeLink[libCCAI_EdgeCount] = link;
+    libCCAI_EdgeNext[libCCAI_EdgeCount] = libCCAI_AreaEdge[from];
+    libCCAI_AreaEdge[from] = libCCAI_EdgeCount;
+}
+bool libCCAI_gf_LinkIsChoke(int link) { return libCCAI_LinkWidth[link] <= libCCAI_ROUTE_ChokeWidth; }
+// The area at a position. A hall or a cliff edge has no area of its own: the nearest ground
+// within two grid cells answers for it. 0 when there is none.
+int libCCAI_gf_AreaAt(fixed x, fixed y) {
+    int cx;
+    int cy;
+    int ring;
+    int dx;
+    int dy;
+    int nx;
+    int ny;
+    cx = FloorI(x) / libCCAI_AREA_Cell;
+    cy = FloorI(y) / libCCAI_AREA_Cell;
+    for (ring = 0; ring <= 2; ring += 1) {
+        for (dy = -ring; dy <= ring; dy += 1) {
+            for (dx = -ring; dx <= ring; dx += 1) {
+                nx = cx + dx;
+                ny = cy + dy;
+                if (nx < 0 || ny < 0 || nx >= libCCAI_AreaGW || ny >= libCCAI_AreaGH) { continue; }
+                if (libCCAI_AreaOf[ny * libCCAI_AreaGW + nx] != 0) { return libCCAI_AreaOf[ny * libCCAI_AreaGW + nx]; }
+            }
+        }
+    }
+    return 0;
+}
+void libCCAI_gf_RoutesBegin() {
+    int i;
+    libCCAI_LinkCount = 0;
+    libCCAI_EdgeCount = 0;
+    libCCAI_RouteStage = 0;
+    libCCAI_RouteCursor = 0;
+    libCCAI_RoutesReady = false;
+    for (i = 0; i < 256; i += 1) { libCCAI_AreaEdge[i] = 0; }
+}
+// Stage 0: every seam that still separates two areas is part of a passage between them; the
+// widest seam of a passage gives its place and width.
+void libCCAI_gf_LinkSeams(int budget) {
+    int slot;
+    int a;
+    int b;
+    int c;
+    int link;
+    int width;
+    fixed x;
+    fixed y;
+    while (budget > 0 && libCCAI_RouteCursor < 8191) {
+        slot = libCCAI_RouteCursor;
+        libCCAI_RouteCursor += 1;
+        budget -= 1;
+        if (libCCAI_SeamKey[slot] == 0) { continue; }
+        a = libCCAI_BasinArea[libCCAI_gf_BasinFind((libCCAI_SeamKey[slot] - 1) / 2048)];
+        b = libCCAI_BasinArea[libCCAI_gf_BasinFind((libCCAI_SeamKey[slot] - 1) % 2048)];
+        if (a == 0 || b == 0 || a == b) { continue; }
+        c = libCCAI_SeamCell[slot];
+        x = IntToFixed((c % libCCAI_AreaGW) * libCCAI_AREA_Cell) + 1.0;
+        y = IntToFixed((c / libCCAI_AreaGW) * libCCAI_AREA_Cell) + 1.0;
+        width = libCCAI_SeamWidth[slot] * 2;
+        link = libCCAI_gf_LinkNear(a, b, x, y);
+        if (link == 0) {
+            if (libCCAI_LinkCount >= 1023) { continue; }
+            libCCAI_LinkCount += 1;
+            link = libCCAI_LinkCount;
+            libCCAI_LinkA[link] = a;
+            libCCAI_LinkB[link] = b;
+            libCCAI_LinkWidth[link] = 0;
+            libCCAI_LinkWalk[link] = 0;
+            libCCAI_gf_EdgeAdd(a, b, link);
+            libCCAI_gf_EdgeAdd(b, a, link);
+        }
+        if (width > libCCAI_LinkWidth[link]) {
+            libCCAI_LinkWidth[link] = width;
+            libCCAI_LinkX[link] = x;
+            libCCAI_LinkY[link] = y;
+        }
+    }
+}
+// Stage 1: how high each area's centre stands.
+void libCCAI_gf_AreaGrounds() {
+    int area;
+    int x;
+    int y;
+    for (area = 1; area <= libCCAI_AreaCount; area += 1) {
+        x = FloorI(libCCAI_AreaCenterX[area]) / libCCAI_AREA_Cell;
+        y = FloorI(libCCAI_AreaCenterY[area]) / libCCAI_AREA_Cell;
+        libCCAI_AreaGround[area] = 0;
+        if (x >= 0 && y >= 0 && x < libCCAI_AreaGW && y < libCCAI_AreaGH) { libCCAI_AreaGround[area] = libCCAI_AreaLevel[y * libCCAI_AreaGW + x]; }
+    }
+}
+// The walk from an area's centre to a passage; the straight distance where the engine finds no
+// path (a centre under a standing hall).
+int libCCAI_gf_LinkLeg(int area, int link) {
+    int cost;
+    cost = libCCAI_port_PathCost(libCCAI_AreaCenterX[area], libCCAI_AreaCenterY[area], libCCAI_LinkX[link], libCCAI_LinkY[link]);
+    if (cost < 0) { cost = FloorI(libCCAI_port_Distance(libCCAI_AreaCenterX[area], libCCAI_AreaCenterY[area], libCCAI_LinkX[link], libCCAI_LinkY[link])); }
+    return cost;
+}
+// One bounded piece of work per call; false when the links are ready.
+bool libCCAI_gf_RoutesStep() {
+    int link;
+    if (libCCAI_RoutesReady) { return false; }
+    if (libCCAI_RouteStage == 0) {
+        libCCAI_gf_LinkSeams(512);
+        if (libCCAI_RouteCursor >= 8191) { libCCAI_RouteStage = 1; }
+    }
+    else if (libCCAI_RouteStage == 1) { libCCAI_gf_AreaGrounds(); libCCAI_RouteCursor = 1; libCCAI_RouteStage = 2; }
+    else if (libCCAI_RouteCursor <= libCCAI_LinkCount) {
+        // Stage 2: one link's length per step, two path queries.
+        link = libCCAI_RouteCursor;
+        libCCAI_LinkWalk[link] = libCCAI_gf_LinkLeg(libCCAI_LinkA[link], link) + libCCAI_gf_LinkLeg(libCCAI_LinkB[link], link);
+        libCCAI_RouteCursor += 1;
+    }
+    else {
+        libCCAI_RoutesReady = true;
+        return false;
+    }
+    return true;
+}
+// Forget what a player knew about danger.
+void libCCAI_gf_ThreatClear(int player) {
+    int i;
+    if (player < 0 || player > 15) { return; }
+    for (i = 0; i < 256; i += 1) { libCCAI_AreaDanger[player * 256 + i] = 0.0; }
+    for (i = 0; i < 1024; i += 1) { libCCAI_LinkDanger[player * 1024 + i] = 0.0; }
+}
+// A known enemy position: it endangers its area and every passage within its range.
+void libCCAI_gf_ThreatAdd(int player, fixed x, fixed y, fixed range, fixed power) {
+    int area;
+    int link;
+    fixed dx;
+    fixed dy;
+    if (player < 0 || player > 15) { return; }
+    area = libCCAI_gf_AreaAt(x, y);
+    if (area != 0) { libCCAI_AreaDanger[player * 256 + area] = libCCAI_AreaDanger[player * 256 + area] + power; }
+    for (link = 1; link <= libCCAI_LinkCount; link += 1) {
+        dx = libCCAI_LinkX[link] - x;
+        dy = libCCAI_LinkY[link] - y;
+        if (dx > range || dx + range < 0.0 || dy > range || dy + range < 0.0) { continue; }
+        if (dx * dx + dy * dy <= range * range) { libCCAI_LinkDanger[player * 1024 + link] = libCCAI_LinkDanger[player * 1024 + link] + power; }
+    }
+}
+// Seconds a force with this front needs to pass a link in the given direction; front 0 is a
+// single unit, for which width does not matter. Caution is how much of the player's known danger
+// counts, in percent; 0 ignores it.
+fixed libCCAI_gf_LinkCost(int link, int from, int to, int front, int player, int caution) {
+    fixed cost;
+    int width;
+    cost = IntToFixed(libCCAI_LinkWalk[link]) / libCCAI_ROUTE_Speed;
+    width = libCCAI_LinkWidth[link];
+    if (width < 1) { width = 1; }
+    if (front > width) { cost += libCCAI_ROUTE_NarrowPenalty * (IntToFixed(front) / IntToFixed(width) - 1.0); }
+    if (libCCAI_AreaGround[to] - libCCAI_AreaGround[from] >= 75) { cost += libCCAI_ROUTE_Uphill; }
+    if (caution > 0 && player >= 0 && player <= 15) {
+        cost += (libCCAI_LinkDanger[player * 1024 + link] + libCCAI_AreaDanger[player * 256 + to]) * IntToFixed(caution) / 100.0;
+    }
+    return cost;
+}
+// The cheapest route between two areas for a force with this front, as cautious as asked about
+// the danger this player knows. Returns how many areas it passes (0: no route) and leaves them in
+// RouteArea / RouteLink, its cost in RouteCost.
+// ponytail: a plain scan picks the next area, at most 255 * 255 looks per query.
+int libCCAI_gf_RouteFind(int from, int to, int front, int player, int caution) {
+    int i;
+    int pick;
+    int e;
+    int n;
+    int count;
+    fixed cost;
+    if (from < 1 || to < 1 || from > libCCAI_AreaCount || to > libCCAI_AreaCount) { return 0; }
+    for (i = 1; i <= libCCAI_AreaCount; i += 1) {
+        libCCAI_RouteSeen[i] = false;
+        libCCAI_RouteDone[i] = false;
+        libCCAI_RoutePrev[i] = 0;
+        libCCAI_RouteVia[i] = 0;
+    }
+    libCCAI_RouteSeen[from] = true;
+    libCCAI_RouteBest[from] = 0.0;
+    pick = 0;
+    for (count = 0; count < libCCAI_AreaCount; count += 1) {
+        pick = 0;
+        for (i = 1; i <= libCCAI_AreaCount; i += 1) {
+            if (!libCCAI_RouteSeen[i] || libCCAI_RouteDone[i]) { continue; }
+            if (pick == 0 || libCCAI_RouteBest[i] < libCCAI_RouteBest[pick]) { pick = i; }
+        }
+        if (pick == 0 || pick == to) { break; }
+        libCCAI_RouteDone[pick] = true;
+        e = libCCAI_AreaEdge[pick];
+        while (e != 0) {
+            n = libCCAI_EdgeTo[e];
+            if (!libCCAI_RouteDone[n]) {
+                cost = libCCAI_RouteBest[pick] + libCCAI_gf_LinkCost(libCCAI_EdgeLink[e], pick, n, front, player, caution);
+                if (!libCCAI_RouteSeen[n] || cost < libCCAI_RouteBest[n]) {
+                    libCCAI_RouteSeen[n] = true;
+                    libCCAI_RouteBest[n] = cost;
+                    libCCAI_RoutePrev[n] = pick;
+                    libCCAI_RouteVia[n] = libCCAI_EdgeLink[e];
+                }
+            }
+            e = libCCAI_EdgeNext[e];
+        }
+    }
+    if (pick != to) { return 0; }
+    count = 1;
+    n = to;
+    while (n != from) { n = libCCAI_RoutePrev[n]; count += 1; }
+    n = to;
+    for (i = count - 1; i >= 0; i -= 1) {
+        libCCAI_RouteArea[i] = n;
+        libCCAI_RouteLink[i] = libCCAI_RouteVia[n];
+        n = libCCAI_RoutePrev[n];
+    }
+    libCCAI_RouteCost = libCCAI_RouteBest[to];
+    return count;
+}

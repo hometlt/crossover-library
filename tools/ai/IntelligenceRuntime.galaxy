@@ -1,0 +1,337 @@
+// Visibility-limited observations and bounded last-seen memory. No faction IDs.
+const int libCCAI_ScoutJob = 1002;
+struct libCCAI_Contact {
+    unit subject;
+    point position;
+    int roles;
+    int seen;
+    int nextFree;
+    bool combat;
+};
+libCCAI_Contact[16][128] libCCAI_Contacts;
+int[16] libCCAI_IntelRevision;
+int[16] libCCAI_IntelHigh;
+int[16] libCCAI_IntelFree;
+int[16] libCCAI_IntelCount;
+int[16] libCCAI_IntelCursor;
+int[16] libCCAI_IntelArmy;
+int[16] libCCAI_IntelThreat;
+int[16] libCCAI_IntelAir;
+int[16] libCCAI_IntelArmored;
+int[16] libCCAI_IntelLight;
+int[16] libCCAI_IntelDraftArmy;
+int[16] libCCAI_IntelDraftThreat;
+int[16] libCCAI_IntelDraftAir;
+int[16] libCCAI_IntelDraftArmored;
+int[16] libCCAI_IntelDraftLight;
+int[16] libCCAI_IntelDraftTargetScore;
+point[16] libCCAI_IntelDraftTarget;
+point[16] libCCAI_IntelTarget;
+point[16] libCCAI_IntelDefense;
+point[16] libCCAI_IntelDanger;
+point[16] libCCAI_IntelDraftDanger;
+point[16] libCCAI_IntelHome;
+int[16] libCCAI_IntelTTL;
+int[16] libCCAI_IntelStructureTTL;
+int[16] libCCAI_IntelCapped;
+unitgroup[16] libCCAI_IntelCandidates;
+int[16] libCCAI_IntelCandidateIndex;
+int[16] libCCAI_IntelQueryAt;
+int[16] libCCAI_IntelQueryPhase;
+int[16] libCCAI_IntelArmyCursor;
+int[16] libCCAI_IntelTargetCursor;
+point[16][16] libCCAI_ScoutPoints;
+int[16] libCCAI_ScoutPointCount;
+int[16] libCCAI_ScoutPointIndex;
+int[16] libCCAI_ScoutPickCursor;
+int[16] libCCAI_ScoutSerial;
+int[16] libCCAI_ScoutRetryAt;
+int[16] libCCAI_ScoutOrders;
+unit[16] libCCAI_Scout;
+trigger libCCAI_gt_ScoutCleanup;
+bool libCCAI_gf_TryAbility(int p, unit caster, order command, bool macro, int queue);
+
+string libCCAI_gf_ContactKey(int p, unit u) {
+    return "libCCAI_Intel/" + IntToString(p) + "/" + IntToString(UnitGetTag(u));
+}
+void libCCAI_gf_ContactForget(int p, int index) {
+    if (libCCAI_Contacts[p][index].subject == null) { return; }
+    DataTableValueRemove(true, libCCAI_gf_ContactKey(p, libCCAI_Contacts[p][index].subject));
+    libCCAI_Contacts[p][index].subject = null;
+    libCCAI_Contacts[p][index].position = null;
+    libCCAI_Contacts[p][index].nextFree = libCCAI_IntelFree[p];
+    libCCAI_IntelFree[p] = index + 1;
+    libCCAI_IntelCount[p] -= 1;
+}
+bool libCCAI_gf_IntelSetWaypoint(int p, int index, point location) {
+    if (!libCCAI_gf_ValidPlayer(p) || index < 1 || index > 16 || location == null || libCCAI_TaskNotifying || !RegionContainsPoint(RegionPlayableMap(), location)) { return false; }
+    libCCAI_ScoutPoints[p][index - 1] = location;
+    libCCAI_ScoutPointCount[p] = MaxI(libCCAI_ScoutPointCount[p], index);
+    return true;
+}
+bool libCCAI_gt_ScoutCleanup_Func(bool testConds, bool runActions) {
+    int slot;
+    int p;
+    if (!runActions) { return true; }
+    slot = libCCAI_CurrentTask;
+    p = libCCAI_Tasks[slot].owner;
+    if (libCCAI_Tasks[slot].job != libCCAI_ScoutJob || libCCAI_ScoutSerial[p] != libCCAI_Tasks[slot].serial) { return true; }
+    libCCAI_ScoutSerial[p] = 0;
+    libCCAI_ScoutRetryAt[p] = libCCAI_Clock + 4;
+    if (libCCAI_Tasks[slot].reason == libCCAI_TASK_Complete || libCCAI_Tasks[slot].reason == libCCAI_TASK_Stalled || libCCAI_Tasks[slot].reason == libCCAI_TASK_Deadline) {
+        libCCAI_ScoutPointIndex[p] = ModI(libCCAI_ScoutPointIndex[p] + 1, MaxI(1, libCCAI_ScoutPointCount[p]));
+    }
+    if (libCCAI_Tasks[slot].reason == libCCAI_TASK_Dead || libCCAI_Tasks[slot].reason == libCCAI_TASK_OwnerChanged || libCCAI_Tasks[slot].reason == libCCAI_TASK_Morphed || libCCAI_Tasks[slot].reason == libCCAI_TASK_ProfileChanged) { libCCAI_Scout[p] = null; }
+    return true;
+}
+bool libCCAI_gf_IntelStart(int p, point home) {
+    int i;
+    point low;
+    point high;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || home == null || libCCAI_TaskNotifying || libCCAI_ScoutSerial[p] != 0) { return false; }
+    if (libCCAI_gt_ScoutCleanup == null) { libCCAI_gt_ScoutCleanup = TriggerCreate("libCCAI_gt_ScoutCleanup_Func"); }
+    if (!libCCAI_gf_RegisterTaskCleanup(libCCAI_ScoutJob, libCCAI_gt_ScoutCleanup)) { return false; }
+    for (i = 0; i < libCCAI_IntelHigh[p]; i += 1) { libCCAI_gf_ContactForget(p, i); }
+    libCCAI_IntelHigh[p] = 0;
+    libCCAI_IntelFree[p] = 0;
+    libCCAI_IntelCount[p] = 0;
+    libCCAI_IntelCursor[p] = 0;
+    libCCAI_IntelRevision[p] = libCCAI_Revision[p];
+    libCCAI_IntelHome[p] = home;
+    libCCAI_IntelDefense[p] = home;
+    libCCAI_IntelDanger[p] = null;
+    libCCAI_IntelDraftDanger[p] = null;
+    libCCAI_IntelTarget[p] = null;
+    libCCAI_IntelTargetCursor[p] = 0;
+    libCCAI_IntelArmy[p] = 0;
+    libCCAI_IntelThreat[p] = 0;
+    libCCAI_IntelAir[p] = 0;
+    libCCAI_IntelArmored[p] = 0;
+    libCCAI_IntelLight[p] = 0;
+    libCCAI_IntelDraftArmy[p] = 0;
+    libCCAI_IntelDraftThreat[p] = 0;
+    libCCAI_IntelDraftAir[p] = 0;
+    libCCAI_IntelDraftArmored[p] = 0;
+    libCCAI_IntelDraftLight[p] = 0;
+    libCCAI_IntelDraftTargetScore[p] = 0;
+    libCCAI_IntelDraftTarget[p] = null;
+    libCCAI_IntelTTL[p] = 240;
+    libCCAI_IntelStructureTTL[p] = 1200;
+    libCCAI_IntelCandidates[p] = null;
+    libCCAI_IntelQueryAt[p] = 0;
+    libCCAI_IntelCandidateIndex[p] = 1;
+    libCCAI_IntelQueryPhase[p] = 0;
+    libCCAI_IntelCapped[p] = 0;
+    libCCAI_Scout[p] = null;
+    libCCAI_ScoutOrders[p] = 0;
+    libCCAI_ScoutPointIndex[p] = 0;
+    libCCAI_ScoutPointCount[p] = 0;
+    libCCAI_ScoutRetryAt[p] = 0;
+    low = RegionGetBoundsMin(RegionPlayableMap());
+    high = RegionGetBoundsMax(RegionPlayableMap());
+    libCCAI_gf_IntelSetWaypoint(p, 1, Point(PointGetX(low) + 8.0, PointGetY(low) + 8.0));
+    libCCAI_gf_IntelSetWaypoint(p, 2, Point(PointGetX(high) - 8.0, PointGetY(low) + 8.0));
+    libCCAI_gf_IntelSetWaypoint(p, 3, Point(PointGetX(high) - 8.0, PointGetY(high) - 8.0));
+    libCCAI_gf_IntelSetWaypoint(p, 4, Point(PointGetX(low) + 8.0, PointGetY(high) - 8.0));
+    return true;
+}
+// Query inputs are local to own objects. Hidden contacts never update memory.
+void libCCAI_gf_IntelRemember(int p, unit u) {
+    int index;
+    int node;
+    int roles;
+    point location;
+    if (u == null || !libCCAI_Enabled[p] || libCCAI_IntelRevision[p] != libCCAI_Revision[p]) { return; }
+    // NativeLib owns the Visible filter, including detection and hidden states.
+    if (!libNtve_gf_UnitIsVisibleToPlayer(u, p) || !UnitIsAlive(u) || !PlayerGroupHasPlayer(PlayerGroupAlliance(c_playerGroupEnemy, p), UnitGetOwner(u))) { return; }
+    location = UnitGetPosition(u);
+    if (location == null) { return; }
+    node = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, UnitGetType(u));
+    if (node == 0) { libCCAI_IntelCapped[p] += 1; return; }
+    libCCAI_gf_CatalogAdvance(p, node, 1);
+    roles = libCCAI_gf_CatalogBaseRoles(UnitGetType(u));
+    if ((roles & libCCAI_ROLE_Ignored) != 0) { return; }
+    index = DataTableGetInt(true, libCCAI_gf_ContactKey(p, u)) - 1;
+    if (index < 0) {
+        if (libCCAI_IntelFree[p] > 0) { index = libCCAI_IntelFree[p] - 1; libCCAI_IntelFree[p] = libCCAI_Contacts[p][index].nextFree; }
+        else {
+            if (libCCAI_IntelHigh[p] >= 128) { libCCAI_IntelCapped[p] += 1; return; }
+            index = libCCAI_IntelHigh[p]; libCCAI_IntelHigh[p] += 1;
+        }
+        libCCAI_IntelCount[p] += 1;
+        DataTableSetInt(true, libCCAI_gf_ContactKey(p, u), index + 1);
+    }
+    libCCAI_Contacts[p][index].subject = u;
+    libCCAI_Contacts[p][index].position = location;
+    libCCAI_Contacts[p][index].seen = libCCAI_Clock;
+    libCCAI_Contacts[p][index].roles = roles;
+    libCCAI_Contacts[p][index].combat = (roles & libCCAI_ROLE_Worker) == 0 && (UnitWeaponCount(u) > 0 || (roles & libCCAI_ROLE_Combat) != 0);
+}
+void libCCAI_gf_IntelSense(int p) {
+    int i;
+    int index;
+    int age;
+    int ttl;
+    int score;
+    unit u;
+    point center;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_IntelRevision[p] != libCCAI_Revision[p]) { return; }
+    if (libCCAI_IntelCandidates[p] == null && libCCAI_Clock >= libCCAI_IntelQueryAt[p] && libCCAI_gf_TrySpendScan(p)) {
+        center = libCCAI_IntelHome[p];
+        libCCAI_IntelQueryPhase[p] = ModI(libCCAI_IntelQueryPhase[p] + 1, 3);
+        if (libCCAI_IntelQueryPhase[p] == 1 && libCCAI_Scout[p] != null && UnitIsAlive(libCCAI_Scout[p]) && UnitGetOwner(libCCAI_Scout[p]) == p) { center = UnitGetPosition(libCCAI_Scout[p]); }
+        if (libCCAI_IntelQueryPhase[p] == 2 && UnitGroupCount(libCCAI_CombatUnits[p], c_unitCountAll) > 0) {
+            libCCAI_IntelArmyCursor[p] = ModI(libCCAI_IntelArmyCursor[p], UnitGroupCount(libCCAI_CombatUnits[p], c_unitCountAll)) + 1;
+            u = UnitGroupUnit(libCCAI_CombatUnits[p], libCCAI_IntelArmyCursor[p]);
+            if (UnitIsAlive(u) && UnitGetOwner(u) == p) { center = UnitGetPosition(u); }
+        }
+        libCCAI_IntelCandidates[p] = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(center, 24.0), UnitFilter(0, 0, 1 << c_targetFilterMissile, 1 << (c_targetFilterDead - 32)), 64);
+        if (UnitGroupCount(libCCAI_IntelCandidates[p], c_unitCountAll) == 64) { libCCAI_IntelCapped[p] += 1; }
+        libCCAI_IntelCandidateIndex[p] = 1;
+        libCCAI_IntelQueryAt[p] = libCCAI_Clock + 4;
+    }
+    for (i = 0; i < 8 && libCCAI_IntelCandidates[p] != null && libCCAI_gf_TrySpendScan(p); i += 1) {
+        if (libCCAI_IntelCandidateIndex[p] > UnitGroupCount(libCCAI_IntelCandidates[p], c_unitCountAll)) { libCCAI_IntelCandidates[p] = null; break; }
+        u = UnitGroupUnit(libCCAI_IntelCandidates[p], libCCAI_IntelCandidateIndex[p]);
+        libCCAI_IntelCandidateIndex[p] += 1;
+        libCCAI_gf_IntelRemember(p, u);
+    }
+    // Publish only after a complete bounded memory sweep, never half an army.
+    for (i = 0; i < 8 && libCCAI_IntelHigh[p] > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        index = libCCAI_IntelCursor[p];
+        if (libCCAI_Contacts[p][index].subject != null) {
+            age = libCCAI_Clock - libCCAI_Contacts[p][index].seen;
+            ttl = libCCAI_IntelTTL[p];
+            if ((libCCAI_Contacts[p][index].roles & libCCAI_ROLE_Structure) != 0) { ttl = libCCAI_IntelStructureTTL[p]; }
+            if (age >= ttl) { libCCAI_gf_ContactForget(p, index); }
+            else {
+                if (libCCAI_Contacts[p][index].combat) {
+                    libCCAI_IntelDraftArmy[p] += 1;
+                    if ((libCCAI_Contacts[p][index].roles & libCCAI_ROLE_Flying) != 0) { libCCAI_IntelDraftAir[p] += 1; }
+                    if ((libCCAI_Contacts[p][index].roles & libCCAI_ROLE_Armored) != 0) { libCCAI_IntelDraftArmored[p] += 1; }
+                    if ((libCCAI_Contacts[p][index].roles & libCCAI_ROLE_Light) != 0) { libCCAI_IntelDraftLight[p] += 1; }
+                    if (age < 16 && DistanceBetweenPoints(libCCAI_Contacts[p][index].position, libCCAI_IntelHome[p]) < 24.0) { libCCAI_IntelDraftThreat[p] += 1; libCCAI_IntelDraftDanger[p] = libCCAI_Contacts[p][index].position; }
+                }
+                score = 1;
+                if ((libCCAI_Contacts[p][index].roles & libCCAI_ROLE_Structure) != 0) { score = 10; }
+                if (score > libCCAI_IntelDraftTargetScore[p]) { libCCAI_IntelDraftTargetScore[p] = score; libCCAI_IntelDraftTarget[p] = libCCAI_Contacts[p][index].position; }
+            }
+        }
+        libCCAI_IntelCursor[p] += 1;
+        if (libCCAI_IntelCursor[p] >= libCCAI_IntelHigh[p]) {
+            libCCAI_IntelArmy[p] = libCCAI_IntelDraftArmy[p];
+            libCCAI_IntelThreat[p] = libCCAI_IntelDraftThreat[p];
+            libCCAI_IntelDanger[p] = libCCAI_IntelDraftDanger[p];
+            libCCAI_IntelDefense[p] = libCCAI_IntelHome[p];
+            if (libCCAI_IntelDraftDanger[p] != null) {
+                // Draw attackers into the base's overlapping fire instead of
+                // sending fragile units to the outer edge of enemy vision.
+                libCCAI_IntelDefense[p] = PointWithOffsetPolar(libCCAI_IntelHome[p], MinF(6.0, DistanceBetweenPoints(libCCAI_IntelHome[p], libCCAI_IntelDraftDanger[p])), AngleBetweenPoints(libCCAI_IntelHome[p], libCCAI_IntelDraftDanger[p]));
+                if (!PointPathingPassable(libCCAI_IntelDefense[p])) { libCCAI_IntelDefense[p] = PointWithOffsetPolar(libCCAI_IntelHome[p], 6.0, AngleBetweenPoints(libCCAI_IntelHome[p], libCCAI_IntelDraftDanger[p]) + 90.0); }
+                if (!PointPathingPassable(libCCAI_IntelDefense[p])) { libCCAI_IntelDefense[p] = libCCAI_IntelHome[p]; }
+            }
+            libCCAI_IntelAir[p] = libCCAI_IntelDraftAir[p];
+            libCCAI_IntelArmored[p] = libCCAI_IntelDraftArmored[p];
+            libCCAI_IntelLight[p] = libCCAI_IntelDraftLight[p];
+            libCCAI_IntelTarget[p] = libCCAI_IntelDraftTarget[p];
+            libCCAI_IntelCursor[p] = 0;
+            libCCAI_IntelDraftArmy[p] = 0;
+            libCCAI_IntelDraftThreat[p] = 0;
+            libCCAI_IntelDraftDanger[p] = null;
+            libCCAI_IntelDraftAir[p] = 0;
+            libCCAI_IntelDraftArmored[p] = 0;
+            libCCAI_IntelDraftLight[p] = 0;
+            libCCAI_IntelDraftTargetScore[p] = 0;
+            libCCAI_IntelDraftTarget[p] = null;
+            break;
+        }
+    }
+}
+// Existing visible contacts supply local combat targets; no new spatial query.
+// Dual-purpose attackers remove aircraft first, while ground-only units keep
+// fighting ground targets. A current target competes with4 rotating contacts.
+int libCCAI_gf_IntelTargetScore(int p, unit attacker, int index) {
+    unit target;
+    fixed distance;
+    int score;
+    if (index < 0 || index >= libCCAI_IntelHigh[p] || !libCCAI_Contacts[p][index].combat) { return -1; }
+    target = libCCAI_Contacts[p][index].subject;
+    if (target == null || !libNtve_gf_UnitIsVisibleToPlayer(target, p)) { return -1; }
+    if (!PlayerGroupHasPlayer(PlayerGroupAlliance(c_playerGroupEnemy, p), UnitGetOwner(target)) || !UnitCanAttackTarget(attacker, target)) { return -1; }
+    distance = DistanceBetweenPoints(UnitGetPosition(attacker), UnitGetPosition(target));
+    if (distance > 12.0) { return -1; }
+    if (libCCAI_Mode[p] == libCCAI_MODE_Defend && !UnitInRangeAndAbleToAttackTarget(attacker, target)) { return -1; }
+    score = 4000 - MinI(2000, MaxI(0, FloorI(UnitGetPropertyFixed(target, c_unitPropLife, true) + UnitGetPropertyFixed(target, c_unitPropShields, true)))) - FloorI(distance) * 10;
+    if ((libCCAI_Contacts[p][index].roles & libCCAI_ROLE_Flying) != 0) { score += 10000; }
+    return score;
+}
+unit libCCAI_gf_IntelPickTarget(int p, unit attacker) {
+    int i;
+    int index;
+    int score;
+    int bestScore;
+    unit best;
+    if (libCCAI_IntelRevision[p] != libCCAI_Revision[p] || libCCAI_IntelHigh[p] == 0) { return null; }
+    best = null;
+    bestScore = -1;
+    if (UnitOrderCount(attacker) > 0 && libCCAI_gf_TrySpendScan(p)) {
+        best = OrderGetTargetUnit(UnitOrder(attacker, 0));
+        if (best != null) {
+            index = DataTableGetInt(true, libCCAI_gf_ContactKey(p, best)) - 1;
+            bestScore = libCCAI_gf_IntelTargetScore(p, attacker, index);
+            if (bestScore < 0) { best = null; }
+        }
+    }
+    for (i = 0; i < 4 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        index = libCCAI_IntelTargetCursor[p];
+        libCCAI_IntelTargetCursor[p] = ModI(index + 1, libCCAI_IntelHigh[p]);
+        score = libCCAI_gf_IntelTargetScore(p, attacker, index);
+        if (score > bestScore) { bestScore = score; best = libCCAI_Contacts[p][index].subject; }
+    }
+    return best;
+}
+void libCCAI_gf_ScoutWork(int p) {
+    int i;
+    int count;
+    int serial;
+    unit u;
+    point goal;
+    order command;
+    abilcmd current;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_IntelRevision[p] != libCCAI_Revision[p]) { return; }
+    if (libCCAI_IntelThreat[p] > 0) {
+        if (libCCAI_ScoutSerial[p] > 0) { libCCAI_gf_TaskFinish(p, libCCAI_Scout[p], libCCAI_ScoutSerial[p], false); }
+        return;
+    }
+    if (libCCAI_ScoutSerial[p] > 0 || libCCAI_Clock < libCCAI_ScoutRetryAt[p] || libCCAI_ScoutPointCount[p] == 0) { return; }
+    u = libCCAI_Scout[p];
+    if (u == null || !UnitIsAlive(u) || UnitGetOwner(u) != p || libCCAI_gf_TaskSlot(u) != 0) {
+        u = null;
+        count = UnitGroupCount(libCCAI_CombatUnits[p], c_unitCountAll);
+        for (i = 0; i < 4 && count > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+            libCCAI_ScoutPickCursor[p] = ModI(libCCAI_ScoutPickCursor[p], count) + 1;
+            u = UnitGroupUnit(libCCAI_CombatUnits[p], libCCAI_ScoutPickCursor[p]);
+            if (UnitIsAlive(u) && UnitGetOwner(u) == p && libCCAI_gf_TaskSlot(u) == 0 && !UnitTypeTestAttribute(UnitGetType(u), c_unitAttributeStructure) && !UnitTypeTestFlag(UnitGetType(u), c_unitFlagWorker)) { break; }
+            u = null;
+        }
+    }
+    if (u == null) { return; }
+    if (UnitOrderCount(u) > 0) {
+        current = OrderGetAbilityCommand(UnitOrder(u, 0));
+        if (current != libCCAI_MoveCommand[p] && current != libCCAI_AttackCommand[p]) { return; }
+    }
+    goal = libCCAI_ScoutPoints[p][libCCAI_ScoutPointIndex[p]];
+    if (goal == null) { libCCAI_ScoutPointIndex[p] = ModI(libCCAI_ScoutPointIndex[p] + 1, libCCAI_ScoutPointCount[p]); return; }
+    command = OrderTargetingPoint(libCCAI_MoveCommand[p], goal);
+    if (!UnitOrderIsValid(u, command)) { libCCAI_ScoutRetryAt[p] = libCCAI_Clock + 8; return; }
+    serial = libCCAI_gf_TaskAssign(p, u, libCCAI_ScoutJob, 240, 2400, command, 0.0);
+    if (serial == 0) { return; }
+    libCCAI_Scout[p] = u;
+    libCCAI_ScoutSerial[p] = serial;
+    if (!libCCAI_gf_TryAbility(p, u, command, false, c_orderQueueReplace)) {
+        libCCAI_gf_TaskFinish(p, u, serial, false);
+        libCCAI_ScoutRetryAt[p] = libCCAI_Clock + 8;
+        return;
+    }
+    libCCAI_ScoutOrders[p] += 1;
+}

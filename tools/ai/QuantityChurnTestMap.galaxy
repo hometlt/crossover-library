@@ -1,0 +1,90 @@
+// Stock-only regression: bounded planner progress under quantity-only demand churn.
+int libCCAI_GrowthPassed;
+int libCCAI_GrowthFailed;
+trigger libCCAI_gt_GrowthRun;
+int libCCAI_QuantityChurnUpdates;
+trigger libCCAI_gt_QuantityChurn;
+bool libCCAI_gt_QuantityChurn_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    // Delegate to the original macro owner in the same admitted hook call.
+    libCCAI_gt_DefaultMacro_Func(false, true);
+    p = libCCAI_CurrentPlayer;
+    if (libCCAI_ArmyPolicyProduct[p] != "") {
+        if (libCCAI_gf_ArmyPolicyDemand(p, libCCAI_ArmyPolicyProduct[p], 128 + ModI(libCCAI_Clock, 2), 500)) { libCCAI_QuantityChurnUpdates += 1; }
+    }
+    return true;
+}
+
+void libCCAI_gf_GrowthExpect(bool value) {
+    if (value) { libCCAI_GrowthPassed += 1; }
+    else { libCCAI_GrowthFailed += 1; }
+}
+void libCCAI_gf_GrowthMetric(int index, int value) {
+    UnitCreate(1, "CommandCenter", 0, 1, Point(80.0 + IntToFixed(index / 12) * 8.0, 16.0 + IntToFixed(ModI(index, 12)) * 8.0), 0.0);
+    UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(MinI(4096, MaxI(0, value))) / 16.0);
+}
+bool libCCAI_gt_GrowthRun_Func(bool testConds, bool runActions) {
+    int i;
+    int army;
+    int registered;
+    int workers;
+    int income;
+    int mineralBank;
+    int producer;
+    int initialVersion;
+    if (!runActions) { return true; }
+    Wait(0.5, c_timeGame);
+    UnitCreate(1, "CommandCenter", 0, 2, Point(32.0, 32.0), 0.0);
+    for (i = 0; i < 12; i += 1) { UnitCreate(1, "SCV", 0, 2, Point(24.0 + IntToFixed(ModI(i, 6)) * 2.0, 36.0 + IntToFixed(i / 6) * 2.0), 0.0); }
+    for (i = 0; i < 8; i += 1) { UnitCreate(1, "MineralField", 0, 0, Point(21.0 + IntToFixed(i) * 3.0, 43.0), 0.0); }
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 50);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    libCCAI_gf_GrowthExpect(libCCAI_gf_DefaultStart(2, Point(32.0, 32.0), Point(42.0, 42.0)));
+    libCCAI_gf_GrowthExpect(libCCAI_ArmyPolicyTarget[2] == 8);
+    initialVersion = libCCAI_ProductionDemandVersion[2];
+    libCCAI_gt_QuantityChurn = TriggerCreate("libCCAI_gt_QuantityChurn_Func");
+    libCCAI_MacroHook[2] = libCCAI_gt_QuantityChurn;
+
+    for (i = 0; i < 900; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (TechTreeUnitCount(2, "Marine", c_techCountCompleteOnly) >= 3 && UnitGroupCount(libCCAI_CombatUnits[2], c_unitCountAlive) >= 3) { break; }
+    }
+    army = TechTreeUnitCount(2, "Marine", c_techCountCompleteOnly);
+    registered = UnitGroupCount(libCCAI_CombatUnits[2], c_unitCountAlive);
+    workers = TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly);
+    income = PlayerGetPropertyInt(2, c_playerPropMineralsCollected);
+    mineralBank = PlayerGetPropertyInt(2, c_playerPropMinerals);
+    producer = TechTreeUnitCount(2, "Barracks", c_techCountCompleteOnly);
+    libCCAI_gf_GrowthExpect(army >= 3);
+    libCCAI_gf_GrowthExpect(registered >= 3 && registered <= army);
+    libCCAI_gf_GrowthExpect(workers == 16 && libCCAI_gf_HarvestKnownTypeCount(2, "SCV") == workers);
+    libCCAI_gf_GrowthExpect(libCCAI_IntelArmy[2] == 0 && libCCAI_IntelThreat[2] == 0);
+    libCCAI_gf_GrowthExpect(income > 0 && producer >= 1);
+    libCCAI_gf_GrowthExpect(libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    libCCAI_gf_GrowthExpect(TechTreeRequirementsEnabled(2) && !libCCAI_CatalogCapped);
+    libCCAI_gf_GrowthExpect(libCCAI_QuantityChurnUpdates > 32);
+    libCCAI_gf_GrowthExpect(libCCAI_ProductionDemandVersion[2] - initialVersion >= libCCAI_QuantityChurnUpdates);
+    libCCAI_gf_GrowthMetric(54, libCCAI_QuantityChurnUpdates);
+    libCCAI_gf_GrowthMetric(55, libCCAI_ProductionDemandVersion[2] - initialVersion);
+    libCCAI_gf_Detach(2);
+    Wait(1.0, c_timeGame);
+    libCCAI_gf_GrowthExpect(!libCCAI_Enabled[2] && libCCAI_TaskOwnerCount[2] == 0 && libCCAI_ReservedMinerals[2] == 0);
+    libCCAI_gf_GrowthMetric(0, libCCAI_ArmyPolicyTarget[2]);
+    libCCAI_gf_GrowthMetric(1, registered);
+    libCCAI_gf_GrowthMetric(3, income);
+    libCCAI_gf_GrowthMetric(4, mineralBank);
+    libCCAI_gf_GrowthMetric(5, libCCAI_ServiceFaults[2]);
+    libCCAI_gf_GrowthMetric(6, workers);
+    libCCAI_gf_GrowthMetric(7, producer);
+    libCCAI_gf_GrowthMetric(8, army);
+    libCCAI_gf_GrowthMetric(10, libCCAI_PeakOrdersPerSlice[2]);
+    libCCAI_gf_GrowthMetric(11, libCCAI_CatalogNodeCount);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_GrowthPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_GrowthFailed);
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); }
+void InitTriggers() { libCCAI_gt_GrowthRun = TriggerCreate("libCCAI_gt_GrowthRun_Func"); TriggerAddEventMapInit(libCCAI_gt_GrowthRun); }
+void InitMap() { InitLibs(); InitTriggers(); }

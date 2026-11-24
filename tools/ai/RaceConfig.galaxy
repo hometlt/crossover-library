@@ -1,0 +1,50 @@
+// Generated from race-config.json by game/race-config.mjs: do not edit, edit the json.
+// The per-race corrections of the unit model; see UnitModel.galaxy for what each one does.
+void libCCAI_cfg_Apply(int player) {
+    string race;
+    libCCAI_gf_ConfigClear(player);
+    race = PlayerRace(player);
+    if (race == "Terr") {
+        libCCAI_gf_ConfigScout(player, libCCAI_port_TypeOf("SCV"));
+    }
+    if (race == "Prot") {
+        libCCAI_gf_ConfigScout(player, libCCAI_port_TypeOf("Probe"));
+    }
+    if (race == "Zerg") {
+        libCCAI_gf_ConfigSupport(player, libCCAI_port_TypeOf("Queen"));
+        libCCAI_gf_ConfigScout(player, libCCAI_port_TypeOf("Overlord"));
+        libCCAI_gf_ConfigScout(player, libCCAI_port_TypeOf("Drone"));
+    }
+    if (race == "UED") {
+        libCCAI_gf_ConfigRole(player, libCCAI_ROLE_Supply, libCCAI_port_TypeOf("Arsenal"));
+        libCCAI_gf_ConfigCalled(player, libCCAI_port_TypeOf("BeaconUED"), libCCAI_port_TypeOf("OperationHeadquarters"), 10);
+        libCCAI_port_CallSet(libCCAI_port_TypeOf("BeaconUED"), "WarpUEDBeacon");
+        libCCAI_gf_ConfigScout(player, libCCAI_port_TypeOf("Salvager"));
+    }
+    if (race == "Dragon") {
+        libCCAI_port_BuffGiver("AugmentationPit", "AugmentationPitLesser");
+        libCCAI_port_BuffGiver("AugmentationPit", "AugmentationPitGreater");
+        libCCAI_port_BuffGiver("AugmentationPit", "AugmentationPitTowering");
+        libCCAI_port_BuffGiver("AugmentationPit", "AugmentationPitFrontier");
+        libCCAI_gf_ConfigScout(player, libCCAI_port_TypeOf("RazorbackNoFootprint"));
+        libCCAI_gf_ConfigScout(player, libCCAI_port_TypeOf("Plodder"));
+    }
+    if (race == "Nod") {
+        libCCAI_gf_ConfigScout(player, libCCAI_port_TypeOf("NodEmissary"));
+    }
+    if (race == "GDI") {
+        libCCAI_gf_ConfigScout(player, libCCAI_port_TypeOf("GDISurveyor"));
+    }
+    if (race == "Scrin") {
+        libCCAI_gf_ConfigScout(player, libCCAI_port_TypeOf("ScrinExplorer"));
+    }
+    if (race == "Empire") {
+        libCCAI_port_CarrierSet(libCCAI_port_TypeOf("EmpireConstructionYard"));
+    }
+    if (race == "ZOCOM") {
+        libCCAI_port_CarrierSet(libCCAI_port_TypeOf("ZOCOMCommandCenter"));
+    }
+    if (race == "CABAL") {
+        libCCAI_port_CarrierSet(libCCAI_port_TypeOf("CABALCommandCenter"));
+    }
+}

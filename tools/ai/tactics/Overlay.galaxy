@@ -1,0 +1,106 @@
+// Overlay: an on-screen panel of the universal AI's estimates and decisions (game build only), for an
+// observer of a game (the user watches the bots; --observer) and for any player: every
+// ov_Every seconds the text of two labels is set, shown to everyone:
+//   - player 1 (the universal AI): economy (money, supply, workers, halls and the limit), the army
+//     (mode, why it waits, our worth against what is known of the enemy, the battle estimate in
+//     per cent, the rally), what is expected (a rush, danger at a base), the kinds of units in use
+//     with their weights, what the enemy is known to be made of (counters), and what the tactics
+//     scripts are doing (raids, drops, siege, upgrades, scouting);
+//   - player 2 (the game's AI, whose decisions are not ours to read): what the game shows of it
+//     (money, supply, units) and what player 1 has worked out about it.
+// Only text: no state of the AI changes here.
+// ponytail: no layout beyond two stacked labels; no per-player panels past player 2.
+
+const int libCCAI_ov_Every = 2;
+trigger libCCAI_ov_Tick;
+int libCCAI_ov_Dialog;
+int libCCAI_ov_Label1;
+int libCCAI_ov_Label2;
+bool libCCAI_ov_Made;
+
+string libCCAI_ov_Clock(int seconds) {
+    string sec;
+    sec = IntToString(seconds % 60);
+    if (seconds % 60 < 10) { sec = "0" + sec; }
+    return IntToString(seconds / 60) + ":" + sec;
+}
+string libCCAI_ov_Mode(int mode) {
+    if (mode == libCCAI_ARMY_Attack) { return "ATTACK"; }
+    if (mode == libCCAI_ARMY_Defend) { return "DEFEND"; }
+    return "gather";
+}
+string libCCAI_ov_Why(int why) {
+    if (why == libCCAI_WAIT_Few) { return "too few units"; }
+    if (why == libCCAI_WAIT_Weaker) { return "weaker than the enemy"; }
+    if (why == libCCAI_WAIT_Calm) { return "calm after a retreat"; }
+    if (why == libCCAI_WAIT_Going) { return "going"; }
+    if (why == libCCAI_WAIT_Lost) { return "retreat: lost units"; }
+    if (why == libCCAI_WAIT_Outmatched) { return "retreat: outmatched"; }
+    if (why == libCCAI_WAIT_Scouting) { return "looking before the attack"; }
+    if (why == libCCAI_WAIT_Recalled) { return "called back"; }
+    return "-";
+}
+string libCCAI_ov_Mine(int p) {
+    string s;
+    string kinds;
+    int i;
+    int shown;
+    int at;
+    s = "<c val=\"ffff88\">PLAYER " + IntToString(p) + " - universal AI   " + libCCAI_ov_Clock(libCCAI_port_Time()) + "</c><n/>";
+    s += "money " + IntToString(PlayerGetPropertyInt(p, c_playerPropMinerals)) + " / gas " + IntToString(PlayerGetPropertyInt(p, c_playerPropVespene));
+    s += "   supply " + IntToString(PlayerGetPropertyInt(p, c_playerPropSuppliesUsed)) + "/" + IntToString(PlayerGetPropertyInt(p, c_playerPropSuppliesMade)) + "<n/>";
+    s += "workers " + IntToString(libCCAI_EcoWorkers[p]) + "   halls " + IntToString(libCCAI_EcoHalls[p]) + "+" + IntToString(libCCAI_EcoHallsUnready[p]) + " (limit " + IntToString(libCCAI_EcoBaseLimit[p]) + ")   gas wanted " + IntToString(libCCAI_EcoGasWanted[p]) + "<n/>";
+    s += "<c val=\"88ff88\">ARMY " + libCCAI_ov_Mode(libCCAI_ArmyMode[p]) + "</c>  (" + libCCAI_ov_Why(libCCAI_ArmyWhyNot[p]) + ")<n/>";
+    s += "units " + IntToString(libCCAI_ArmyCount[p]) + "   worth " + IntToString(libCCAI_OwnValue[p]) + " vs enemy known " + IntToString(libCCAI_FoeValue[p]) + " (" + IntToString(libCCAI_FoeCount[p]) + " units)<n/>";
+    s += "battle estimate " + IntToString(libCCAI_ArmyPowerKnown[p]) + "% (100 even, attack from " + IntToString(libCCAI_ARMY_Edge) + ")   threat " + IntToString(libCCAI_ArmyThreatWorth[p]) + "<n/>";
+    if (libCCAI_EcoArmyFirst[p]) { s += "<c val=\"ffaa44\">BEHIND the enemy: army first (no workers past 44, no new base, no strikes)</c><n/>"; }
+    if (libCCAI_port_Time() < libCCAI_EcoRushUntil[p]) { s += "<c val=\"ff8888\">RUSH expected: no new hall, army home</c><n/>"; }
+    s += "attacks " + IntToString(libCCAI_ArmyAttacks[p]) + "  retreats " + IntToString(libCCAI_ArmyRetreats[p]) + "  base dangers " + IntToString(libCCAI_EcoDangers[p]) + "  defences " + IntToString(libCCAI_StratDefences[p]) + "<n/>";
+    // The kinds in use.
+    kinds = "";
+    shown = 0;
+    for (i = 0; i < libCCAI_OptCount[p] && shown < 8; i += 1) {
+        at = p * 30 + i;
+        if (!libCCAI_OptOn[at]) { continue; }
+        kinds += libCCAI_port_TypeName[libCCAI_OptType[at]] + " " + IntToString(libCCAI_OptHave[at]) + "(w" + IntToString(libCCAI_OptWeight[at]) + ") ";
+        shown += 1;
+    }
+    s += "<c val=\"88ccff\">in use:</c> " + kinds + "<n/>";
+    s += "<c val=\"88ccff\">enemy:</c> siege " + IntToString(libCCAI_FoeSiege[p]) + "  anti-air " + IntToString(libCCAI_FoeAntiAir[p]) + "  air " + IntToString(libCCAI_FoeAirWorth[p]) + "  armoured " + IntToString(libCCAI_FoeArmored[p]) + "  light " + IntToString(libCCAI_FoeLight[p]) + "  splash " + IntToString(libCCAI_FoeSplash[p]) + " (range " + IntToString(libCCAI_FoeSplashRange[p] / 10) + ")<n/>";
+    s += "<c val=\"88ccff\">tech intel (what its structures make):</c> total " + IntToString(libCCAI_ForeTotal[p]) + "  air " + IntToString(libCCAI_ForeAir[p]) + "  anti-air " + IntToString(libCCAI_ForeAntiAir[p]) + "  siege " + IntToString(libCCAI_ForeSiege[p]) + "  armoured " + IntToString(libCCAI_ForeArmored[p]) + "  light " + IntToString(libCCAI_ForeLight[p]) + "<n/>";
+    s += "<c val=\"88ccff\">tactics:</c> raids " + IntToString(libCCAI_rd_Raids[p]) + " (state " + IntToString(libCCAI_rd_State[p]) + ")  looks " + IntToString(libCCAI_rd_Looks[p]) + "  drops " + IntToString(libCCAI_dr_Drops[p]) + "/" + IntToString(libCCAI_dr_Backs[p]) + " back  siege " + IntToString(libCCAI_sg_Deployed[p]) + "/" + IntToString(libCCAI_sg_Packed[p]) + " packed  upgrades " + IntToString(libCCAI_ug_Started[p]) + "  stim " + IntToString(libCCAI_st_Used[p]) + "  casts " + IntToString(libCCAI_cs_Cast[p]) + "<n/>";
+    s += "<c val=\"88ccff\">strike:</c> " + IntToString(libCCAI_sk_Strikes[p]) + " sent, " + IntToString(libCCAI_sk_Taken[p]) + " halls taken, state " + IntToString(libCCAI_sk_State[p]) + ", site " + IntToString(libCCAI_sk_Site[p]) + ", needs " + IntToString(libCCAI_sk_Need[p]) + "   enemy army seen " + IntToString(libCCAI_sk_ArmyWorth[p]) + " worth " + libCCAI_ov_Clock(libCCAI_port_Time() - libCCAI_sk_ArmyWhen[p]) + " ago<n/>";
+    s += "scout legs " + IntToString(libCCAI_ScoutLegs[p]) + "  enemy bases known " + IntToString(libCCAI_WatchHalls[p]) + "  alerts " + IntToString(libCCAI_WatchAlerts[p]) + "  clears " + IntToString(libCCAI_ArmyClears[p]) + "<n/>";
+    return s;
+}
+string libCCAI_ov_Other(int p) {
+    string s;
+    s = "<c val=\"ffaa66\">PLAYER " + IntToString(p) + " - the game's AI (what shows)</c><n/>";
+    s += "money " + IntToString(PlayerGetPropertyInt(p, c_playerPropMinerals)) + " / gas " + IntToString(PlayerGetPropertyInt(p, c_playerPropVespene));
+    s += "   supply " + IntToString(PlayerGetPropertyInt(p, c_playerPropSuppliesUsed)) + "/" + IntToString(PlayerGetPropertyInt(p, c_playerPropSuppliesMade)) + "<n/>";
+    s += "units " + IntToString(UnitGroupCount(UnitGroup(null, p, RegionEntireMap(), UnitFilter(0, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll));
+    s += "   structures " + IntToString(UnitGroupCount(UnitGroup(null, p, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll)) + "<n/>";
+    s += "AI difficulty " + IntToString(AIPlayerDifficulty(p)) + "<n/>";
+    return s;
+}
+bool libCCAI_ov_Tick_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (!libCCAI_ov_Made) {
+        libCCAI_ov_Made = true;
+        libCCAI_ov_Dialog = DialogCreate(600, 640, c_anchorTopLeft, 12, 60, false);
+        libCCAI_ov_Label1 = DialogControlCreate(libCCAI_ov_Dialog, c_triggerControlTypeLabel);
+        libCCAI_ov_Label2 = DialogControlCreate(libCCAI_ov_Dialog, c_triggerControlTypeLabel);
+        DialogControlSetSize(libCCAI_ov_Label1, PlayerGroupAll(), 580, 330);
+        DialogControlSetPosition(libCCAI_ov_Label1, PlayerGroupAll(), c_anchorTopLeft, 8, 4);
+        DialogControlSetSize(libCCAI_ov_Label2, PlayerGroupAll(), 580, 120);
+        DialogControlSetPosition(libCCAI_ov_Label2, PlayerGroupAll(), c_anchorTopLeft, 8, 345);
+        DialogSetVisible(libCCAI_ov_Dialog, PlayerGroupAll(), true);
+    }
+    if (libCCAI_EcoActive[1]) { DialogControlSetPropertyAsText(libCCAI_ov_Label1, c_triggerControlPropertyText, PlayerGroupAll(), StringToText(libCCAI_ov_Mine(1))); }
+    if (PlayerType(2) == c_playerTypeComputer && !libCCAI_EcoActive[2]) { DialogControlSetPropertyAsText(libCCAI_ov_Label2, c_triggerControlPropertyText, PlayerGroupAll(), StringToText(libCCAI_ov_Other(2))); }
+    return true;
+}
+void libCCAI_ov_Init() {
+    libCCAI_ov_Tick = TriggerCreate("libCCAI_ov_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_ov_Tick, IntToFixed(libCCAI_ov_Every), c_timeGame);
+}

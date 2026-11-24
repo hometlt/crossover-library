@@ -1,0 +1,26 @@
+<Catalog>
+  <CUser id="UniversalAI">
+    <Fields index="0" Id="Race" Type="GameLink" Count="1">
+      <Flags index="Modifiable" value="1" />
+      <GameLinkType value="Race" />
+    </Fields>
+    <Fields index="1" Id="Unit" Type="Unit" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Fields index="2" Id="AddRoles" Type="Int" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Fields index="3" Id="RemoveRoles" Type="Int" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Fields index="4" Id="Ability" Type="AbilCmd" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Fields index="5" Id="Capability" Type="String" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+    <Fields index="6" Id="Tactic" Type="String" Count="32">
+      <Flags index="Modifiable" value="1" />
+    </Fields>
+  </CUser>
+</Catalog>

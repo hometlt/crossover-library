@@ -1,0 +1,36 @@
+include "TriggerLibs/natives"
+string[20] libCAI1_gv_NodProduct;
+string[20] libCAI1_gv_NodBuildAbility;
+bool[20] libCAI1_gv_NodSupport;
+int[20] libCAI1_gv_NodMinerals;
+int[20] libCAI1_gv_NodVespene;
+unitgroup[16] libCAI1_gv_NodBuilders;
+int[16] libCAI1_gv_NodBuilderCursor;
+int[16] libCAI1_gv_NodRegistryRevision;
+unitgroup[16] libCAI1_gv_NodIssuedBuilders;
+int[16] libCAI1_gv_NodIssuedSlice;
+void libCAI1_InitVariables ();
+
+void libCAI1_gf_NodUnregisterBuilder (int lp_p, unit lp_u);
+
+bool libCAI1_gf_NodTryBlueprint (int lp_p, unit lp_builder, int lp_index);
+
+bool libCAI1_gf_NodHasBlueprint (unit lp_builder, int lp_index);
+
+bool libCAI1_gf_NodBuilderType (string lp_kind);
+
+bool libCAI1_gf_NodTryPlace (int lp_p, unit lp_builder, int lp_index, point lp_destination, unit lp_geyser);
+
+bool libCAI1_gf_NodConstructionStep (int lp_p, int lp_index, bool lp_requested, point lp_destination, unit lp_geyser);
+
+bool libCAI1_gf_NodQueueFree (int lp_index, bool lp_primaryBusy, bool lp_supportBusy);
+
+void libCAI1_gf_NodProductionInit ();
+
+void libCAI1_gf_NodReclassifyBuilder (unit lp_u, int lp_oldOwner);
+
+bool libCAI1_gf_NodRegisterBuilder (int lp_p, unit lp_u);
+
+unit libCAI1_gf_NodNextBuilder (int lp_p);
+
+

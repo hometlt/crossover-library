@@ -1,0 +1,151 @@
+// Opt-in native fixture: requires SettingsTestData.xml in the test map only.
+trigger libCCAI_gt_TestCapability;
+int libCCAI_TestCapabilityCalls = 0;
+bool libCCAI_TestCapabilityNested = false;
+bool libCCAI_TestCapabilityOrder = false;
+bool libCCAI_gt_TestCapability_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    p = libCCAI_CurrentPlayer;
+    libCCAI_TestCapabilityCalls += 1;
+    libCCAI_TestCapabilityNested = !libCCAI_gf_TryCapability(p, libCCAI_CapabilityUnit, libCCAI_CapabilityId);
+    libCCAI_TestCapabilityOrder = libCCAI_gf_TryAbility(p, libCCAI_CapabilityUnit,
+        OrderTargetingPoint(libCCAI_gf_SettingsAbility(p, 1), Point(96.0, 80.0)), false, c_orderQueueReplace);
+    return true;
+}
+void libCCAI_gt_TestCapability_Init() {
+    libCCAI_gt_TestCapability = TriggerCreate("libCCAI_gt_TestCapability_Func");
+}
+void libCCAI_gf_TestDrainSettings() {
+    int i;
+    for (i = 0; i < 128 && libCCAI_gf_SettingsPending(); i += 1) {
+        libCCAI_gf_SettingsSlice(64);
+        if (ModI(i, 8) == 7) { Wait(0.0, c_timeGame); }
+    }
+}
+void libCCAI_gf_RunSettingsTests() {
+    unit u;
+    unit created;
+    int profile;
+    int count;
+    int before;
+    int epoch;
+    int raceNode;
+    int i;
+    libCCAI_gf_StartNativeFixture(2);
+    UserDataSetAbilCmd("UniversalAI", "Fixture", "Ability", 1, AbilityCommand("move", 0));
+    libCCAI_gf_TestExpect(!libCCAI_gf_SettingsBind(0, "UniversalAI", "Fixture", false));
+    libCCAI_gf_TestExpect(!libCCAI_gf_SettingsBind(2, "UniversalAI", "", false));
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsBind(2, "UniversalAI", "Fixture", false));
+    profile = libCCAI_SettingsPlayerProfile[2];
+    count = libCCAI_SettingsProfileCount;
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsBind(1, "UniversalAI", "Fixture", false));
+    libCCAI_gf_TestExpect(libCCAI_SettingsPlayerProfile[1] == profile && libCCAI_SettingsProfileCount == count);
+    before = libCCAI_SettingsWork;
+    libCCAI_gf_SettingsSlice(1);
+    libCCAI_gf_TestExpect(libCCAI_SettingsWork - before == 1);
+    libCCAI_gf_TestDrainSettings();
+    libCCAI_gf_TestDrainCatalog();
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsStatus(2) == 2 && libCCAI_SettingsProfiles[profile].matched);
+    libCCAI_gf_TestExpect((libCCAI_gf_CatalogBaseRoles("Marine") & libCCAI_ROLE_Combat) != 0);
+    libCCAI_gf_TestExpect((libCCAI_gf_SettingsRoles(2, "Marine") & libCCAI_ROLE_Healer) != 0);
+    libCCAI_gf_TestExpect((libCCAI_gf_SettingsRoles(2, "Marine") & libCCAI_ROLE_Combat) == 0);
+    libCCAI_gf_TestExpect((libCCAI_gf_CatalogBaseRoles("Marine") & libCCAI_ROLE_Healer) == 0);
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsString(2, "Capability", 1) == "fixture.move");
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsString(2, "Tactic", 1) == "ambush");
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsAbility(2, 1) == AbilityCommand("move", 0));
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsAbility(2, 33) == null);
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsUnit(2, "AddRoles", 1) == "" && libCCAI_gf_SettingsString(2, "UnknownField", 1) == "");
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsBind(1, "AI", "Prot", true));
+    libCCAI_gf_TestDrainSettings();
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsStatus(1) == 2);
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsUnit(1, "Unit TownHall", 1) == "CommandCenter");
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsUnit(1, "Unit DropOff", 1) == "Refinery");
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsUnit(1, "Unit MCV", 1) == "" && libCCAI_gf_SettingsInt(1, "Unit MCV", 1) == 1);
+    libCCAI_gf_TestExpect((libCCAI_gf_SettingsRoles(1, "Marine") & libCCAI_ROLE_Worker) != 0 && (libCCAI_gf_SettingsRoles(2, "Marine") & libCCAI_ROLE_Worker) == 0);
+    UnitCreate(1, "Marine", 0, 2, Point(64.0, 80.0), 0.0);
+    u = UnitLastCreated();
+    libCCAI_gf_TestExpect(!libCCAI_gf_RegisterCapability("", libCCAI_gt_TestCapability));
+    libCCAI_gf_TestExpect(libCCAI_gf_RegisterCapability("fixture.move", libCCAI_gt_TestCapability));
+    libCCAI_gf_TestExpect(!libCCAI_gf_TryCapability(2, u, "fixture.move"));
+    libCCAI_Busy = true;
+    libCCAI_CurrentPlayer = 2;
+    libCCAI_OrdersLeft[2] = 1;
+    libCCAI_ScansLeft[2] = 2;
+    libCCAI_MacroLeft[2] = 0;
+    libCCAI_gf_TestExpect(!libCCAI_gf_TryCapability(1, u, "fixture.move"));
+    libCCAI_gf_TestExpect(!libCCAI_gf_TryCapability(2, u, "unknown.handler"));
+    libCCAI_ScansLeft[2] = 0;
+    libCCAI_gf_TestExpect(!libCCAI_gf_TryCapability(2, u, "fixture.move"));
+    libCCAI_ScansLeft[2] = 2;
+    libCCAI_gf_TestExpect(libCCAI_gf_TryCapability(2, u, libCCAI_gf_SettingsString(2, "Capability", 1)));
+    libCCAI_gf_TestExpect(libCCAI_TestCapabilityCalls == 1 && libCCAI_TestCapabilityNested && libCCAI_TestCapabilityOrder);
+    libCCAI_gf_TestExpect(libCCAI_CapabilityUnit == null && libCCAI_CapabilityId == null && libCCAI_OrdersLeft[2] == 0 && libCCAI_ScansLeft[2] == 1);
+    libCCAI_gf_RegisterCapability("fixture.move", null);
+    libCCAI_gf_TestExpect(!libCCAI_gf_TryCapability(2, u, "fixture.move"));
+    libCCAI_Busy = false;
+    libCCAI_CurrentPlayer = 0;
+    UnitKill(u);
+    epoch = libCCAI_SettingsEpoch;
+    UserDataSetInt("UniversalAI", "Fixture", "AddRoles", 1, libCCAI_ROLE_Detector);
+    libCCAI_gf_TestExpect((libCCAI_gf_SettingsRoles(2, "Marine") & libCCAI_ROLE_Healer) != 0);
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsReload() && libCCAI_SettingsEpoch == epoch + 1);
+    libCCAI_gf_TestExpect(!libCCAI_gf_SettingsReload() && libCCAI_gf_SettingsStatus(2) == 1);
+    libCCAI_gf_TestDrainSettings();
+    libCCAI_gf_SettingsEnsurePlayer(2);
+    libCCAI_gf_TestDrainSettings();
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsStatus(2) == 2);
+    libCCAI_gf_TestExpect((libCCAI_gf_SettingsRoles(2, "Marine") & libCCAI_ROLE_Detector) != 0 && (libCCAI_gf_SettingsRoles(2, "Marine") & libCCAI_ROLE_Healer) == 0);
+    UserDataSetInt("UniversalAI", "Fixture", "AddRoles", 1, libCCAI_ROLE_Healer);
+    libCCAI_gf_TestExpect(!libCCAI_gf_SettingsBind(2, "MissingOptionalAIConfig", "None", false) && libCCAI_gf_SettingsStatus(2) == 2);
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsRoles(2, "Marine") == libCCAI_gf_CatalogBaseRoles("Marine"));
+    libCCAI_gf_SettingsBindDefault(2);
+    libCCAI_gf_TestDrainSettings();
+    libCCAI_gf_SettingsEnsurePlayer(2);
+    libCCAI_gf_TestExpect(libCCAI_SettingsPlayerAuto[2] && libCCAI_SettingsPlayerType[2] == "UniversalAI" && libCCAI_SettingsProfiles[libCCAI_SettingsPlayerProfile[2]].matched);
+    UserDataSetGameLink("UniversalAI", "Fixture", "Race", 1, "Zerg");
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsReload());
+    libCCAI_gf_TestDrainSettings();
+    libCCAI_gf_SettingsEnsurePlayer(2);
+    libCCAI_gf_TestDrainSettings();
+    libCCAI_gf_SettingsEnsurePlayer(2);
+    libCCAI_gf_TestDrainSettings();
+    libCCAI_gf_TestExpect(libCCAI_SettingsPlayerType[2] == "AI" && libCCAI_SettingsPlayerFallback[2] && libCCAI_gf_SettingsStatus(2) == 2);
+    UserDataSetGameLink("UniversalAI", "Fixture", "Race", 1, "Terr");
+    libCCAI_gf_SettingsReload();
+    libCCAI_gf_TestDrainSettings();
+    // Explicit-instance misses are partial; race misses are valid automatic defaults.
+    libCCAI_gf_SettingsBind(2, "UniversalAI", "MissingProfile", false);
+    libCCAI_gf_TestDrainSettings();
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsStatus(2) == 3);
+    libCCAI_gf_SettingsBind(2, "UniversalAI", "MissingRace", true);
+    libCCAI_gf_TestDrainSettings();
+    libCCAI_gf_TestExpect(libCCAI_gf_SettingsStatus(2) == 2);
+    // Prove discovery from a native race and one owned-unit bootstrap snapshot.
+    libCCAI_gf_Detach(2);
+    TriggerEnable(libCCAI_gt_CatalogCreated, false);
+    UnitCreate(1, "Zealot", 0, 2, Point(56.0, 80.0), 0.0);
+    u = UnitLastCreated();
+    libCCAI_gf_CatalogReset();
+    libCCAI_gf_TestDrainCatalog();
+    libCCAI_gf_StartNativeFixture(2);
+    raceNode = libCCAI_gf_CatalogRequest(c_gameCatalogRace, PlayerRace(2));
+    libCCAI_gf_TestExpect(raceNode > 0);
+    for (i = 0; i < 128 && !libCCAI_CatalogNodes[raceNode].scanned; i += 1) { libCCAI_gf_CatalogSlice(1); }
+    libCCAI_gf_TestExpect(libCCAI_CatalogNodes[raceNode].outgoing != 0);
+    libCCAI_gf_CatalogSeedSlice();
+    libCCAI_gf_TestExpect(DataTableGetInt(true, libCCAI_gf_CatalogKey(c_gameCatalogUnit, "Zealot")) > 0);
+    libCCAI_CatalogSeedUnits[2] = null;
+    TriggerEnable(libCCAI_gt_CatalogCreated, true);
+    UnitCreate(1, "Observer", 0, 2, Point(56.0, 84.0), 0.0);
+    created = UnitLastCreated();
+    Wait(0.125, c_timeGame);
+    libCCAI_gf_TestExpect(DataTableGetInt(true, libCCAI_gf_CatalogKey(c_gameCatalogUnit, "Observer")) > 0);
+    UnitKill(created);
+    UnitKill(u);
+    libCCAI_gf_Detach(2);
+    libCCAI_gf_SettingsUnbind(1);
+    libCCAI_gf_SettingsUnbind(2);
+    libCCAI_gf_CatalogReset();
+    libCCAI_gf_TestDrainCatalog();
+}

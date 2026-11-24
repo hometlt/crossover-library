@@ -1,0 +1,545 @@
+include "TriggerLibs/NativeLib"
+include "LibCAI2_h"
+void libCAI2_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+bool libCAI2_InitVariables_completed = false;
+void libCAI2_InitVariables () {
+    if (libCAI2_InitVariables_completed) {
+        return;
+    }
+    libCAI2_InitVariables_completed = true;
+}
+
+bool libCAI2_gt_StrategicPulse_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    int lv_i;
+    // Automatic Variable Declarations
+    const int autoA000060C_ae = 14;
+    const int autoA000060C_ai = 1;
+    // Variable Initialization
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    libCAI2_gv_Clock += 1;
+    if ((libCAI2_gv_Busy == true)) {
+        return true;
+    }
+    lv_i = 0;
+    for ( ; ((autoA000060C_ai >= 0 && lv_i <= autoA000060C_ae) || (autoA000060C_ai < 0 && lv_i >= autoA000060C_ae)); lv_i += autoA000060C_ai ) {
+        libCAI2_gv_Cursor = (ModI(libCAI2_gv_Cursor, 15) + 1);
+        if ((libCAI2_gf_ServicePlayer(libCAI2_gv_Cursor))) {
+            break;
+        }
+    }
+    return true;
+}
+
+void libCAI2_gt_StrategicPulse_Init () {
+    libCAI2_gt_StrategicPulse = TriggerCreate("libCAI2_gt_StrategicPulse_Func");
+    TriggerAddEventTimePeriodic(libCAI2_gt_StrategicPulse, 0.25, c_timeGame);
+}
+
+void libCAI2_InitTriggers () {
+    libCAI2_gt_StrategicPulse_Init();
+}
+
+bool libCAI2_InitLib_completed = false;
+void libCAI2_InitLib () {
+    if (libCAI2_InitLib_completed) {
+        return;
+    }
+    libCAI2_InitLib_completed = true;
+    libCAI2_InitLibraries();
+    libCAI2_InitVariables();
+    libCAI2_InitTriggers();
+}
+
+
+
+bool libCAI2_gf_TrySpendScan (int lp_p) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return false;
+    }
+    if (((!((libCAI2_gv_Busy == true))) || (lp_p != libCAI2_gv_CurrentPlayer) || (libCAI2_gv_ScansLeft[lp_p] <= 0))) {
+        return false;
+    }
+    libCAI2_gv_ScansLeft[lp_p] -= 1;
+    return true;
+}
+
+
+bool libCAI2_gf_ConfigureWarcraftExample (int lp_p) {
+    // Automatic Variable Declarations
+    // Implementation
+    return libCAI2_gf_Configure(lp_p, 20, 2, 5, true, false, 12, 125, 80, 720, 16, 64, 2);
+}
+
+
+bool libCAI2_gf_Configure (int lp_p, int lp_workers, int lp_bases, int lp_supplyBuffer, bool lp_usesSupply, bool lp_usesPower, int lp_attackMinimum, int lp_attackRatio, int lp_retreatRatio, int lp_attackDelay, int lp_orders, int lp_scans, int lp_macro) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return false;
+    }
+    if (((lp_workers < 0) || (lp_bases < 1) || (lp_bases > 32) || (lp_supplyBuffer < 0))) {
+        return false;
+    }
+    if (((lp_attackMinimum < 1) || (lp_attackRatio < 100) || (lp_attackRatio > 1000))) {
+        return false;
+    }
+    if (((lp_retreatRatio < 1) || (lp_retreatRatio >= lp_attackRatio))) {
+        return false;
+    }
+    if (((lp_attackDelay < 1) || (lp_attackDelay > 86400))) {
+        return false;
+    }
+    if (((lp_orders < 1) || (lp_orders > 64) || (lp_scans < 1) || (lp_scans > 256) || (lp_macro < 1) || (lp_macro > 16))) {
+        return false;
+    }
+    libCAI2_gv_Enabled[lp_p] = false;
+    libCAI2_gv_SenseHook[lp_p] = null;
+    libCAI2_gv_MacroHook[lp_p] = null;
+    libCAI2_gv_ArmyHook[lp_p] = null;
+    libCAI2_gv_CombatUnits[lp_p] = null;
+    libCAI2_gv_ArmyCursor[lp_p] = 0;
+    libCAI2_gv_AttackGoal[lp_p] = null;
+    libCAI2_gv_DefenseGoal[lp_p] = null;
+    libCAI2_gv_AttackCommand[lp_p] = AbilityCommand("attack", 0);
+    libCAI2_gv_MoveCommand[lp_p] = AbilityCommand("move", 0);
+    libCAI2_gv_CoreAcceptedOrders[lp_p] = 0;
+    libCAI2_gv_PeakOrdersPerSlice[lp_p] = 0;
+    libCAI2_gv_SlicesServed[lp_p] = 0;
+    libCAI2_gv_WorkerTarget[lp_p] = lp_workers;
+    libCAI2_gv_BaseTarget[lp_p] = lp_bases;
+    libCAI2_gv_SupplyBuffer[lp_p] = lp_supplyBuffer;
+    libCAI2_gv_UsesSupply[lp_p] = lp_usesSupply;
+    libCAI2_gv_UsesPower[lp_p] = lp_usesPower;
+    libCAI2_gv_AttackMinimum[lp_p] = lp_attackMinimum;
+    libCAI2_gv_AttackRatio[lp_p] = lp_attackRatio;
+    libCAI2_gv_RetreatRatio[lp_p] = lp_retreatRatio;
+    libCAI2_gv_AttackDelay[lp_p] = lp_attackDelay;
+    libCAI2_gv_OrderLimit[lp_p] = lp_orders;
+    libCAI2_gv_ScanLimit[lp_p] = lp_scans;
+    libCAI2_gv_MacroLimit[lp_p] = lp_macro;
+    libCAI2_gv_Revision[lp_p] += 1;
+    libCAI2_gv_Ready[lp_p] = false;
+    libCAI2_gv_Mode[lp_p] = libCAI2_gv_MODE_Recover;
+    return true;
+}
+
+
+void libCAI2_gf_UnregisterCombat (int lp_p, unit lp_u) {
+    // Automatic Variable Declarations
+    // Implementation
+    if (((!((libCAI2_gf_ValidPlayer(lp_p)))) || (lp_u == null))) {
+        return;
+    }
+    if ((libCAI2_gv_CombatUnits[lp_p] != null)) {
+        UnitGroupRemove(libCAI2_gv_CombatUnits[lp_p], lp_u);
+    }
+}
+
+
+bool libCAI2_gf_ServicePlayer (int lp_p) {
+    // Variable Declarations
+    int lv_spent;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return false;
+    }
+    if (((libCAI2_gv_Busy == true) || (!((libCAI2_gv_Enabled[lp_p] == true))))) {
+        return false;
+    }
+    if ((PlayerType(lp_p) != c_playerTypeComputer)) {
+        libCAI2_gf_Detach(lp_p);
+        return false;
+    }
+    libCAI2_gv_Busy = true;
+    libCAI2_gv_CurrentPlayer = lp_p;
+    libCAI2_gv_OrdersLeft[lp_p] = libCAI2_gv_OrderLimit[lp_p];
+    libCAI2_gv_ScansLeft[lp_p] = libCAI2_gv_ScanLimit[lp_p];
+    libCAI2_gv_MacroLeft[lp_p] = libCAI2_gv_MacroLimit[lp_p];
+    // No stale snapshot may survive a sensing pass that failed to finish.
+    libCAI2_gv_Ready[lp_p] = false;
+    TriggerExecute(libCAI2_gv_SenseHook[lp_p], true, true);
+    libCAI2_gf_Plan(lp_p);
+    if ((libCAI2_gv_Enabled[lp_p] == true) && (libCAI2_gv_Ready[lp_p] == true)) {
+        TriggerExecute(libCAI2_gv_MacroHook[lp_p], true, true);
+        if ((libCAI2_gv_Enabled[lp_p] == true)) {
+            // Faction special actions claim their units before generic movement.
+            TriggerExecute(libCAI2_gv_ArmyHook[lp_p], true, true);
+            libCAI2_gf_ArmySlice(lp_p);
+        }
+    }
+    libCAI2_gv_LastServed[lp_p] = libCAI2_gv_Clock;
+    lv_spent = (libCAI2_gv_OrderLimit[lp_p] - libCAI2_gv_OrdersLeft[lp_p]);
+    if ((lv_spent > libCAI2_gv_PeakOrdersPerSlice[lp_p])) {
+        libCAI2_gv_PeakOrdersPerSlice[lp_p] = lv_spent;
+    }
+    libCAI2_gv_SlicesServed[lp_p] += 1;
+    libCAI2_gv_CurrentPlayer = 0;
+    libCAI2_gv_Busy = false;
+    return true;
+}
+
+
+bool libCAI2_gf_ValidPlayer (int lp_p) {
+    // Automatic Variable Declarations
+    // Implementation
+    return ((lp_p >= 1) && (lp_p <= 15));
+}
+
+
+void libCAI2_gf_Plan (int lp_p) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return;
+    }
+    libCAI2_gv_NeedWorkers[lp_p] = false;
+    libCAI2_gv_NeedSupply[lp_p] = false;
+    libCAI2_gv_NeedPower[lp_p] = false;
+    libCAI2_gv_NeedExpansion[lp_p] = false;
+    libCAI2_gv_NeedArmy[lp_p] = false;
+    if (((!((libCAI2_gv_Ready[lp_p] == true))) || (libCAI2_gv_SnapshotRevision[lp_p] != libCAI2_gv_Revision[lp_p]))) {
+        libCAI2_gv_Mode[lp_p] = libCAI2_gv_MODE_Recover;
+        return;
+    }
+    libCAI2_gv_NeedWorkers[lp_p] = (libCAI2_gv_Workers[lp_p] < libCAI2_gv_WorkerTarget[lp_p]);
+    libCAI2_gv_NeedSupply[lp_p] = (libCAI2_gv_UsesSupply[lp_p] && (libCAI2_gv_FreeSupply[lp_p] < libCAI2_gv_SupplyBuffer[lp_p]));
+    libCAI2_gv_NeedPower[lp_p] = (libCAI2_gv_UsesPower[lp_p] && (libCAI2_gv_Power[lp_p] < 0));
+    libCAI2_gv_NeedArmy[lp_p] = ((libCAI2_gv_Army[lp_p] < libCAI2_gv_AttackMinimum[lp_p]) || ((libCAI2_gv_Army[lp_p] * 100) < (libCAI2_gv_EnemyArmy[lp_p] * libCAI2_gv_AttackRatio[lp_p])));
+    if ((libCAI2_gv_Bases[lp_p] == 0)) {
+        libCAI2_gv_Mode[lp_p] = libCAI2_gv_MODE_Recover;
+    }
+    else {
+        if ((libCAI2_gv_Threat[lp_p] > 0)) {
+            libCAI2_gv_Mode[lp_p] = libCAI2_gv_MODE_Defend;
+        }
+        else {
+            if ((libCAI2_gv_Mode[lp_p] == libCAI2_gv_MODE_Attack) && (libCAI2_gv_HasTarget[lp_p] == true) && (libCAI2_gv_Army[lp_p] >= libCAI2_gv_AttackMinimum[lp_p]) && ((libCAI2_gv_Army[lp_p] * 100) >= (libCAI2_gv_EnemyArmy[lp_p] * libCAI2_gv_RetreatRatio[lp_p]))) {
+                // Hysteresis: equal armies do not oscillate between attack and retreat.
+                libCAI2_gv_Mode[lp_p] = libCAI2_gv_MODE_Attack;
+            }
+            else {
+                if (((libCAI2_gv_Army[lp_p] < libCAI2_gv_AttackMinimum[lp_p]) || ((libCAI2_gv_Army[lp_p] * 100) < (libCAI2_gv_EnemyArmy[lp_p] * libCAI2_gv_AttackRatio[lp_p])))) {
+                    libCAI2_gv_Mode[lp_p] = libCAI2_gv_MODE_Rebuild;
+                }
+                else {
+                    if ((libCAI2_gv_HasTarget[lp_p] == true) && (libCAI2_gv_Clock >= libCAI2_gv_NextAttack[lp_p])) {
+                        libCAI2_gv_Mode[lp_p] = libCAI2_gv_MODE_Attack;
+                    }
+                    else {
+                        libCAI2_gv_Mode[lp_p] = libCAI2_gv_MODE_Develop;
+                    }
+                }
+            }
+        }
+    }
+    libCAI2_gv_NeedExpansion[lp_p] = ((((((((libCAI2_gv_Mode[lp_p] == libCAI2_gv_MODE_Develop) || (libCAI2_gv_Mode[lp_p] == libCAI2_gv_MODE_Attack)) && libCAI2_gv_CanExpand[lp_p]) && (!(libCAI2_gv_NeedPower[lp_p]))) && (!(libCAI2_gv_NeedSupply[lp_p]))) && (!(libCAI2_gv_NeedWorkers[lp_p]))) && (!(libCAI2_gv_NeedArmy[lp_p]))) && (libCAI2_gv_Bases[lp_p] < libCAI2_gv_BaseTarget[lp_p]));
+}
+
+
+void libCAI2_gf_Detach (int lp_p) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return;
+    }
+    libCAI2_gv_Enabled[lp_p] = false;
+    libCAI2_gv_Ready[lp_p] = false;
+    libCAI2_gv_Revision[lp_p] += 1;
+    libCAI2_gv_SenseHook[lp_p] = null;
+    libCAI2_gv_MacroHook[lp_p] = null;
+    libCAI2_gv_ArmyHook[lp_p] = null;
+    libCAI2_gv_CombatUnits[lp_p] = null;
+    libCAI2_gv_ArmyCursor[lp_p] = 0;
+}
+
+
+bool libCAI2_gf_TryAbility (int lp_p, unit lp_caster, order lp_command, bool lp_macro, int lp_queue) {
+    // Automatic Variable Declarations
+    // Implementation
+    if (((!((libCAI2_gf_ValidPlayer(lp_p)))) || (lp_caster == null) || (lp_command == null))) {
+        return false;
+    }
+    if (((!((libCAI2_gv_Enabled[lp_p] == true))) || (!((UnitIsAlive(lp_caster)))) || (UnitGetOwner(lp_caster) != lp_p))) {
+        return false;
+    }
+    if ((lp_queue != c_orderQueueReplace) && (lp_queue != c_orderQueueAddToFront)) {
+        return false;
+    }
+    if (((!((libCAI2_gv_Busy == true))) || (lp_p != libCAI2_gv_CurrentPlayer))) {
+        return false;
+    }
+    if ((lp_macro == true) && (libCAI2_gv_MacroLeft[lp_p] <= 0)) {
+        return false;
+    }
+    if (((!((UnitOrderIsValid(lp_caster, lp_command)))) || (!((libCAI2_gf_TrySpendOrder(lp_p)))))) {
+        return false;
+    }
+    if ((lp_macro == true)) {
+        libCAI2_gv_MacroLeft[lp_p] -= 1;
+    }
+    if ((!((UnitIssueOrder(lp_caster, lp_command, lp_queue))))) {
+        return false;
+    }
+    libCAI2_gv_CoreAcceptedOrders[lp_p] += 1;
+    return true;
+}
+
+
+void libCAI2_gf_AttackAccepted (int lp_p) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return;
+    }
+    libCAI2_gv_NextAttack[lp_p] = (libCAI2_gv_Clock + libCAI2_gv_AttackDelay[lp_p]);
+}
+
+
+bool libCAI2_gf_ConfigureNod (int lp_p) {
+    // Automatic Variable Declarations
+    // Implementation
+    return libCAI2_gf_Configure(lp_p, 24, 3, 6, true, true, 12, 125, 80, 720, 16, 64, 2);
+}
+
+
+bool libCAI2_gf_ConfigureTerranExample (int lp_p) {
+    // Automatic Variable Declarations
+    // Implementation
+    return libCAI2_gf_Configure(lp_p, 60, 3, 8, true, false, 20, 125, 80, 720, 16, 64, 2);
+}
+
+
+bool libCAI2_gf_TrySpendMacro (int lp_p) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return false;
+    }
+    if (((!((libCAI2_gv_Busy == true))) || (lp_p != libCAI2_gv_CurrentPlayer) || (libCAI2_gv_MacroLeft[lp_p] <= 0))) {
+        return false;
+    }
+    libCAI2_gv_MacroLeft[lp_p] -= 1;
+    return true;
+}
+
+
+bool libCAI2_gf_Attach (int lp_p, trigger lp_sense, trigger lp_macro, trigger lp_army) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return false;
+    }
+    if (((libCAI2_gv_Revision[lp_p] == 0) || (lp_sense == null) || (lp_macro == null) || (lp_army == null))) {
+        return false;
+    }
+    libCAI2_gv_SenseHook[lp_p] = lp_sense;
+    libCAI2_gv_MacroHook[lp_p] = lp_macro;
+    libCAI2_gv_ArmyHook[lp_p] = lp_army;
+    libCAI2_gv_Enabled[lp_p] = true;
+    libCAI2_gv_NextAttack[lp_p] = (libCAI2_gv_Clock + libCAI2_gv_AttackDelay[lp_p]);
+    return true;
+}
+
+
+bool libCAI2_gf_Observe (int lp_p, int lp_revision, int lp_workers, int lp_bases, int lp_army, int lp_enemyArmy, int lp_threat, int lp_freeSupply, int lp_power, bool lp_hasTarget, bool lp_canExpand) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return false;
+    }
+    if (((lp_revision != libCAI2_gv_Revision[lp_p]) || (lp_revision == 0))) {
+        return false;
+    }
+    if (((lp_workers < 0) || (lp_bases < 0) || (lp_army < 0) || (lp_enemyArmy < 0) || (lp_threat < 0))) {
+        return false;
+    }
+    // Keep integer ratio products below Galaxy signed int overflow.
+    if (((lp_army > 1000000) || (lp_enemyArmy > 1000000) || (lp_threat > 1000000))) {
+        return false;
+    }
+    libCAI2_gv_Workers[lp_p] = lp_workers;
+    libCAI2_gv_Bases[lp_p] = lp_bases;
+    libCAI2_gv_Army[lp_p] = lp_army;
+    libCAI2_gv_EnemyArmy[lp_p] = lp_enemyArmy;
+    libCAI2_gv_Threat[lp_p] = lp_threat;
+    libCAI2_gv_FreeSupply[lp_p] = lp_freeSupply;
+    libCAI2_gv_Power[lp_p] = lp_power;
+    libCAI2_gv_HasTarget[lp_p] = lp_hasTarget;
+    libCAI2_gv_CanExpand[lp_p] = lp_canExpand;
+    libCAI2_gv_SnapshotRevision[lp_p] = lp_revision;
+    libCAI2_gv_Ready[lp_p] = true;
+    return true;
+}
+
+
+bool libCAI2_gf_TrySpendOrder (int lp_p) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return false;
+    }
+    if (((!((libCAI2_gv_Busy == true))) || (lp_p != libCAI2_gv_CurrentPlayer) || (libCAI2_gv_OrdersLeft[lp_p] <= 0))) {
+        return false;
+    }
+    libCAI2_gv_OrdersLeft[lp_p] -= 1;
+    return true;
+}
+
+
+bool libCAI2_gf_RegisterCombat (int lp_p, unit lp_u) {
+    // Automatic Variable Declarations
+    // Implementation
+    if (((!((libCAI2_gf_ValidPlayer(lp_p)))) || (lp_u == null))) {
+        return false;
+    }
+    if (((!((libCAI2_gv_Enabled[lp_p] == true))) || (!((UnitIsAlive(lp_u)))) || (UnitGetOwner(lp_u) != lp_p))) {
+        return false;
+    }
+    if ((libCAI2_gv_CombatUnits[lp_p] == null)) {
+        libCAI2_gv_CombatUnits[lp_p] = UnitGroupEmpty();
+    }
+    UnitGroupAdd(libCAI2_gv_CombatUnits[lp_p], lp_u);
+    return true;
+}
+
+
+bool libCAI2_gf_SetGoals (int lp_p, int lp_revision, point lp_attack, point lp_defense) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((!((libCAI2_gf_ValidPlayer(lp_p))))) {
+        return false;
+    }
+    if (((lp_revision == 0) || (lp_revision != libCAI2_gv_Revision[lp_p]))) {
+        return false;
+    }
+    libCAI2_gv_AttackGoal[lp_p] = lp_attack;
+    libCAI2_gv_DefenseGoal[lp_p] = lp_defense;
+    return true;
+}
+
+
+void libCAI2_gf_ArmySlice (int lp_p) {
+    // Variable Declarations
+    int lv_count;
+    int lv_visited;
+    unit lv_u;
+    point lv_goal;
+    order lv_command;
+    abilcmd lv_wanted;
+    abilcmd lv_current;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    // Implementation
+    if (((!((libCAI2_gf_ValidPlayer(lp_p)))) || (libCAI2_gv_CombatUnits[lp_p] == null))) {
+        return;
+    }
+    if ((libCAI2_gv_Mode[lp_p] == libCAI2_gv_MODE_Attack)) {
+        lv_goal = libCAI2_gv_AttackGoal[lp_p];
+        lv_wanted = libCAI2_gv_AttackCommand[lp_p];
+    } else {
+        if ((libCAI2_gv_Mode[lp_p] == libCAI2_gv_MODE_Defend)) {
+            lv_goal = libCAI2_gv_DefenseGoal[lp_p];
+            lv_wanted = libCAI2_gv_AttackCommand[lp_p];
+        } else {
+            if ((libCAI2_gv_Mode[lp_p] == libCAI2_gv_MODE_Rebuild)) {
+                lv_goal = libCAI2_gv_DefenseGoal[lp_p];
+                lv_wanted = libCAI2_gv_MoveCommand[lp_p];
+            } else {
+                return;
+            }
+        }
+    }
+    if ((lv_goal == null)) {
+        return;
+    }
+    lv_count = UnitGroupCount(libCAI2_gv_CombatUnits[lp_p], c_unitCountAll);
+    lv_visited = 0;
+    while ((lv_visited < lv_count) && (libCAI2_gv_OrdersLeft[lp_p] > 0)) {
+        if ((!((libCAI2_gf_TrySpendScan(lp_p))))) {
+            return ;
+        }
+        libCAI2_gv_ArmyCursor[lp_p] = (ModI(libCAI2_gv_ArmyCursor[lp_p], lv_count) + 1);
+        lv_u = UnitGroupUnit(libCAI2_gv_CombatUnits[lp_p], libCAI2_gv_ArmyCursor[lp_p]);
+        lv_visited += 1;
+        if (((lv_u == null) || (!((UnitIsAlive(lv_u)))) || (UnitGetOwner(lv_u) != lp_p))) {
+            libCAI2_gf_UnregisterCombat(lp_p, lv_u);
+            return ;
+        }
+        if ((DistanceBetweenPoints(UnitGetPosition(lv_u), lv_goal) < 1.5)) {
+            continue;
+        }
+        if ((UnitOrderCount(lv_u) > 0)) {
+            lv_current = OrderGetAbilityCommand(UnitOrder(lv_u, 0));
+            // Never cancel a faction ability, teleport, deployment or transport order.
+            if ((lv_current != libCAI2_gv_AttackCommand[lp_p]) && (lv_current != libCAI2_gv_MoveCommand[lp_p])) {
+                continue;
+            }
+            // Reissuing the same order resets acquisition/animation for some units.
+            if ((lv_current == lv_wanted) && (OrderGetTargetPoint(UnitOrder(lv_u, 0)) != null) && (DistanceBetweenPoints(OrderGetTargetPoint(UnitOrder(lv_u, 0)), lv_goal) < 1.0)) {
+                continue;
+            }
+        }
+        lv_command = OrderTargetingPoint(lv_wanted, lv_goal);
+        if ((!((UnitOrderIsValid(lv_u, lv_command))))) {
+            continue;
+        }
+        if ((!((libCAI2_gf_TrySpendOrder(lp_p))))) {
+            return ;
+        }
+        if ((UnitIssueOrder(lv_u, lv_command, c_orderQueueReplace))) {
+            libCAI2_gv_CoreAcceptedOrders[lp_p] += 1;
+            if ((libCAI2_gv_Mode[lp_p] == libCAI2_gv_MODE_Attack)) {
+                libCAI2_gf_AttackAccepted(lp_p);
+            }
+        }
+    }
+}
+
+
+bool libCAI2_gf_TryProduction (int lp_p, unit lp_producer, order lp_command) {
+    // Automatic Variable Declarations
+    // Implementation
+    if ((lp_producer == null)) {
+        return false;
+    }
+    if (((UnitOrderCount(lp_producer) != 0) || (UnitQueueGetProperty(lp_producer, c_unitQueuePropertyUsed) != 0))) {
+        return false;
+    }
+    return libCAI2_gf_TryAbility(lp_p, lp_producer, lp_command, true, c_orderQueueReplace);
+}
+
+
+bool libCAI2_gf_TryTrain (int lp_p, unit lp_producer, string lp_product, abilcmd lp_command, int lp_quantity) {
+    // Variable Declarations
+    fixed lv_food;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    // Implementation
+    if (((!((libCAI2_gf_ValidPlayer(lp_p)))) || (lp_product == null) || (lp_product == "") || (lp_quantity < 1))) {
+        return false;
+    }
+    // Division avoids overflow when checking a batch against the available funds.
+    if (((PlayerGetPropertyInt(lp_p, c_playerPropMinerals) / lp_quantity) < UnitTypeGetCost(lp_product, c_unitCostMinerals))) {
+        return false;
+    }
+    if (((PlayerGetPropertyInt(lp_p, c_playerPropVespene) / lp_quantity) < UnitTypeGetCost(lp_product, c_unitCostVespene))) {
+        return false;
+    }
+    lv_food = (libNtve_gf_CatalogFieldValueGetAsReal(c_gameCatalogUnit, lp_product, "Food", lp_p) * -1.0);
+    if ((lv_food > 0.0) && ((PlayerGetPropertyFixed(lp_p, c_playerPropSuppliesMade) - PlayerGetPropertyFixed(lp_p, c_playerPropSuppliesUsed)) < (lv_food * lp_quantity))) {
+        return false;
+    }
+    return libCAI2_gf_TryProduction(lp_p, lp_producer, Order(lp_command));
+}
+

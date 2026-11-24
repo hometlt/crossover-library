@@ -1,0 +1,58 @@
+// The engine port, as the AI core sees it when it runs OUTSIDE the game: every function is a
+// native that the simulation host stands in for. The game build does not include this file; it
+// includes EnginePortSC2.galaxy, which defines the same functions over SC2 natives.
+// Coordinates are map units; indices are stable for one analysis; nothing here is a handle.
+// This file is the map part of the port; sim/SimEconomy.galaxy is the economy part (units,
+// stock, recipes, orders), and PortRoles.galaxy holds what both twins and the core share.
+native int libCCAI_port_ResourceCount();
+native fixed libCCAI_port_ResourceX(int index);
+native fixed libCCAI_port_ResourceY(int index);
+// What a node holds now: the simulated world mines it down from what the map started with.
+native int Sim_ResourceStart(int index);
+int[512] Sim_ResourceMined;
+int libCCAI_port_ResourceAmount(int index) { return Sim_ResourceStart(index) - Sim_ResourceMined[index]; }
+native bool libCCAI_port_ResourceIsGas(int index);
+native bool libCCAI_port_StartExists(int player);
+native fixed libCCAI_port_StartX(int player);
+native fixed libCCAI_port_StartY(int player);
+// The configured town hall can be placed centred at this position.
+native bool libCCAI_port_HallFits(fixed x, fixed y);
+native bool libCCAI_port_Passable(fixed x, fixed y);
+native bool libCCAI_port_Connected(fixed ax, fixed ay, fixed bx, fixed by);
+// Ground walking cost, distance-like; negative when there is no path.
+native int libCCAI_port_PathCost(fixed ax, fixed ay, fixed bx, fixed by);
+native fixed libCCAI_port_Distance(fixed ax, fixed ay, fixed bx, fixed by);
+// Engine conversions the core uses under their own names.
+native int FloorI(fixed value);
+native fixed IntToFixed(int value);
+// Map extent in map units, and the ground height at a position in cliff levels (one level = 1.0;
+// ramps are in between). Two positions a step apart differ by 0.75 or more only across a cliff.
+native fixed libCCAI_port_MapWidth();
+native fixed libCCAI_port_MapHeight();
+native fixed libCCAI_port_Ground(fixed x, fixed y);
+// Catalog facts about unit types, 1..TypeCount (below 2048): what the unit model is derived from.
+// Food is supply, negative when the type uses it and positive when it provides it.
+// ponytail: whole supply only, so half a supply (a zergling) counts as one until armies need it.
+native int libCCAI_port_TypeCount();
+native int libCCAI_port_TypeCost(int type, int kind);
+native int libCCAI_port_TypeFood(int type);
+native bool libCCAI_port_TypeDropOff(int type);
+native bool libCCAI_port_TypeHarvests(int type);
+// 0: not a resource; 1: a raw node that needs a structure; 2: can be gathered.
+native int libCCAI_port_TypeResource(int type);
+// What a type can make: entries 0..TypeMakes-1. Kind 1: the product comes out of the maker;
+// 2: the maker places it at a position.
+// The index-th type a structure spawns by itself (a hatchery's larvae, a Xayid biomass hatchery's grubs), 0 none.
+int libCCAI_port_TypeSpawned(int type, int index) { return 0; }
+native int libCCAI_port_TypeMakes(int type);
+native int libCCAI_port_MakeProduct(int type, int entry);
+native int libCCAI_port_MakeTime(int type, int entry);
+native int libCCAI_port_MakeKind(int type, int entry);
+// Needs technology first; the maker is gone when the product is finished; the maker stays
+// with the product until it is finished.
+native bool libCCAI_port_MakeRequires(int type, int entry);
+native bool libCCAI_port_MakeConsumes(int type, int entry);
+native bool libCCAI_port_MakeKeeps(int type, int entry);
+// How far from itself the maker places the product, in map units; a maker that cannot walk to
+// the place (a hall that builds) reaches no further. 0 when the catalog does not say.
+native int libCCAI_port_MakeRange(int type, int entry);

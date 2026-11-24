@@ -1,0 +1,255 @@
+// Generic opening army policy; actual orders/costs remain executor-owned.
+int[16] libCCAI_ArmyPolicyRevision;
+int[16] libCCAI_ArmyPolicyObserveVisits;
+int[16] libCCAI_ArmyPolicyScanStarts;
+int[16] libCCAI_ArmyPolicyWorkRuns;
+int[16] libCCAI_ArmyPolicyEpoch;
+int[16] libCCAI_ArmyPolicyTarget;
+int[16] libCCAI_ArmyPolicyProducerTarget;
+int[16] libCCAI_ArmyPolicyGeneration;
+int[16] libCCAI_ArmyPolicyAir;
+int[16] libCCAI_ArmyPolicyScore;
+int[16] libCCAI_ArmyPolicyBaseScore;
+int[16] libCCAI_ArmyPolicyRoles;
+string[16] libCCAI_ArmyPolicyProduct;
+string[16] libCCAI_ArmyPolicyProducer;
+unitgroup[16] libCCAI_ArmyPolicyPending;
+int[16] libCCAI_ArmyPolicyPendingCursor;
+int[16] libCCAI_ArmyPolicyScanRoot;
+int[16] libCCAI_ArmyPolicyScanEdge;
+int[16] libCCAI_ArmyPolicyScanAbility;
+int[16] libCCAI_ArmyPolicyScanRecipe;
+int[16] libCCAI_ArmyPolicyScanBuildCost;
+
+string libCCAI_gf_ArmyPolicyKey(int p, int node) {
+    return "libCCAI_ArmyPolicy/scan/" + IntToString(p) + "/" + IntToString(node);
+}
+// Cache-only classification: no metadata traversal, unit orders or new work owner.
+bool libCCAI_gf_ArmyPolicyClassifyKnown(int p, unit u) {
+    int node;
+    int roles;
+    string type;
+    if (libCCAI_CatalogResetting || libCCAI_ArmyPolicyEpoch[p] != libCCAI_CatalogEpoch || libCCAI_gf_SettingsStatus(p) == 1) { return false; }
+    type = UnitGetType(u);
+    roles = libCCAI_gf_SettingsRoles(p, type);
+    if ((roles & libCCAI_ROLE_Combat) != 0 && (roles & (libCCAI_ROLE_Worker | libCCAI_ROLE_Structure | libCCAI_ROLE_Ignored)) == 0) { return libCCAI_gf_RegisterCombat(p, u); }
+    if ((roles & (libCCAI_ROLE_Worker | libCCAI_ROLE_Structure | libCCAI_ROLE_Ignored)) != 0) { libCCAI_gf_UnregisterCombat(p, u); return true; }
+    node = DataTableGetInt(true, libCCAI_gf_CatalogKey(c_gameCatalogUnit, type));
+    if (node > 0 && libCCAI_gf_CatalogStatus(node, libCCAI_CatalogEpoch) >= 2) { libCCAI_gf_UnregisterCombat(p, u); return true; }
+    return false;
+}
+void libCCAI_gf_ArmyPolicyConsider(int p, unit u) {
+    if (!libCCAI_gf_ValidPlayer(p) || u == null || !libCCAI_Enabled[p] || libCCAI_ArmyPolicyRevision[p] != libCCAI_Revision[p] || !UnitIsAlive(u) || UnitGetOwner(u) != p) { return; }
+    if (libCCAI_gf_ArmyPolicyClassifyKnown(p, u)) { UnitGroupRemove(libCCAI_ArmyPolicyPending[p], u); return; }
+    if (UnitGroupCount(libCCAI_ArmyPolicyPending[p], c_unitCountAll) < 1024) { UnitGroupAdd(libCCAI_ArmyPolicyPending[p], u); }
+}
+bool libCCAI_gf_ArmyPolicyStart(int p, int target) {
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_TaskNotifying || libCCAI_ProductionRevision[p] != libCCAI_Revision[p] || target < 1 || target > 512) { return false; }
+    if (libCCAI_ArmyPolicyRevision[p] == libCCAI_Revision[p]) { libCCAI_ArmyPolicyTarget[p] = target; return true; }
+    libCCAI_ArmyPolicyRevision[p] = libCCAI_Revision[p];
+    libCCAI_ArmyPolicyEpoch[p] = libCCAI_CatalogEpoch;
+    libCCAI_ArmyPolicyTarget[p] = target;
+    libCCAI_ArmyPolicyProducerTarget[p] = 1;
+    libCCAI_ArmyPolicyGeneration[p] += 1;
+    libCCAI_ArmyPolicyScore[p] = 10000000;
+    libCCAI_ArmyPolicyBaseScore[p] = 10000000;
+    libCCAI_ArmyPolicyProduct[p] = "";
+    libCCAI_ArmyPolicyProducer[p] = "";
+    libCCAI_ArmyPolicyPending[p] = UnitGroupEmpty();
+    libCCAI_ArmyPolicyPendingCursor[p] = 1;
+    libCCAI_ArmyPolicyScanRoot[p] = 0;
+    if (libCCAI_CatalogSeedUnits[p] == null) { libCCAI_gf_CatalogStartPlayer(p); }
+    return true;
+}
+bool libCCAI_gf_ArmyPolicyDemand(int p, string product, int desired, int priority) {
+    int index;
+    int active;
+    if (!libCCAI_gf_ValidPlayer(p) || !libCCAI_Enabled[p] || libCCAI_ArmyPolicyRevision[p] != libCCAI_Revision[p] || !libCCAI_Busy || libCCAI_CurrentPlayer != p || libCCAI_TaskNotifying || product == null || product == "") { return false; }
+    index = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+    if (index >= 0 && index < libCCAI_ProductionDemandCount[p] && libCCAI_ProductionDemands[p][index].policy != 3) {
+        if (libCCAI_ProductionDemands[p][index].policy != 2) { return false; }
+        active = libCCAI_gf_TechParentActive(p, index);
+        if (active != 0) { return false; }
+    }
+    if (!libCCAI_gf_ProductionSetDemand(p, product, desired, priority)) { return false; }
+    index = DataTableGetInt(true, libCCAI_gf_ProductionDemandKey(p, product)) - 1;
+    libCCAI_ProductionDemands[p][index].policy = 3;
+    return true;
+}
+void libCCAI_gf_ArmyPolicyCandidate(int p, int node, string producer, int buildCost) {
+    int roles;
+    int base;
+    int score;
+    string product;
+    product = libCCAI_CatalogNodes[node].id;
+    roles = libCCAI_gf_SettingsApplyRoles(p, product, libCCAI_gf_CatalogBaseRoles(product));
+    if (!TechTreeUnitIsAllowed(p, product) || (roles & libCCAI_ROLE_Combat) == 0 || (roles & (libCCAI_ROLE_Worker | libCCAI_ROLE_Structure | libCCAI_ROLE_Ignored)) != 0 || !libCCAI_gf_ResourceQuoteUnit(p, product, 1)) { return; }
+    // Raw unit price ranks candidates; executor quotes still own exact payment.
+    base = MinI(5000000, libCCAI_QuoteMinerals + libCCAI_QuoteVespene * 3 + buildCost);
+    score = base;
+    if (libCCAI_ArmyPolicyAir[p] != 0 && (roles & libCCAI_ROLE_AntiAir) == 0) { score += 1000000; }
+    // An owned Train recipe makes the product cheaper, not its builder unknown.
+    if (producer == "" && libCCAI_ArmyPolicyProduct[p] == product) { producer = libCCAI_ArmyPolicyProducer[p]; }
+    if (score >= libCCAI_ArmyPolicyScore[p]) {
+        // A starting producer may be observed before its genuine build recipe.
+        if (libCCAI_ArmyPolicyProduct[p] == product && libCCAI_ArmyPolicyProducer[p] == "" && producer != "") { libCCAI_ArmyPolicyProducer[p] = producer; libCCAI_ArmyPolicyProducerTarget[p] = 1; }
+        return;
+    }
+    if (libCCAI_ArmyPolicyProduct[p] != product) { libCCAI_gf_ArmyPolicyDemand(p, libCCAI_ArmyPolicyProduct[p], 0, 0); }
+    if (libCCAI_ArmyPolicyProducer[p] != producer) { libCCAI_gf_ArmyPolicyDemand(p, libCCAI_ArmyPolicyProducer[p], 0, 0); libCCAI_ArmyPolicyProducerTarget[p] = 1; }
+    libCCAI_ArmyPolicyProduct[p] = product;
+    libCCAI_ArmyPolicyProducer[p] = producer;
+    libCCAI_ArmyPolicyBaseScore[p] = base;
+    libCCAI_ArmyPolicyScore[p] = score;
+    libCCAI_ArmyPolicyRoles[p] = roles;
+}
+// Only genuine recipes of an owned actor can seed a production-building scan.
+bool libCCAI_gf_ArmyPolicyObserve(int p, unit producer, int edge) {
+    int node;
+    int ability;
+    int roles;
+    string key;
+    if (!libCCAI_gf_ValidPlayer(p)) { return false; }
+    if (libCCAI_ArmyPolicyRevision[p] == 0 || libCCAI_ArmyPolicyRevision[p] != libCCAI_Revision[p]) { return true; }
+    libCCAI_ArmyPolicyObserveVisits[p] += 1;
+    if (!libCCAI_Enabled[p] || !libCCAI_Busy || libCCAI_CurrentPlayer != p || !UnitIsAlive(producer) || UnitGetOwner(producer) != p || libCCAI_TaskNotifying) { return false; }
+    if (edge < 1 || edge > libCCAI_CatalogEdgeCount || libCCAI_CatalogEdges[edge].kind != 1) { return true; }
+    node = libCCAI_CatalogEdges[edge].child;
+    ability = libCCAI_CatalogEdges[edge].parent;
+    if (libCCAI_CatalogNodes[node].catalog != c_gameCatalogUnit || !libCCAI_gf_CatalogRecipeComplete(ability, libCCAI_CatalogEdges[edge].command) || !libCCAI_gf_TrySpendScan(p)) { return true; }
+    libCCAI_gf_CatalogAdvance(p, node, 1);
+    if (libCCAI_CatalogNodes[node].phase == 0 || libCCAI_gf_SettingsStatus(p) == 1) { return false; }
+    if (libCCAI_CatalogNodes[ability].classId == c_classIdCAbilTrain) {
+        // An owned structure already proves this production channel; do not wait
+        // for speculative building scans to rediscover its worker build recipe.
+        roles = libCCAI_gf_SettingsApplyRoles(p, UnitGetType(producer), libCCAI_gf_CatalogBaseRoles(UnitGetType(producer)));
+        if ((roles & libCCAI_ROLE_Structure) != 0 && (roles & libCCAI_ROLE_Ignored) == 0) { libCCAI_gf_ArmyPolicyCandidate(p, node, UnitGetType(producer), 0); }
+        else { libCCAI_gf_ArmyPolicyCandidate(p, node, "", 0); }
+        return true;
+    }
+    roles = libCCAI_gf_SettingsApplyRoles(p, libCCAI_CatalogNodes[node].id, libCCAI_gf_CatalogBaseRoles(libCCAI_CatalogNodes[node].id));
+    if (!TechTreeUnitIsAllowed(p, libCCAI_CatalogNodes[node].id) || libCCAI_CatalogNodes[ability].classId != c_classIdCAbilBuild || (roles & libCCAI_ROLE_Structure) == 0 || (roles & libCCAI_ROLE_Ignored) != 0 || libCCAI_ArmyPolicyScanRoot[p] != 0) { return true; }
+    key = libCCAI_gf_ArmyPolicyKey(p, node);
+    if (DataTableGetInt(true, key + "/revision") == libCCAI_Revision[p] && DataTableGetInt(true, key + "/epoch") == libCCAI_CatalogEpoch && DataTableGetInt(true, key + "/generation") == libCCAI_ArmyPolicyGeneration[p]) { return true; }
+    if (!libCCAI_gf_ConstructionQuoteRecipe(p, producer, ability, libCCAI_CatalogEdges[edge].command)) { return true; }
+    libCCAI_ArmyPolicyScanStarts[p] += 1;
+    libCCAI_ArmyPolicyScanRoot[p] = node;
+    libCCAI_ArmyPolicyScanEdge[p] = -1;
+    libCCAI_ArmyPolicyScanAbility[p] = 0;
+    libCCAI_ArmyPolicyScanBuildCost[p] = libCCAI_QuoteMinerals / 4 + libCCAI_QuoteVespene * 2;
+    return true;
+}
+void libCCAI_gf_ArmyPolicyWork(int p) {
+    int i;
+    int node;
+    int edge;
+    int child;
+    int roles;
+    int desired;
+    int other;
+    int air;
+    int completed;
+    int queued;
+    int capacity;
+    int reserveMinerals;
+    int reserveVespene;
+    string key;
+    unit u;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_ArmyPolicyRevision[p] != libCCAI_Revision[p] || !libCCAI_Enabled[p] || !libCCAI_gf_TrySpendMacro(p)) { return; }
+    libCCAI_ArmyPolicyWorkRuns[p] += 1;
+    if (libCCAI_CatalogResetting) { return; }
+    if (libCCAI_ArmyPolicyEpoch[p] != libCCAI_CatalogEpoch) {
+        libCCAI_ArmyPolicyEpoch[p] = libCCAI_CatalogEpoch;
+        libCCAI_ArmyPolicyGeneration[p] += 1;
+        libCCAI_ArmyPolicyScanRoot[p] = 0;
+        libCCAI_gf_ArmyPolicyDemand(p, libCCAI_ArmyPolicyProduct[p], 0, 0);
+        libCCAI_gf_ArmyPolicyDemand(p, libCCAI_ArmyPolicyProducer[p], 0, 0);
+        libCCAI_ArmyPolicyProduct[p] = ""; libCCAI_ArmyPolicyProducer[p] = ""; libCCAI_ArmyPolicyProducerTarget[p] = 1;
+        libCCAI_ArmyPolicyScore[p] = 10000000; libCCAI_ArmyPolicyBaseScore[p] = 10000000;
+    }
+    air = 0;
+    if (libCCAI_IntelRevision[p] == libCCAI_Revision[p] && libCCAI_IntelAir[p] > 0) { air = 1; }
+    if (air != libCCAI_ArmyPolicyAir[p]) {
+        libCCAI_ArmyPolicyAir[p] = air;
+        libCCAI_ArmyPolicyGeneration[p] += 1;
+        libCCAI_ArmyPolicyScore[p] = libCCAI_ArmyPolicyBaseScore[p];
+        if (air != 0 && (libCCAI_ArmyPolicyRoles[p] & libCCAI_ROLE_AntiAir) == 0) { libCCAI_ArmyPolicyScore[p] += 1000000; }
+        libCCAI_ArmyPolicyScanRoot[p] = 0;
+    }
+    for (i = 0; i < 4 && UnitGroupCount(libCCAI_ArmyPolicyPending[p], c_unitCountAll) > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        if (libCCAI_ArmyPolicyPendingCursor[p] > UnitGroupCount(libCCAI_ArmyPolicyPending[p], c_unitCountAll)) { libCCAI_ArmyPolicyPendingCursor[p] = 1; }
+        u = UnitGroupUnit(libCCAI_ArmyPolicyPending[p], libCCAI_ArmyPolicyPendingCursor[p]);
+        if (!UnitIsAlive(u) || UnitGetOwner(u) != p) { UnitGroupRemove(libCCAI_ArmyPolicyPending[p], u); continue; }
+        if (libCCAI_gf_ArmyPolicyClassifyKnown(p, u)) { UnitGroupRemove(libCCAI_ArmyPolicyPending[p], u); continue; }
+        node = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, UnitGetType(u));
+        // Missing/capped metadata remains uncertain, and still gets a fair retry.
+        if (node == 0) { libCCAI_ArmyPolicyPendingCursor[p] += 1; continue; }
+        // Prioritize this owned unit through the existing bounded capability scanner.
+        libCCAI_gf_CatalogFocusAdvance(p, node, 8);
+        if (libCCAI_gf_ArmyPolicyClassifyKnown(p, u)) { UnitGroupRemove(libCCAI_ArmyPolicyPending[p], u); }
+        else { libCCAI_ArmyPolicyPendingCursor[p] += 1; }
+    }
+    node = libCCAI_ArmyPolicyScanRoot[p];
+    for (i = 0; i < 8 && node > 0 && libCCAI_gf_TrySpendScan(p); i += 1) {
+        // Producer discovery needs the complete ability list, not weapons/effects.
+        if (libCCAI_CatalogNodes[node].phase == 0 || libCCAI_CatalogNodes[node].rule == 0) { libCCAI_gf_CatalogAdvance(p, node, 8); }
+        if (libCCAI_CatalogNodes[node].phase == 0 || libCCAI_CatalogNodes[node].rule == 0) { break; }
+        if (!libCCAI_CatalogNodes[node].hasTrain) { libCCAI_ArmyPolicyScanEdge[p] = 0; }
+        child = libCCAI_ArmyPolicyScanAbility[p];
+        if (child == 0) {
+            edge = libCCAI_ArmyPolicyScanEdge[p];
+            if (edge == -1) { edge = libCCAI_CatalogNodes[node].outgoing; }
+            if (edge == 0) {
+                key = libCCAI_gf_ArmyPolicyKey(p, node);
+                DataTableSetInt(true, key + "/revision", libCCAI_Revision[p]); DataTableSetInt(true, key + "/epoch", libCCAI_CatalogEpoch); DataTableSetInt(true, key + "/generation", libCCAI_ArmyPolicyGeneration[p]);
+                libCCAI_ArmyPolicyScanRoot[p] = 0; break;
+            }
+            libCCAI_ArmyPolicyScanEdge[p] = libCCAI_CatalogEdges[edge].nextOutgoing;
+            child = libCCAI_CatalogEdges[edge].child;
+            if (libCCAI_CatalogNodes[child].catalog == c_gameCatalogAbil && libCCAI_CatalogNodes[child].classId == c_classIdCAbilTrain) { libCCAI_ArmyPolicyScanAbility[p] = child; libCCAI_ArmyPolicyScanRecipe[p] = -1; }
+            continue;
+        }
+        // Both output spellings (InfoArray/Info) precede non-production fields.
+        if (libCCAI_CatalogNodes[child].phase == 0 || libCCAI_CatalogNodes[child].rule <= 1) { libCCAI_gf_CatalogAdvance(p, child, 8); }
+        if (libCCAI_CatalogNodes[child].phase == 0 || libCCAI_CatalogNodes[child].rule <= 1) { break; }
+        edge = libCCAI_ArmyPolicyScanRecipe[p];
+        if (edge == -1) { edge = libCCAI_CatalogNodes[child].outgoing; }
+        if (edge == 0) { libCCAI_ArmyPolicyScanAbility[p] = 0; continue; }
+        child = libCCAI_CatalogEdges[edge].child;
+        if (libCCAI_CatalogEdges[edge].kind == 1 && libCCAI_CatalogNodes[child].catalog == c_gameCatalogUnit) {
+            roles = libCCAI_gf_CatalogFocusAdvance(p, child, 8);
+            if (roles == 0 || roles == 1) { break; }
+            if (roles == 3 && (libCCAI_CatalogNodes[child].roles & libCCAI_ROLE_Combat) == 0 && libCCAI_gf_CatalogStatus(child, libCCAI_CatalogEpoch) == 1) { break; }
+            libCCAI_gf_ArmyPolicyCandidate(p, child, libCCAI_CatalogNodes[node].id, libCCAI_ArmyPolicyScanBuildCost[p]);
+        }
+        libCCAI_ArmyPolicyScanRecipe[p] = libCCAI_CatalogEdges[edge].nextOutgoing;
+    }
+    if (libCCAI_ArmyPolicyProduct[p] != "") {
+        if (!libCCAI_gf_TrySpendScan(p)) { return; }
+        other = MaxI(0, UnitGroupCount(libCCAI_CombatUnits[p], c_unitCountAlive) - TechTreeUnitCount(p, libCCAI_ArmyPolicyProduct[p], c_techCountCompleteOnly));
+        completed = 0;
+        queued = 0;
+        if (libCCAI_ArmyPolicyProducer[p] != "") {
+            completed = TechTreeUnitCount(p, libCCAI_ArmyPolicyProducer[p], c_techCountCompleteOnly);
+            queued = TechTreeUnitCount(p, libCCAI_ArmyPolicyProducer[p], c_techCountQueuedOrBetter);
+        }
+        // Keep known production channels supplied after the opening threshold.
+        desired = MaxI(libCCAI_ArmyPolicyTarget[p], MinI(512, UnitGroupCount(libCCAI_CombatUnits[p], c_unitCountAlive) + MaxI(1, completed)));
+        if (libCCAI_IntelRevision[p] == libCCAI_Revision[p]) { desired = MaxI(desired, MinI(512, libCCAI_IntelArmy[p] * libCCAI_AttackRatio[p] / 100 + 2)); }
+        desired = MaxI(0, desired - other);
+        libCCAI_gf_ArmyPolicyDemand(p, libCCAI_ArmyPolicyProduct[p], desired, 500);
+        if (libCCAI_ArmyPolicyProducer[p] != "") {
+            capacity = MaxI(1, MaxI(libCCAI_ArmyPolicyProducerTarget[p], MinI(8, queued)));
+            // Add one channel only from surplus, keeping unit money and all
+            // existing task allocations/saving floors available to their owners.
+            if (queued >= capacity && completed == queued && completed < 8 && libCCAI_gf_ResourceQuoteUnit(p, libCCAI_ArmyPolicyProduct[p], completed + 1)) {
+                reserveMinerals = libCCAI_QuoteMinerals; reserveVespene = libCCAI_QuoteVespene;
+                if (libCCAI_gf_ResourceQuoteUnit(p, libCCAI_ArmyPolicyProducer[p], 2) && (libCCAI_QuoteMinerals > 0 || libCCAI_QuoteVespene > 0) && libCCAI_gf_ResourceCanAfford(p, libCCAI_QuoteMinerals + reserveMinerals, libCCAI_QuoteVespene + reserveVespene, 0.0, 0)) { capacity = MaxI(capacity, completed + 1); }
+            }
+            // Preserve an admitted capacity goal while a builder travels and
+            // after a loss; the executor still owns every real quote and order.
+            libCCAI_ArmyPolicyProducerTarget[p] = capacity;
+            libCCAI_gf_ArmyPolicyDemand(p, libCCAI_ArmyPolicyProducer[p], capacity, 550);
+        }
+    }
+}

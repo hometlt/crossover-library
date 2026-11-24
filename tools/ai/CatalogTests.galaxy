@@ -1,0 +1,100 @@
+// Native structural analysis tests; synthetic cycles/caps are explicitly separate
+// from real catalog evidence. No production code includes these test entrypoints.
+void libCCAI_gf_TestDrainCatalog() {
+    int i;
+    for (i = 0; i < 128 && libCCAI_gf_CatalogPending(); i += 1) {
+        libCCAI_gf_CatalogSlice(64);
+        if (ModI(i, 8) == 7) { Wait(0.0, c_timeGame); }
+    }
+}
+void libCCAI_gf_RunCatalogTests() {
+    int a;
+    int b;
+    int epoch;
+    int before;
+    int i;
+    int edge;
+    int count;
+    string ability;
+    string candidate;
+    bool found;
+    libCCAI_gf_CatalogReset();
+    libCCAI_gf_TestDrainCatalog();
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogTargetRoles("Ground,Air;Self,Ally") == (libCCAI_ROLE_AntiAir | libCCAI_ROLE_AntiGround));
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogTargetRoles("Ground;Self,Ally") == libCCAI_ROLE_AntiGround);
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogTargetRoles("Air;Self,Ally") == libCCAI_ROLE_AntiAir);
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogTargetRoles(";Air") == libCCAI_ROLE_AntiGround);
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogTargetRoles("Ground,Air;Enemy") == 0);
+    libCCAI_gf_TestExpect(!libCCAI_gf_CatalogFilterHas("NotAir,Ground", "Air"));
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "") == 0);
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogRequest(-1, "Marine") == 0);
+    a = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "Marine");
+    before = libCCAI_CatalogNodeCount;
+    libCCAI_gf_TestExpect(a > 0 && libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "Marine") == a && libCCAI_CatalogNodeCount == before);
+    epoch = libCCAI_CatalogEpoch;
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogStatus(a, epoch) == 1);
+    before = libCCAI_CatalogWork;
+    libCCAI_gf_CatalogSlice(1);
+    libCCAI_gf_TestExpect(libCCAI_CatalogWork - before == 1);
+    libCCAI_gf_TestDrainCatalog();
+    libCCAI_gf_TestExpect(!libCCAI_gf_CatalogPending());
+    libCCAI_gf_TestExpect((libCCAI_gf_CatalogBaseRoles("Marine") & libCCAI_ROLE_Light) != 0);
+    libCCAI_gf_TestExpect((libCCAI_gf_CatalogBaseRoles("Marine") & libCCAI_ROLE_Combat) != 0);
+    libCCAI_gf_TestExpect((libCCAI_gf_CatalogBaseRoles("Marine") & libCCAI_ROLE_AntiAir) != 0);
+    libCCAI_gf_TestExpect((libCCAI_gf_CatalogBaseRoles("Marine") & libCCAI_ROLE_AntiGround) != 0);
+    libCCAI_gf_TestExpect(libCCAI_CatalogNodeCount > 1 && libCCAI_CatalogEdgeCount > 0);
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogStatus(a, epoch) >= 2);
+    // Drain a real support/transport chain; small cargo capacities must qualify.
+    b = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "Medivac");
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogStatus(a, epoch) >= 2);
+    libCCAI_gf_TestDrainCatalog();
+    libCCAI_gf_TestExpect(!libCCAI_gf_CatalogPending() && b > 0);
+    libCCAI_gf_TestExpect((libCCAI_gf_CatalogBaseRoles("Medivac") & libCCAI_ROLE_Transport) != 0);
+    libCCAI_gf_TestExpect((libCCAI_gf_CatalogBaseRoles("Medivac") & libCCAI_ROLE_Flying) != 0);
+    libCCAI_gf_TestExpect((libCCAI_gf_CatalogBaseRoles("Medivac") & libCCAI_ROLE_Healer) != 0);
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogReset());
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogStatus(a, epoch) == 0 && libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "Marine") == 0);
+    libCCAI_gf_TestDrainCatalog();
+    libCCAI_gf_TestExpect(libCCAI_CatalogNodeCount == 0 && libCCAI_CatalogEdgeCount == 0 && !libCCAI_CatalogResetting);
+    // Real production metadata, discovered through the worker's ability class.
+    ability = "";
+    count = MinI(CatalogFieldValueCount(c_gameCatalogUnit, "SCV", "AbilArray", c_playerAny), 64);
+    for (i = 0; i < count; i += 1) {
+        candidate = CatalogFieldValueGet(c_gameCatalogUnit, "SCV", "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (CatalogEntryClass(c_gameCatalogAbil, candidate) == c_classIdCAbilBuild) { ability = candidate; }
+    }
+    a = libCCAI_gf_CatalogRequest(c_gameCatalogAbil, ability);
+    for (i = 0; i < 1024 && a > 0 && !libCCAI_CatalogNodes[a].scanned; i += 1) { libCCAI_gf_CatalogSlice(1); }
+    found = false;
+    if (a > 0) {
+        edge = libCCAI_CatalogNodes[a].outgoing;
+        for (i = 0; i < 128 && edge > 0; i += 1) {
+            if (libCCAI_CatalogEdges[edge].kind == 1 && libCCAI_CatalogNodes[libCCAI_CatalogEdges[edge].child].id == "SupplyDepot") { found = true; }
+            edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+        }
+    }
+    libCCAI_gf_TestExpect(a > 0 && libCCAI_CatalogNodes[a].scanned && found);
+    b = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "SCV");
+    libCCAI_gf_CatalogFacts(b);
+    libCCAI_gf_TestExpect((libCCAI_gf_CatalogBaseRoles("SCV") & libCCAI_ROLE_Worker) != 0);
+    libCCAI_gf_CatalogReset();
+    libCCAI_gf_TestDrainCatalog();
+    // Synthetic cyclic dependencies exercise the same monotone propagation queue.
+    a = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "Marine");
+    b = libCCAI_gf_CatalogRequest(c_gameCatalogUnit, "SCV");
+    libCCAI_gf_CatalogLink(a, b, libCCAI_ROLE_Combat, 0, 0);
+    libCCAI_gf_CatalogLink(b, a, libCCAI_ROLE_Combat, 0, 0);
+    libCCAI_CatalogScan = libCCAI_CatalogNodeCount + 1;
+    libCCAI_gf_CatalogChanged(a, libCCAI_ROLE_Combat);
+    libCCAI_gf_TestDrainCatalog();
+    libCCAI_gf_TestExpect(!libCCAI_gf_CatalogPending() && (libCCAI_CatalogNodes[b].roles & libCCAI_ROLE_Combat) != 0);
+    before = libCCAI_CatalogEdgeCount;
+    libCCAI_gf_CatalogLink(a, b, libCCAI_ROLE_Combat, 0, 0);
+    libCCAI_gf_TestExpect(libCCAI_CatalogEdgeCount == before);
+    libCCAI_CatalogCapped = true;
+    libCCAI_CatalogNodes[a].scanned = true;
+    libCCAI_gf_TestExpect(libCCAI_gf_CatalogStatus(a, libCCAI_CatalogEpoch) == 3);
+    libCCAI_gf_CatalogReset();
+    libCCAI_gf_TestDrainCatalog();
+    libCCAI_gf_TestExpect(libCCAI_CatalogNodeCount == 0 && !libCCAI_CatalogCapped);
+}

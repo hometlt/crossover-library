@@ -1,0 +1,126 @@
+// Controlled expansion/depletion scenario: only50 initial minerals, no later funding.
+// Removing the exhausted main's patches and losing its bank are diagnostic stimuli.
+int libCCAI_ExpansionPassed;
+int libCCAI_ExpansionFailed;
+int libCCAI_ExpansionFirst;
+int[10] libCCAI_ExpansionMasks;
+unit[8] libCCAI_ExpansionMain;
+bool libCCAI_ExpansionHoldFloor;
+bool libCCAI_ExpansionPartialSeen;
+trigger libCCAI_gt_ExpansionMacro;
+trigger libCCAI_gt_ExpansionRun;
+void libCCAI_gf_ExpansionExpect(bool value) {
+    int n;
+    n = libCCAI_ExpansionPassed + libCCAI_ExpansionFailed;
+    if (value) { libCCAI_ExpansionPassed += 1; }
+    else { libCCAI_ExpansionFailed += 1; libCCAI_ExpansionMasks[n / 15] |= 1 << ModI(n, 15); if (libCCAI_ExpansionFirst == 0) { libCCAI_ExpansionFirst = n + 1; } }
+}
+bool libCCAI_gt_ExpansionMacro_Func(bool testConds, bool runActions) {
+    bool result;
+    if (!runActions) { return true; }
+    if (libCCAI_ExpansionHoldFloor) { libCCAI_gf_ResourceSetFloor(2, libCCAI_Revision[2], 200, 0, 0.0); }
+    result = libCCAI_gt_DefaultMacro_Func(false, true);
+    if (libCCAI_Construction[2].saveForCost && libCCAI_Construction[2].issuedAt == 0 && libCCAI_ReservedMinerals[2] > 0 && libCCAI_ReservedMinerals[2] < 400) { libCCAI_ExpansionPartialSeen = true; }
+    return result;
+}
+bool libCCAI_gf_ExpansionHarvesting(bool third) {
+    int i;
+    unit worker;
+    unit site;
+    for (i = 1; i <= UnitGroupCount(libCCAI_HarvestWorkers[2], c_unitCountAll); i += 1) {
+        worker = UnitGroupUnit(libCCAI_HarvestWorkers[2], i);
+        site = DataTableGetUnit(true, libCCAI_gf_HarvestKey(2, worker, "site"));
+        if (site != null && UnitIsAlive(site) && PointGetX(UnitGetPosition(site)) > 64.0 && ((third && PointGetY(UnitGetPosition(site)) > 64.0) || (!third && PointGetY(UnitGetPosition(site)) < 64.0)) && UnitOrderCount(worker) > 0) { return true; }
+    }
+    return false;
+}
+bool libCCAI_gt_ExpansionRun_Func(bool testConds, bool runActions) {
+    int i;
+    int sites;
+    int steps;
+    int value;
+    if (!runActions) { return true; }
+    Wait(0.5, c_timeGame);
+    UnitCreate(1, "CommandCenter", 0, 2, Point(32.0, 32.0), 0.0);
+    for (i = 0; i < 12; i += 1) { UnitCreate(1, "SCV", 0, 2, Point(24.0 + IntToFixed(ModI(i, 6)) * 2.0, 33.0 + IntToFixed(i / 6) * 2.0), 0.0); }
+    // Interleave the resource nodes to exercise order-independent connected components.
+    for (i = 0; i < 8; i += 1) {
+        UnitCreate(1, "MineralField", 0, 0, Point(25.0 + IntToFixed(i) * 2.0, 40.0), 0.0); libCCAI_ExpansionMain[i] = UnitLastCreated();
+        UnitCreate(1, "MineralField", 0, 0, Point(89.0 + IntToFixed(i) * 2.0, 40.0), 0.0);
+        UnitCreate(1, "MineralField", 0, 0, Point(89.0 + IntToFixed(i) * 2.0, 104.0), 0.0);
+    }
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 50);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    libCCAI_gf_ExpansionExpect(libCCAI_gf_Configure(2, 60, 2, 4, true, false, 8, 130, 75, 480, 16, 64, 2));
+    libCCAI_gf_ExpansionExpect(libCCAI_gf_DefaultStart(2, Point(32.0, 32.0), Point(42.0, 42.0)));
+    libCCAI_MacroHook[2] = libCCAI_gt_ExpansionMacro;
+    for (i = 0; i < 1200; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (TechTreeUnitCount(2, "CommandCenter", c_techCountCompleteOnly) == 2 && TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly) == 32 && libCCAI_gf_MapActiveBases(2) == 2 && libCCAI_gf_HarvestKnownTypeCount(2, "SCV") == 32 && libCCAI_WorkerTarget[2] == 32 && libCCAI_Construction[2].serial == 0) { break; }
+    }
+    libCCAI_gf_ExpansionExpect(libCCAI_MapReady);
+    libCCAI_gf_ExpansionExpect(!libCCAI_MapCapped && libCCAI_MapResourceCount == 24 && libCCAI_MapClusterCount == 3);
+    libCCAI_gf_ExpansionExpect(TechTreeUnitCount(2, "CommandCenter", c_techCountCompleteOnly) == 2);
+    libCCAI_gf_ExpansionExpect(TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly) == 32 && libCCAI_gf_HarvestKnownTypeCount(2, "SCV") == 32);
+    libCCAI_gf_ExpansionExpect(libCCAI_WorkerTarget[2] == 32 && libCCAI_EconomyWorkerCeiling[2] == 60);
+    libCCAI_gf_ExpansionExpect(libCCAI_gf_MapActiveBases(2) == 2);
+    libCCAI_gf_ExpansionExpect(PlayerGetPropertyInt(2, c_playerPropMineralsCollected) > 0);
+    libCCAI_gf_ExpansionExpect(libCCAI_gf_ExpansionHarvesting(false));
+    sites = libCCAI_MapResourceCount; steps = libCCAI_MapSteps; libCCAI_gf_MapStart();
+    libCCAI_gf_ExpansionExpect(libCCAI_MapResourceCount == sites && libCCAI_MapSteps == steps && libCCAI_MapSnapshots == 1);
+    libCCAI_gf_ExpansionExpect(libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    libCCAI_ExpansionHoldFloor = true;
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 0);
+    for (i = 0; i < 8; i += 1) { UnitSetState(libCCAI_ExpansionMain[i], c_unitStateInvulnerable, false); UnitKill(libCCAI_ExpansionMain[i]); }
+    for (i = 0; i < 1200; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (TechTreeUnitCount(2, "CommandCenter", c_techCountCompleteOnly) == 3 && libCCAI_gf_MapActiveBases(2) == 2 && libCCAI_gf_ExpansionHarvesting(true) && libCCAI_gf_HarvestKnownTypeCount(2, "SCV") == 32 && libCCAI_WorkerTarget[2] == 32 && libCCAI_Construction[2].serial == 0) { break; }
+    }
+    libCCAI_gf_ExpansionExpect(TechTreeUnitCount(2, "CommandCenter", c_techCountCompleteOnly) == 3);
+    libCCAI_gf_ExpansionExpect(libCCAI_gf_MapActiveBases(2) == 2);
+    libCCAI_gf_ExpansionExpect(TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly) == 32 && libCCAI_gf_HarvestKnownTypeCount(2, "SCV") == 32 && libCCAI_WorkerTarget[2] == 32);
+    libCCAI_gf_ExpansionExpect(libCCAI_gf_ExpansionHarvesting(true));
+    libCCAI_gf_ExpansionExpect(libCCAI_ExpansionPartialSeen);
+    libCCAI_gf_ExpansionExpect(libCCAI_ResourceFloorMinerals[2] == 200 && PlayerGetPropertyInt(2, c_playerPropMinerals) >= 200);
+    libCCAI_gf_ExpansionExpect(PlayerGetPropertyInt(2, c_playerPropVespene) == 0);
+    libCCAI_gf_ExpansionExpect(libCCAI_MapResourceCount == 24 && libCCAI_MapSnapshots == 1 && !libCCAI_MapCapped);
+    libCCAI_gf_ExpansionExpect(TechTreeRequirementsEnabled(2) && !libCCAI_CatalogCapped);
+    for (i = 0; i < 13; i += 1) {
+        value = 0;
+        if (i == 0 && libCCAI_MapReady) { value = 1; }
+        if (i == 1) { value = libCCAI_MapResourceCount; }
+        if (i == 2) { value = libCCAI_MapClusterCount; }
+        if (i == 3) { value = libCCAI_gf_MapActiveBases(2); }
+        if (i == 4 && libCCAI_EconomyBaseProduct[2] == "CommandCenter") { value = 1; }
+        if (i == 5) { value = libCCAI_WorkerTarget[2]; }
+        if (i == 6) { value = libCCAI_EconomyWorkerCeiling[2]; }
+        if (i == 7 && libCCAI_NeedExpansion[2]) { value = 1; }
+        if (i == 8 && libCCAI_gf_MapExpansionAnchor(2) != null) { value = 1; }
+        if (i == 9 && libCCAI_Construction[2].saveForCost) { value = 1; }
+        if (i == 10 && libCCAI_ExpansionPartialSeen) { value = 1; }
+        if (i == 11) { value = libCCAI_MapSteps; }
+        if (i == 12) { value = libCCAI_MapSnapshots; }
+        UnitCreate(1, "CommandCenter", 0, 1, Point(112.0, 16.0 + IntToFixed(i) * 8.0), 0.0);
+        UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true);
+        UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(MinI(4096, MaxI(0, value))) / 16.0);
+    }
+    UnitCreate(1, "CommandCenter", 0, 1, Point(104.0, 16.0), 0.0);
+    UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_gf_HarvestKnownTypeCount(2, "SCV")) / 16.0);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(104.0, 24.0), 0.0);
+    UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly)) / 16.0);
+    libCCAI_gf_Detach(2); Wait(1.0, c_timeGame);
+    libCCAI_gf_ExpansionExpect(!libCCAI_Enabled[2] && libCCAI_TaskOwnerCount[2] == 0 && libCCAI_ReservedMinerals[2] == 0 && libCCAI_ReservedVespene[2] == 0);
+    UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 16.0), 0.0); UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_ExpansionFirst));
+    for (i = 0; i < 10; i += 1) { UnitCreate(1, "CommandCenter", 0, 1, Point(16.0, 24.0 + IntToFixed(i) * 8.0), 0.0); UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true); UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(libCCAI_ExpansionMasks[i]) / 128.0); }
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_ExpansionPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_ExpansionFailed);
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); }
+void InitTriggers() {
+    libCCAI_gt_ExpansionMacro = TriggerCreate("libCCAI_gt_ExpansionMacro_Func");
+    libCCAI_gt_ExpansionRun = TriggerCreate("libCCAI_gt_ExpansionRun_Func"); TriggerAddEventMapInit(libCCAI_gt_ExpansionRun);
+}
+void InitMap() { InitLibs(); InitTriggers(); }

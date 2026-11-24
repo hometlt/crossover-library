@@ -1,0 +1,49 @@
+// Hands the units of a computer player back to the game's tactical AI: a tactical AI of a computer
+// player (TriggerLibs/Tactical: spells, cloaks, forms of its units) skips a unit that is marked
+// script controlled, and the game marks a unit so when a script orders it. Measured (probe pb0, 240 s,
+// TvT seed 9): 29 of 36 units of the universal AI's player were so marked and the engine called the
+// tactical think function of an SCV 213 times against 4147 for the native AI's player; with the mark
+// taken off every second (pb7) 3920 calls. For every computer player the universal AI plays, every
+// second, every unit that carries the mark loses it. A user's slot (the test harness without
+// --observer) has no tactical AI to hand units to and is left alone.
+// ponytail: the mark may come back after an order within the second; the units of a native AI's own
+// waves are not ours to unmark and are not touched (this runs for players the AI plays only).
+
+trigger libCCAI_uf_Tick;
+int[16] libCCAI_uf_Freed;
+
+void libCCAI_uf_Player(int p) {
+    unitgroup all;
+    unit u;
+    int i;
+    int n;
+    int t;
+    all = UnitGroup(null, p, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    n = UnitGroupCount(all, c_unitCountAll);
+    for (i = 1; i <= n; i += 1) {
+        u = UnitGroupUnit(all, i);
+        // A unit with a form that cannot move (a siege tank, a mine): the game's tactics for it are
+        // off, Siege.galaxy deploys and packs it.
+        t = libCCAI_port_TypeOf(UnitGetType(u));
+        if (t > 0 && t < 2048) {
+            if (!libCCAI_fm_Known[t]) { libCCAI_fm_Learn(t); }
+            if (libCCAI_fm_Pair(t) && !AIIsTacticalDisabled(u)) { AISetUnitTacticalDisabled(u, true); }
+        }
+        if (AIIsScriptControlled(u)) {
+            AISetUnitScriptControlled(u, false);
+            libCCAI_uf_Freed[p] += 1;
+        }
+    }
+}
+bool libCCAI_uf_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libCCAI_EcoActive[p] && PlayerType(p) == c_playerTypeComputer) { libCCAI_uf_Player(p); }
+    }
+    return true;
+}
+void libCCAI_uf_Init() {
+    libCCAI_uf_Tick = TriggerCreate("libCCAI_uf_Tick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_uf_Tick, 1.0, c_timeGame);
+}

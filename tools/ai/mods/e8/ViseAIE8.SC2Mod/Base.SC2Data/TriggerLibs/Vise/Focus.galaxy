@@ -1,0 +1,129 @@
+// Targets: a tactics script of the universal AI (game build only), for any race.
+//
+// The game picks a unit's target by itself (the nearest that hits back, mostly). Here:
+//   - every fighter of the army with an enemy within its reach (+ fc_Slack) shoots the one worth
+//     most to kill: its price over the life and shields it has left (a dear thing nearly dead
+//     first), when that is clearly better (fc_Better) than what it shoots now;
+//   - a dear structure (worth fc_Dear or more: a command center) in sight that what of ours stands
+//     within fc_Near can finish in fc_Finish seconds (their damage a second against the ground) is
+//     finished: those units attack it and stay on it (JOB_Away, so a retreat of the army does not
+//     take them), even when the enemy's army comes to save it (the user: the AI let a command
+//     center live that it had nearly killed).
+// Price and life from the catalog (port ArmyValue, TypeFight); nothing named.
+// ponytail: no look at overkill (several units on one nearly dead target), nor at kiting.
+
+const fixed libVISE_fc_Slack = 0.5;
+const int libVISE_fc_Better = 150;
+const int libVISE_fc_Dear = 300;
+const fixed libVISE_fc_Near = 10.0;
+const int libVISE_fc_Finish = 6;
+const fixed libVISE_fc_Look = 14.0;
+trigger libVISE_fc_Tick;
+int[4096] libVISE_fc_Until;
+int[16] libVISE_fc_Retargets;
+int[16] libVISE_fc_Finishes;
+
+// How much a target is worth killing now: its worth per point of life and shields left.
+int libVISE_fc_Worth(unit e) {
+    int t;
+    fixed left;
+    t = libVISE_port_TypeOf(UnitGetType(e));
+    if (t <= 0) { return 0; }
+    left = UnitGetPropertyFixed(e, c_unitPropLife, c_unitPropCurrent) + UnitGetPropertyFixed(e, c_unitPropShields, c_unitPropCurrent);
+    if (left < 1.0) { left = 1.0; }
+    return FixedToInt(IntToFixed(libVISE_gf_ArmyValue(t) + 25) * 100.0 / left);
+}
+void libVISE_fc_Player(int p) {
+    int i;
+    int j;
+    int u;
+    int t;
+    int count;
+    int now;
+    int w;
+    int best;
+    int here;
+    fixed dps;
+    fixed left;
+    fixed reach;
+    unit m;
+    unit e;
+    unit pick;
+    unit cur;
+    unit dear;
+    unitgroup foes;
+    now = libVISE_port_Time();
+    count = libVISE_port_UnitCount(p);
+    // Units kept on a structure being finished: back to the army when their time is up.
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (u >= 0 && u < 4096 && libVISE_fc_Until[u] > 0 && now >= libVISE_fc_Until[u]) {
+            libVISE_fc_Until[u] = 0;
+            if (libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+        }
+    }
+    // A dear structure in sight nearly done for: can what of ours stands by it finish it in time?
+    dear = null;
+    foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionEntireMap(), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterStructure), 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll) && dear == null; j += 1) {
+        e = UnitGroupUnit(foes, j);
+        if (libVISE_gf_ArmyValue(libVISE_port_TypeOf(UnitGetType(e))) < libVISE_fc_Dear) { continue; }
+        left = UnitGetPropertyFixed(e, c_unitPropLife, c_unitPropCurrent) + UnitGetPropertyFixed(e, c_unitPropShields, c_unitPropCurrent);
+        dps = 0.0;
+        for (w = 0; w < count; w += 1) {
+            if (libVISE_gf_ArmyOptionOf(p, libVISE_port_UnitType(libVISE_port_UnitAt(p, w))) < 0) { continue; }
+            if (libVISE_port_Distance(libVISE_port_UnitX(libVISE_port_UnitAt(p, w)), libVISE_port_UnitY(libVISE_port_UnitAt(p, w)), PointGetX(UnitGetPosition(e)), PointGetY(UnitGetPosition(e))) > libVISE_fc_Near) { continue; }
+            dps += IntToFixed(libVISE_port_TypeFight(libVISE_port_UnitType(libVISE_port_UnitAt(p, w)), 0)) / 10.0;
+        }
+        if (dps > 0.0 && left <= dps * IntToFixed(libVISE_fc_Finish)) { dear = e; }
+    }
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        t = libVISE_port_UnitType(u);
+        if (u < 0 || u >= 4096 || libVISE_gf_ArmyOptionOf(p, t) < 0 || !libVISE_port_UnitReady(u) || !libVISE_port_TypeAttacks(t)) { continue; }
+        if (libVISE_UnitJob[u] == libVISE_JOB_Away && libVISE_fc_Until[u] == 0) { continue; }
+        m = libVISE_port_UnitBy(u);
+        if (m == null) { continue; }
+        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(m), libVISE_fc_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        if (UnitGroupCount(foes, c_unitCountAll) == 0) { continue; }
+        if (dear != null && DistanceBetweenPoints(UnitGetPosition(dear), UnitGetPosition(m)) <= libVISE_fc_Near) {
+            cur = null;
+            if (UnitOrderCount(m) > 0) { cur = OrderGetTargetUnit(UnitOrder(m, 0)); }
+            if (cur != dear && UnitIssueOrder(m, OrderTargetingUnit(AbilityCommand("attack", 0), dear), c_orderQueueReplace)) {
+                if (libVISE_fc_Until[u] == 0) { libVISE_fc_Finishes[p] += 1; }
+            }
+            libVISE_UnitJob[u] = libVISE_JOB_Away;
+            libVISE_fc_Until[u] = now + 3;
+            continue;
+        }
+        // Else: the target in reach worth most to kill.
+        reach = IntToFixed(libVISE_port_TypeFight(t, 3)) / 10.0 + libVISE_fc_Slack;
+        if (reach < 1.5) { reach = 1.5; }
+        pick = null;
+        best = 0;
+        for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
+            e = UnitGroupUnit(foes, j);
+            if (DistanceBetweenPoints(UnitGetPosition(e), UnitGetPosition(m)) > reach + UnitGetPropertyFixed(e, c_unitPropRadius, c_unitPropCurrent)) { continue; }
+            here = libVISE_fc_Worth(e);
+            if (here > best) { best = here; pick = e; }
+        }
+        if (pick == null) { continue; }
+        cur = null;
+        if (UnitOrderCount(m) > 0) { cur = OrderGetTargetUnit(UnitOrder(m, 0)); }
+        if (cur == pick) { continue; }
+        if (cur != null && best * 100 < libVISE_fc_Worth(cur) * libVISE_fc_Better) { continue; }
+        if (UnitIssueOrder(m, OrderTargetingUnit(AbilityCommand("attack", 0), pick), c_orderQueueReplace)) { libVISE_fc_Retargets[p] += 1; }
+    }
+}
+bool libVISE_fc_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p]) { libVISE_fc_Player(p); }
+    }
+    return true;
+}
+void libVISE_fc_Init() {
+    libVISE_fc_Tick = TriggerCreate("libVISE_fc_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_fc_Tick, 1.0, c_timeGame);
+}

@@ -1,0 +1,106 @@
+// Overlay: an on-screen panel of the universal AI's estimates and decisions (game build only), for an
+// observer of a game (the user watches the bots; --observer) and for any player: every
+// ov_Every seconds the text of two labels is set, shown to everyone:
+//   - player 1 (the universal AI): economy (money, supply, workers, halls and the limit), the army
+//     (mode, why it waits, our worth against what is known of the enemy, the battle estimate in
+//     per cent, the rally), what is expected (a rush, danger at a base), the kinds of units in use
+//     with their weights, what the enemy is known to be made of (counters), and what the tactics
+//     scripts are doing (raids, drops, siege, upgrades, scouting);
+//   - player 2 (the game's AI, whose decisions are not ours to read): what the game shows of it
+//     (money, supply, units) and what player 1 has worked out about it.
+// Only text: no state of the AI changes here.
+// ponytail: no layout beyond two stacked labels; no per-player panels past player 2.
+
+const int libVISE_ov_Every = 2;
+trigger libVISE_ov_Tick;
+int libVISE_ov_Dialog;
+int libVISE_ov_Label1;
+int libVISE_ov_Label2;
+bool libVISE_ov_Made;
+
+string libVISE_ov_Clock(int seconds) {
+    string sec;
+    sec = IntToString(seconds % 60);
+    if (seconds % 60 < 10) { sec = "0" + sec; }
+    return IntToString(seconds / 60) + ":" + sec;
+}
+string libVISE_ov_Mode(int mode) {
+    if (mode == libVISE_ARMY_Attack) { return "ATTACK"; }
+    if (mode == libVISE_ARMY_Defend) { return "DEFEND"; }
+    return "gather";
+}
+string libVISE_ov_Why(int why) {
+    if (why == libVISE_WAIT_Few) { return "too few units"; }
+    if (why == libVISE_WAIT_Weaker) { return "weaker than the enemy"; }
+    if (why == libVISE_WAIT_Calm) { return "calm after a retreat"; }
+    if (why == libVISE_WAIT_Going) { return "going"; }
+    if (why == libVISE_WAIT_Lost) { return "retreat: lost units"; }
+    if (why == libVISE_WAIT_Outmatched) { return "retreat: outmatched"; }
+    if (why == libVISE_WAIT_Scouting) { return "looking before the attack"; }
+    if (why == libVISE_WAIT_Recalled) { return "called back"; }
+    return "-";
+}
+string libVISE_ov_Mine(int p) {
+    string s;
+    string kinds;
+    int i;
+    int shown;
+    int at;
+    s = "<c val=\"ffff88\">PLAYER " + IntToString(p) + " - universal AI   " + libVISE_ov_Clock(libVISE_port_Time()) + "</c><n/>";
+    s += "money " + IntToString(PlayerGetPropertyInt(p, c_playerPropMinerals)) + " / gas " + IntToString(PlayerGetPropertyInt(p, c_playerPropVespene));
+    s += "   supply " + IntToString(PlayerGetPropertyInt(p, c_playerPropSuppliesUsed)) + "/" + IntToString(PlayerGetPropertyInt(p, c_playerPropSuppliesMade)) + "<n/>";
+    s += "workers " + IntToString(libVISE_EcoWorkers[p]) + "   halls " + IntToString(libVISE_EcoHalls[p]) + "+" + IntToString(libVISE_EcoHallsUnready[p]) + " (limit " + IntToString(libVISE_EcoBaseLimit[p]) + ")   gas wanted " + IntToString(libVISE_EcoGasWanted[p]) + "<n/>";
+    s += "<c val=\"88ff88\">ARMY " + libVISE_ov_Mode(libVISE_ArmyMode[p]) + "</c>  (" + libVISE_ov_Why(libVISE_ArmyWhyNot[p]) + ")<n/>";
+    s += "units " + IntToString(libVISE_ArmyCount[p]) + "   worth " + IntToString(libVISE_OwnValue[p]) + " vs enemy known " + IntToString(libVISE_FoeValue[p]) + " (" + IntToString(libVISE_FoeCount[p]) + " units)<n/>";
+    s += "battle estimate " + IntToString(libVISE_ArmyPowerKnown[p]) + "% (100 even, attack from " + IntToString(libVISE_ARMY_Edge) + ")   threat " + IntToString(libVISE_ArmyThreatWorth[p]) + "<n/>";
+    if (libVISE_EcoArmyFirst[p]) { s += "<c val=\"ffaa44\">BEHIND the enemy: army first (no workers past 44, no new base, no strikes)</c><n/>"; }
+    if (libVISE_port_Time() < libVISE_EcoRushUntil[p]) { s += "<c val=\"ff8888\">RUSH expected: no new hall, army home</c><n/>"; }
+    s += "attacks " + IntToString(libVISE_ArmyAttacks[p]) + "  retreats " + IntToString(libVISE_ArmyRetreats[p]) + "  base dangers " + IntToString(libVISE_EcoDangers[p]) + "  defences " + IntToString(libVISE_StratDefences[p]) + "<n/>";
+    // The kinds in use.
+    kinds = "";
+    shown = 0;
+    for (i = 0; i < libVISE_OptCount[p] && shown < 8; i += 1) {
+        at = p * 30 + i;
+        if (!libVISE_OptOn[at]) { continue; }
+        kinds += libVISE_port_TypeName[libVISE_OptType[at]] + " " + IntToString(libVISE_OptHave[at]) + "(w" + IntToString(libVISE_OptWeight[at]) + ") ";
+        shown += 1;
+    }
+    s += "<c val=\"88ccff\">in use:</c> " + kinds + "<n/>";
+    s += "<c val=\"88ccff\">enemy:</c> siege " + IntToString(libVISE_FoeSiege[p]) + "  anti-air " + IntToString(libVISE_FoeAntiAir[p]) + "  air " + IntToString(libVISE_FoeAirWorth[p]) + "  armoured " + IntToString(libVISE_FoeArmored[p]) + "  light " + IntToString(libVISE_FoeLight[p]) + "  splash " + IntToString(libVISE_FoeSplash[p]) + " (range " + IntToString(libVISE_FoeSplashRange[p] / 10) + ")<n/>";
+    s += "<c val=\"88ccff\">tech intel (what its structures make):</c> total " + IntToString(libVISE_ForeTotal[p]) + "  air " + IntToString(libVISE_ForeAir[p]) + "  anti-air " + IntToString(libVISE_ForeAntiAir[p]) + "  siege " + IntToString(libVISE_ForeSiege[p]) + "  armoured " + IntToString(libVISE_ForeArmored[p]) + "  light " + IntToString(libVISE_ForeLight[p]) + "<n/>";
+    s += "<c val=\"88ccff\">tactics:</c> raids " + IntToString(libVISE_rd_Raids[p]) + " (state " + IntToString(libVISE_rd_State[p]) + ")  looks " + IntToString(libVISE_rd_Looks[p]) + "  drops " + IntToString(libVISE_dr_Drops[p]) + "/" + IntToString(libVISE_dr_Backs[p]) + " back  siege " + IntToString(libVISE_sg_Deployed[p]) + "/" + IntToString(libVISE_sg_Packed[p]) + " packed  upgrades " + IntToString(libVISE_ug_Started[p]) + "  stim " + IntToString(libVISE_st_Used[p]) + "  casts " + IntToString(libVISE_cs_Cast[p]) + "<n/>";
+    s += "<c val=\"88ccff\">strike:</c> " + IntToString(libVISE_sk_Strikes[p]) + " sent, " + IntToString(libVISE_sk_Taken[p]) + " halls taken, state " + IntToString(libVISE_sk_State[p]) + ", site " + IntToString(libVISE_sk_Site[p]) + ", needs " + IntToString(libVISE_sk_Need[p]) + "   enemy army seen " + IntToString(libVISE_sk_ArmyWorth[p]) + " worth " + libVISE_ov_Clock(libVISE_port_Time() - libVISE_sk_ArmyWhen[p]) + " ago<n/>";
+    s += "scout legs " + IntToString(libVISE_ScoutLegs[p]) + "  enemy bases known " + IntToString(libVISE_WatchHalls[p]) + "  alerts " + IntToString(libVISE_WatchAlerts[p]) + "  clears " + IntToString(libVISE_ArmyClears[p]) + "<n/>";
+    return s;
+}
+string libVISE_ov_Other(int p) {
+    string s;
+    s = "<c val=\"ffaa66\">PLAYER " + IntToString(p) + " - the game's AI (what shows)</c><n/>";
+    s += "money " + IntToString(PlayerGetPropertyInt(p, c_playerPropMinerals)) + " / gas " + IntToString(PlayerGetPropertyInt(p, c_playerPropVespene));
+    s += "   supply " + IntToString(PlayerGetPropertyInt(p, c_playerPropSuppliesUsed)) + "/" + IntToString(PlayerGetPropertyInt(p, c_playerPropSuppliesMade)) + "<n/>";
+    s += "units " + IntToString(UnitGroupCount(UnitGroup(null, p, RegionEntireMap(), UnitFilter(0, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll));
+    s += "   structures " + IntToString(UnitGroupCount(UnitGroup(null, p, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll)) + "<n/>";
+    s += "AI difficulty " + IntToString(AIPlayerDifficulty(p)) + "<n/>";
+    return s;
+}
+bool libVISE_ov_Tick_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (!libVISE_ov_Made) {
+        libVISE_ov_Made = true;
+        libVISE_ov_Dialog = DialogCreate(600, 640, c_anchorTopLeft, 12, 60, false);
+        libVISE_ov_Label1 = DialogControlCreate(libVISE_ov_Dialog, c_triggerControlTypeLabel);
+        libVISE_ov_Label2 = DialogControlCreate(libVISE_ov_Dialog, c_triggerControlTypeLabel);
+        DialogControlSetSize(libVISE_ov_Label1, PlayerGroupAll(), 580, 330);
+        DialogControlSetPosition(libVISE_ov_Label1, PlayerGroupAll(), c_anchorTopLeft, 8, 4);
+        DialogControlSetSize(libVISE_ov_Label2, PlayerGroupAll(), 580, 120);
+        DialogControlSetPosition(libVISE_ov_Label2, PlayerGroupAll(), c_anchorTopLeft, 8, 345);
+        DialogSetVisible(libVISE_ov_Dialog, PlayerGroupAll(), true);
+    }
+    if (libVISE_EcoActive[1]) { DialogControlSetPropertyAsText(libVISE_ov_Label1, c_triggerControlPropertyText, PlayerGroupAll(), StringToText(libVISE_ov_Mine(1))); }
+    if (PlayerType(2) == c_playerTypeComputer && !libVISE_EcoActive[2]) { DialogControlSetPropertyAsText(libVISE_ov_Label2, c_triggerControlPropertyText, PlayerGroupAll(), StringToText(libVISE_ov_Other(2))); }
+    return true;
+}
+void libVISE_ov_Init() {
+    libVISE_ov_Tick = TriggerCreate("libVISE_ov_Tick_Func");
+    TriggerAddEventTimePeriodic(libVISE_ov_Tick, IntToFixed(libVISE_ov_Every), c_timeGame);
+}

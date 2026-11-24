@@ -1,0 +1,94 @@
+{
+  "status": "partial-production-component-not-startup-migration",
+  "mainModWritten": false,
+  "startupSwitchReady": false,
+  "nativeDocumentBaseSha256": {
+    "Base.SC2Data/LibCAI1.galaxy": "77bd1afa72b77708653b9c7d7d6ae8d7f00460dbf8d625491b51d1e3ff7c6e78",
+    "Base.SC2Data/LibCAI1_h.galaxy": "1dc1f2889ad0e4d44e20486c1328df2d45b450fc6d9da3b864425889b8b8f12f",
+    "Base.SC2Data/TriggerLibs/nod/nodai.galaxy": "2c557349fbf0944cd78ff92ea81afab1ebb18d7a6642561aeb54077a287f54e9",
+    "Triggers": "b343ded1ee3b755dd3c363f4e610d76b6c75471afc5ff7b9a16569c7229c2c8e",
+    "DocumentInfo": "5c8c49f0d0901003b7f4484221dc58da07ccea8219de2514e7452712ad209aeb"
+  },
+  "packedMainBaseSha256": "7a4c1154241ed68e620eb5774fc6914f0d9f833b77037e6a329a2658f42073a0",
+  "previousStageSha256": "141a55b93105dc549bad2ab5a611b8b7135aa10abb3c28ea1c87b77391d01e30",
+  "sources": {
+    "StrategicCore.galaxy": "83d36ddf808ce7c5ba38bbab5cd773cd6eaf668689a2f76b01e476f08a96ff47",
+    "profiles.json": "e36661ae3cb0038af6c7ccf7c89e72ae107baa5b5b92a9be9f608200c2ac3e7a",
+    "build.py": "1298915240235c97d46a878f2e34c4927f9b3a03dbee7637ad2a9bec65f5ab5b",
+    "StrategicTests.galaxy": "e7abc4baf0c001253c45002129f20037c02d62b5bb6b6cebfeb45f7506b0a979",
+    "test_profiles.py": "25d967bcab766be5f77146f6242174652041999c47ead2ac7b1517a561a9335f",
+    "NodCorrections.galaxy": "77691207e02963e31366ae87a68011d1146456ff01725252c455efaaa97dee7a",
+    "NativeTestMap.galaxy": "aea5e0ec2e0c1794464909d4748a91d1f2f5b93a6c6f0fea25f0bf950181de40",
+    "native-acceptance.mjs": "0042cedbb213381640eeaf4c20962d485ce6a3909ee435be5dd5104c0452e380",
+    "nod-production.json": "f8bec7884a7fb84c8137a737adc9c12fa19f2e80714dca73843f00e5db6fa8e9",
+    "NodProduction.galaxy": "dbba6c28b3962552b501b35caa570c71b62a05f116ed5e47125f31cda50f25d6",
+    "NodProductionTests.galaxy": "6f5247570b3be9fef77f2eb1e79df9738abb06d595bdd7faae4ec6bad133add4",
+    "test_nod_production.py": "f545a34a933d23441dd25a332abfaf543e22c5f79ea96d7bb097746a64c71b0c"
+  },
+  "authoredDocuments": [
+    {
+      "path": "CAI2.Triggers.fragment",
+      "sha256": "d4eb948ab59028d0050060467f7150893b4e44a7acdf16b0c9a65bcade0ab87b",
+      "bytes": 426553
+    },
+    {
+      "path": "CAI2.TriggerStrings.txt",
+      "sha256": "b237db0d5e83b6e1a7ae5c7fbb92473de73241f20bf27d5b392d74347bfc9471",
+      "bytes": 6544
+    },
+    {
+      "path": "LibCAI2.galaxy.fragment",
+      "sha256": "8d93c93c3516cd75c81a5d57e2ae95c888674fa7f9b60c0714986937b1fbd823",
+      "bytes": 20553
+    },
+    {
+      "path": "LibCAI2_h.galaxy.fragment",
+      "sha256": "ae0e271ae8a100e2438148b526302f81647f14245ff42d4cdd84f0c5c71952db",
+      "bytes": 3567
+    },
+    {
+      "path": "CAI1.Triggers.fragment",
+      "sha256": "cefee622abe0ef2633e8e4642fd6ca6eef2b950f1b4a9ee28cb437105325cb2f",
+      "bytes": 266517
+    },
+    {
+      "path": "CAI1.TriggerStrings.txt",
+      "sha256": "0a350d80badb90f2dd6f3dd35b8cacb4829e9a22bbe99b24b55ed1125cd68a11",
+      "bytes": 2433
+    },
+    {
+      "path": "LibCAI1.galaxy.fragment",
+      "sha256": "4e280b4efa14c71b7ea81cc9824ebb2cb92ab47502a5f3590aff040072b1f296",
+      "bytes": 13921
+    },
+    {
+      "path": "LibCAI1_h.galaxy.fragment",
+      "sha256": "dca8dcdd4a3f34d90041b049a4a79146fa6d03304295519d69f1d3b24ca1483d",
+      "bytes": 1242
+    }
+  ],
+  "libraryRange": [
+    "CAI1:append new production functions only, no existing IDs reused",
+    "CAI2:replace isolated shared core with updated core"
+  ],
+  "existingCAI1IdCollisions": 0,
+  "newSourceBoundaries": {
+    "CAI1": "NodProduction.galaxy only",
+    "CAI2": "StrategicCore.galaxy TryAbility/TryProduction"
+  },
+  "gui": "0 error diagnostics, 0 raw/custom/prefixed variables, 0 anonymous rooted functions",
+  "gameAcceptance": "not-run-foreign-SC2-active",
+  "missing": [
+    "bounded Sense/macro build-order policy and resource/placement planning",
+    "worker, repair, power, MCV/Emissary and full lifecycle hookup",
+    "single strategic startup and removal of old CAI1 per-unit loops",
+    "qualified DocumentHeader+DocumentInfo dependency removal and include closure",
+    "real Nod economy/match",
+    "scouting, fight evaluation, routes, harassment and drops"
+  ],
+  "evidenceRoot": "C:/MKTEMP/tib-universal-ai-20261102/nod-adapter-20261102",
+  "relocationJournal": "C:/MKTEMP/tib-universal-ai-20261102/ai-relocation-20261102.json",
+  "nativeFixtureManifest": "C:\\MKTEMP\\tib-universal-ai-20261102\\nod-adapter-20261102\\fixture-c-manifest.json",
+  "nativeMapSha256": "c461bd27fb1835bb70398c0a0a02e4c6bc0fac653dfcb132ddc733414c38b2a6",
+  "privateMcpRestoredOnC": true
+}

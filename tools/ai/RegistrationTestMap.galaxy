@@ -1,0 +1,124 @@
+// Native lifecycle regression: cached birth classification while macro work is paused.
+int libCCAI_GrowthPassed;
+int libCCAI_GrowthFailed;
+trigger libCCAI_gt_GrowthRun;
+void libCCAI_gf_GrowthExpect(bool value) {
+    if (value) { libCCAI_GrowthPassed += 1; }
+    else { libCCAI_GrowthFailed += 1; }
+}
+void libCCAI_gf_GrowthMetric(int index, int value) {
+    UnitCreate(1, "CommandCenter", 0, 1, Point(80.0 + IntToFixed(index / 12) * 8.0, 16.0 + IntToFixed(ModI(index, 12)) * 8.0), 0.0);
+    UnitSetState(UnitLastCreated(), c_unitStateInvulnerable, true);
+    UnitSetPropertyFixed(UnitLastCreated(), c_unitPropLife, 1000.0 + IntToFixed(MinI(4096, MaxI(0, value))) / 16.0);
+}
+trigger libCCAI_gt_RegistrationPause;
+bool libCCAI_gt_RegistrationPause_Func(bool testConds, bool runActions) { return true; }
+bool libCCAI_gf_RegistrationMember(unitgroup group, unit u) {
+    if (group == null || u == null) { return false; }
+    return UnitGroupHasUnit(group, u);
+}
+int libCCAI_gf_RegistrationTypeCount(int p, string type) {
+    int i;
+    int count;
+    unit u;
+    count = 0;
+    for (i = 1; i <= UnitGroupCount(libCCAI_CombatUnits[p], c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(libCCAI_CombatUnits[p], i);
+        if (UnitIsAlive(u) && UnitGetOwner(u) == p && UnitGetType(u) == type) { count += 1; }
+    }
+    return count;
+}
+bool libCCAI_gt_GrowthRun_Func(bool testConds, bool runActions) {
+    int i;
+    int beforeCount;
+    int beforeNodes;
+    int beforeFocus;
+    int beforeEpoch;
+    int registered;
+    int flag;
+    bool knownCombat;
+    bool workerExcluded;
+    bool unknownDeferred;
+    bool unknownRecovered;
+    string unknownType;
+    string candidate;
+    unit headquarters;
+    unit combat;
+    unit worker;
+    unit unknown;
+    unit disabled;
+    trigger previousMacro;
+    if (!runActions) { return true; }
+    Wait(0.5, c_timeGame);
+    UnitCreate(1, "CommandCenter", 0, 2, Point(32.0, 32.0), 0.0);
+    headquarters = UnitLastCreated();
+    for (i = 0; i < 12; i += 1) { UnitCreate(1, "SCV", 0, 2, Point(24.0 + IntToFixed(ModI(i, 6)) * 2.0, 36.0 + IntToFixed(i / 6) * 2.0), 0.0); }
+    for (i = 0; i < 8; i += 1) { UnitCreate(1, "MineralField", 0, 0, Point(21.0 + IntToFixed(i) * 3.0, 43.0), 0.0); }
+    PlayerModifyPropertyInt(2, c_playerPropMinerals, c_playerPropOperSetTo, 50);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    libCCAI_gf_GrowthExpect(libCCAI_gf_DefaultStart(2, Point(32.0, 32.0), Point(42.0, 42.0)));
+    for (i = 0; i < 600; i += 1) {
+        Wait(1.0, c_timeGame);
+        if (TechTreeUnitCount(2, "Marine", c_techCountCompleteOnly) > 0 && (libCCAI_gf_SettingsRoles(2, "Marine") & libCCAI_ROLE_Combat) != 0 && libCCAI_gf_SettingsStatus(2) == 2) { break; }
+    }
+    previousMacro = libCCAI_MacroHook[2];
+    libCCAI_gf_GrowthExpect(previousMacro != null && libCCAI_gf_SettingsStatus(2) == 2 && (libCCAI_gf_SettingsRoles(2, "Marine") & libCCAI_ROLE_Combat) != 0 && (libCCAI_gf_SettingsRoles(2, "SCV") & libCCAI_ROLE_Worker) != 0);
+    libCCAI_MacroHook[2] = libCCAI_gt_RegistrationPause;
+    Wait(0.5, c_timeGame);
+    unknownType = "";
+    for (i = 1; i <= 8; i += 1) {
+        candidate = StringWord("Zergling Roach Hydralisk Ultralisk Marine Marauder Zealot Stalker", i);
+        if (DataTableGetInt(true, libCCAI_gf_CatalogKey(c_gameCatalogUnit, candidate)) == 0 && CatalogEntryIsValid(c_gameCatalogUnit, candidate)) { unknownType = candidate; break; }
+    }
+    libCCAI_gf_GrowthExpect(unknownType != "");
+    UnitCreate(1, "Marine", 0, 2, Point(52.0, 48.0), 0.0); combat = UnitLastCreated();
+    UnitCreate(1, "SCV", 0, 2, Point(26.0, 35.0), 0.0); worker = UnitLastCreated();
+    unknown = null;
+    if (unknownType != "") { UnitCreate(1, unknownType, 0, 2, Point(56.0, 48.0), 0.0); unknown = UnitLastCreated(); }
+    Wait(0.0625, c_timeGame);
+    knownCombat = libCCAI_gf_RegistrationMember(libCCAI_CombatUnits[2], combat) && !libCCAI_gf_RegistrationMember(libCCAI_ArmyPolicyPending[2], combat);
+    workerExcluded = !libCCAI_gf_RegistrationMember(libCCAI_CombatUnits[2], worker) && !libCCAI_gf_RegistrationMember(libCCAI_ArmyPolicyPending[2], worker);
+    unknownDeferred = unknown != null && !libCCAI_gf_RegistrationMember(libCCAI_CombatUnits[2], unknown) && libCCAI_gf_RegistrationMember(libCCAI_ArmyPolicyPending[2], unknown);
+    libCCAI_gf_GrowthExpect(knownCombat);
+    libCCAI_gf_GrowthExpect(workerExcluded);
+    libCCAI_gf_GrowthExpect(unknownDeferred);
+    beforeCount = UnitGroupCount(libCCAI_CombatUnits[2], c_unitCountAll);
+    beforeNodes = libCCAI_CatalogNodeCount; beforeFocus = libCCAI_CatalogFocusSteps[2]; beforeEpoch = libCCAI_CatalogEpoch;
+    libCCAI_gf_ArmyPolicyConsider(2, combat);
+    libCCAI_gf_ArmyPolicyConsider(2, combat);
+    libCCAI_gf_GrowthExpect(libCCAI_gf_RegistrationMember(libCCAI_CombatUnits[2], combat) && UnitGroupCount(libCCAI_CombatUnits[2], c_unitCountAll) == beforeCount);
+    libCCAI_gf_GrowthExpect(libCCAI_CatalogNodeCount == beforeNodes && libCCAI_CatalogFocusSteps[2] == beforeFocus && libCCAI_CatalogEpoch == beforeEpoch);
+    libCCAI_MacroHook[2] = previousMacro;
+    for (i = 0; i < 120; i += 1) {
+        Wait(0.25, c_timeGame);
+        if (libCCAI_gf_RegistrationMember(libCCAI_CombatUnits[2], unknown) && libCCAI_gf_RegistrationTypeCount(2, "Marine") == TechTreeUnitCount(2, "Marine", c_techCountCompleteOnly)) { break; }
+    }
+    unknownRecovered = libCCAI_gf_RegistrationMember(libCCAI_CombatUnits[2], unknown) && !libCCAI_gf_RegistrationMember(libCCAI_ArmyPolicyPending[2], unknown);
+    libCCAI_gf_GrowthExpect(unknownRecovered);
+    libCCAI_gf_GrowthExpect(UnitIsAlive(worker) && !libCCAI_gf_RegistrationMember(libCCAI_CombatUnits[2], worker) && libCCAI_ServiceFaults[2] == 0 && libCCAI_PeakOrdersPerSlice[2] <= 16);
+    libCCAI_gf_GrowthExpect(libCCAI_gf_RegistrationTypeCount(2, "Marine") == TechTreeUnitCount(2, "Marine", c_techCountCompleteOnly));
+    registered = UnitGroupCount(libCCAI_CombatUnits[2], c_unitCountAlive);
+    libCCAI_gf_Detach(2);
+    Wait(1.0, c_timeGame);
+    libCCAI_gf_GrowthExpect(!libCCAI_Enabled[2] && libCCAI_TaskOwnerCount[2] == 0 && libCCAI_ReservedMinerals[2] == 0 && libCCAI_ReservedVespene[2] == 0);
+    UnitCreate(1, "Marine", 0, 2, Point(60.0, 52.0), 0.0); disabled = UnitLastCreated();
+    Wait(0.0625, c_timeGame);
+    libCCAI_gf_GrowthExpect(!libCCAI_gf_RegistrationMember(libCCAI_CombatUnits[2], disabled) && !libCCAI_gf_RegistrationMember(libCCAI_ArmyPolicyPending[2], disabled));
+    libCCAI_gf_GrowthMetric(1, registered);
+    libCCAI_gf_GrowthMetric(5, libCCAI_ServiceFaults[2]);
+    libCCAI_gf_GrowthMetric(6, TechTreeUnitCount(2, "SCV", c_techCountCompleteOnly));
+    libCCAI_gf_GrowthMetric(10, libCCAI_PeakOrdersPerSlice[2]);
+    flag = 0; if (knownCombat) { flag = 1; } libCCAI_gf_GrowthMetric(50, flag);
+    flag = 0; if (workerExcluded) { flag = 1; } libCCAI_gf_GrowthMetric(51, flag);
+    flag = 0; if (unknownDeferred) { flag = 1; } libCCAI_gf_GrowthMetric(52, flag);
+    flag = 0; if (unknownRecovered) { flag = 1; } libCCAI_gf_GrowthMetric(53, flag);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000 + libCCAI_GrowthPassed);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000 + libCCAI_GrowthFailed);
+    return true;
+}
+void InitLibs() { libNtve_InitLib(); libCCAI_InitLib(); }
+void InitTriggers() {
+    libCCAI_gt_RegistrationPause = TriggerCreate("libCCAI_gt_RegistrationPause_Func");
+    libCCAI_gt_GrowthRun = TriggerCreate("libCCAI_gt_GrowthRun_Func"); TriggerAddEventMapInit(libCCAI_gt_GrowthRun);
+}
+void InitMap() { InitLibs(); InitTriggers(); }

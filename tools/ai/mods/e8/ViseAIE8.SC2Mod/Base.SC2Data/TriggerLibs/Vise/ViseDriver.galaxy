@@ -1,0 +1,73 @@
+// The driver of ViseAI: what starts the universal AI for a computer player of any map or mod.
+// The game calls the melee entry point (AIMelee<race>) of every computer; the switch of this mod
+// (TriggerLibs/switch.galaxy) hands it to libVISE_Start, so no map script has to know the AI.
+// The map is analysed once (by the first computer to start: base sites, areas, passages), every
+// computer then runs the economy and the army, one step a game second, in a trigger of its own.
+// The same sequence as the engine port check (game/PortCheckMap.galaxy: ck_Check, ck_Opp), so what
+// those tests show is what runs here. Generated into the mod from tools/ai/mods/ViseDriver.galaxy.
+bool[16] libVISE_Started;
+trigger[16] libVISE_Driver;
+int libVISE_Boot = 0;
+bool libVISE_FxReady = false;
+bool libVISE_MapBusy = false;
+bool libVISE_MapReady = false;
+string libVISE_Announced = " ";
+
+bool libVISE_Driver_Func(bool testConds, bool runActions) {
+    int p;
+    int tries;
+    int type;
+    if (!runActions) { return true; }
+    p = libVISE_Boot;
+    // The melee start hands out the units before it starts the AI; the model of the catalog needs them.
+    tries = 0;
+    libVISE_cfg_Apply(p);
+    while (!libVISE_gf_ModelBegin(p)) {
+        tries += 1;
+        if (tries > 30 || PlayerStatus(p) != c_playerStatusActive) { return true; }
+        Wait(1.0, c_timeGame);
+        libVISE_cfg_Apply(p);
+    }
+    if (!libVISE_MapBusy) {
+        libVISE_MapBusy = true;
+        type = libVISE_ModelType[p * 8 + libVISE_ROLE_Hall];
+        if (type > 0) { libVISE_port_Configure(libVISE_port_TypeName[type], p); }
+        libVISE_gf_SitesBegin();
+        while (libVISE_gf_SitesStep()) { Wait(0.0625, c_timeGame); }
+        libVISE_gf_AreasBegin();
+        while (libVISE_gf_AreasStep()) { Wait(0.0625, c_timeGame); }
+        libVISE_gf_RoutesBegin();
+        while (libVISE_gf_RoutesStep()) { Wait(0.0625, c_timeGame); }
+        libVISE_MapReady = true;
+    }
+    while (!libVISE_MapReady) { Wait(0.5, c_timeGame); }
+    libVISE_gf_EcoBegin(p);
+    libVISE_EcoGasWanted[p] = 1;
+    libVISE_gf_ArmyBegin(p);
+    while (PlayerStatus(p) == c_playerStatusActive) {
+        libVISE_gf_EcoStep(p);
+        libVISE_gf_ArmyStep(p);
+        Wait(1.0, c_timeGame);
+    }
+    return true;
+}
+
+// Called by the switch for a computer whose melee AI starts (mode 3).
+void libVISE_Start(int player) {
+    string race;
+    if (player < 1 || player > 15 || libVISE_Started[player]) { return; }
+    libVISE_Started[player] = true;
+    // The faction modules (queens, warp-in, repairs ...) register once and are woken once per race present.
+    if (!libVISE_FxReady) {
+        libVISE_FxReady = true;
+        libVISE_fx_Init();
+    }
+    race = PlayerRace(player);
+    if (StringFind(libVISE_Announced, " " + race + " ", c_stringCase) < 1) {
+        libVISE_Announced = libVISE_Announced + race + " ";
+        TriggerSendEvent("VISE START " + race);
+    }
+    libVISE_Driver[player] = TriggerCreate("libVISE_Driver_Func");
+    libVISE_Boot = player;
+    TriggerExecute(libVISE_Driver[player], true, false);
+}

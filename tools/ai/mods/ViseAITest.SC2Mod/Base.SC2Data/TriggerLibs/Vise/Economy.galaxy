@@ -1,0 +1,1778 @@
+// The economy of one player, for any race: who gathers where, when to make workers, supply, gas
+// structures and the next base. Every command is a direct order to one unit through the engine
+// port; nothing is left to the engine's own AI. Call EcoBegin once per player after the map
+// analysis (sites, areas, routes), then EcoStep about once a second.
+//
+// What a step does, in order:
+//   1. census: own halls give the sites the player holds; gas structures open their nodes; every
+//      worker is counted on the node it was sent to; builds that were ordered and have appeared
+//      (or timed out) leave the pending list;
+//   2. workers: an idle or new worker goes to the emptiest node near it, gas first; a worker
+//      on an over-full node moves when another node has room; a finished gas structure takes
+//      mineral gatherers of its own base at once; nobody is reshuffled otherwise;
+//   3. supply: built ahead, for the workers that can be trained while it is under construction:
+//      as many as there are makers for and as the money on hand plus the measured income pays
+//      for, and never fewer than the supply the player has lately been using up at that
+//      pace (a hall that keeps spawning makers trains more than the makers seen at one
+//      moment); supply that a structure will bring later than that does not count;
+//   4. workers are trained until every node of every base, standing or under way, is manned;
+//   5. gas structures, as many as the caller asked for (EcoGasWanted);
+//   6. the next base, started early enough that the workers trained meanwhile have a place:
+//      the free site that is cheapest to reach from a held one, danger included.
+// Money for an ordered build that has not started is committed: it is not spent twice.
+//
+// Race-neutral by the unit model (UnitModel.galaxy): which type plays each role, what it costs,
+// how long it takes, whether it is trained or placed and which types make it. Something made by
+// the worker type gets the nearest mineral gatherer; something made by anything else (a hall,
+// a larva, a construction yard) gets an idle one of those. Workers per node come from the port.
+// A maker that is not a worker does not walk to a building site: what it places goes within its
+// reach, around itself (a hall that builds its own supply), and nothing is ordered beyond it.
+//
+// ponytail: supply and other small structures go to the first free spot on rings around the
+// home hall, away from its resources (placement zones are the next slice); one base is started
+// at a time; unit ids from the port are below 4096 and are not reused for a new unit while the
+// player lives; a step looks at every own unit three times (slice it when many bots are slow).
+const int libVISE_JOB_None = 0;
+const int libVISE_JOB_Gather = 1;
+const int libVISE_JOB_Build = 2;
+// Sent away by someone else (a worker that scouts): the economy leaves it alone.
+const int libVISE_JOB_Away = 3;
+// More workers than this do not pay for themselves in any economy the AI plays.
+const int libVISE_ECO_MaxWorkers = 70;
+// Seconds a builder needs to get going, on top of the walk, before its build is given up.
+const int libVISE_ECO_BuildSlack = 8;
+// Seconds to wait for a called-in builder before calling again.
+const int libVISE_ECO_CallWait = 12;
+
+// Per unit id: what the worker was told to do, and the node (resource index + 1) it gathers.
+int[4096] libVISE_UnitJob;
+int[4096] libVISE_UnitNode;
+// Per resource node: workers sent there; the ready structure on it (unit id + 1), -1 while one
+// is being built, 0 when there is none.
+int[512] libVISE_NodeWorkers;
+int[512] libVISE_NodeStructure;
+// Per site: the player (+ 1) whose hall stands or is being built there, and that hall.
+int[64] libVISE_SiteOwner;
+int[64] libVISE_SiteHall;
+bool[64] libVISE_SiteHallReady;
+// Per player.
+bool[16] libVISE_EcoActive;
+int[16] libVISE_EcoWorkers;
+int[16] libVISE_EcoQueued;
+// Finished units that can make workers: halls, or larvae.
+int[16] libVISE_EcoMakers;
+int[16] libVISE_EcoHalls;
+int[16] libVISE_EcoHallsUnready;
+int[16] libVISE_EcoSupplyComing;
+int[16] libVISE_EcoExtractors;
+int[16] libVISE_EcoCapacity;
+int[16] libVISE_EcoHome;
+int[16] libVISE_EcoExpandSite;
+int[16] libVISE_EcoExpandRetry;
+int[16] libVISE_EcoCallUntil;
+int[16] libVISE_EcoDeployUntil;
+// The minerals a wanted hall is waiting for: who else spends should leave them (0: nothing waits).
+int[16] libVISE_EcoSaving;
+// The balance of the two resources. Whoever spends says whether it has a use for gas; every ten
+// seconds the economy looks at what lies unspent: gas short and minerals piling up - one more gas
+// structure (two a base at most) and one more worker to each (a C&C harvester more on gas); gas
+// piling up - workers off gas, one a structure at a time.
+bool[16] libVISE_EcoGasNeed;
+int[16] libVISE_EcoGasBias;
+int[16] libVISE_EcoBalanceAt;
+// The game second since which it has been waiting without a break.
+int[16] libVISE_EcoSavingSince;
+int[16] libVISE_EcoSavingSeen;
+// Set by whoever shares the workers' makers (larvae that also become the army): no worker is
+// trained while it is set, so that the other gets its turn.
+bool[16] libVISE_EcoYield;
+// A maker holding a prepared structure: when it was last told to place it and how many times,
+// and how many fitting places EcoPlace is to pass over (set by a caller for one call).
+int[16] libVISE_EcoHeldUntil;
+// The unit sent to become the outpost of a new base (number + 1; 0 none) and until when it is
+// given to get there before it is told again.
+int[16] libVISE_EcoOutpostUnit;
+int[16] libVISE_EcoOutpostUntil;
+// The worker that has gone to look at the site of the next hall before it is ordered there
+// (number + 1; 0 none), and until when it is given.
+int[16] libVISE_EcoLookUnit;
+int[16] libVISE_EcoLookUntil;
+int[16] libVISE_EcoHeldTries;
+int libVISE_EcoPlaceSkip;
+// A base in danger (enemy fighters by it outmatching what of ours fights there, set by the army):
+// until when its resources are not gathered, so its workers go to gather at a safe base and come
+// back by themselves once it is over (index site). How many times a base came into danger, how
+// many workers left one, and the base last in danger and when (where a defence goes).
+int[64] libVISE_SiteDangerUntil;
+// Where the enemy that put it in danger stands (the middle of it); a worker's way must keep
+// ECO_FleeClear from it, else the worker steps ECO_FleeStep away while within ECO_FleeFar.
+fixed[64] libVISE_SiteDangerX;
+fixed[64] libVISE_SiteDangerY;
+const fixed libVISE_ECO_FleeClear = 8.0;
+const fixed libVISE_ECO_FleeStep = 5.0;
+const fixed libVISE_ECO_FleeFar = 14.0;
+int[16] libVISE_EcoStepped;
+int[16] libVISE_EcoDangers;
+int[16] libVISE_EcoFled;
+int[16] libVISE_EcoHarassSite;
+int[16] libVISE_EcoHarassAt;
+// An early attack is expected (StrategyStep: a rush) until then: no new hall is started meanwhile
+// (one already going up stays). An expansion at 1:31 against two barracks seen at 2:00 left one
+// marine at 4:07, when the Elite's marines and marauders came (TvT seed 12, every run).
+int[16] libVISE_EcoRushUntil;
+// Why the last structure of a role was not ordered (index player * 8 + role; 0 after an order
+// that went through) and how many times one was not: what to look at when a race builds nothing.
+const int libVISE_WHY_NoMaker = 1;
+const int libVISE_WHY_OutOfReach = 2;
+const int libVISE_WHY_OrderRefused = 3;
+const int libVISE_WHY_NoSlot = 4;
+const int libVISE_WHY_NoPlace = 5;
+const int libVISE_WHY_NoSite = 6;
+const int libVISE_WHY_SiteTaken = 7;
+const int libVISE_WHY_NoMoney = 8;
+int[128] libVISE_EcoWhy;
+int[128] libVISE_EcoWhyCount;
+// Measured income of the main resource per 100 seconds, and what it was measured from.
+int[16] libVISE_EcoIncome;
+int[16] libVISE_EcoIncomeSeen;
+int[16] libVISE_EcoIncomeTime;
+// Supply the player has lately been using up, per 100 seconds, measured with the income.
+int[16] libVISE_EcoSupplyGrowth;
+int[16] libVISE_EcoSupplySeen;
+// Set by whoever plans the game: gas structures wanted, bases allowed, and the supply other
+// production will use, in thousandths of a supply per second.
+int[16] libVISE_EcoGasWanted;
+// Set by the strategy: no more workers beyond 16 while the army is behind (the money goes into it).
+bool[16] libVISE_EcoHoldWorkers;
+// How many times in a row a structure found no place round the yard (a yard builds only within its radius: the Scrin's
+// one drone platform had no room for its warp sphere, 3600 minerals unspent at 9 minutes): a second yard is wanted.
+int[16] libVISE_EcoYardFull;
+// Sites a new base is not put on (player * 64 + site): set by the Army from what it knows of the danger there (under the
+// enemy's nose, in a basin on its side, within reach of its known defences; or any dangerous one the army does not
+// stand near). The user: bases go wherever it is safe enough; there is no cap on their number.
+bool[1024] libVISE_EcoSiteBan;
+// Sites reached by air (player * 64 + site): see EcoChooseSite and tactics/Ferry.galaxy.
+bool[1024] libVISE_EcoSiteFerry;
+// The army is behind the enemy known (set by the Army: the user, if the threat is big build army, not economy):
+// workers made with a lower priority and none ahead of the bases, no new base, the army's money first.
+bool[16] libVISE_EcoArmyFirst;
+int[16] libVISE_EcoBaseLimit;
+int[16] libVISE_EcoSupplyRate;
+// Builds ordered and not yet seen, index player * 8 + slot. Role 0 is a free slot.
+int[128] libVISE_PendingRole;
+int[128] libVISE_PendingUnit;
+int[128] libVISE_PendingNode;
+int[128] libVISE_PendingUntil;
+fixed[128] libVISE_PendingX;
+fixed[128] libVISE_PendingY;
+// Scratch of the current step: the usable nodes of the player, money kept for something urgent,
+// and the spot the last placement search found.
+int[128] libVISE_EcoNode;
+int libVISE_EcoNodeCount;
+int libVISE_EcoReserve;
+fixed libVISE_EcoPlaceX;
+fixed libVISE_EcoPlaceY;
+
+// The player's unit model must be worked out first (ModelBegin).
+void libVISE_gf_EcoBegin(int player) {
+    int slot;
+    if (player < 0 || player > 15) { return; }
+    for (slot = 0; slot < 8; slot += 1) { libVISE_PendingRole[player * 8 + slot] = 0; }
+    libVISE_EcoGasWanted[player] = 0;
+    libVISE_EcoHoldWorkers[player] = false;
+    // Two bases until whoever plans the game allows more: a third one early cannot be held.
+    libVISE_EcoBaseLimit[player] = 2;
+    libVISE_EcoSupplyRate[player] = 0;
+    libVISE_EcoExpandSite[player] = 0;
+    libVISE_EcoExpandRetry[player] = 0;
+    libVISE_EcoCallUntil[player] = 0;
+    libVISE_EcoDeployUntil[player] = 0;
+    libVISE_EcoSaving[player] = 0;
+    libVISE_EcoGasNeed[player] = false;
+    libVISE_EcoGasBias[player] = 0;
+    libVISE_EcoBalanceAt[player] = 0;
+    libVISE_EcoYield[player] = false;
+    libVISE_EcoHeldUntil[player] = 0;
+    libVISE_EcoOutpostUnit[player] = 0;
+    libVISE_EcoOutpostUntil[player] = 0;
+    libVISE_EcoLookUnit[player] = 0;
+    libVISE_EcoLookUntil[player] = 0;
+    libVISE_EcoHeldTries[player] = 0;
+    libVISE_EcoDangers[player] = 0;
+    libVISE_EcoFled[player] = 0;
+    libVISE_EcoStepped[player] = 0;
+    libVISE_EcoHarassSite[player] = -1;
+    libVISE_EcoHarassAt[player] = 0;
+    libVISE_EcoRushUntil[player] = 0;
+    for (slot = 0; slot < 8; slot += 1) {
+        libVISE_EcoWhy[player * 8 + slot] = 0;
+        libVISE_EcoWhyCount[player * 8 + slot] = 0;
+    }
+    libVISE_EcoIncome[player] = 0;
+    libVISE_EcoIncomeSeen[player] = libVISE_port_Gathered(player, 0);
+    libVISE_EcoIncomeTime[player] = libVISE_port_Time();
+    libVISE_EcoSupplyGrowth[player] = 0;
+    libVISE_EcoSupplySeen[player] = libVISE_port_SupplyUsed(player);
+    libVISE_EcoHome[player] = 0;
+    libVISE_EcoActive[player] = true;
+}
+int libVISE_gf_EcoPendingCount(int player, int role) {
+    int slot;
+    int count;
+    count = 0;
+    for (slot = 0; slot < 8; slot += 1) {
+        if (libVISE_PendingRole[player * 8 + slot] == role) { count += 1; }
+    }
+    return count;
+}
+bool libVISE_gf_EcoPendingNear(int player, fixed x, fixed y, fixed radius) {
+    int slot;
+    fixed dx;
+    fixed dy;
+    for (slot = 0; slot < 8; slot += 1) {
+        if (libVISE_PendingRole[player * 8 + slot] == 0) { continue; }
+        dx = libVISE_PendingX[player * 8 + slot] - x;
+        dy = libVISE_PendingY[player * 8 + slot] - y;
+        if (dx * dx + dy * dy <= radius * radius) { return true; }
+    }
+    return false;
+}
+bool libVISE_gf_EcoPendingOf(int player, int uid) {
+    int slot;
+    for (slot = 0; slot < 8; slot += 1) {
+        if (libVISE_PendingRole[player * 8 + slot] != 0 && libVISE_PendingUnit[player * 8 + slot] == uid) { return true; }
+    }
+    return false;
+}
+bool libVISE_gf_EcoPendingOnNode(int player, int node) {
+    int slot;
+    for (slot = 0; slot < 8; slot += 1) {
+        if (libVISE_PendingRole[player * 8 + slot] != 0 && libVISE_PendingNode[player * 8 + slot] == node) { return true; }
+    }
+    return false;
+}
+// The structure has appeared: its order is no longer pending.
+void libVISE_gf_EcoPendingSeen(int player, int role, fixed x, fixed y) {
+    int slot;
+    fixed dx;
+    fixed dy;
+    for (slot = 0; slot < 8; slot += 1) {
+        if (libVISE_PendingRole[player * 8 + slot] != role) { continue; }
+        dx = libVISE_PendingX[player * 8 + slot] - x;
+        dy = libVISE_PendingY[player * 8 + slot] - y;
+        if (dx * dx + dy * dy <= 9.0) { libVISE_PendingRole[player * 8 + slot] = 0; return; }
+    }
+}
+bool libVISE_gf_EcoPendingAdd(int player, int role, int uid, fixed x, fixed y, int node, int until) {
+    int slot;
+    for (slot = 0; slot < 8; slot += 1) {
+        if (libVISE_PendingRole[player * 8 + slot] != 0) { continue; }
+        libVISE_PendingRole[player * 8 + slot] = role;
+        libVISE_PendingUnit[player * 8 + slot] = uid;
+        libVISE_PendingNode[player * 8 + slot] = node;
+        libVISE_PendingUntil[player * 8 + slot] = until;
+        libVISE_PendingX[player * 8 + slot] = x;
+        libVISE_PendingY[player * 8 + slot] = y;
+        return true;
+    }
+    return false;
+}
+// Can the player pay for this role now, leaving alone what is committed and what is kept back?
+bool libVISE_gf_EcoAfford(int player, int role, int keep) {
+    int slot;
+    int a;
+    int b;
+    a = libVISE_port_Stock(player, 0) - keep;
+    b = libVISE_port_Stock(player, 1);
+    for (slot = 0; slot < 8; slot += 1) {
+        if (libVISE_PendingRole[player * 8 + slot] == 0) { continue; }
+        a -= libVISE_ModelCostA[player * 8 + libVISE_PendingRole[player * 8 + slot]];
+        b -= libVISE_ModelCostB[player * 8 + libVISE_PendingRole[player * 8 + slot]];
+    }
+    return a >= libVISE_ModelCostA[player * 8 + role] && b >= libVISE_ModelCostB[player * 8 + role];
+}
+// How many workers a node takes; 0 when it cannot be gathered now.
+// Workers a gas structure of the player keeps busy just now: what its workers fill by nature,
+// more or fewer by the balance of the resources (three at most, none at least).
+int libVISE_gf_EcoGasRoom(int player) {
+    int room;
+    room = libVISE_port_TypeGatherers(libVISE_ModelType[player * 8 + libVISE_ROLE_Worker], true) + libVISE_EcoGasBias[player];
+    if (room > 3) { room = 3; }
+    if (room < 0) { room = 0; }
+    return room;
+}
+int libVISE_gf_EcoNodeRoom(int player, int node) {
+    if (libVISE_SiteResourceGas[node]) {
+        if (libVISE_NodeStructure[node] <= 0) { return 0; }
+        return libVISE_gf_EcoGasRoom(player);
+    }
+    return libVISE_port_TypeGatherers(libVISE_ModelType[player * 8 + libVISE_ROLE_Worker], false);
+}
+bool libVISE_gf_EcoNodeUsable(int player, int node) {
+    int site;
+    if (node < 0 || node >= libVISE_SiteResourceCount) { return false; }
+    site = libVISE_SiteResourceSite[node] - 1;
+    if (site < 0 || libVISE_SiteOwner[site] != player + 1 || !libVISE_SiteHallReady[site]) { return false; }
+    if (libVISE_SiteResourceGas[node] && libVISE_NodeStructure[node] <= 0) { return false; }
+    if (libVISE_port_Time() < libVISE_SiteDangerUntil[site]) { return false; }
+    return libVISE_port_ResourceAmount(node) > 0;
+}
+// Step 1: what the player has, derived afresh from its units.
+void libVISE_gf_EcoCensus(int player) {
+    int count;
+    int i;
+    int u;
+    int role;
+    int site;
+    int best;
+    int node;
+    int slot;
+    int now;
+    int capacity;
+    int room;
+    int type;
+    int making;
+    int horizon;
+    int worker;
+    bool ready;
+    fixed x;
+    fixed y;
+    fixed dx;
+    fixed dy;
+    fixed d;
+    fixed bestD;
+    for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+        site = libVISE_SiteResourceSite[node] - 1;
+        if (site >= 0 && libVISE_SiteOwner[site] == player + 1) { libVISE_NodeWorkers[node] = 0; libVISE_NodeStructure[node] = 0; }
+    }
+    for (site = 0; site < libVISE_SiteCount; site += 1) {
+        if (libVISE_SiteOwner[site] == player + 1) { libVISE_SiteOwner[site] = 0; libVISE_SiteHall[site] = 0; libVISE_SiteHallReady[site] = false; }
+    }
+    libVISE_EcoWorkers[player] = 0;
+    libVISE_EcoQueued[player] = 0;
+    libVISE_EcoMakers[player] = 0;
+    libVISE_EcoHalls[player] = 0;
+    libVISE_EcoHallsUnready[player] = 0;
+    libVISE_EcoSupplyComing[player] = 0;
+    libVISE_EcoExtractors[player] = 0;
+    worker = libVISE_ModelType[player * 8 + libVISE_ROLE_Worker];
+    // Supply counts when it comes in time to matter: within one supply build from now.
+    horizon = libVISE_ModelTime[player * 8 + libVISE_ROLE_Supply] + libVISE_ECO_BuildSlack;
+    count = libVISE_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        type = libVISE_port_UnitType(u);
+        role = libVISE_gf_ModelRole(player, type);
+        ready = libVISE_port_UnitReady(u);
+        if (ready && libVISE_gf_ModelIsMaker(player, libVISE_ROLE_Worker, type)) { libVISE_EcoMakers[player] = libVISE_EcoMakers[player] + 1; }
+        making = libVISE_port_UnitMaking(u);
+        if (making != 0 && making == worker) { libVISE_EcoQueued[player] = libVISE_EcoQueued[player] + 1; }
+        else if (making != 0 && libVISE_gf_TypeClass(making) == libVISE_CLASS_Supplier && libVISE_port_UnitRemaining(u) <= horizon) {
+            libVISE_EcoSupplyComing[player] = libVISE_EcoSupplyComing[player] + libVISE_port_TypeFood(making);
+        }
+        if (role != libVISE_ROLE_Hall && role != libVISE_ROLE_Supply && role != libVISE_ROLE_Extractor) { continue; }
+        x = libVISE_port_UnitX(u);
+        y = libVISE_port_UnitY(u);
+        libVISE_gf_EcoPendingSeen(player, role, x, y);
+        if (!ready && libVISE_port_UnitRemaining(u) <= horizon && libVISE_port_TypeFood(type) > 0) {
+            libVISE_EcoSupplyComing[player] = libVISE_EcoSupplyComing[player] + libVISE_port_TypeFood(type);
+        }
+        if (role == libVISE_ROLE_Supply) { continue; }
+        if (role == libVISE_ROLE_Hall) {
+            if (ready) { libVISE_EcoHalls[player] = libVISE_EcoHalls[player] + 1; }
+            else { libVISE_EcoHallsUnready[player] = libVISE_EcoHallsUnready[player] + 1; }
+            // A hall holds the site it stands on; one built elsewhere holds none.
+            best = -1;
+            bestD = 64.0;
+            for (site = 0; site < libVISE_SiteCount; site += 1) {
+                dx = libVISE_SiteX[site] - x;
+                dy = libVISE_SiteY[site] - y;
+                d = dx * dx + dy * dy;
+                if (d <= bestD) { bestD = d; best = site; }
+            }
+            if (best >= 0 && libVISE_SiteOwner[best] == 0) {
+                libVISE_SiteOwner[best] = player + 1;
+                libVISE_SiteHall[best] = u + 1;
+                libVISE_SiteHallReady[best] = ready;
+                if (libVISE_EcoHome[player] == 0) { libVISE_EcoHome[player] = best + 1; }
+            }
+            continue;
+        }
+        libVISE_EcoExtractors[player] = libVISE_EcoExtractors[player] + 1;
+        for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+            if (!libVISE_SiteResourceGas[node]) { continue; }
+            dx = libVISE_SiteResourceX[node] - x;
+            dy = libVISE_SiteResourceY[node] - y;
+            if (dx * dx + dy * dy <= 4.0) {
+                if (ready) { libVISE_NodeStructure[node] = u + 1; }
+                else { libVISE_NodeStructure[node] = -1; }
+                break;
+            }
+        }
+    }
+    if (libVISE_EcoHome[player] != 0 && libVISE_SiteOwner[libVISE_EcoHome[player] - 1] != player + 1) { libVISE_EcoHome[player] = 0; }
+    now = libVISE_port_Time();
+    // Income, measured over ten seconds or more and smoothed with the last measure.
+    if (now - libVISE_EcoIncomeTime[player] >= 10) {
+        room = (libVISE_port_Gathered(player, 0) - libVISE_EcoIncomeSeen[player]) * 100 / (now - libVISE_EcoIncomeTime[player]);
+        if (libVISE_EcoIncome[player] == 0) { libVISE_EcoIncome[player] = room; }
+        else { libVISE_EcoIncome[player] = (libVISE_EcoIncome[player] + room) / 2; }
+        libVISE_EcoIncomeSeen[player] = libVISE_port_Gathered(player, 0);
+        room = (libVISE_port_SupplyUsed(player) - libVISE_EcoSupplySeen[player]) * 100 / (now - libVISE_EcoIncomeTime[player]);
+        if (room < 0) { room = 0; }
+        libVISE_EcoSupplyGrowth[player] = (libVISE_EcoSupplyGrowth[player] + room) / 2;
+        libVISE_EcoSupplySeen[player] = libVISE_port_SupplyUsed(player);
+        libVISE_EcoIncomeTime[player] = now;
+    }
+    for (slot = 0; slot < 8; slot += 1) {
+        if (libVISE_PendingRole[player * 8 + slot] != 0 && now > libVISE_PendingUntil[player * 8 + slot]) { libVISE_PendingRole[player * 8 + slot] = 0; }
+    }
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        if (libVISE_port_UnitType(u) != worker || !libVISE_port_UnitReady(u)) { continue; }
+        libVISE_EcoWorkers[player] = libVISE_EcoWorkers[player] + 1;
+        if (libVISE_UnitJob[u] != libVISE_JOB_Gather) { continue; }
+        node = libVISE_UnitNode[u] - 1;
+        if (libVISE_gf_EcoNodeUsable(player, node)) { libVISE_NodeWorkers[node] = libVISE_NodeWorkers[node] + 1; }
+        else {
+            libVISE_UnitJob[u] = libVISE_JOB_None;
+            if (node >= 0 && node < libVISE_SiteResourceCount && libVISE_SiteResourceSite[node] > 0 && now < libVISE_SiteDangerUntil[libVISE_SiteResourceSite[node] - 1]) { libVISE_EcoFled[player] = libVISE_EcoFled[player] + 1; }
+        }
+    }
+    // Capacity counts bases and gas structures under way; the node list only what works now.
+    capacity = 0;
+    libVISE_EcoNodeCount = 0;
+    for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+        site = libVISE_SiteResourceSite[node] - 1;
+        if (site < 0 || libVISE_SiteOwner[site] != player + 1 || libVISE_SiteResourceWall[node]) { continue; }
+        if (libVISE_port_ResourceAmount(node) <= 0) { continue; }
+        if (libVISE_SiteResourceGas[node]) {
+            if (libVISE_NodeStructure[node] == 0) { continue; }
+            room = libVISE_gf_EcoGasRoom(player);
+        }
+        else { room = libVISE_port_TypeGatherers(libVISE_ModelType[player * 8 + libVISE_ROLE_Worker], false); }
+        capacity += room;
+        if (libVISE_EcoNodeCount < 128 && libVISE_gf_EcoNodeUsable(player, node)) {
+            libVISE_EcoNode[libVISE_EcoNodeCount] = node;
+            libVISE_EcoNodeCount += 1;
+        }
+    }
+    libVISE_EcoCapacity[player] = capacity;
+}
+// The node for a worker: gas while it has room, then the emptiest node, the nearest among equals.
+// When every node is full a mineral node may take one more; -1 when there is nothing to gather.
+int libVISE_gf_EcoPick(int player, int uid) {
+    int k;
+    int node;
+    int best;
+    int score;
+    int bestScore;
+    int extra;
+    int load;
+    int room;
+    int island;
+    int site;
+    fixed x;
+    fixed y;
+    x = libVISE_port_UnitX(uid);
+    y = libVISE_port_UnitY(uid);
+    // A worker by a base reached by air gathers there only, and one elsewhere never there (no walk between).
+    island = -1;
+    for (site = 0; site < libVISE_SiteCount && island < 0; site += 1) {
+        if (libVISE_SiteOwner[site] == player + 1 && libVISE_EcoSiteFerry[player * 64 + site] && libVISE_port_Distance(x, y, libVISE_SiteX[site], libVISE_SiteY[site]) <= 22.0) { island = site; }
+    }
+    best = -1;
+    bestScore = 0;
+    for (extra = 0; extra <= 1 && best < 0; extra += 1) {
+        for (k = 0; k < libVISE_EcoNodeCount; k += 1) {
+            node = libVISE_EcoNode[k];
+            site = libVISE_SiteResourceSite[node] - 1;
+            if (site < 0) { continue; }
+            if (libVISE_EcoSiteFerry[player * 64 + site]) { if (site != island) { continue; } }
+            else if (island >= 0) { continue; }
+            load = libVISE_NodeWorkers[node];
+            room = libVISE_gf_EcoNodeRoom(player, node);
+            if (extra == 1 && libVISE_SiteResourceGas[node]) { continue; }
+            if (room == 0 || load >= room + extra) { continue; }
+            score = load * 100 + FloorI(libVISE_port_Distance(x, y, libVISE_SiteResourceX[node], libVISE_SiteResourceY[node]));
+            if (libVISE_SiteResourceGas[node]) { score -= 250; }
+            if (best < 0 || score < bestScore) { best = node; bestScore = score; }
+        }
+    }
+    return best;
+}
+// Does a gas node of this site still have room?
+bool libVISE_gf_EcoGasRoomAt(int player, int site) {
+    int k;
+    int node;
+    for (k = 0; k < libVISE_EcoNodeCount; k += 1) {
+        node = libVISE_EcoNode[k];
+        if (libVISE_SiteResourceGas[node] && libVISE_SiteResourceSite[node] == site + 1 && libVISE_NodeWorkers[node] < libVISE_gf_EcoNodeRoom(player, node)) { return true; }
+    }
+    return false;
+}
+// Step 2: every worker has a node; nobody is moved without a reason.
+void libVISE_gf_EcoAssign(int player) {
+    int count;
+    int i;
+    int k;
+    int u;
+    int node;
+    int room;
+    int free;
+    int gasFree;
+    int now;
+    int danger;
+    int refuge;
+    int blocked;
+    fixed d;
+    fixed bestD;
+    fixed wx;
+    fixed wy;
+    fixed tx;
+    fixed ty;
+    fixed px;
+    fixed py;
+    fixed sx;
+    fixed sy;
+    fixed len;
+    fixed t;
+    free = 0;
+    gasFree = 0;
+    now = libVISE_port_Time();
+    for (k = 0; k < libVISE_EcoNodeCount; k += 1) {
+        node = libVISE_EcoNode[k];
+        room = libVISE_gf_EcoNodeRoom(player, node) - libVISE_NodeWorkers[node];
+        if (room > 0) {
+            free += room;
+            if (libVISE_SiteResourceGas[node]) { gasFree += room; }
+        }
+    }
+    count = libVISE_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        if (libVISE_port_UnitType(u) != libVISE_ModelType[player * 8 + libVISE_ROLE_Worker] || !libVISE_port_UnitReady(u)) { continue; }
+        if (libVISE_UnitJob[u] == libVISE_JOB_Away) { continue; }
+        if (libVISE_UnitJob[u] == libVISE_JOB_Build) {
+            // A builder is left alone until its build has appeared or failed and it stands idle,
+            // or has gone back to gathering by itself (what a worker does whose site turned out
+            // to be taken): left as a builder it would never be anyone's maker again.
+            if (libVISE_gf_EcoPendingOf(player, u)) { continue; }
+            if (!libVISE_port_UnitIdle(u) && !libVISE_port_UnitGathering(u)) { continue; }
+            libVISE_UnitJob[u] = libVISE_JOB_None;
+        }
+        if (libVISE_UnitJob[u] == libVISE_JOB_Gather) {
+            node = libVISE_UnitNode[u] - 1;
+            if (libVISE_port_UnitIdle(u)) {
+                libVISE_NodeWorkers[node] = libVISE_NodeWorkers[node] - 1;
+                libVISE_UnitJob[u] = libVISE_JOB_None;
+            }
+            else if ((free > 0 || libVISE_SiteResourceGas[node]) && libVISE_NodeWorkers[node] > libVISE_gf_EcoNodeRoom(player, node)) {
+                libVISE_NodeWorkers[node] = libVISE_NodeWorkers[node] - 1;
+                libVISE_UnitJob[u] = libVISE_JOB_None;
+            }
+            else if (gasFree > 0 && !libVISE_SiteResourceGas[node] && libVISE_gf_EcoGasRoomAt(player, libVISE_SiteResourceSite[node] - 1)) {
+                libVISE_NodeWorkers[node] = libVISE_NodeWorkers[node] - 1;
+                libVISE_UnitJob[u] = libVISE_JOB_None;
+            }
+            else { continue; }
+        }
+        node = libVISE_gf_EcoPick(player, u);
+        wx = libVISE_port_UnitX(u);
+        wy = libVISE_port_UnitY(u);
+        if (node >= 0) {
+            tx = libVISE_SiteResourceX[node];
+            ty = libVISE_SiteResourceY[node];
+        }
+        else {
+            // Nothing safe to gather: a worker by a base in danger walks to the nearest base that is not.
+            danger = -1;
+            for (k = 0; k < libVISE_SiteCount && danger < 0; k += 1) {
+                if (libVISE_SiteOwner[k] == player + 1 && now < libVISE_SiteDangerUntil[k] && libVISE_port_Distance(wx, wy, libVISE_SiteX[k], libVISE_SiteY[k]) <= 16.0) { danger = k; }
+            }
+            if (danger < 0) { continue; }
+            refuge = -1;
+            bestD = 0.0;
+            for (k = 0; k < libVISE_SiteCount; k += 1) {
+                if (libVISE_SiteOwner[k] != player + 1 || !libVISE_SiteHallReady[k] || now < libVISE_SiteDangerUntil[k]) { continue; }
+                d = libVISE_port_Distance(wx, wy, libVISE_SiteX[k], libVISE_SiteY[k]);
+                if (refuge < 0 || d < bestD) { refuge = k; bestD = d; }
+            }
+            if (refuge < 0 || bestD <= 8.0) { continue; }
+            tx = libVISE_SiteX[refuge];
+            ty = libVISE_SiteY[refuge];
+        }
+        // The way there must not pass by the enemy that put a base in danger (the natural's probes
+        // ran to the main through the stalkers that came for it): else the worker steps away from
+        // that enemy, while it is near, and goes once the way is clear.
+        blocked = -1;
+        for (k = 0; k < libVISE_SiteCount && blocked < 0; k += 1) {
+            if (libVISE_SiteOwner[k] != player + 1 || now >= libVISE_SiteDangerUntil[k]) { continue; }
+            px = libVISE_SiteDangerX[k] - wx;
+            py = libVISE_SiteDangerY[k] - wy;
+            sx = tx - wx;
+            sy = ty - wy;
+            len = sx * sx + sy * sy;
+            t = 0.0;
+            if (len > 0.0) { t = (px * sx + py * sy) / len; }
+            if (t < 0.0) { t = 0.0; }
+            if (t > 1.0) { t = 1.0; }
+            if (libVISE_port_Distance(px, py, t * sx, t * sy) < libVISE_ECO_FleeClear) { blocked = k; }
+        }
+        if (blocked >= 0) {
+            px = wx - libVISE_SiteDangerX[blocked];
+            py = wy - libVISE_SiteDangerY[blocked];
+            d = libVISE_port_Distance(0.0, 0.0, px, py);
+            if (d > 0.5 && d < libVISE_ECO_FleeFar) {
+                libVISE_port_OrderMove(u, wx + px * libVISE_ECO_FleeStep / d, wy + py * libVISE_ECO_FleeStep / d);
+                libVISE_EcoStepped[player] = libVISE_EcoStepped[player] + 1;
+            }
+            continue;
+        }
+        if (node < 0) {
+            libVISE_port_OrderMove(u, tx, ty);
+            continue;
+        }
+        if (!libVISE_port_OrderGather(u, node)) { continue; }
+        if (libVISE_SiteResourceGas[node]) { gasFree -= 1; }
+        else { gasFree = 0; }
+        if (libVISE_NodeWorkers[node] < libVISE_gf_EcoNodeRoom(player, node)) { free -= 1; }
+        libVISE_UnitJob[u] = libVISE_JOB_Gather;
+        libVISE_UnitNode[u] = node + 1;
+        libVISE_NodeWorkers[node] = libVISE_NodeWorkers[node] + 1;
+    }
+}
+// The unit that makes a role's type, nearest to a place: a mineral gatherer when workers make
+// it, otherwise a maker that is making nothing (it may well have an order: a larva wanders).
+// -1 when there is none.
+int libVISE_gf_EcoMaker(int player, int role, fixed x, fixed y) {
+    int count;
+    int i;
+    int u;
+    int type;
+    int best;
+    fixed d;
+    fixed bestD;
+    best = -1;
+    bestD = 0.0;
+    count = libVISE_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        type = libVISE_port_UnitType(u);
+        if (!libVISE_gf_ModelIsMaker(player, role, type) || !libVISE_port_UnitReady(u)) { continue; }
+        // The worker that went ahead to look at the hall's site builds the hall.
+        if (role == libVISE_ROLE_Hall && libVISE_EcoLookUnit[player] == u + 1) { return u; }
+        if (type == libVISE_ModelType[player * 8 + libVISE_ROLE_Worker]) {
+            if (libVISE_UnitJob[u] != libVISE_JOB_Gather || libVISE_SiteResourceGas[libVISE_UnitNode[u] - 1]) { continue; }
+        }
+        else if (libVISE_ModelKind[player * 8 + role] == libVISE_MAKE_Train) {
+            if (libVISE_port_UnitQueue(u) > 0) { continue; }
+        }
+        // A maker that places structures can do so while it trains, one structure at a time.
+        else if (libVISE_gf_EcoPendingOf(player, u)) { continue; }
+        d = libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), x, y);
+        if (best < 0 || d < bestD) { best = u; bestD = d; }
+    }
+    return best;
+}
+void libVISE_gf_EcoNote(int player, int role, int why) {
+    libVISE_EcoWhy[player * 8 + role] = why;
+    libVISE_EcoWhyCount[player * 8 + role] = libVISE_EcoWhyCount[player * 8 + role] + 1;
+}
+// A race whose builder is called in, not trained (its config says so): ask a caller for one,
+// dropped beside itself; the builder then walks to the site like a worker. One call at a time.
+void libVISE_gf_EcoCall(int player) {
+    int count;
+    int i;
+    int k;
+    int u;
+    int reach;
+    fixed x;
+    fixed y;
+    if (libVISE_port_Time() < libVISE_EcoCallUntil[player]) { return; }
+    reach = libVISE_CfgCallReach[player];
+    if (reach < 4) { reach = 6; }
+    count = libVISE_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        if (libVISE_port_UnitType(u) != libVISE_CfgCaller[player] || !libVISE_port_UnitReady(u)) { continue; }
+        // Four sides of the caller, a little inside its reach; the first the engine takes.
+        for (k = 0; k < 4; k += 1) {
+            x = libVISE_port_UnitX(u);
+            y = libVISE_port_UnitY(u);
+            if (k == 0) { x += IntToFixed(reach - 3); }
+            else if (k == 1) { x -= IntToFixed(reach - 3); }
+            else if (k == 2) { y += IntToFixed(reach - 3); }
+            else { y -= IntToFixed(reach - 3); }
+            if (!libVISE_port_Passable(x, y)) { continue; }
+            if (libVISE_port_OrderCall(u, libVISE_CfgCalled[player], x, y)) {
+                libVISE_EcoCallUntil[player] = libVISE_port_Time() + libVISE_ECO_CallWait;
+                return;
+            }
+        }
+    }
+}
+// Order a role's structure at a place (on a node when node >= 0) and remember it as pending.
+bool libVISE_gf_EcoBuild(int player, int role, fixed x, fixed y, int node) {
+    int u;
+    int until;
+    fixed reach;
+    bool ok;
+    if (libVISE_gf_EcoPendingCount(player, 0) == 0) { libVISE_gf_EcoNote(player, role, libVISE_WHY_NoSlot); return false; }
+    u = libVISE_gf_EcoMaker(player, role, x, y);
+    if (u < 0) {
+        if (libVISE_CfgCalled[player] != 0 && libVISE_gf_ModelIsMaker(player, role, libVISE_CfgCalled[player])) { libVISE_gf_EcoCall(player); }
+        libVISE_gf_EcoNote(player, role, libVISE_WHY_NoMaker);
+        return false;
+    }
+    // Out of a standing maker's reach: it would never get there. The engine measures the reach
+    // from the maker's edge to the structure's edge.
+    // ponytail: 4 stands for half a hall plus half a structure on a node; a radius fact from the
+    // port when a maker of another size places things on nodes.
+    reach = IntToFixed(libVISE_ModelRange[player * 8 + role]);
+    if (node >= 0) { reach += 4.0; }
+    if (libVISE_ModelRange[player * 8 + role] > 0 && libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), x, y) > reach) { libVISE_gf_EcoNote(player, role, libVISE_WHY_OutOfReach); return false; }
+    until = libVISE_port_Time() + libVISE_ECO_BuildSlack + FloorI(libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), x, y) / 2.0);
+    if (node >= 0) { ok = libVISE_port_OrderBuildOn(u, libVISE_ModelType[player * 8 + role], node); }
+    else { ok = libVISE_port_OrderBuild(u, libVISE_ModelType[player * 8 + role], x, y); }
+    if (!ok) { libVISE_gf_EcoNote(player, role, libVISE_WHY_OrderRefused); return false; }
+    if (!libVISE_gf_EcoPendingAdd(player, role, u, x, y, node, until)) { libVISE_gf_EcoNote(player, role, libVISE_WHY_NoSlot); return false; }
+    libVISE_EcoWhy[player * 8 + role] = 0;
+    if (libVISE_UnitJob[u] == libVISE_JOB_Gather) {
+        libVISE_NodeWorkers[libVISE_UnitNode[u] - 1] = libVISE_NodeWorkers[libVISE_UnitNode[u] - 1] - 1;
+        libVISE_UnitJob[u] = libVISE_JOB_Build;
+    }
+    if (libVISE_EcoLookUnit[player] == u + 1) {
+        libVISE_UnitJob[u] = libVISE_JOB_Build;
+        libVISE_EcoLookUnit[player] = 0;
+    }
+    return true;
+}
+// Order one of a role's type from an idle maker (a role that is trained, not placed).
+bool libVISE_gf_EcoTrainOne(int player, int role) {
+    int u;
+    u = libVISE_gf_EcoMaker(player, role, 0.0, 0.0);
+    if (u < 0) { return false; }
+    return libVISE_port_OrderTrain(u, libVISE_ModelType[player * 8 + role]);
+}
+// Ground kept for attachments: a structure of this type at a place stays off the zones its own
+// player's structures keep for what they will attach (a barracks' add-on spot: depots and the next
+// barracks stood on it, and no add-on was ever built), while that structure has none attached.
+bool libVISE_gf_EcoZoneFree(int player, int type, fixed x, fixed y) {
+    int i;
+    int k;
+    int u;
+    int t;
+    int count;
+    fixed half;
+    fixed zh;
+    fixed zx;
+    fixed zy;
+    half = libVISE_port_AttachZone(type, 16);
+    count = libVISE_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        t = libVISE_port_UnitType(u);
+        if (libVISE_port_AttachZone(t, 2) <= 0.0 && libVISE_port_AttachZone(t, 6) <= 0.0) { continue; }
+        if (libVISE_port_UnitHasAddon(u)) { continue; }
+        for (k = 0; k < 4; k += 1) {
+            zh = libVISE_port_AttachZone(t, k * 4 + 2);
+            if (zh <= 0.0) { continue; }
+            zx = libVISE_port_UnitX(u) + libVISE_port_AttachZone(t, k * 4);
+            zy = libVISE_port_UnitY(u) + libVISE_port_AttachZone(t, k * 4 + 1);
+            zx = x - zx;
+            zy = y - zy;
+            if (zx < 0.0) { zx = -zx; }
+            if (zy < 0.0) { zy = -zy; }
+            if (zx < half + zh && zy < half + zh) { return false; }
+        }
+    }
+    return true;
+}
+// A place with a way round it: the structure fits there and would still fit one step to each
+// side, so nothing stands right against it and troops can pass between structures - what the Nod
+// AI of the Tiberium mod gets by looking for room for a larger footprint than it builds.
+bool libVISE_gf_EcoFitsApart(int player, int type, fixed x, fixed y) {
+    if (!libVISE_port_Fits(player, type, x, y) || !libVISE_port_AttachRoom(player, type, x, y) || !libVISE_gf_EcoZoneFree(player, type, x, y)) { return false; }
+    if (!libVISE_port_Fits(player, type, x + 1.0, y) || !libVISE_port_Fits(player, type, x - 1.0, y)) { return false; }
+    return libVISE_port_Fits(player, type, x, y + 1.0) && libVISE_port_Fits(player, type, x, y - 1.0);
+}
+// A free spot for a small structure near a site's hall, on the side away from its resources;
+// when its maker does not walk, a spot within the maker's reach, anywhere around the maker.
+// The spot is left in EcoPlaceX / EcoPlaceY.
+bool libVISE_gf_EcoPlace(int player, int role, int site) {
+    int node;
+    int members;
+    int ring;
+    int dx;
+    int dy;
+    fixed hx;
+    fixed hy;
+    fixed rx;
+    fixed ry;
+    fixed x;
+    fixed y;
+    int reach;
+    int first;
+    int last;
+    int stride;
+    int u;
+    int tight;
+    int wide;
+    int k;
+    bool yard;
+    fixed d;
+    fixed bestD;
+    // A base in danger is no place to start a building: the safest base instead (a ready hall,
+    // not in danger, the farthest from where the danger is), none when there is no such base (the
+    // user: buildings went up where the enemy stood).
+    if (site >= 0 && libVISE_port_Time() < libVISE_SiteDangerUntil[site]) {
+        u = -1;
+        bestD = 0.0;
+        for (k = 0; k < libVISE_SiteCount; k += 1) {
+            if (libVISE_SiteOwner[k] != player + 1 || !libVISE_SiteHallReady[k] || libVISE_port_Time() < libVISE_SiteDangerUntil[k]) { continue; }
+            d = libVISE_port_Distance(libVISE_SiteX[k], libVISE_SiteY[k], libVISE_SiteDangerX[site], libVISE_SiteDangerY[site]);
+            if (u < 0 || d > bestD) { u = k; bestD = d; }
+        }
+        if (u < 0) { return false; }
+        site = u;
+    }
+    hx = libVISE_SiteX[site];
+    hy = libVISE_SiteY[site];
+    reach = libVISE_ModelRange[player * 8 + role];
+    first = 8;
+    last = 16;
+    stride = 2;
+    // A maker that stands and names no reach (a construction yard) still builds by itself: what
+    // it places has to lie within its build radius, so the search goes around it, 12 out.
+    yard = false;
+    if (reach == 0 && libVISE_ModelKind[player * 8 + role] == libVISE_MAKE_Build && libVISE_ModelMaker[(player * 8 + role) * 4] == libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] && libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] != 0) { reach = 13; yard = true; }
+    if (reach > 0) {
+        u = libVISE_gf_EcoMaker(player, role, hx, hy);
+        if (u < 0) { return false; }
+        hx = libVISE_port_UnitX(u);
+        hy = libVISE_port_UnitY(u);
+        first = 3;
+        last = reach - 1;
+        stride = 1;
+    }
+    rx = 0.0;
+    ry = 0.0;
+    members = 0;
+    for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+        if (libVISE_SiteResourceSite[node] != site + 1) { continue; }
+        rx += libVISE_SiteResourceX[node] - hx;
+        ry += libVISE_SiteResourceY[node] - hy;
+        members += 1;
+    }
+    if (members > 0) { rx = rx / IntToFixed(members); ry = ry / IntToFixed(members); }
+    // First a place with a way round it; when the ground has none left, any place that fits; when the
+    // near ground is full (a Protoss with 7 gateways, a forge, a stargate and six pylons round its nexus
+    // had no place for the next structure for ten minutes and 8000 minerals lay unspent), the ring
+    // beyond it, out to 26 (only where the maker stands put: a maker with a reach keeps to it).
+    for (wide = 0; wide < 2; wide += 1) {
+    if (wide == 1) {
+        // A yard's 12 is only where the search starts: what it places may stand anywhere in the build
+        // radius of the player's structures, and the placement check knows that radius. A Scrin with one
+        // drone platform stood on 2000-4000 minerals with its tech structures "no place near home" 251
+        // and 319 times (d22-d26 Scrin, 18.11.2026): then the ground round the hall, out to 24, as for any race.
+        if (reach > 0 && !yard) { break; }
+        if (yard) {
+            reach = 0;
+            hx = libVISE_SiteX[site];
+            hy = libVISE_SiteY[site];
+            rx = 0.0;
+            ry = 0.0;
+            members = 0;
+            for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+                if (libVISE_SiteResourceSite[node] != site + 1) { continue; }
+                rx += libVISE_SiteResourceX[node] - hx;
+                ry += libVISE_SiteResourceY[node] - hy;
+                members += 1;
+            }
+            if (members > 0) { rx = rx / IntToFixed(members); ry = ry / IntToFixed(members); }
+            // (The ground within 12 of the yard, usually by the hall, was just looked at; out to 24, so that a call
+            // stays within the placement questions of the wide ring of the other races.)
+            first = 12;
+            stride = 2;
+            last = 24;
+        }
+        else {
+            first = last + 1;
+            last = 26;
+        }
+    }
+    for (tight = 0; tight < 2; tight += 1) {
+    for (ring = first; ring <= last; ring += stride) {
+        for (dy = -ring; dy <= ring; dy += stride) {
+            for (dx = -ring; dx <= ring; dx += stride) {
+                if (dx != ring && dx != -ring && dy != ring && dy != -ring) { continue; }
+                if (reach > 0) {
+                    if (dx * dx + dy * dy > (reach - 1) * (reach - 1)) { continue; }
+                }
+                else if (IntToFixed(dx) * rx + IntToFixed(dy) * ry > 0.0) { continue; }
+                x = hx + IntToFixed(dx);
+                y = hy + IntToFixed(dy);
+                if (libVISE_gf_EcoPendingNear(player, x, y, 3.0)) { continue; }
+                if (tight == 0 && !libVISE_gf_EcoFitsApart(player, libVISE_ModelType[player * 8 + role], x, y)) { continue; }
+                if (tight == 1 && (!libVISE_port_Fits(player, libVISE_ModelType[player * 8 + role], x, y) || !libVISE_port_AttachRoom(player, libVISE_ModelType[player * 8 + role], x, y) || !libVISE_gf_EcoZoneFree(player, libVISE_ModelType[player * 8 + role], x, y))) { continue; }
+                if (libVISE_EcoPlaceSkip > 0) { libVISE_EcoPlaceSkip -= 1; continue; }
+                libVISE_EcoPlaceX = x;
+                libVISE_EcoPlaceY = y;
+                return true;
+            }
+        }
+    }
+    }
+    }
+    return false;
+}
+// Another yard wanted, with this many standing: a yard prepares and places one structure at a time (the charge of the
+// place command), so a second one comes when the one there has no room left or 1200 minerals lie over (2500 before);
+// one for each hall and one more, and one more again while 2500 lie unspent, four at most. (GDI and Scrin stood on
+// 2000-5700 minerals with one or two yards at work; a Scrin with one hall and two platforms got its tech structures
+// after the tenth minute.)
+bool libVISE_gf_EcoYardWanted(int player, int yards) {
+    int most;
+    if (yards == 0) { return true; }
+    if (yards >= 4) { return false; }
+    most = libVISE_EcoHalls[player] + 1;
+    if (libVISE_port_Stock(player, 0) >= 2500) { most += 1; }
+    if (yards >= most) { return false; }
+    return libVISE_EcoYardFull[player] >= 4 || libVISE_port_Stock(player, 0) >= 1200;
+}
+// A race whose structures come from a maker a starting unit has to be put down to become (an MCV
+// into a construction yard): put it down by the home hall when there is no such maker.
+void libVISE_gf_EcoDeploy(int player) {
+    int slot;
+    int count;
+    int i;
+    int u;
+    int carrier;
+    int yards;
+    int site;
+    slot = player * 8 + libVISE_ROLE_Deployed;
+    if (libVISE_ModelType[slot] == 0 || libVISE_EcoHome[player] == 0 || libVISE_port_Time() < libVISE_EcoDeployUntil[player]) { return; }
+    carrier = -1;
+    yards = 0;
+    count = libVISE_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        if (libVISE_port_UnitType(u) == libVISE_ModelType[slot]) { yards += 1; }
+        if (carrier < 0 && libVISE_port_UnitType(u) == libVISE_ModelMaker[slot * 4] && libVISE_port_UnitReady(u)) { carrier = u; }
+    }
+    if (!libVISE_gf_EcoYardWanted(player, yards)) { return; }
+    if (carrier < 0) { return; }
+    // At the base of a hall other than the home one when it is a further yard.
+    site = libVISE_EcoHome[player] - 1;
+    if (yards > 0) {
+        for (i = 0; i < libVISE_SiteCount; i += 1) {
+            if (libVISE_SiteOwner[i] == player + 1 && libVISE_SiteHallReady[i] && i != libVISE_EcoHome[player] - 1 && libVISE_port_Time() >= libVISE_SiteDangerUntil[i]) { site = i; }
+        }
+    }
+    if (!libVISE_gf_EcoPlace(player, libVISE_ROLE_Deployed, site)) { libVISE_gf_EcoNote(player, libVISE_ROLE_Deployed, libVISE_WHY_NoPlace); return; }
+    if (!libVISE_port_OrderDeploy(carrier, libVISE_EcoPlaceX, libVISE_EcoPlaceY)) { libVISE_gf_EcoNote(player, libVISE_ROLE_Deployed, libVISE_WHY_OrderRefused); return; }
+    libVISE_EcoWhy[slot] = 0;
+    if (yards > 0) { libVISE_EcoYardFull[player] = 0; }
+    libVISE_EcoDeployUntil[player] = libVISE_port_Time() + 12;
+}
+// A maker that has prepared a structure places it, wanted or not by now: while it holds one it
+// can prepare nothing else. Tried at another place each time the last was not taken.
+int libVISE_DbgHeldType;
+int libVISE_DbgHeldFail;
+int libVISE_DbgHeldOk;
+int libVISE_DbgHeldRole;
+void libVISE_gf_EcoPlaceHeld(int player) {
+    int count;
+    int i;
+    int u;
+    int type;
+    int role;
+    int k;
+    int node;
+    int site;
+    bool held;
+    if (libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] == 0 || libVISE_EcoHome[player] == 0 || libVISE_port_Time() < libVISE_EcoHeldUntil[player]) { return; }
+    held = false;
+    count = libVISE_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        if (libVISE_port_UnitType(u) != libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] || !libVISE_port_UnitReady(u)) { continue; }
+        type = libVISE_port_UnitHolding(u);
+        if (type == 0) { continue; }
+        held = true;
+        role = 0;
+        for (k = libVISE_ROLE_Hall; k < 8; k += 1) {
+            if (k != libVISE_ROLE_Deployed && libVISE_ModelType[player * 8 + k] == type) { role = k; }
+        }
+        libVISE_EcoHeldUntil[player] = libVISE_port_Time() + 3;
+        libVISE_DbgHeldType = type;
+        // A structure no slot of the model points at any more (the army's slots move on): a free
+        // army slot is pointed back at it, so that it can be placed like any other.
+        if (role == 0 && libVISE_port_TypeIsStructure(type)) {
+            for (k = libVISE_ROLE_Deployed + 1; k < 8 && role == 0; k += 1) {
+                if (libVISE_gf_EcoPendingCount(player, k) > 0) { continue; }
+                for (node = 0; node < libVISE_port_TypeMakes(libVISE_port_UnitType(u)); node += 1) {
+                    if (libVISE_port_MakeProduct(libVISE_port_UnitType(u), node) != type || libVISE_port_MakeKind(libVISE_port_UnitType(u), node) != libVISE_MAKE_Build) { continue; }
+                    libVISE_gf_ModelPoint(player, k, libVISE_port_UnitType(u), node);
+                    role = k;
+                    break;
+                }
+            }
+        }
+        // Not a structure: a unit it hands out (a scout), or nothing this core knows.
+        if (role == 0) { libVISE_port_OrderRelease(u, type); continue; }
+        // A hall is for the base being taken: it waits in the maker until it can stand there.
+        if (role == libVISE_ROLE_Hall) {
+            site = libVISE_EcoExpandSite[player] - 1;
+            if (site >= 0) { libVISE_port_OrderPlace(u, type, libVISE_SiteX[site], libVISE_SiteY[site]); }
+            continue;
+        }
+        if (role == libVISE_ROLE_Extractor) {
+            for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+                if (!libVISE_SiteResourceGas[node] || libVISE_NodeStructure[node] != 0) { continue; }
+                site = libVISE_SiteResourceSite[node] - 1;
+                if (site < 0 || libVISE_SiteOwner[site] != player + 1) { continue; }
+                if (libVISE_port_OrderPlaceOn(u, type, node)) { break; }
+            }
+            continue;
+        }
+        libVISE_EcoPlaceSkip = libVISE_EcoHeldTries[player] - (libVISE_EcoHeldTries[player] / 8) * 8;
+        libVISE_DbgHeldRole = role;
+        if (libVISE_gf_EcoPlace(player, role, libVISE_EcoHome[player] - 1)) { libVISE_DbgHeldOk += 1; libVISE_EcoYardFull[player] = 0; libVISE_port_OrderPlace(u, type, libVISE_EcoPlaceX, libVISE_EcoPlaceY); }
+        else { libVISE_DbgHeldFail += 1; libVISE_EcoYardFull[player] += 1; }
+        libVISE_EcoPlaceSkip = 0;
+        libVISE_EcoHeldTries[player] = libVISE_EcoHeldTries[player] + 1;
+    }
+    if (!held) { libVISE_EcoHeldTries[player] = 0; }
+}
+// Step 3: supply ahead of need. Leaves in EcoReserve the money that must wait for it: once
+// supply is needed nothing, not even a worker, may take that money first. A poor player would
+// otherwise train itself into the cap while it saves.
+void libVISE_gf_EcoSupply(int player) {
+    int provides;
+    int cap;
+    int used;
+    int coming;
+    int need;
+    int horizon;
+    int byMoney;
+    int slot;
+    libVISE_EcoReserve = 0;
+    provides = libVISE_ModelProvides[player * 8 + libVISE_ROLE_Supply];
+    if (libVISE_ModelType[player * 8 + libVISE_ROLE_Supply] == 0 || provides <= 0 || libVISE_EcoHome[player] == 0) { return; }
+    cap = libVISE_port_SupplyCap(player);
+    used = libVISE_port_SupplyUsed(player);
+    coming = libVISE_EcoSupplyComing[player] + provides * libVISE_gf_EcoPendingCount(player, libVISE_ROLE_Supply);
+    if (cap + coming >= libVISE_port_SupplyMax(player)) { return; }
+    // The workers that can be trained before new supply would stand: as many as the makers
+    // manage and as the money on hand plus the income of that time pays for. Plus what others
+    // announced they will use.
+    horizon = libVISE_ModelTime[player * 8 + libVISE_ROLE_Supply] + libVISE_ECO_BuildSlack;
+    // A race whose structures come from a yard (one at a time) waits in the yard's line behind other structures: supply is ordered earlier
+    // (Scrin: 142 trainings refused for supply against 11 made, the cap reached at 7 minutes).
+    if (libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] != 0) { horizon = horizon * 2; }
+    need = 0;
+    if (libVISE_EcoWorkers[player] + libVISE_EcoQueued[player] < libVISE_EcoCapacity[player] && libVISE_ModelCostA[player * 8 + libVISE_ROLE_Worker] > 0) {
+        need = (libVISE_EcoMakers[player] * horizon + libVISE_ModelTime[player * 8 + libVISE_ROLE_Worker] - 1) / libVISE_ModelTime[player * 8 + libVISE_ROLE_Worker];
+        byMoney = libVISE_port_Stock(player, 0) + libVISE_EcoIncome[player] * horizon / 100;
+        for (slot = 0; slot < 8; slot += 1) {
+            if (libVISE_PendingRole[player * 8 + slot] != 0) { byMoney -= libVISE_ModelCostA[player * 8 + libVISE_PendingRole[player * 8 + slot]]; }
+        }
+        byMoney = byMoney / libVISE_ModelCostA[player * 8 + libVISE_ROLE_Worker];
+        if (byMoney < 0) { byMoney = 0; }
+        if (byMoney < need) { need = byMoney; }
+        need = need * libVISE_ModelSupply[player * 8 + libVISE_ROLE_Worker];
+    }
+    need += (libVISE_EcoSupplyRate[player] * horizon + 999) / 1000;
+    byMoney = (libVISE_EcoSupplyGrowth[player] * horizon + 99) / 100;
+    if (byMoney > need) { need = byMoney; }
+    // Room for exactly what will be trained is just enough; anything less is ordered now.
+    if (cap + coming - used > need) { return; }
+    if (!libVISE_gf_EcoAfford(player, libVISE_ROLE_Supply, 0)) {
+        libVISE_EcoReserve = libVISE_ModelCostA[player * 8 + libVISE_ROLE_Supply];
+        return;
+    }
+    if (libVISE_ModelKind[player * 8 + libVISE_ROLE_Supply] == libVISE_MAKE_Train) { libVISE_gf_EcoTrainOne(player, libVISE_ROLE_Supply); return; }
+    if (libVISE_gf_EcoPlace(player, libVISE_ROLE_Supply, libVISE_EcoHome[player] - 1)) {
+        libVISE_gf_EcoBuild(player, libVISE_ROLE_Supply, libVISE_EcoPlaceX, libVISE_EcoPlaceY, -1);
+    }
+    else { libVISE_gf_EcoNote(player, libVISE_ROLE_Supply, libVISE_WHY_NoPlace); }
+}
+// How many workers the player wants.
+// Workers without a stop up to ECO_WorkersAim (the user: 60, the bases to be founded for them): while
+// the bases are short of room, a hall's worth more is made ahead, to fill the next base the moment it stands.
+const int libVISE_ECO_WorkersAim = 60;
+const int libVISE_ECO_Ahead = 12;
+// Free base sites there are to expand to (a worker is made ahead of the bases only when there is
+// somewhere to put the next hall: the user, no site and no room, no more workers).
+int libVISE_gf_EcoFreeSites(int player) {
+    int site;
+    int n;
+    n = 0;
+    for (site = 0; site < libVISE_SiteCount; site += 1) {
+        if (libVISE_SiteValid[site] && libVISE_SiteOwner[site] == 0) { n += 1; }
+    }
+    return n;
+}
+// How much the workers weigh against the army, in hundredths: all of a worker's price is set aside
+// until 30 workers, less and less after that, none at ECO_WorkersAim; half as much behind the enemy.
+// What one worker counts for, read from the catalog: a gatherer that carries 20 minerals a trip or more counts for
+// that many 20s (a C&C harvester takes 40: two workers); the others for one. 0: not read yet.
+int[16] libVISE_EcoWeight;
+int libVISE_gf_EcoWorkerWeight(int player) {
+    int type;
+    int i;
+    int n;
+    int cap;
+    string abil;
+    string name;
+    if (libVISE_EcoWeight[player] > 0) { return libVISE_EcoWeight[player]; }
+    libVISE_EcoWeight[player] = 1;
+    type = libVISE_ModelType[player * 8 + libVISE_ROLE_Worker];
+    if (type <= 0 || type >= 2048) { return 1; }
+    name = libVISE_port_TypeName[type];
+    n = CatalogFieldValueCount(c_gameCatalogUnit, name, "AbilArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, name, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilHarvest) { continue; }
+        cap = StringToInt(CatalogFieldValueGet(c_gameCatalogAbil, abil, "ResourceAmountCapacity[Minerals]", c_playerAny));
+        if (cap >= 20) { libVISE_EcoWeight[player] = MaxI(1, cap / 20); }
+        break;
+    }
+    return libVISE_EcoWeight[player];
+}
+int libVISE_gf_EcoWorkerPriority(int player) {
+    int w;
+    int pr;
+    w = libVISE_EcoWorkers[player] * libVISE_gf_EcoWorkerWeight(player);
+    pr = 100;
+    if (w > 30) { pr = 100 * (libVISE_ECO_WorkersAim - w) / (libVISE_ECO_WorkersAim - 30); }
+    if (pr < 0) { pr = 0; }
+    if (libVISE_EcoArmyFirst[player]) { pr = pr / 2; }
+    return pr;
+}
+int libVISE_gf_EcoWorkerTarget(int player) {
+    int target;
+    target = libVISE_EcoCapacity[player];
+    if (target < libVISE_ECO_WorkersAim && !libVISE_EcoArmyFirst[player] && libVISE_gf_EcoFreeSites(player) > 0) {
+        target += libVISE_ECO_Ahead;
+        if (target > libVISE_ECO_WorkersAim) { target = libVISE_ECO_WorkersAim; }
+    }
+    if (target > libVISE_ECO_MaxWorkers) { target = libVISE_ECO_MaxWorkers; }
+    // Counted in workers: a gatherer that counts for two is wanted half as many.
+    target = (target + libVISE_gf_EcoWorkerWeight(player) - 1) / libVISE_gf_EcoWorkerWeight(player);
+    return target;
+}
+// Step 4: one worker at a time per maker (a hall, a larva), never queued ahead of the money.
+void libVISE_gf_EcoTrain(int player) {
+    int count;
+    int i;
+    int u;
+    int have;
+    int target;
+    int used;
+    int cap;
+    if (libVISE_EcoYield[player]) { return; }
+    if (libVISE_EcoHoldWorkers[player] && libVISE_EcoWorkers[player] >= 16) { return; }
+    target = libVISE_gf_EcoWorkerTarget(player);
+    have = libVISE_EcoWorkers[player] + libVISE_EcoQueued[player];
+    used = libVISE_port_SupplyUsed(player);
+    cap = libVISE_port_SupplyCap(player);
+    count = libVISE_port_UnitCount(player);
+    for (i = 0; i < count && have < target; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        if (!libVISE_gf_ModelIsMaker(player, libVISE_ROLE_Worker, libVISE_port_UnitType(u)) || !libVISE_port_UnitReady(u) || libVISE_port_UnitQueue(u) > 0) { continue; }
+        if (used + libVISE_ModelSupply[player * 8 + libVISE_ROLE_Worker] > cap) { return; }
+        // The more workers, the more money has to lie over before one more (a low priority: the army's units come first).
+        if (!libVISE_gf_EcoAfford(player, libVISE_ROLE_Worker, libVISE_EcoReserve + (100 - libVISE_gf_EcoWorkerPriority(player)) * 2)) { return; }
+        if (!libVISE_port_OrderTrain(u, libVISE_ModelType[player * 8 + libVISE_ROLE_Worker])) { continue; }
+        have += 1;
+        used += libVISE_ModelSupply[player * 8 + libVISE_ROLE_Worker];
+    }
+}
+// Step 5: the gas structures asked for, on free gas nodes of held bases.
+void libVISE_gf_EcoGas(int player) {
+    int node;
+    int site;
+    if (libVISE_ModelType[player * 8 + libVISE_ROLE_Extractor] == 0) { return; }
+    if (libVISE_EcoExtractors[player] + libVISE_gf_EcoPendingCount(player, libVISE_ROLE_Extractor) >= libVISE_EcoGasWanted[player]) { return; }
+    if (!libVISE_gf_EcoAfford(player, libVISE_ROLE_Extractor, libVISE_EcoReserve)) { return; }
+    for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+        if (!libVISE_SiteResourceGas[node] || libVISE_NodeStructure[node] != 0) { continue; }
+        site = libVISE_SiteResourceSite[node] - 1;
+        if (site < 0 || libVISE_SiteOwner[site] != player + 1 || !libVISE_SiteHallReady[site]) { continue; }
+        if (libVISE_port_ResourceAmount(node) <= 0 || libVISE_gf_EcoPendingOnNode(player, node)) { continue; }
+        libVISE_gf_EcoBuild(player, libVISE_ROLE_Extractor, libVISE_SiteResourceX[node], libVISE_SiteResourceY[node], node);
+        return;
+    }
+}
+// Mineral walls in the way of a base (TECH_COVERAGE_TESTS.md H): a site the ground does not reach from home, with
+// nearly empty mineral fields (SiteResourceWall) round it, counts as reached through them at ECO_WallCost more than a
+// walk 1.3 times the straight way; once it is the site wanted, the wall node to mine (+ 1) is left in EcoWallWant for
+// the army's clearing (ClearStep sends workers to it) until the ground reaches the site, a node at a time, each next to
+// the last one mined (one opening, not holes all round a ring). A site whose way is shut by something else (a cliff, an
+// island) is left for ECO_WallGiveUp seconds. No wall wanted when no base is wanted (H4: no workers on a useless wall).
+const fixed libVISE_ECO_WallNear = 18.0;
+const fixed libVISE_ECO_WallCost = 20.0;
+const int libVISE_ECO_WallGiveUp = 120;
+const int libVISE_WHY_Walled = 9;
+int[16] libVISE_EcoWallWant;
+int[16] libVISE_EcoWallAt;
+fixed[16] libVISE_EcoWallLastX;
+fixed[16] libVISE_EcoWallLastY;
+int[1024] libVISE_EcoWallSkip;
+// Scratch: a passable point of the home base (behind its hall, away from the resources), from EcoHomePoint.
+fixed libVISE_EcoHomeX;
+fixed libVISE_EcoHomeY;
+bool libVISE_gf_EcoHomePoint(int player) {
+    int site;
+    int node;
+    int k;
+    fixed rx;
+    fixed ry;
+    fixed d;
+    fixed x;
+    fixed y;
+    site = libVISE_EcoHome[player] - 1;
+    if (site < 0) { return false; }
+    rx = 0.0;
+    ry = 0.0;
+    for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+        if (libVISE_SiteResourceSite[node] != site + 1) { continue; }
+        rx += libVISE_SiteResourceX[node] - libVISE_SiteX[site];
+        ry += libVISE_SiteResourceY[node] - libVISE_SiteY[site];
+    }
+    d = libVISE_port_Distance(0.0, 0.0, rx, ry);
+    if (d < 0.5) { rx = 1.0; ry = 0.0; d = 1.0; }
+    for (k = 4; k <= 9; k += 1) {
+        x = libVISE_SiteX[site] - rx * IntToFixed(k) / d;
+        y = libVISE_SiteY[site] - ry * IntToFixed(k) / d;
+        if (libVISE_port_Passable(x, y)) {
+            libVISE_EcoHomeX = x;
+            libVISE_EcoHomeY = y;
+            return true;
+        }
+    }
+    return false;
+}
+// Does the ground reach the site from home (its hall's spot, free while no hall stands there)?
+bool libVISE_gf_EcoReaches(int player, int site) {
+    if (!libVISE_gf_EcoHomePoint(player)) { return true; }
+    return libVISE_port_PathCost(libVISE_EcoHomeX, libVISE_EcoHomeY, libVISE_SiteX[site], libVISE_SiteY[site]) >= 0;
+}
+// Nearly empty mineral fields left near the site.
+bool libVISE_gf_EcoWallNear(int site) {
+    int node;
+    for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+        if (!libVISE_SiteResourceWall[node] || libVISE_port_ResourceAmount(node) <= 0) { continue; }
+        if (libVISE_port_Distance(libVISE_SiteResourceX[node], libVISE_SiteResourceY[node], libVISE_SiteX[site], libVISE_SiteY[site]) <= libVISE_ECO_WallNear) { return true; }
+    }
+    return false;
+}
+// The wall node between the ground home reaches and the site: one of its sides is reached from home, the other not.
+// Looked at nearest first to the last node mined (else to home), six at most (path questions are dear); -1 none.
+int libVISE_gf_EcoWallFrontier(int player, int site) {
+    int node;
+    int pick;
+    int tries;
+    int k;
+    int far;
+    int ca;
+    int cb;
+    fixed ox;
+    fixed oy;
+    fixed d;
+    fixed last;
+    fixed bestD;
+    fixed dx;
+    fixed dy;
+    fixed off;
+    fixed x;
+    fixed y;
+    if (!libVISE_gf_EcoHomePoint(player)) { return -1; }
+    ox = libVISE_EcoWallLastX[player];
+    oy = libVISE_EcoWallLastY[player];
+    if (ox == 0.0 && oy == 0.0) { ox = libVISE_EcoHomeX; oy = libVISE_EcoHomeY; }
+    last = -1.0;
+    for (tries = 0; tries < 6; tries += 1) {
+        pick = -1;
+        bestD = 0.0;
+        for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+            if (!libVISE_SiteResourceWall[node] || libVISE_port_ResourceAmount(node) <= 0) { continue; }
+            if (libVISE_port_Distance(libVISE_SiteResourceX[node], libVISE_SiteResourceY[node], libVISE_SiteX[site], libVISE_SiteY[site]) > libVISE_ECO_WallNear) { continue; }
+            d = libVISE_port_Distance(libVISE_SiteResourceX[node], libVISE_SiteResourceY[node], ox, oy);
+            if (d <= last || (pick >= 0 && d >= bestD)) { continue; }
+            pick = node;
+            bestD = d;
+        }
+        if (pick < 0) { return -1; }
+        last = bestD;
+        x = libVISE_SiteResourceX[pick];
+        y = libVISE_SiteResourceY[pick];
+        // Four directions through the field; the far side also a row further (two rows touching).
+        for (k = 0; k < 8; k += 1) {
+            dx = 1.0;
+            dy = 0.0;
+            if (k % 4 == 1) { dx = 0.0; dy = 1.0; }
+            if (k % 4 == 2) { dx = 0.7071; dy = 0.7071; }
+            if (k % 4 == 3) { dx = 0.7071; dy = -0.7071; }
+            off = 2.0;
+            if (k >= 4) { off = 3.5; }
+            for (far = 0; far < 2; far += 1) {
+                if (far == 1) { dx = -dx; dy = -dy; }
+                if (!libVISE_port_Passable(x + dx * 2.0, y + dy * 2.0) || !libVISE_port_Passable(x - dx * off, y - dy * off)) { continue; }
+                ca = libVISE_port_PathCost(libVISE_EcoHomeX, libVISE_EcoHomeY, x + dx * 2.0, y + dy * 2.0);
+                if (ca < 0) { continue; }
+                cb = libVISE_port_PathCost(libVISE_EcoHomeX, libVISE_EcoHomeY, x - dx * off, y - dy * off);
+                if (cb < 0) { return pick; }
+            }
+        }
+    }
+    return -1;
+}
+// The site wanted is walled off: true while the way is being mined (the base waits), false when the ground reaches it.
+bool libVISE_gf_EcoWalled(int player, int site) {
+    int node;
+    int now;
+    now = libVISE_port_Time();
+    if (now < libVISE_EcoWallAt[player]) { return libVISE_EcoWallWant[player] != 0; }
+    libVISE_EcoWallAt[player] = now + 8;
+    node = libVISE_EcoWallWant[player] - 1;
+    if (node >= 0 && libVISE_port_ResourceAmount(node) <= 0) {
+        libVISE_EcoWallLastX[player] = libVISE_SiteResourceX[node];
+        libVISE_EcoWallLastY[player] = libVISE_SiteResourceY[node];
+    }
+    if (libVISE_gf_EcoReaches(player, site)) { libVISE_EcoWallWant[player] = 0; return false; }
+    node = -1;
+    if (libVISE_gf_EcoWallNear(site)) { node = libVISE_gf_EcoWallFrontier(player, site); }
+    if (node < 0) {
+        libVISE_EcoWallWant[player] = 0;
+        libVISE_EcoWallSkip[player * 64 + site] = now + libVISE_ECO_WallGiveUp;
+        libVISE_EcoExpandSite[player] = 0;
+        return true;
+    }
+    libVISE_EcoWallWant[player] = node + 1;
+    libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_Walled);
+    return true;
+}
+// A destructible blocker that shuts the way out (TECH_COVERAGE_TESTS.md I2: rocks across the main's only exit): one of
+// its sides is reached from home, the other is not. Found once every 10 seconds (the one nearest home, six looked at),
+// its far side kept (EcoBlockOutX/Y): a site reached from there counts as reached through it at ECO_BlockCost more,
+// and once such a site is wanted the blocker is left in EcoBlockWant for the army to break (ClearStep), before any
+// ferry or other way round.
+const fixed libVISE_ECO_BlockCost = 40.0;
+int[16] libVISE_EcoBlockWant;
+int[16] libVISE_EcoBlockOut;
+int[16] libVISE_EcoBlockAt;
+fixed[16] libVISE_EcoBlockOutX;
+fixed[16] libVISE_EcoBlockOutY;
+bool[1024] libVISE_EcoSiteBlocked;
+// A rock on the site itself (I1, I3: no hall fits while it stands, MapSites' SiteBlocker): the site counts at
+// ECO_BlockCost more, and once wanted the rock goes to EcoBlockWant; the army's clearing places the site again
+// when it is gone. Given up after ECO_RockGiveUp seconds of waiting (an unbreakable rock, I4), then left alone.
+const int libVISE_ECO_RockGiveUp = 240;
+const int libVISE_ECO_RockSkip = 600;
+int[16] libVISE_EcoRockSince;
+int libVISE_gf_EcoBlockFrontier(int player) {
+    int n;
+    int b;
+    int pick;
+    int tries;
+    int k;
+    fixed d;
+    fixed last;
+    fixed bestD;
+    fixed dx;
+    fixed dy;
+    fixed off;
+    fixed x;
+    fixed y;
+    if (libVISE_port_Time() < libVISE_EcoBlockAt[player]) { return libVISE_EcoBlockOut[player] - 1; }
+    libVISE_EcoBlockAt[player] = libVISE_port_Time() + 10;
+    libVISE_EcoBlockOut[player] = 0;
+    if (!libVISE_gf_EcoHomePoint(player)) { return -1; }
+    n = FloorI(libVISE_port_Blocker(-1, 0));
+    last = -1.0;
+    for (tries = 0; tries < 6; tries += 1) {
+        pick = -1;
+        bestD = 0.0;
+        for (b = 0; b < n; b += 1) {
+            if (libVISE_port_Blocker(b, 3) < 0.5) { continue; }
+            d = libVISE_port_Distance(libVISE_port_Blocker(b, 0), libVISE_port_Blocker(b, 1), libVISE_EcoHomeX, libVISE_EcoHomeY);
+            if (d <= last || (pick >= 0 && d >= bestD)) { continue; }
+            pick = b;
+            bestD = d;
+        }
+        if (pick < 0 || bestD > 40.0) { return -1; }
+        last = bestD;
+        x = libVISE_port_Blocker(pick, 0);
+        y = libVISE_port_Blocker(pick, 1);
+        off = libVISE_port_Blocker(pick, 2) + 2.5;
+        for (k = 0; k < 8; k += 1) {
+            dx = 1.0;
+            dy = 0.0;
+            if (k % 4 == 1) { dx = 0.0; dy = 1.0; }
+            if (k % 4 == 2) { dx = 0.7071; dy = 0.7071; }
+            if (k % 4 == 3) { dx = 0.7071; dy = -0.7071; }
+            if (k >= 4) { dx = -dx; dy = -dy; }
+            if (!libVISE_port_Passable(x + dx * off, y + dy * off) || !libVISE_port_Passable(x - dx * off, y - dy * off)) { continue; }
+            if (libVISE_port_PathCost(libVISE_EcoHomeX, libVISE_EcoHomeY, x + dx * off, y + dy * off) < 0) { continue; }
+            if (libVISE_port_PathCost(libVISE_EcoHomeX, libVISE_EcoHomeY, x - dx * off, y - dy * off) >= 0) { continue; }
+            libVISE_EcoBlockOut[player] = pick + 1;
+            libVISE_EcoBlockOutX[player] = x - dx * off;
+            libVISE_EcoBlockOutY[player] = y - dy * off;
+            return pick;
+        }
+    }
+    return -1;
+}
+// Does the blocker shut the way to this site (its far side reaches the site)?
+bool libVISE_gf_EcoBlockedBy(int player, int site) {
+    if (libVISE_gf_EcoBlockFrontier(player) < 0) { return false; }
+    return libVISE_port_PathCost(libVISE_EcoBlockOutX[player], libVISE_EcoBlockOutY[player], libVISE_SiteX[site], libVISE_SiteY[site]) >= 0;
+}
+// The site wanted is shut by a blocker: true while it is being broken (the base waits).
+bool libVISE_gf_EcoBlocked(int player, int site) {
+    int b;
+    if (libVISE_gf_EcoReaches(player, site)) { libVISE_EcoBlockWant[player] = 0; libVISE_EcoSiteBlocked[player * 64 + site] = false; return false; }
+    b = libVISE_gf_EcoBlockFrontier(player);
+    if (b < 0) {
+        libVISE_EcoBlockWant[player] = 0;
+        libVISE_EcoSiteBlocked[player * 64 + site] = false;
+        libVISE_EcoWallSkip[player * 64 + site] = libVISE_port_Time() + libVISE_ECO_WallGiveUp;
+        libVISE_EcoExpandSite[player] = 0;
+        return true;
+    }
+    libVISE_EcoBlockWant[player] = b + 1;
+    libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_Walled);
+    return true;
+}
+// Bases reached by air (TECH_COVERAGE_TESTS.md J): a site the ground does not reach (an island) or reaches only the long
+// way round is taken by ferrying a worker there in a transport (tactics/Ferry.galaxy), when the player builds its halls
+// with workers and has a transport or can make one (EcoCanFerry, set by the ferry module). The flight counts as its
+// length plus what a ferry costs (more while no transport stands). The site's flag stays (EcoSiteFerry): its workers are
+// the ones by it (EcoPick), a walk there or back being none or long. The economy waits for the worker (EcoFerrySite).
+const int libVISE_WHY_Ferry = 10;
+bool[16] libVISE_EcoCanFerry;
+int[16] libVISE_EcoFerryShips;
+int[16] libVISE_EcoFerrySite;
+fixed libVISE_gf_EcoFerryCost(int player) {
+    if (libVISE_EcoFerryShips[player] > 0) { return 40.0; }
+    return 80.0;
+}
+// The free site that is cheapest to reach from a held one, as a fully cautious force would
+// walk it; -1 when there is none.
+int libVISE_gf_EcoChooseSite(int player) {
+    int site;
+    int own;
+    int best;
+    int from;
+    int to;
+    fixed cost;
+    fixed bestCost;
+    fixed air;
+    bool walled;
+    bool shut;
+    bool ferry;
+    bool bestFerry;
+    bool blocked;
+    bool bestBlocked;
+    int rock;
+    best = -1;
+    bestCost = 0.0;
+    bestFerry = false;
+    bestBlocked = false;
+    for (site = 0; site < libVISE_SiteCount; site += 1) {
+        // A site no hall fits on: only when a rock on it stands (I1).
+        rock = -1;
+        if (!libVISE_SiteValid[site]) {
+            rock = libVISE_SiteBlocker[site] - 1;
+            if (rock < 0 || libVISE_port_Blocker(rock, 3) < 0.5) { continue; }
+        }
+        if (libVISE_SiteOwner[site] != 0 || libVISE_EcoSiteBan[player * 64 + site]) { continue; }
+        if (libVISE_port_Time() < libVISE_EcoWallSkip[player * 64 + site]) { continue; }
+        if (rock < 0 && !libVISE_port_Fits(player, libVISE_ModelType[player * 8 + libVISE_ROLE_Hall], libVISE_SiteX[site], libVISE_SiteY[site])) { continue; }
+        to = libVISE_gf_AreaAt(libVISE_SiteX[site], libVISE_SiteY[site]);
+        walled = rock < 0 && libVISE_gf_EcoWallNear(site);
+        // Shut off from home on the ground (the engine's own walk from a free spot of the home base): a mineral wall
+        // by it, or an island (the route graph of the areas is too coarse to tell: a ring of rocks round a site).
+        shut = rock < 0 && !libVISE_gf_EcoReaches(player, site);
+        for (own = 0; own < libVISE_SiteCount; own += 1) {
+            if (libVISE_SiteOwner[own] != player + 1) { continue; }
+            from = libVISE_gf_AreaAt(libVISE_SiteX[own], libVISE_SiteY[own]);
+            // The ground walk an army takes, round cliffs and rocks (a worker's way through a
+            // mineral line is no way): the engine's walk from the own base's area to the site; the
+            // route graph only where the engine finds none (the site under a building).
+            cost = -1.0;
+            ferry = false;
+            blocked = false;
+            air = libVISE_port_Distance(libVISE_SiteX[own], libVISE_SiteY[own], libVISE_SiteX[site], libVISE_SiteY[site]);
+            if (rock >= 0) { cost = 1.3 * air + libVISE_ECO_BlockCost; }
+            else if (from > 0 && !shut) { cost = IntToFixed(libVISE_port_PathCost(libVISE_AreaCenterX[from], libVISE_AreaCenterY[from], libVISE_SiteX[site], libVISE_SiteY[site])); }
+            if (cost < 0.0) {
+                if (shut || libVISE_gf_RouteFind(from, to, 0, player, 100) == 0) {
+                    // Shut off, with a mineral wall by it: through the wall (EcoWalled mines it once it is chosen);
+                    // else only by air: the builder ferried (tactics/Ferry.galaxy), when the player can.
+                    if (walled) { cost = 1.3 * air + libVISE_ECO_WallCost; }
+                    else if (libVISE_gf_EcoBlockedBy(player, site)) { cost = 1.3 * air + libVISE_ECO_BlockCost; blocked = true; }
+                    else if (libVISE_EcoCanFerry[player]) { cost = air + libVISE_gf_EcoFerryCost(player); ferry = true; }
+                    else { continue; }
+                }
+                else { cost = libVISE_RouteCost * libVISE_ROUTE_Speed; }
+            }
+            // A ground way two and a half times the flight and longer by more than a ferry costs: by air (J5;
+            // a ground way about as short as the flight is walked, J5a).
+            if (rock < 0 && !ferry && libVISE_EcoCanFerry[player] && cost > 2.5 * air && cost - air > libVISE_gf_EcoFerryCost(player)) { cost = air + libVISE_gf_EcoFerryCost(player); ferry = true; }
+            cost += air / 100.0;
+            if (best < 0 || cost < bestCost) { best = site; bestCost = cost; bestFerry = ferry; bestBlocked = blocked; }
+        }
+    }
+    if (best >= 0) { libVISE_EcoSiteFerry[player * 64 + best] = bestFerry; libVISE_EcoSiteBlocked[player * 64 + best] = bestBlocked; }
+    return best;
+}
+// Step 6: the next base, when the workers trained while it is built would have no node.
+// The hall is wanted and cannot be paid for: its price is to be left alone by who else spends.
+// Since when is kept across the steps, so that they can leave more of it the longer it waits.
+void libVISE_gf_EcoSave(int player) {
+    int now;
+    now = libVISE_port_Time();
+    if (now - libVISE_EcoSavingSeen[player] > 5) { libVISE_EcoSavingSince[player] = now; }
+    libVISE_EcoSavingSeen[player] = now;
+    libVISE_EcoSaving[player] = libVISE_ModelCostA[player * 8 + libVISE_ROLE_Hall];
+}
+// A new base for a race that builds within a radius of its own structures: first an outpost is
+// put down at the site (the unit the model found for it: an emissary), on the side away from the
+// resources so that it is not in the harvesters' way; when it stands, the hall is prepared and
+// placed beside it. Any unit of the outpost's type is taken, the scout as well: it has done its
+// first round by the time a second base is wanted.
+void libVISE_gf_EcoExpandOutpost(int player, int site) {
+    int count;
+    int i;
+    int u;
+    int type;
+    int outpost;
+    int carrier;
+    int node;
+    int members;
+    int now;
+    fixed rx;
+    fixed ry;
+    fixed d;
+    fixed x;
+    fixed y;
+    bool stands;
+    now = libVISE_port_Time();
+    outpost = libVISE_port_TypeDeploysInto(libVISE_ModelOutpost[player]);
+    stands = false;
+    carrier = -1;
+    count = libVISE_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        type = libVISE_port_UnitType(u);
+        if (!libVISE_port_UnitReady(u)) { continue; }
+        if ((type == outpost || type == libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed]) && libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_SiteX[site], libVISE_SiteY[site]) <= 12.0) { stands = true; }
+        if (type == libVISE_ModelOutpost[player] && (carrier < 0 || u == libVISE_EcoOutpostUnit[player] - 1)) { carrier = u; }
+    }
+    if (stands) {
+        if (!libVISE_gf_EcoAfford(player, libVISE_ROLE_Hall, libVISE_EcoReserve)) {
+            libVISE_gf_EcoSave(player);
+            libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_NoMoney);
+            return;
+        }
+        libVISE_gf_EcoBuild(player, libVISE_ROLE_Hall, libVISE_SiteX[site], libVISE_SiteY[site], -1);
+        return;
+    }
+    if (carrier < 0) { libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_NoMaker); return; }
+    if (carrier == libVISE_EcoOutpostUnit[player] - 1 && now < libVISE_EcoOutpostUntil[player] && !libVISE_port_UnitIdle(carrier)) { return; }
+    rx = 0.0;
+    ry = 0.0;
+    members = 0;
+    for (node = 0; node < libVISE_SiteResourceCount; node += 1) {
+        if (libVISE_SiteResourceSite[node] != site + 1) { continue; }
+        rx += libVISE_SiteResourceX[node] - libVISE_SiteX[site];
+        ry += libVISE_SiteResourceY[node] - libVISE_SiteY[site];
+        members += 1;
+    }
+    x = libVISE_SiteX[site] + 7.0;
+    y = libVISE_SiteY[site];
+    if (members > 0) {
+        rx = rx / IntToFixed(members);
+        ry = ry / IntToFixed(members);
+        d = libVISE_port_Distance(0.0, 0.0, rx, ry);
+        if (d > 0.5) {
+            x = libVISE_SiteX[site] - rx * 7.0 / d;
+            y = libVISE_SiteY[site] - ry * 7.0 / d;
+        }
+    }
+    if (!libVISE_port_OrderDeploy(carrier, x, y)) { libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_OrderRefused); return; }
+    libVISE_UnitJob[carrier] = libVISE_JOB_Away;
+    libVISE_EcoOutpostUnit[player] = carrier + 1;
+    libVISE_EcoOutpostUntil[player] = now + 20 + FloorI(libVISE_port_Distance(libVISE_port_UnitX(carrier), libVISE_port_UnitY(carrier), x, y) / 2.0);
+}
+// A hall's site has to be in sight when the hall is ordered there for some races: the engine takes
+// the order for a place nobody sees and drops it (the Dragons' hall: "cannot find placement
+// location" through the API, while the same order from a worker standing there is carried out).
+// So a worker walks to a site that is not in sight, and is given the order once it is; for the
+// other races this costs nothing, the builder had to walk there anyway. True while it is walking.
+bool libVISE_gf_EcoLook(int player, int site) {
+    int u;
+    int now;
+    if (libVISE_ModelKind[player * 8 + libVISE_ROLE_Hall] != libVISE_MAKE_Build || !libVISE_gf_ModelIsMaker(player, libVISE_ROLE_Hall, libVISE_ModelType[player * 8 + libVISE_ROLE_Worker])) { return false; }
+    if (libVISE_port_Visible(player, libVISE_SiteX[site], libVISE_SiteY[site])) { return false; }
+    now = libVISE_port_Time();
+    u = libVISE_EcoLookUnit[player] - 1;
+    if (u < 0) {
+        u = libVISE_gf_EcoMaker(player, libVISE_ROLE_Hall, libVISE_SiteX[site], libVISE_SiteY[site]);
+        if (u < 0) { libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_NoMaker); return true; }
+        if (!libVISE_port_OrderMove(u, libVISE_SiteX[site], libVISE_SiteY[site])) { return false; }
+        if (libVISE_UnitJob[u] == libVISE_JOB_Gather) { libVISE_NodeWorkers[libVISE_UnitNode[u] - 1] = libVISE_NodeWorkers[libVISE_UnitNode[u] - 1] - 1; }
+        libVISE_UnitJob[u] = libVISE_JOB_Away;
+        libVISE_EcoLookUnit[player] = u + 1;
+        libVISE_EcoLookUntil[player] = now + 40 + FloorI(libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_SiteX[site], libVISE_SiteY[site]) / 2.0);
+        return true;
+    }
+    if (libVISE_port_UnitIdle(u)) { libVISE_port_OrderMove(u, libVISE_SiteX[site], libVISE_SiteY[site]); }
+    return true;
+}
+// A free base site near our own halls (within 55): taken even when the workers do not need it, with 450
+// minerals in the bank (the user: a base left to the enemy beside ours; a base of ours there also keeps
+// the enemy's hall off it). Looked at every 10 seconds (placement checks are dear).
+const int libVISE_ECO_ClaimRange = 55;
+const int libVISE_ECO_ClaimMoney = 450;
+int[16] libVISE_EcoClaimAt;
+bool[16] libVISE_EcoClaimOk;
+bool libVISE_gf_EcoClaim(int player) {
+    int site;
+    int own;
+    if (libVISE_port_Time() < libVISE_EcoClaimAt[player]) { return libVISE_EcoClaimOk[player]; }
+    libVISE_EcoClaimAt[player] = libVISE_port_Time() + 10;
+    libVISE_EcoClaimOk[player] = false;
+    if (libVISE_ModelType[player * 8 + libVISE_ROLE_Hall] == 0) { return false; }
+    for (site = 0; site < libVISE_SiteCount && !libVISE_EcoClaimOk[player]; site += 1) {
+        if (!libVISE_SiteValid[site] || libVISE_SiteOwner[site] != 0 || libVISE_EcoSiteBan[player * 64 + site]) { continue; }
+        for (own = 0; own < libVISE_SiteCount; own += 1) {
+            if (libVISE_SiteOwner[own] != player + 1 || libVISE_port_Distance(libVISE_SiteX[own], libVISE_SiteY[own], libVISE_SiteX[site], libVISE_SiteY[site]) > libVISE_ECO_ClaimRange) { continue; }
+            if (libVISE_port_Fits(player, libVISE_ModelType[player * 8 + libVISE_ROLE_Hall], libVISE_SiteX[site], libVISE_SiteY[site])) { libVISE_EcoClaimOk[player] = true; }
+            break;
+        }
+    }
+    return libVISE_EcoClaimOk[player];
+}
+void libVISE_gf_EcoExpand(int player) {
+    int slack;
+    int site;
+    int k;
+    libVISE_EcoSaving[player] = 0;
+    // The worker that went to look and was not used in time (or was lost) goes back to work.
+    if (libVISE_EcoLookUnit[player] != 0 && (libVISE_port_Time() > libVISE_EcoLookUntil[player] || !libVISE_port_UnitAlive(libVISE_EcoLookUnit[player] - 1))) {
+        libVISE_UnitJob[libVISE_EcoLookUnit[player] - 1] = libVISE_JOB_None;
+        libVISE_EcoLookUnit[player] = 0;
+    }
+    if (libVISE_EcoHallsUnready[player] + libVISE_gf_EcoPendingCount(player, libVISE_ROLE_Hall) > 0) { return; }
+    if (libVISE_ModelType[player * 8 + libVISE_ROLE_Hall] == 0 || libVISE_port_Time() < libVISE_EcoRushUntil[player]) { return; }
+    if (libVISE_EcoHalls[player] == 0 || libVISE_EcoHalls[player] >= libVISE_EcoBaseLimit[player]) { return; }
+    if (libVISE_EcoCapacity[player] >= libVISE_ECO_MaxWorkers || libVISE_ModelTime[player * 8 + libVISE_ROLE_Worker] <= 0) { return; }
+    slack = libVISE_EcoMakers[player] * libVISE_ModelTime[player * 8 + libVISE_ROLE_Hall] / libVISE_ModelTime[player * 8 + libVISE_ROLE_Worker];
+    // (With over 900 minerals in the bank a new base is founded whether or not the workers fill the
+    // bases yet: the user, new bases came slowly.)
+    if (libVISE_EcoWorkers[player] + libVISE_EcoQueued[player] + slack < libVISE_EcoCapacity[player] && libVISE_port_Stock(player, 0) <= 900 && !(libVISE_port_Stock(player, 0) > libVISE_ECO_ClaimMoney && !libVISE_EcoArmyFirst[player] && libVISE_gf_EcoClaim(player))) { return; }
+    site = libVISE_EcoExpandSite[player] - 1;
+    if (site < 0 || libVISE_SiteOwner[site] != 0) {
+        // Chosen once per wish, and looked for again only every ten seconds when nothing is
+        // free: the search walks the route graph for every free site.
+        if (libVISE_port_Time() < libVISE_EcoExpandRetry[player]) { return; }
+        site = libVISE_gf_EcoChooseSite(player);
+        libVISE_EcoExpandSite[player] = site + 1;
+        libVISE_EcoExpandRetry[player] = libVISE_port_Time() + 10;
+    }
+    if (site < 0) { libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_NoSite); return; }
+    // A rock on the site (I1): the army breaks it (EcoBlockWant) and places the site again; the base waits, at most
+    // ECO_RockGiveUp seconds (then the site is left ECO_RockSkip seconds).
+    if (!libVISE_SiteValid[site]) {
+        libVISE_EcoWallWant[player] = 0;
+        if (libVISE_EcoRockSince[player] == 0) { libVISE_EcoRockSince[player] = libVISE_port_Time(); }
+        if (libVISE_port_Time() - libVISE_EcoRockSince[player] > libVISE_ECO_RockGiveUp) {
+            libVISE_EcoWallSkip[player * 64 + site] = libVISE_port_Time() + libVISE_ECO_RockSkip;
+            libVISE_EcoExpandSite[player] = 0;
+            libVISE_EcoBlockWant[player] = 0;
+            libVISE_EcoRockSince[player] = 0;
+            return;
+        }
+        k = libVISE_SiteBlocker[site] - 1;
+        libVISE_EcoBlockWant[player] = 0;
+        if (k >= 0 && libVISE_port_Blocker(k, 3) > 0.5) { libVISE_EcoBlockWant[player] = k + 1; }
+        libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_Walled);
+        return;
+    }
+    libVISE_EcoRockSince[player] = 0;
+    // A site by air: the hall's builder is ferried there first (tactics/Ferry.galaxy); it is the worker that "looked".
+    if (libVISE_EcoSiteFerry[player * 64 + site]) {
+        libVISE_EcoWallWant[player] = 0;
+        libVISE_EcoBlockWant[player] = 0;
+        libVISE_EcoFerrySite[player] = site + 1;
+        k = libVISE_EcoLookUnit[player] - 1;
+        if (k < 0 || !libVISE_port_UnitAlive(k) || libVISE_port_Distance(libVISE_port_UnitX(k), libVISE_port_UnitY(k), libVISE_SiteX[site], libVISE_SiteY[site]) > 10.0) {
+            libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_Ferry);
+            return;
+        }
+    }
+    else {
+        libVISE_EcoFerrySite[player] = 0;
+        // A blocker shuts the way out: broken first (the army's clearing); a mineral wall: mined first. The base waits.
+        if (libVISE_EcoSiteBlocked[player * 64 + site]) { libVISE_EcoWallWant[player] = 0; if (libVISE_gf_EcoBlocked(player, site)) { return; } }
+        else { libVISE_EcoBlockWant[player] = 0; if (libVISE_gf_EcoWalled(player, site)) { return; } }
+    }
+    if (libVISE_ModelOutpost[player] != 0) { libVISE_gf_EcoExpandOutpost(player, site); return; }
+    if (!libVISE_gf_EcoAfford(player, libVISE_ROLE_Hall, libVISE_EcoReserve)) {
+        libVISE_gf_EcoSave(player);
+        libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_NoMoney);
+        return;
+    }
+    if (!libVISE_port_Fits(player, libVISE_ModelType[player * 8 + libVISE_ROLE_Hall], libVISE_SiteX[site], libVISE_SiteY[site])) { libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_SiteTaken); libVISE_EcoExpandSite[player] = 0; return; }
+    if (libVISE_gf_EcoLook(player, site)) { libVISE_gf_EcoSave(player); return; }
+    // Enemy fighters in sight by the site: no hall now (it would only be lost); asked again later.
+    slack = libVISE_port_SeenRefresh(player);
+    for (k = 0; k < slack; k += 1) {
+        if (libVISE_port_SeenStructure(k) || !libVISE_port_TypeAttacks(libVISE_port_SeenType(k)) || libVISE_port_TypeGathers(libVISE_port_SeenType(k))) { continue; }
+        if (libVISE_port_Distance(libVISE_port_SeenX(k), libVISE_port_SeenY(k), libVISE_SiteX[site], libVISE_SiteY[site]) <= 16.0) {
+            libVISE_gf_EcoNote(player, libVISE_ROLE_Hall, libVISE_WHY_SiteTaken);
+            libVISE_EcoExpandSite[player] = 0;
+            libVISE_EcoExpandRetry[player] = libVISE_port_Time() + 15;
+            return;
+        }
+    }
+    if (libVISE_gf_EcoBuild(player, libVISE_ROLE_Hall, libVISE_SiteX[site], libVISE_SiteY[site], -1)) { libVISE_EcoExpandSite[player] = 0; }
+}
+// One second of one player's economy.
+void libVISE_gf_EcoBalance(int player) {
+    int now;
+    int minerals;
+    int gas;
+    now = libVISE_port_Time();
+    if (now < libVISE_EcoBalanceAt[player]) { return; }
+    libVISE_EcoBalanceAt[player] = now + 10;
+    minerals = libVISE_port_Stock(player, 0);
+    gas = libVISE_port_Stock(player, 1);
+    if (libVISE_EcoGasNeed[player] && gas < 100 && minerals > 300) {
+        if (libVISE_EcoExtractors[player] >= libVISE_EcoGasWanted[player] && libVISE_EcoGasWanted[player] < 2 * libVISE_EcoHalls[player]) { libVISE_EcoGasWanted[player] = libVISE_EcoGasWanted[player] + 1; }
+        if (libVISE_EcoGasBias[player] < 1) { libVISE_EcoGasBias[player] = libVISE_EcoGasBias[player] + 1; }
+    }
+    else if (gas > 500 && gas > 2 * minerals) {
+        if (libVISE_EcoGasBias[player] > -3) { libVISE_EcoGasBias[player] = libVISE_EcoGasBias[player] - 1; }
+    }
+    else if (libVISE_EcoGasBias[player] > 0 && gas > 200) { libVISE_EcoGasBias[player] = libVISE_EcoGasBias[player] - 1; }
+    else if (libVISE_EcoGasBias[player] < 0 && gas < 150) { libVISE_EcoGasBias[player] = libVISE_EcoGasBias[player] + 1; }
+}
+void libVISE_gf_EcoStep(int player) {
+    if (player < 0 || player > 15 || !libVISE_EcoActive[player]) { return; }
+    libVISE_gf_EcoBalance(player);
+    libVISE_gf_EcoCensus(player);
+    libVISE_gf_EcoAssign(player);
+    libVISE_gf_EcoDeploy(player);
+    libVISE_gf_EcoPlaceHeld(player);
+    libVISE_gf_EcoSupply(player);
+    libVISE_gf_EcoTrain(player);
+    libVISE_gf_EcoGas(player);
+    libVISE_gf_EcoExpand(player);
+}

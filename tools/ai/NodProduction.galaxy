@@ -1,0 +1,245 @@
+// CAI1 Nod construction adapter for the existing CAI2 scheduler; opt-in only.
+// Bindings come from current public MCP exports, not archived tools/.ai/Nod.
+// The caller supplies observed, construction-radius-qualified placement targets.
+// No Wait, per-producer trigger, map scan or second strategic controller.
+string[20] libCAI1_NodProduct;
+string[20] libCAI1_NodBuildAbility;
+bool[20] libCAI1_NodSupport;
+int[20] libCAI1_NodMinerals;
+int[20] libCAI1_NodVespene;
+unitgroup[16] libCAI1_NodBuilders;
+int[16] libCAI1_NodBuilderCursor;
+int[16] libCAI1_NodRegistryRevision;
+// One accepted blueprint per producer per slice, even before behavior changes land.
+unitgroup[16] libCAI1_NodIssuedBuilders;
+int[16] libCAI1_NodIssuedSlice;
+
+bool libCAI1_gf_NodBuilderType(string kind) {
+    return kind == "NodConstructionYard" || kind == "NodCrane";
+}
+
+bool libCAI1_gf_NodRegisterBuilder(int p, unit u) {
+    if (!libCAI2_gf_ValidPlayer(p) || u == null) { return false; }
+    if (!libCAI2_Enabled[p] || !UnitIsAlive(u) || UnitGetOwner(u) != p) { return false; }
+    if (!libCAI1_gf_NodBuilderType(UnitGetType(u))) { return false; }
+    if (libCAI1_NodRegistryRevision[p] != libCAI2_Revision[p]) {
+        libCAI1_NodBuilders[p] = UnitGroupEmpty();
+        libCAI1_NodRegistryRevision[p] = libCAI2_Revision[p];
+        libCAI1_NodBuilderCursor[p] = 0;
+        libCAI1_NodIssuedBuilders[p] = null;
+    }
+    UnitGroupAdd(libCAI1_NodBuilders[p], u);
+    return true;
+}
+
+void libCAI1_gf_NodUnregisterBuilder(int p, unit u) {
+    if (!libCAI2_gf_ValidPlayer(p) || u == null) { return; }
+    if (libCAI1_NodBuilders[p] != null) { UnitGroupRemove(libCAI1_NodBuilders[p], u); }
+    if (libCAI1_NodIssuedBuilders[p] != null) { UnitGroupRemove(libCAI1_NodIssuedBuilders[p], u); }
+}
+
+// Creation, death, owner-change and morph handlers call this with real event values.
+// No full-player scan on each lifecycle event; morph reconciliation can use it too.
+void libCAI1_gf_NodReclassifyBuilder(unit u, int oldOwner) {
+    int p;
+    libCAI1_gf_NodUnregisterBuilder(oldOwner, u);
+    if (u == null || !UnitIsAlive(u)) { return; }
+    p = UnitGetOwner(u);
+    libCAI1_gf_NodRegisterBuilder(p, u);
+}
+
+// A pure queue predicate is independently tested with both queue combinations.
+bool libCAI1_gf_NodQueueFree(int index, bool primaryBusy, bool supportBusy) {
+    if (index < 0 || index >= 20) { return false; }
+    if (libCAI1_NodSupport[index]) { return !supportBusy; }
+    return !primaryBusy;
+}
+
+// Shared gate accounts every attempted order. The engine checks tech/requirements.
+// Blueprint prices are specialize-ability prices, NOT finished-unit training costs.
+bool libCAI1_gf_NodTryBlueprintReserved(int p, unit builder, int index, int serial) {
+    string product;
+    if (!libCAI2_gf_ValidPlayer(p) || builder == null || index < 0 || index >= 20) { return false; }
+    if (!libCAI2_Busy || libCAI2_CurrentPlayer != p || !libCAI2_Enabled[p]) { return false; }
+    if (!UnitIsAlive(builder) || UnitGetOwner(builder) != p || !libCAI1_gf_NodBuilderType(UnitGetType(builder))) { return false; }
+    if (libCAI1_NodIssuedBuilders[p] != null && libCAI1_NodIssuedSlice[p] == libCAI2_SlicesServed[p] && UnitGroupHasUnit(libCAI1_NodIssuedBuilders[p], builder)) { return false; }
+    if (!libCAI1_gf_NodQueueFree(index, UnitHasBehavior2(builder, "RTSPrimaryQueueOccupied"), UnitHasBehavior2(builder, "RTSSupportQueueOccupied"))) { return false; }
+    product = libCAI1_NodProduct[index];
+    if (UnitHasBehavior2(builder, product + "@ConstructionInProgress") || UnitHasBehavior2(builder, product + "@ConstructionCompleted")) { return false; }
+    // Transient construction uses the matching channel without replacing another.
+    if (!libCAI2_gf_TryPaidAbility(p, builder, Order(AbilityCommand(libCAI1_NodBuildAbility[index], index)), libCAI1_NodMinerals[index], libCAI1_NodVespene[index], 0.0, true, c_orderQueueAddToFront, serial)) { return false; }
+    if (libCAI1_NodIssuedBuilders[p] == null || libCAI1_NodIssuedSlice[p] != libCAI2_SlicesServed[p]) {
+        libCAI1_NodIssuedBuilders[p] = UnitGroupEmpty();
+        libCAI1_NodIssuedSlice[p] = libCAI2_SlicesServed[p];
+    }
+    UnitGroupAdd(libCAI1_NodIssuedBuilders[p], builder);
+    return true;
+}
+
+bool libCAI1_gf_NodTryBlueprint(int p, unit builder, int index) {
+    return libCAI1_gf_NodTryBlueprintReserved(p, builder, index, 0);
+}
+
+// One queued structure probe, one builder per call. The caller persists this over
+// frames and combines it with TechTreeUnitCount; no producer-wide nested scan.
+bool libCAI1_gf_NodHasBlueprint(unit builder, int index) {
+    if (builder == null || index < 0 || index >= 20) { return false; }
+    if (!UnitIsAlive(builder) || !libCAI1_gf_NodBuilderType(UnitGetType(builder))) { return false; }
+    return UnitHasBehavior2(builder, libCAI1_NodProduct[index] + "@ConstructionInProgress") ||
+           UnitHasBehavior2(builder, libCAI1_NodProduct[index] + "@ConstructionCompleted");
+}
+
+// A single placement attempt; rejected/blocked placement leaves the blueprint
+// available for the next visit. Null targets never become world-origin orders.
+bool libCAI1_gf_NodTryPlace(int p, unit builder, int index, point destination, unit geyser) {
+    order command;
+    if (!libCAI2_gf_ValidPlayer(p) || builder == null || index < 0 || index >= 20) { return false; }
+    if (!libCAI2_Busy || libCAI2_CurrentPlayer != p || !libCAI2_Enabled[p]) { return false; }
+    if (!UnitIsAlive(builder) || UnitGetOwner(builder) != p || !libCAI1_gf_NodBuilderType(UnitGetType(builder))) { return false; }
+    if (!UnitHasBehavior2(builder, libCAI1_NodProduct[index] + "@ConstructionCompleted")) { return false; }
+    if (index == 19) { command = Order(AbilityCommand("NodConstructionYardTrain", 19)); }
+    else if (index == 2) {
+        if (geyser == null || !UnitIsAlive(geyser)) { return false; }
+        command = OrderTargetingUnit(AbilityCommand("NodConstructionYardPlaceGroup", index), geyser);
+    }
+    else {
+        if (destination == null) { return false; }
+        command = OrderTargetingPoint(AbilityCommand("NodConstructionYardPlaceGroup", index), destination);
+    }
+    return libCAI2_gf_TryAbility(p, builder, command, true, c_orderQueueAddToFront);
+}
+
+// One producer probe per call; the shared scan budget bounds repeated calls.
+// Returns one builder at a time through the cursor field. A complete
+// producer pass must finish before a demand snapshot is published by Sense.
+unit libCAI1_gf_NodNextBuilder(int p) {
+    int count;
+    unit u;
+    if (!libCAI2_gf_ValidPlayer(p) || !libCAI2_Enabled[p]) { return null; }
+    if (libCAI1_NodRegistryRevision[p] != libCAI2_Revision[p] || libCAI1_NodBuilders[p] == null) { return null; }
+    count = UnitGroupCount(libCAI1_NodBuilders[p], c_unitCountAll);
+    if (count == 0 || !libCAI2_gf_TrySpendScan(p)) { return null; }
+    libCAI1_NodBuilderCursor[p] = ModI(libCAI1_NodBuilderCursor[p], count) + 1;
+    u = UnitGroupUnit(libCAI1_NodBuilders[p], libCAI1_NodBuilderCursor[p]);
+    if (u == null || !UnitIsAlive(u) || UnitGetOwner(u) != p || !libCAI1_gf_NodBuilderType(UnitGetType(u))) {
+        libCAI1_gf_NodUnregisterBuilder(p, u);
+        return null;
+    }
+    return u;
+}
+
+// One bounded producer step in the shared Macro hook. Demand/placement policy is
+// supplied by the Nod economy adapter; this function never invents map knowledge.
+// Call with one selected binding per pass; placement precedes new production.
+bool libCAI1_gf_NodConstructionStep(int p, int index, bool requested, point destination, unit geyser) {
+    unit builder;
+    if (index < 0 || index >= 20) { return false; }
+    builder = libCAI1_gf_NodNextBuilder(p);
+    if (builder == null) { return false; }
+    if (libCAI1_gf_NodTryPlace(p, builder, index, destination, geyser)) { return true; }
+    if (!requested) { return false; }
+    return libCAI1_gf_NodTryBlueprint(p, builder, index);
+}
+
+void libCAI1_gf_NodProductionInit() {
+    libCAI1_NodProduct[0] = "NodTiberiumRefinery";
+    libCAI1_NodBuildAbility[0] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[0] = false;
+    libCAI1_NodMinerals[0] = 300;
+    libCAI1_NodVespene[0] = 0;
+    libCAI1_NodProduct[1] = "NodPowerPlant";
+    libCAI1_NodBuildAbility[1] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[1] = false;
+    libCAI1_NodMinerals[1] = 100;
+    libCAI1_NodVespene[1] = 0;
+    libCAI1_NodProduct[2] = "NodVespeneRefinery";
+    libCAI1_NodBuildAbility[2] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[2] = true;
+    libCAI1_NodMinerals[2] = 75;
+    libCAI1_NodVespene[2] = 0;
+    libCAI1_NodProduct[3] = "NodHand";
+    libCAI1_NodBuildAbility[3] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[3] = false;
+    libCAI1_NodMinerals[3] = 150;
+    libCAI1_NodVespene[3] = 0;
+    libCAI1_NodProduct[4] = "NodWarFactory";
+    libCAI1_NodBuildAbility[4] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[4] = false;
+    libCAI1_NodMinerals[4] = 150;
+    libCAI1_NodVespene[4] = 100;
+    libCAI1_NodProduct[5] = "NodOperationsCenter";
+    libCAI1_NodBuildAbility[5] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[5] = false;
+    libCAI1_NodMinerals[5] = 150;
+    libCAI1_NodVespene[5] = 0;
+    libCAI1_NodProduct[6] = "NodAirTower";
+    libCAI1_NodBuildAbility[6] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[6] = false;
+    libCAI1_NodMinerals[6] = 150;
+    libCAI1_NodVespene[6] = 100;
+    libCAI1_NodProduct[7] = "NodShrine";
+    libCAI1_NodBuildAbility[7] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[7] = false;
+    libCAI1_NodMinerals[7] = 150;
+    libCAI1_NodVespene[7] = 100;
+    libCAI1_NodProduct[8] = "NodTechLab";
+    libCAI1_NodBuildAbility[8] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[8] = false;
+    libCAI1_NodMinerals[8] = 150;
+    libCAI1_NodVespene[8] = 100;
+    libCAI1_NodProduct[9] = "NodChemicalPlant";
+    libCAI1_NodBuildAbility[9] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[9] = false;
+    libCAI1_NodMinerals[9] = 150;
+    libCAI1_NodVespene[9] = 150;
+    libCAI1_NodProduct[10] = "NodCrane";
+    libCAI1_NodBuildAbility[10] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[10] = false;
+    libCAI1_NodMinerals[10] = 100;
+    libCAI1_NodVespene[10] = 0;
+    libCAI1_NodProduct[11] = "NodTurretsHub";
+    libCAI1_NodBuildAbility[11] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[11] = true;
+    libCAI1_NodMinerals[11] = 150;
+    libCAI1_NodVespene[11] = 0;
+    libCAI1_NodProduct[12] = "NodObelisk";
+    libCAI1_NodBuildAbility[12] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[12] = true;
+    libCAI1_NodMinerals[12] = 150;
+    libCAI1_NodVespene[12] = 150;
+    libCAI1_NodProduct[13] = "NodDisruptionTower";
+    libCAI1_NodBuildAbility[13] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[13] = true;
+    libCAI1_NodMinerals[13] = 100;
+    libCAI1_NodVespene[13] = 150;
+    libCAI1_NodProduct[14] = "NodVoiceOfKane";
+    libCAI1_NodBuildAbility[14] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[14] = true;
+    libCAI1_NodMinerals[14] = 100;
+    libCAI1_NodVespene[14] = 150;
+    libCAI1_NodProduct[15] = "NodTemple";
+    libCAI1_NodBuildAbility[15] = "NodConstructionYardBuildAdvanced";
+    libCAI1_NodSupport[15] = true;
+    libCAI1_NodMinerals[15] = 300;
+    libCAI1_NodVespene[15] = 300;
+    libCAI1_NodProduct[16] = "NodAirSupport";
+    libCAI1_NodBuildAbility[16] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[16] = true;
+    libCAI1_NodMinerals[16] = 150;
+    libCAI1_NodVespene[16] = 100;
+    libCAI1_NodProduct[17] = "NodTiberiumSilo";
+    libCAI1_NodBuildAbility[17] = "NodConstructionYardBuild";
+    libCAI1_NodSupport[17] = true;
+    libCAI1_NodMinerals[17] = 100;
+    libCAI1_NodVespene[17] = 0;
+    libCAI1_NodProduct[18] = "NodRedeemerFacility";
+    libCAI1_NodBuildAbility[18] = "NodConstructionYardBuildAdvanced";
+    libCAI1_NodSupport[18] = false;
+    libCAI1_NodMinerals[18] = 200;
+    libCAI1_NodVespene[18] = 150;
+    libCAI1_NodProduct[19] = "NodEmissary";
+    libCAI1_NodBuildAbility[19] = "NodConstructionYardBuildAdvanced";
+    libCAI1_NodSupport[19] = true;
+    libCAI1_NodMinerals[19] = 50;
+    libCAI1_NodVespene[19] = 0;
+}

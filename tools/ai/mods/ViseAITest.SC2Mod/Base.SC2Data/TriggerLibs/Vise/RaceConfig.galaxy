@@ -1,0 +1,41 @@
+// Generated from race-config.json by game/race-config.mjs: do not edit, edit the json.
+// The per-race corrections of the unit model; see UnitModel.galaxy for what each one does.
+void libVISE_cfg_Apply(int player) {
+    string race;
+    libVISE_gf_ConfigClear(player);
+    race = PlayerRace(player);
+    if (race == "Terr") {
+        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("SCV"));
+    }
+    if (race == "Prot") {
+        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("Probe"));
+    }
+    if (race == "Zerg") {
+        libVISE_gf_ConfigSupport(player, libVISE_port_TypeOf("Queen"));
+        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("Overlord"));
+        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("Drone"));
+    }
+    if (race == "UED") {
+        libVISE_gf_ConfigRole(player, libVISE_ROLE_Supply, libVISE_port_TypeOf("Arsenal"));
+        libVISE_gf_ConfigCalled(player, libVISE_port_TypeOf("BeaconUED"), libVISE_port_TypeOf("OperationHeadquarters"), 10);
+        libVISE_port_CallSet(libVISE_port_TypeOf("BeaconUED"), "WarpUEDBeacon");
+        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("Salvager"));
+    }
+    if (race == "Dragon") {
+        libVISE_port_BuffGiver("AugmentationPit", "AugmentationPitLesser");
+        libVISE_port_BuffGiver("AugmentationPit", "AugmentationPitGreater");
+        libVISE_port_BuffGiver("AugmentationPit", "AugmentationPitTowering");
+        libVISE_port_BuffGiver("AugmentationPit", "AugmentationPitFrontier");
+        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("RazorbackNoFootprint"));
+        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("Plodder"));
+    }
+    if (race == "Nod") {
+        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("NodEmissary"));
+    }
+    if (race == "GDI") {
+        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("GDISurveyor"));
+    }
+    if (race == "Scrin") {
+        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("ScrinExplorer"));
+    }
+}

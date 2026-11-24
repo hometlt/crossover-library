@@ -1,0 +1,147 @@
+// Zerg creep tumors: a faction module of the universal AI (game build only).
+//
+// Every creep tumor can put down one more tumor (CreepTumorBuild: range 10, one charge, usable 15 s
+// after it burrowed). This module spends every such charge as soon as it can, so that the creep
+// covers the map as fast as it can: each ready tumor puts its tumor at the edge of its reach,
+//   - on creep, where a tumor can stand (the engine's placement for CreepTumor);
+//   - as far as it can from every tumor the player has, and never nearer one than zq_TumorGap (a
+//     crowd of tumors in one place spreads no creep; with no such place the charge waits);
+//   - never on the hall spot of a free base site (zq_SiteRoom: a tumor there blocks the base);
+//   - towards ground without creep (a place 6 further on with no creep counts double);
+//   - never by a base of an ally that is not Zerg (its buildings need ground without creep).
+// The queens' own tumors (ZergQueens.galaxy) start the spread; this one carries it on.
+// A place has to be in sight (the engine refuses a tumor where the player sees nothing). Where no
+// place is left (the creep stops at a ramp: the high ground has no creep and is out of sight), a
+// tumor nearer the others (zq_CloseGap) that stands higher than this one - half way up the ramp
+// sees the top and spreads creep on up. With none of those either, the ground beyond that is out
+// of sight is asked to be looked at (zc_Blind*: ZergOverlords sends an overlord, or a fighter
+// nearby walks there) - the next try then finds a place.
+//
+// Woken like a faction's own triggers in All Races: the host sends "VISE START Zerg". Acts for every
+// player the universal AI plays (libVISE_EcoActive) whose race is Zerg.
+// ponytail: no look at danger - a tumor put down in sight of the enemy is simply lost; the enemy's
+// detection and the army's front could steer it when tumors die too often.
+
+const string libVISE_zc_Tumor = "CreepTumorBurrowed";
+const string libVISE_zc_Build = "CreepTumorBuild";
+const fixed libVISE_zc_Reach = 9.5;
+// No tumor within this of a building of an ally that is not Zerg.
+const fixed libVISE_zc_AllyRoom = 14.0;
+trigger libVISE_zc_Start;
+trigger libVISE_zc_Tick;
+int[16] libVISE_zc_Spread;
+int[16] libVISE_zc_NoPlace;
+int[16] libVISE_zc_Climbs;
+// Ground out of sight beyond the creep, to be looked at: where, and when it was asked (0 none).
+fixed[16] libVISE_zc_BlindX;
+fixed[16] libVISE_zc_BlindY;
+int[16] libVISE_zc_BlindAt;
+const fixed libVISE_zc_Beyond = 13.0;
+
+// Is there a building of an ally of the player that is not Zerg near a place.
+bool libVISE_zc_AllyNear(int p, point at) {
+    unitgroup near;
+    int k;
+    near = UnitGroupAlliance(p, c_unitAllianceAlly, RegionCircle(at, libVISE_zc_AllyRoom), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (k = 1; k <= UnitGroupCount(near, c_unitCountAll); k += 1) {
+        if (UnitGetOwner(UnitGroupUnit(near, k)) != p && PlayerRace(UnitGetOwner(UnitGroupUnit(near, k))) != "Zerg") { return true; }
+    }
+    return false;
+}
+void libVISE_zc_Player(int p) {
+    unitgroup tumors;
+    unit t;
+    unit near;
+    int i;
+    int k;
+    fixed score;
+    fixed best;
+    fixed d;
+    point from;
+    point at;
+    point pick;
+    point beyond;
+    fixed rise;
+    fixed bd;
+    fixed bestB;
+    point blind;
+    int pass;
+    tumors = UnitGroup(libVISE_zc_Tumor, p, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (i = 1; i <= UnitGroupCount(tumors, c_unitCountAll); i += 1) {
+        t = UnitGroupUnit(tumors, i);
+        // A charge left and not busy putting one down.
+        if (UnitOrderCount(t) > 0 || UnitAbilityChargeInfo(t, AbilityCommand(libVISE_zc_Build, 0), c_unitAbilChargeCountLeft) < 1.0) { continue; }
+        if (UnitCheckAbilCmdState(t, AbilityCommand(libVISE_zc_Build, 0), c_cmdStateCooldown)) { continue; }
+        from = UnitGetPosition(t);
+        pick = null;
+        best = -1.0;
+        // Sixteen ways round it, at the edge of its reach; then (pass 1) nearer, the close gap, only
+        // higher up.
+        for (pass = 0; pass < 2 && pick == null; pass += 1) {
+        for (k = 0; k < 16; k += 1) {
+            at = PointWithOffsetPolar(from, libVISE_zc_Reach - IntToFixed(pass * 3), IntToFixed(k * 45) / 2.0);
+            if (!CreepIsPresent(at) || !PointPathingPassable(at) || !VisIsVisibleForPlayer(p, at)) { continue; }
+            at = UnitTypePlacementFromPoint("CreepTumor", p, at, 1.5);
+            if (at == null || !CreepIsPresent(at) || !VisIsVisibleForPlayer(p, at) || DistanceBetweenPoints(at, from) > 10.0) { continue; }
+            rise = WorldHeight(c_heightMapGround, at) - WorldHeight(c_heightMapGround, from);
+            if (pass == 1 && rise < libVISE_zq_Climb) { continue; }
+            if (libVISE_zc_AllyNear(p, at)) { continue; }
+            // Never where a hall could go, and room kept from the other tumors.
+            if (libVISE_zq_OnSite(at)) { continue; }
+            if (pass == 0 && !libVISE_zq_TumorRoom(p, at, libVISE_zq_TumorGap)) { continue; }
+            if (pass == 1 && !libVISE_zq_TumorRoom(p, at, libVISE_zq_CloseGap)) { continue; }
+            // Away from every tumor (the one asking is 9.5 off; the nearest other counts).
+            near = UnitGroupClosestToPoint(UnitGroup(libVISE_zc_Tumor, p, RegionCircle(at, 12.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0), at);
+            d = 12.0;
+            if (near != null) { d = DistanceBetweenPoints(UnitGetPosition(near), at); }
+            score = d;
+            // Towards ground without creep.
+            beyond = PointWithOffsetPolar(from, libVISE_zc_Reach + 6.0, IntToFixed(k * 45) / 2.0);
+            if (!CreepIsPresent(beyond)) { score = score * 2.0; }
+            if (pass == 1) { score = rise; }
+            if (score > best) { best = score; pick = at; }
+        }
+        }
+        if (pick != null && pass == 2) { libVISE_zc_Climbs[p] += 1; }
+        if (pick == null) {
+            libVISE_zc_NoPlace[p] += 1;
+            // Ground beyond the creep that can be walked and is out of sight: the way nearest the
+            // enemy is asked to be looked at.
+            blind = null;
+            bestB = 0.0;
+            for (k = 0; k < 16; k += 1) {
+                beyond = PointWithOffsetPolar(from, libVISE_zc_Beyond, IntToFixed(k * 45) / 2.0);
+                if (!PointPathingPassable(beyond) || CreepIsPresent(beyond) || VisIsVisibleForPlayer(p, beyond)) { continue; }
+                bd = DistanceBetweenPoints(beyond, Point(libVISE_ArmyEnemyX[p], libVISE_ArmyEnemyY[p]));
+                if (blind == null || bd < bestB) { blind = beyond; bestB = bd; }
+            }
+            if (blind != null && libVISE_port_Time() - libVISE_zc_BlindAt[p] > 10) {
+                libVISE_zc_BlindX[p] = PointGetX(blind);
+                libVISE_zc_BlindY[p] = PointGetY(blind);
+                libVISE_zc_BlindAt[p] = libVISE_port_Time();
+            }
+            continue;
+        }
+        if (UnitIssueOrder(t, OrderTargetingPoint(AbilityCommand(libVISE_zc_Build, 0), pick), c_orderQueueReplace)) { libVISE_zc_Spread[p] += 1; }
+    }
+}
+bool libVISE_zc_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p] && PlayerRace(p) == "Zerg") { libVISE_zc_Player(p); }
+    }
+    return true;
+}
+bool libVISE_zc_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libVISE_zc_Tick == null) {
+        libVISE_zc_Tick = TriggerCreate("libVISE_zc_Tick_Func");
+        TriggerAddEventTimePeriodic(libVISE_zc_Tick, 1.0, c_timeGame);
+    }
+    return true;
+}
+void libVISE_zc_Init() {
+    libVISE_zc_Start = TriggerCreate("libVISE_zc_Start_Func");
+    TriggerAddEventGeneric(libVISE_zc_Start, "VISE START Zerg");
+}

@@ -1,0 +1,35 @@
+// Map-owned navigation is prepared outside gameplay; all players share these facts.
+// Dynamic placement, ability requirements and orders remain native SC2 checks.
+bool libCCAI_TopologyReady;
+bool libCCAI_TopologyFrozen;
+int libCCAI_TopologyBaseCount;
+point[64] libCCAI_TopologyCenters;
+bool[64] libCCAI_TopologyAvailable;
+int[64] libCCAI_TopologyRoots;
+void libCCAI_gf_LoadMapTopology();
+
+string libCCAI_gf_TopologyResourceKey(point location) {
+    return "libCCAI_Topology/resource/" + IntToString(FloorI(PointGetX(location) * 4.0 + 0.5)) + "/" + IntToString(FloorI(PointGetY(location) * 4.0 + 0.5));
+}
+int libCCAI_gf_TopologyResourceBase(point location) {
+    if (!libCCAI_TopologyReady || location == null) { return 0; }
+    return DataTableGetInt(true, libCCAI_gf_TopologyResourceKey(location));
+}
+// A local owned dropoff must occupy the analyzed economic site.
+bool libCCAI_gf_TopologyOwnsSite(int p, unit site) {
+    int index;
+    unit base;
+    if (!libCCAI_TopologyReady) { return true; }
+    index = libCCAI_gf_TopologyResourceBase(UnitGetPosition(site));
+    if (index < 1 || index > libCCAI_TopologyBaseCount) { return false; }
+    base = UnitGroupClosestToPoint(libCCAI_HarvestBases[p], libCCAI_TopologyCenters[index - 1]);
+    return base != null && UnitIsAlive(base) && UnitGetOwner(base) == p && DistanceBetweenPoints(UnitGetPosition(base), libCCAI_TopologyCenters[index - 1]) <= 4.0;
+}
+// Stored edge paths keep their original order. Conditional edges are not walking orders.
+point libCCAI_gf_TopologyEdgePoint(int edge, int offset) {
+    string key;
+    if (!libCCAI_TopologyReady || edge < 0 || offset < 0) { return null; }
+    key = "libCCAI_Topology/edge/" + IntToString(edge);
+    if (offset >= DataTableGetInt(true, key + "/count")) { return null; }
+    return DataTableGetPoint(true, key + "/point/" + IntToString(offset));
+}

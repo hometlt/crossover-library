@@ -1,0 +1,112 @@
+// Stim: a Terran unit script of the universal AI (game build only).
+//
+// A unit with an ability that costs it life and has no target (CAbilEffectInstant with a Life
+// cost: the marine's and the marauder's stimpack; read from the catalog, so any race's unit of the
+// kind is served too) uses it in a fight worth it:
+//   - enemy fighters worth st_Big or more within st_Near (a big army met), or
+//   - any enemy fighter within st_Near and a healer of ours within st_Heal (a medivac: TypeHits
+//     1024, spells on its own side) to give the life back;
+// and only with st_Life percent of its life or more, at most once every st_Last seconds (the stim
+// lasts about that long; using it again only costs more life).
+// Woken by "VISE START Terr" like the other Terran scripts; acts for every player the AI plays.
+// The general ability script (tactics/Casters.galaxy) leaves such abilities to this one.
+
+const string libVISE_st_Race = "Terr";
+const fixed libVISE_st_Near = 9.0;
+const fixed libVISE_st_Heal = 7.0;
+const int libVISE_st_Big = 600;
+const int libVISE_st_Life = 60;
+const int libVISE_st_Last = 11;
+trigger libVISE_st_Start;
+trigger libVISE_st_Tick;
+// Per type: its ability costing life ("" none), read once.
+string[2048] libVISE_st_Abil;
+bool[2048] libVISE_st_Known;
+int[4096] libVISE_st_Until;
+int[16] libVISE_st_Used;
+
+// The type's ability with no target that costs life, "" none.
+string libVISE_st_Of(int type) {
+    int i;
+    int n;
+    string abil;
+    if (type <= 0 || type >= 2048) { return ""; }
+    if (!libVISE_st_Known[type]) {
+        libVISE_st_Known[type] = true;
+        n = CatalogFieldValueCount(c_gameCatalogUnit, libVISE_port_TypeName[type], "AbilArray", c_playerAny);
+        for (i = 0; i < n; i += 1) {
+            abil = CatalogFieldValueGet(c_gameCatalogUnit, libVISE_port_TypeName[type], "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+            if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilEffectInstant) { continue; }
+            if (StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, abil, "Cost[0].Vital[Life]", c_playerAny)) > 0.0) { libVISE_st_Abil[type] = abil; break; }
+        }
+    }
+    return libVISE_st_Abil[type];
+}
+void libVISE_st_Player(int p) {
+    int i;
+    int j;
+    int u;
+    int t;
+    int e;
+    int now;
+    int count;
+    int worth;
+    unit w;
+    unit f;
+    unitgroup foes;
+    bool healer;
+    string abil;
+    now = libVISE_port_Time();
+    count = libVISE_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        t = libVISE_port_UnitType(u);
+        if (u < 0 || u >= 4096 || now < libVISE_st_Until[u] || !libVISE_port_UnitReady(u)) { continue; }
+        abil = libVISE_st_Of(t);
+        if (abil == "") { continue; }
+        w = libVISE_port_UnitBy(u);
+        if (w == null || UnitGetPropertyFixed(w, c_unitPropLifePercent, c_unitPropCurrent) < IntToFixed(libVISE_st_Life)) { continue; }
+        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libVISE_st_Near), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        worth = 0;
+        for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
+            f = UnitGroupUnit(foes, j);
+            e = libVISE_port_TypeOf(UnitGetType(f));
+            if (e > 0 && libVISE_port_TypeAttacks(e) && !libVISE_port_TypeGathers(e)) { worth += libVISE_gf_ArmyValue(e); }
+        }
+        if (worth == 0) { continue; }
+        if (worth < libVISE_st_Big) {
+            // A small fight: only with a healer by.
+            healer = false;
+            foes = UnitGroup(null, p, RegionCircle(UnitGetPosition(w), libVISE_st_Heal), UnitFilter(0, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0);
+            for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll) && !healer; j += 1) {
+                e = libVISE_port_TypeOf(UnitGetType(UnitGroupUnit(foes, j)));
+                if (e > 0 && (libVISE_port_TypeHits(e) / 1024) % 2 == 1 && !libVISE_port_TypeAttacks(e)) { healer = true; }
+            }
+            if (!healer) { continue; }
+        }
+        if (UnitIssueOrder(w, Order(AbilityCommand(abil, 0)), c_orderQueueAddToFront)) {
+            libVISE_st_Until[u] = now + libVISE_st_Last;
+            libVISE_st_Used[p] += 1;
+        }
+    }
+}
+bool libVISE_st_Tick_Func(bool testConds, bool runActions) {
+    int p;
+    if (!runActions) { return true; }
+    for (p = 1; p <= 15; p += 1) {
+        if (libVISE_EcoActive[p] && PlayerRace(p) == libVISE_st_Race) { libVISE_st_Player(p); }
+    }
+    return true;
+}
+bool libVISE_st_Start_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (libVISE_st_Tick == null) {
+        libVISE_st_Tick = TriggerCreate("libVISE_st_Tick_Func");
+        TriggerAddEventTimePeriodic(libVISE_st_Tick, 1.0, c_timeGame);
+    }
+    return true;
+}
+void libVISE_st_Init() {
+    libVISE_st_Start = TriggerCreate("libVISE_st_Start_Func");
+    TriggerAddEventGeneric(libVISE_st_Start, "VISE START " + libVISE_st_Race);
+}

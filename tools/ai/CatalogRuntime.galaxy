@@ -1,0 +1,725 @@
+// Structural analysis adapted from AllRaces setup/ARRA traversal semantics.
+// One neutral structural cache per match; effective stats/costs stay player-specific.
+// No catalog-wide enumeration, recursion, unit IDs, per-bot cache or order issuance.
+const int libCCAI_ROLE_Worker = 1;
+const int libCCAI_ROLE_Dropoff = 2;
+const int libCCAI_ROLE_Supply = 4;
+const int libCCAI_ROLE_Builder = 8;
+const int libCCAI_ROLE_Production = 16;
+const int libCCAI_ROLE_Research = 32;
+const int libCCAI_ROLE_Combat = 64;
+const int libCCAI_ROLE_AntiAir = 128;
+const int libCCAI_ROLE_AntiGround = 256;
+const int libCCAI_ROLE_Transport = 512;
+const int libCCAI_ROLE_Detector = 1024;
+const int libCCAI_ROLE_Healer = 2048;
+const int libCCAI_ROLE_Power = 4096;
+const int libCCAI_ROLE_Creep = 8192;
+const int libCCAI_ROLE_Cloak = 16384;
+const int libCCAI_ROLE_Structure = 32768;
+const int libCCAI_ROLE_Flying = 65536;
+const int libCCAI_ROLE_Ignored = 131072;
+const int libCCAI_ROLE_Support = 262144;
+const int libCCAI_ROLE_Morph = 524288;
+const int libCCAI_ROLE_Control = 1048576;
+const int libCCAI_ROLE_Refinery = 2097152;
+const int libCCAI_ROLE_Light = 4194304;
+const int libCCAI_ROLE_Armored = 8388608;
+const int libCCAI_ROLE_Biological = 16777216;
+const int libCCAI_ROLE_Mechanical = 33554432;
+const int libCCAI_ROLE_Psionic = 67108864;
+const int libCCAI_ROLE_Massive = 134217728;
+const int libCCAI_ROLE_Hero = 268435456;
+const int libCCAI_ROLE_GasSource = 536870912;
+const int libCCAI_ROLE_Unknown = 1073741824;
+const int libCCAI_CATALOG_Capabilities = libCCAI_ROLE_Worker | libCCAI_ROLE_Builder | libCCAI_ROLE_Production | libCCAI_ROLE_Research | libCCAI_ROLE_Combat | libCCAI_ROLE_AntiAir | libCCAI_ROLE_AntiGround | libCCAI_ROLE_Transport | libCCAI_ROLE_Detector | libCCAI_ROLE_Healer | libCCAI_ROLE_Power | libCCAI_ROLE_Creep | libCCAI_ROLE_Cloak | libCCAI_ROLE_Support | libCCAI_ROLE_Morph | libCCAI_ROLE_Control;
+const int libCCAI_CATALOG_WeaponRoles = libCCAI_ROLE_Combat | libCCAI_ROLE_AntiAir | libCCAI_ROLE_AntiGround | libCCAI_ROLE_Healer;
+const int libCCAI_CATALOG_MaxNodes = 4096;
+const int libCCAI_CATALOG_MaxEdges = 8192;
+
+struct libCCAI_CatalogNode {
+    string id;
+    string scope;
+    int catalog;
+    int classId;
+    string requirementUse;
+    string requirementLink;
+    string requirementState;
+    string requirementValue;
+    int roles;
+    int targetRoles;
+    int incoming;
+    int outgoing;
+    int phase;
+    int rule;
+    int item;
+    int sub;
+    int count;
+    int subCount;
+    bool hasTrain;
+    bool ruleReady;
+    bool rootArray;
+    bool memberArray;
+    bool queued;
+    bool scanned;
+};
+struct libCCAI_CatalogEdge {
+    string key;
+    int parent;
+    int child;
+    int mask;
+    int kind;
+    int command;
+    int quantity;
+    int nextIncoming;
+    int nextOutgoing;
+    int nextRecipe;
+};
+libCCAI_CatalogNode[4097] libCCAI_CatalogNodes;
+libCCAI_CatalogEdge[8193] libCCAI_CatalogEdges;
+int[4096] libCCAI_CatalogPropagation;
+int libCCAI_CatalogNodeCount = 0;
+int libCCAI_CatalogEdgeCount = 0;
+int libCCAI_CatalogScan = 1;
+int libCCAI_CatalogStableCount = 0;
+int libCCAI_CatalogQueueHead = 0;
+int libCCAI_CatalogQueueTail = 0;
+int libCCAI_CatalogQueueCount = 0;
+int libCCAI_CatalogPropNode = 0;
+int libCCAI_CatalogPropEdge = 0;
+int libCCAI_CatalogPropRoles = 0;
+int libCCAI_CatalogEpoch = 1;
+int libCCAI_CatalogResetEdge = 1;
+int libCCAI_CatalogResetNode = 1;
+bool libCCAI_CatalogResetting = false;
+bool libCCAI_CatalogCapped = false;
+int libCCAI_CatalogWork = 0;
+int libCCAI_CatalogPeakWork = 0;
+bool libCCAI_CatalogAlternate = false;
+// Scratch schema rule, used only by the single synchronous work step.
+string libCCAI_CatalogRoot;
+string libCCAI_CatalogMember;
+int libCCAI_CatalogTarget;
+int libCCAI_CatalogMask;
+int libCCAI_CatalogKind;
+
+string libCCAI_gf_CatalogKey(int catalog, string id) {
+    return "libCCAI_Catalog/node/" + IntToString(catalog) + "/" + id;
+}
+void libCCAI_gf_CatalogChanged(int node, int roles) {
+    if ((libCCAI_CatalogNodes[node].roles | roles) == libCCAI_CatalogNodes[node].roles) { return; }
+    libCCAI_CatalogNodes[node].roles |= roles;
+    if (libCCAI_CatalogNodes[node].catalog == c_gameCatalogWeapon &&
+        (libCCAI_CatalogNodes[node].roles & libCCAI_ROLE_Combat) != 0) {
+        libCCAI_CatalogNodes[node].roles |= libCCAI_CatalogNodes[node].targetRoles;
+    }
+    if (!libCCAI_CatalogNodes[node].queued) {
+        libCCAI_CatalogNodes[node].queued = true;
+        libCCAI_CatalogPropagation[libCCAI_CatalogQueueTail] = node;
+        libCCAI_CatalogQueueTail = ModI(libCCAI_CatalogQueueTail + 1, 4096);
+        libCCAI_CatalogQueueCount += 1;
+    }
+}
+int libCCAI_gf_CatalogRequest(int catalog, string id) {
+    int node;
+    string key;
+    if (libCCAI_CatalogResetting || id == null || id == "") { return 0; }
+    if (catalog != c_gameCatalogUnit && catalog != c_gameCatalogAbil &&
+        catalog != c_gameCatalogWeapon && catalog != c_gameCatalogEffect &&
+        catalog != c_gameCatalogBehavior && catalog != c_gameCatalogUpgrade && catalog != c_gameCatalogRace && catalog != c_gameCatalogRequirement && catalog != c_gameCatalogRequirementNode) { return 0; }
+    key = libCCAI_gf_CatalogKey(catalog, id);
+    node = DataTableGetInt(true, key);
+    if (node > 0 && node <= libCCAI_CatalogNodeCount) { return node; }
+    if (!CatalogEntryIsValid(catalog, id)) { return 0; }
+    if (libCCAI_CatalogNodeCount >= libCCAI_CATALOG_MaxNodes) { libCCAI_CatalogCapped = true; return 0; }
+    libCCAI_CatalogNodeCount += 1;
+    node = libCCAI_CatalogNodeCount;
+    libCCAI_CatalogNodes[node].id = id;
+    libCCAI_CatalogNodes[node].catalog = catalog;
+    libCCAI_CatalogNodes[node].scope = CatalogEntryScope(catalog, id);
+    libCCAI_CatalogNodes[node].classId = CatalogEntryClass(catalog, id);
+    libCCAI_CatalogNodes[node].requirementUse = "";
+    libCCAI_CatalogNodes[node].requirementLink = "";
+    libCCAI_CatalogNodes[node].requirementState = "";
+    libCCAI_CatalogNodes[node].requirementValue = "";
+    libCCAI_CatalogNodes[node].roles = 0;
+    libCCAI_CatalogNodes[node].targetRoles = 0;
+    libCCAI_CatalogNodes[node].incoming = 0;
+    libCCAI_CatalogNodes[node].outgoing = 0;
+    libCCAI_CatalogNodes[node].phase = 0;
+    libCCAI_CatalogNodes[node].rule = 0;
+    libCCAI_CatalogNodes[node].hasTrain = false;
+    libCCAI_CatalogNodes[node].item = 0;
+    libCCAI_CatalogNodes[node].sub = 0;
+    libCCAI_CatalogNodes[node].count = 0;
+    libCCAI_CatalogNodes[node].subCount = -1;
+    libCCAI_CatalogNodes[node].ruleReady = false;
+    libCCAI_CatalogNodes[node].queued = false;
+    libCCAI_CatalogNodes[node].scanned = false;
+    DataTableSetInt(true, key, node);
+    return node;
+}
+void libCCAI_gf_CatalogLink(int parent, int child, int mask, int kind, int command) {
+    string key;
+    int edge;
+    if (parent < 1 || child < 1) { return; }
+    if (mask != 0) { mask |= libCCAI_ROLE_Unknown; }
+    key = "libCCAI_Catalog/edge/" + IntToString(parent) + "/" + IntToString(child) + "/" + IntToString(mask) + "/" + IntToString(kind) + "/" + IntToString(command);
+    edge = DataTableGetInt(true, key);
+    if (edge > 0) {
+        if (kind == 1) { libCCAI_CatalogEdges[edge].quantity += 1; }
+        return;
+    }
+    if (libCCAI_CatalogEdgeCount >= libCCAI_CATALOG_MaxEdges) { libCCAI_CatalogCapped = true; return; }
+    libCCAI_CatalogEdgeCount += 1;
+    edge = libCCAI_CatalogEdgeCount;
+    libCCAI_CatalogEdges[edge].key = key;
+    libCCAI_CatalogEdges[edge].parent = parent;
+    libCCAI_CatalogEdges[edge].child = child;
+    libCCAI_CatalogEdges[edge].mask = mask;
+    libCCAI_CatalogEdges[edge].kind = kind;
+    libCCAI_CatalogEdges[edge].command = command;
+    libCCAI_CatalogEdges[edge].quantity = 1;
+    libCCAI_CatalogEdges[edge].nextIncoming = libCCAI_CatalogNodes[child].incoming;
+    libCCAI_CatalogNodes[child].incoming = edge;
+    libCCAI_CatalogEdges[edge].nextRecipe = 0;
+    if (kind == 1 && libCCAI_CatalogNodes[parent].catalog == c_gameCatalogAbil && (libCCAI_CatalogNodes[child].catalog == c_gameCatalogUnit || libCCAI_CatalogNodes[child].catalog == c_gameCatalogUpgrade)) {
+        libCCAI_CatalogEdges[edge].nextRecipe = DataTableGetInt(true, "libCCAI_Catalog/recipe/" + IntToString(parent) + "/" + IntToString(command));
+        DataTableSetInt(true, "libCCAI_Catalog/recipe/" + IntToString(parent) + "/" + IntToString(command), edge);
+    }
+    if (kind == 2 && libCCAI_CatalogNodes[parent].catalog == c_gameCatalogAbil && libCCAI_CatalogNodes[child].catalog == c_gameCatalogRequirement) {
+        DataTableSetInt(true, "libCCAI_Catalog/requirement/" + IntToString(parent) + "/" + IntToString(command), child);
+    }
+    if (libCCAI_CatalogNodes[parent].catalog == c_gameCatalogUnit && libCCAI_CatalogNodes[child].catalog == c_gameCatalogAbil && libCCAI_CatalogNodes[child].classId == c_classIdCAbilTrain) { libCCAI_CatalogNodes[parent].hasTrain = true; }
+    libCCAI_CatalogEdges[edge].nextOutgoing = libCCAI_CatalogNodes[parent].outgoing;
+    libCCAI_CatalogNodes[parent].outgoing = edge;
+    DataTableSetInt(true, key, edge);
+    libCCAI_gf_CatalogChanged(parent, libCCAI_CatalogNodes[child].roles & mask);
+}
+
+bool libCCAI_gf_CatalogFilterHas(string list, string token) {
+    list = StringReplaceWord(list, ",", " ", c_stringReplaceAll, c_stringCase);
+    return StringFind(" " + list + " ", " " + token + " ", c_stringNoCase) > 0;
+}
+int libCCAI_gf_CatalogTargetRoles(string filter) {
+    string included;
+    string exclude;
+    int split;
+    int roles;
+    split = StringFind(filter, ";", c_stringCase);
+    included = filter;
+    exclude = "";
+    if (split > 0) {
+        included = StringSub(filter, 1, split - 1);
+        exclude = StringSub(filter, split + 1, StringLength(filter));
+    }
+    if (libCCAI_gf_CatalogFilterHas(exclude, "Enemy")) { return 0; }
+    roles = 0;
+    if (!libCCAI_gf_CatalogFilterHas(exclude, "Air") &&
+        (!libCCAI_gf_CatalogFilterHas(included, "Ground") || libCCAI_gf_CatalogFilterHas(included, "Air"))) { roles |= libCCAI_ROLE_AntiAir; }
+    if (!libCCAI_gf_CatalogFilterHas(exclude, "Ground") &&
+        (!libCCAI_gf_CatalogFilterHas(included, "Air") || libCCAI_gf_CatalogFilterHas(included, "Ground"))) { roles |= libCCAI_ROLE_AntiGround; }
+    return roles;
+}
+string libCCAI_gf_CatalogValue(int node, string root, string suffix) {
+    if (!CatalogFieldExists(libCCAI_CatalogNodes[node].scope, root)) { return ""; }
+    return CatalogFieldValueGet(libCCAI_CatalogNodes[node].catalog, libCCAI_CatalogNodes[node].id, root + suffix, c_playerAny);
+}
+// Direct native facts are also available while graph traversal is pending/capped.
+int libCCAI_gf_CatalogUnitDirectRoles(string id, string scope) {
+    int roles;
+    roles = 0;
+    if (UnitTypeTestFlag(id, c_unitFlagWorker)) { roles |= libCCAI_ROLE_Worker; }
+    if (UnitTypeTestFlag(id, c_unitFlagMissile) || UnitTypeTestFlag(id, c_unitFlagUncommandable) || UnitTypeTestFlag(id, c_unitFlagNoDraw)) { roles |= libCCAI_ROLE_Ignored; }
+    if (CatalogFieldExists(scope, "ResourceDropOff") && (StringToInt(CatalogFieldValueGet(c_gameCatalogUnit, id, "ResourceDropOff[Minerals]", c_playerAny)) != 0 || StringToInt(CatalogFieldValueGet(c_gameCatalogUnit, id, "ResourceDropOff[Vespene]", c_playerAny)) != 0)) { roles |= libCCAI_ROLE_Dropoff; }
+    return roles;
+}
+void libCCAI_gf_CatalogFacts(int node) {
+    int cat;
+    int cls;
+    int roles;
+    string id;
+    cat = libCCAI_CatalogNodes[node].catalog;
+    cls = libCCAI_CatalogNodes[node].classId;
+    id = libCCAI_CatalogNodes[node].id;
+    roles = 0;
+    if (cat == c_gameCatalogUnit) {
+        roles |= libCCAI_gf_CatalogUnitDirectRoles(id, libCCAI_CatalogNodes[node].scope);
+        if (UnitTypeTestAttribute(id, c_unitAttributeStructure)) { roles |= libCCAI_ROLE_Structure; }
+        if (UnitTypeTestAttribute(id, c_unitAttributeLight)) { roles |= libCCAI_ROLE_Light; }
+        if (UnitTypeTestAttribute(id, c_unitAttributeArmored)) { roles |= libCCAI_ROLE_Armored; }
+        if (UnitTypeTestAttribute(id, c_unitAttributeBiological)) { roles |= libCCAI_ROLE_Biological; }
+        if (UnitTypeTestAttribute(id, c_unitAttributeMechanical)) { roles |= libCCAI_ROLE_Mechanical; }
+        if (UnitTypeTestAttribute(id, c_unitAttributePsionic)) { roles |= libCCAI_ROLE_Psionic; }
+        if (UnitTypeTestAttribute(id, c_unitAttributeMassive)) { roles |= libCCAI_ROLE_Massive; }
+        if (UnitTypeTestAttribute(id, c_unitAttributeHeroic)) { roles |= libCCAI_ROLE_Hero; }
+        if (StringToFixed(libCCAI_gf_CatalogValue(node, "Food", "")) > 0.0) { roles |= libCCAI_ROLE_Supply; }
+        if (StringToInt(libCCAI_gf_CatalogValue(node, "PlaneArray", "[Air]")) != 0) { roles |= libCCAI_ROLE_Flying; }
+        if (libCCAI_gf_CatalogValue(node, "ResourceType", "") == "Vespene") { roles |= libCCAI_ROLE_GasSource; }
+    }
+    else if (cat == c_gameCatalogAbil) {
+        if (cls == c_classIdCAbilHarvest) { roles |= libCCAI_ROLE_Worker; }
+        if (cls == c_classIdCAbilBuild) { roles |= libCCAI_ROLE_Builder | libCCAI_ROLE_Production; }
+        if (cls == c_classIdCAbilTrain || cls == c_classIdCAbilWarpTrain || cls == c_classIdCAbilMerge) { roles |= libCCAI_ROLE_Production; }
+        if (cls == c_classIdCAbilMorph || cls == c_classIdCAbilMorphPlacement) { roles |= libCCAI_ROLE_Morph | libCCAI_ROLE_Production; }
+        if (cls == c_classIdCAbilResearch) { roles |= libCCAI_ROLE_Research; }
+        if (cls == c_classIdCAbilTransport && StringToFixed(libCCAI_gf_CatalogValue(node, "TotalCargoSpace", "")) > 0.0 && StringToFixed(libCCAI_gf_CatalogValue(node, "MaxCargoSize", "")) > 0.0) { roles |= libCCAI_ROLE_Transport; }
+        if (cls == c_classIdCAbilEffectTarget || cls == c_classIdCAbilEffectInstant) { roles |= libCCAI_ROLE_Support; }
+    }
+    else if (cat == c_gameCatalogWeapon) {
+        libCCAI_CatalogNodes[node].targetRoles = libCCAI_gf_CatalogTargetRoles(libCCAI_gf_CatalogValue(node, "TargetFilters", ""));
+    }
+    else if (cat == c_gameCatalogEffect) {
+        if (cls == c_classIdCEffectDamage && (StringToFixed(libCCAI_gf_CatalogValue(node, "Amount", "")) > 0.0 || StringToFixed(libCCAI_gf_CatalogValue(node, "Random", "")) > 0.0)) { roles |= libCCAI_ROLE_Combat; }
+        if (cls == c_classIdCEffectCreateHealer) { roles |= libCCAI_ROLE_Healer; }
+        if (cls == c_classIdCEffectCreep) { roles |= libCCAI_ROLE_Creep; }
+        if (cls == c_classIdCEffectCreateUnit) { roles |= libCCAI_ROLE_Production; }
+    }
+    else if (cat == c_gameCatalogBehavior) {
+        if (cls == c_classIdCBehaviorPowerSource) { roles |= libCCAI_ROLE_Power; }
+        if (cls == c_classIdCBehaviorCreepSource) { roles |= libCCAI_ROLE_Creep; }
+        if (cls == c_classIdCBehaviorSpawn) { roles |= libCCAI_ROLE_Production; }
+        if (cls == c_classIdCBehaviorBuff) {
+            if (StringToFixed(libCCAI_gf_CatalogValue(node, "Modification", ".Detect")) > 0.0) { roles |= libCCAI_ROLE_Detector; }
+            if (StringToInt(libCCAI_gf_CatalogValue(node, "Modification", ".StateFlags[" + IntToString(c_unitStateCloaked) + "]")) == 1) { roles |= libCCAI_ROLE_Cloak; }
+            if (StringToInt(libCCAI_gf_CatalogValue(node, "Modification", ".StateFlags[" + IntToString(c_unitStateStunned) + "]")) == 1) { roles |= libCCAI_ROLE_Control; }
+        }
+    }
+    if (cat == c_gameCatalogRequirement && CatalogFieldExists(libCCAI_CatalogNodes[node].scope, "NodeArray")) {
+        libCCAI_CatalogNodes[node].requirementUse = CatalogFieldValueGet(cat, id, "NodeArray[Use].Link", c_playerAny);
+    }
+    if (cat == c_gameCatalogRequirementNode) {
+        if (cls == c_classIdCRequirementConst) { libCCAI_CatalogNodes[node].requirementValue = libCCAI_gf_CatalogValue(node, "Value", ""); }
+        if (CatalogFieldExists(libCCAI_CatalogNodes[node].scope, "Link")) { libCCAI_CatalogNodes[node].requirementLink = libCCAI_gf_CatalogValue(node, "Link", ""); }
+        if (CatalogFieldExists(libCCAI_CatalogNodes[node].scope, "Count")) {
+            if (CatalogFieldExists(CatalogFieldType(libCCAI_CatalogNodes[node].scope, "Count"), "Link")) { libCCAI_CatalogNodes[node].requirementLink = libCCAI_gf_CatalogValue(node, "Count", ".Link"); }
+            if (CatalogFieldExists(CatalogFieldType(libCCAI_CatalogNodes[node].scope, "Count"), "State")) { libCCAI_CatalogNodes[node].requirementState = libCCAI_gf_CatalogValue(node, "Count", ".State"); }
+        }
+    }
+    libCCAI_gf_CatalogChanged(node, roles);
+    libCCAI_CatalogNodes[node].phase = 1;
+}
+
+// Fields are checked against native scope metadata before reads. Member arrays
+// (e.g. Train.Unit[]) are traversed independently of their InfoArray command index.
+bool libCCAI_gf_CatalogRule(int cat, int rule) {
+    libCCAI_CatalogRoot = "";
+    libCCAI_CatalogMember = "";
+    libCCAI_CatalogTarget = c_gameCatalogEffect;
+    libCCAI_CatalogMask = libCCAI_CATALOG_Capabilities;
+    libCCAI_CatalogKind = 0;
+    if (cat == c_gameCatalogRace) {
+        if (rule == 0) { libCCAI_CatalogRoot = "StartingUnitArray"; libCCAI_CatalogMember = "Unit"; libCCAI_CatalogTarget = c_gameCatalogUnit; libCCAI_CatalogMask = 0; }
+    }
+    else if (cat == c_gameCatalogUnit) {
+        libCCAI_CatalogRoot = StringWord("AbilArray BehaviorArray WeaponArray BuiltOn", rule + 1);
+        libCCAI_CatalogMember = "Link";
+        if (rule == 0) { libCCAI_CatalogTarget = c_gameCatalogAbil; }
+        if (rule == 1) { libCCAI_CatalogTarget = c_gameCatalogBehavior; }
+        if (rule == 2) { libCCAI_CatalogTarget = c_gameCatalogWeapon; libCCAI_CatalogMask = libCCAI_CATALOG_WeaponRoles; }
+        if (rule == 3) { libCCAI_CatalogTarget = c_gameCatalogUnit; libCCAI_CatalogMember = ""; libCCAI_CatalogMask = 0; }
+    }
+    else if (cat == c_gameCatalogAbil) {
+        libCCAI_CatalogRoot = StringWord("InfoArray Info InfoArray InfoArray Effect PrepEffect CalldownEffect CastOutroTimeEffect EffectArray StateBehavior BehaviorArray PreEffectBehavior PostEffectBehavior", rule + 1);
+        if (rule <= 1) { libCCAI_CatalogMember = "Unit"; libCCAI_CatalogTarget = c_gameCatalogUnit; libCCAI_CatalogMask = 0; libCCAI_CatalogKind = 1; }
+        if (rule == 2) { libCCAI_CatalogMember = "Upgrade"; libCCAI_CatalogTarget = c_gameCatalogUpgrade; libCCAI_CatalogMask = 0; libCCAI_CatalogKind = 1; }
+        if (rule == 3) { libCCAI_CatalogMember = "Effect"; }
+        if (rule == 9 || rule == 10) { libCCAI_CatalogTarget = c_gameCatalogBehavior; }
+        if (rule == 11 || rule == 12) { libCCAI_CatalogTarget = c_gameCatalogBehavior; libCCAI_CatalogMember = "Behavior"; }
+        if (rule == 13 || rule == 14) {
+            libCCAI_CatalogRoot = "InfoArray";
+            if (rule == 14) { libCCAI_CatalogRoot = "Info"; }
+            libCCAI_CatalogMember = "Button.Requirements"; libCCAI_CatalogTarget = c_gameCatalogRequirement; libCCAI_CatalogMask = 0; libCCAI_CatalogKind = 2;
+        }
+    }
+    else if (cat == c_gameCatalogWeapon) {
+        libCCAI_CatalogRoot = StringWord("Effect PreEffect PostEffectBehavior PreEffectBehavior", rule + 1);
+        libCCAI_CatalogMask = libCCAI_CATALOG_WeaponRoles;
+        if (rule >= 2) { libCCAI_CatalogTarget = c_gameCatalogBehavior; libCCAI_CatalogMember = "Behavior"; }
+    }
+    else if (cat == c_gameCatalogEffect) {
+        libCCAI_CatalogRoot = StringWord("EffectArray PeriodicEffectArray InitialEffect FinalEffect ExpireEffect PeriodicEffect ImpactEffect LaunchEffect FinishEffect InterruptEffect SearchEffect SearchHitArriveEffect Effect TeleportEffect CaseDefault AreaArray CaseArray Behavior TransferBehavior SpawnUnit SpawnEffect Abil AttributeBonus VitalArray", rule + 1);
+        if (rule == 15 || rule == 16) { libCCAI_CatalogMember = "Effect"; }
+        if (rule == 17 || rule == 18) { libCCAI_CatalogTarget = c_gameCatalogBehavior; }
+        if (rule == 19) { libCCAI_CatalogTarget = c_gameCatalogUnit; libCCAI_CatalogMask = libCCAI_CATALOG_WeaponRoles; }
+        if (rule == 21) { libCCAI_CatalogTarget = c_gameCatalogAbil; }
+        if (rule == 22) { libCCAI_CatalogTarget = -1; }
+        if (rule == 23) { libCCAI_CatalogMember = "Change"; libCCAI_CatalogTarget = -2; }
+    }
+    else if (cat == c_gameCatalogBehavior) {
+        libCCAI_CatalogRoot = StringWord("InitialEffect FinalEffect ExpireEffect PeriodicEffect InfoArray DamageResponse", rule + 1);
+        if (rule == 4) { libCCAI_CatalogMember = "Unit"; libCCAI_CatalogTarget = c_gameCatalogUnit; libCCAI_CatalogMask = libCCAI_CATALOG_WeaponRoles; }
+        if (rule == 5) { libCCAI_CatalogMember = "Handled"; }
+    }
+    else if (cat == c_gameCatalogRequirement && rule == 0) {
+        libCCAI_CatalogRoot = "NodeArray"; libCCAI_CatalogMember = "Link"; libCCAI_CatalogTarget = c_gameCatalogRequirementNode; libCCAI_CatalogMask = 0; libCCAI_CatalogKind = 3;
+    }
+    else if (cat == c_gameCatalogRequirementNode) {
+        libCCAI_CatalogRoot = StringWord("OperandArray Count Link", rule + 1);
+        libCCAI_CatalogTarget = c_gameCatalogRequirementNode; libCCAI_CatalogMask = 0; libCCAI_CatalogKind = 3;
+        if (rule == 1) { libCCAI_CatalogMember = "Link"; }
+        if (rule == 1 || rule == 2) { libCCAI_CatalogTarget = -3; libCCAI_CatalogKind = 4; }
+    }
+    return libCCAI_CatalogRoot != null && libCCAI_CatalogRoot != "";
+}
+void libCCAI_gf_CatalogNextRule(int node) {
+    libCCAI_CatalogNodes[node].rule += 1;
+    libCCAI_CatalogNodes[node].item = 0;
+    libCCAI_CatalogNodes[node].sub = 0;
+    libCCAI_CatalogNodes[node].subCount = -1;
+    libCCAI_CatalogNodes[node].ruleReady = false;
+}
+void libCCAI_gf_CatalogScanStep(int node) {
+    string member;
+    string component;
+    int dot;
+    int cls;
+    string scope;
+    string path;
+    string value;
+    int child;
+    int cat;
+    if (libCCAI_CatalogNodes[node].scanned) { if (node == libCCAI_CatalogScan) { libCCAI_CatalogScan += 1; } return; }
+    if (libCCAI_CatalogNodes[node].phase == 0) { libCCAI_gf_CatalogFacts(node); return; }
+    cat = libCCAI_CatalogNodes[node].catalog;
+    if (!libCCAI_gf_CatalogRule(cat, libCCAI_CatalogNodes[node].rule)) {
+        // Unrecognized leaf mechanics remain uncertain instead of harmless.
+        if (cat != c_gameCatalogUnit && cat != c_gameCatalogUpgrade && cat != c_gameCatalogRequirement &&
+            (cat != c_gameCatalogRequirementNode || libCCAI_CatalogNodes[node].classId != c_classIdCRequirementConst) &&
+            libCCAI_CatalogNodes[node].roles == 0 && libCCAI_CatalogNodes[node].outgoing == 0 &&
+            (cat != c_gameCatalogAbil || (libCCAI_CatalogNodes[node].classId != c_classIdCAbilMove &&
+            libCCAI_CatalogNodes[node].classId != c_classIdCAbilStop &&
+            libCCAI_CatalogNodes[node].classId != c_classIdCAbilAttack &&
+            libCCAI_CatalogNodes[node].classId != c_classIdCAbilRally &&
+            libCCAI_CatalogNodes[node].classId != c_classIdCAbilQueue &&
+            libCCAI_CatalogNodes[node].classId != c_classIdCAbilBuildable))) {
+            libCCAI_gf_CatalogChanged(node, libCCAI_ROLE_Unknown);
+        }
+        libCCAI_CatalogNodes[node].scanned = true;
+        if (node == libCCAI_CatalogScan) { libCCAI_CatalogScan += 1; }
+        return;
+    }
+    if (libCCAI_CatalogTarget == -3) {
+        cls = libCCAI_CatalogNodes[node].classId;
+        libCCAI_CatalogTarget = 0;
+        if (cls == c_classIdCRequirementCountUnit || cls == c_classIdCRequirementAllowUnit) { libCCAI_CatalogTarget = c_gameCatalogUnit; }
+        else if (cls == c_classIdCRequirementCountUpgrade || cls == c_classIdCRequirementAllowUpgrade) { libCCAI_CatalogTarget = c_gameCatalogUpgrade; }
+        else if (cls == c_classIdCRequirementCountAbil || cls == c_classIdCRequirementAllowAbil) { libCCAI_CatalogTarget = c_gameCatalogAbil; }
+        else if (cls == c_classIdCRequirementCountBehavior || cls == c_classIdCRequirementAllowBehavior) { libCCAI_CatalogTarget = c_gameCatalogBehavior; }
+        else if (cls == c_classIdCRequirementCountEffect) { libCCAI_CatalogTarget = c_gameCatalogEffect; }
+        else { libCCAI_gf_CatalogNextRule(node); return; }
+    }
+    if (!libCCAI_CatalogNodes[node].ruleReady) {
+        scope = libCCAI_CatalogNodes[node].scope;
+        if (!CatalogFieldExists(scope, libCCAI_CatalogRoot)) { libCCAI_gf_CatalogNextRule(node); return; }
+        libCCAI_CatalogNodes[node].rootArray = CatalogFieldIsArray(scope, libCCAI_CatalogRoot);
+        libCCAI_CatalogNodes[node].count = 1;
+        if (libCCAI_CatalogNodes[node].rootArray) { libCCAI_CatalogNodes[node].count = CatalogFieldValueCount(cat, libCCAI_CatalogNodes[node].id, libCCAI_CatalogRoot, c_playerAny); }
+        libCCAI_CatalogNodes[node].memberArray = false;
+        if (libCCAI_CatalogMember != "") {
+            scope = CatalogFieldType(scope, libCCAI_CatalogRoot);
+            member = libCCAI_CatalogMember;
+            dot = StringFind(member, ".", c_stringCase);
+            if (dot > 0) {
+                component = StringSub(member, 1, dot - 1);
+                if (!CatalogFieldExists(scope, component)) { libCCAI_gf_CatalogNextRule(node); return; }
+                scope = CatalogFieldType(scope, component);
+                member = StringSub(member, dot + 1, StringLength(member));
+            }
+            if (!CatalogFieldExists(scope, member)) { libCCAI_gf_CatalogNextRule(node); return; }
+            libCCAI_CatalogNodes[node].memberArray = CatalogFieldIsArray(scope, member);
+        }
+        if (libCCAI_CatalogNodes[node].count > 1024) { libCCAI_CatalogCapped = true; libCCAI_CatalogNodes[node].count = 1024; }
+        libCCAI_CatalogNodes[node].ruleReady = true;
+        return;
+    }
+    if (libCCAI_CatalogNodes[node].item >= libCCAI_CatalogNodes[node].count) { libCCAI_gf_CatalogNextRule(node); return; }
+    path = libCCAI_CatalogRoot;
+    if (libCCAI_CatalogNodes[node].rootArray) { path += "[" + IntToString(libCCAI_CatalogNodes[node].item) + "]"; }
+    if (libCCAI_CatalogMember != "") { path += "." + libCCAI_CatalogMember; }
+    if (libCCAI_CatalogNodes[node].subCount < 0) {
+        libCCAI_CatalogNodes[node].subCount = 1;
+        if (libCCAI_CatalogNodes[node].memberArray) { libCCAI_CatalogNodes[node].subCount = CatalogFieldValueCount(cat, libCCAI_CatalogNodes[node].id, path, c_playerAny); }
+        if (libCCAI_CatalogNodes[node].subCount > 1024) { libCCAI_CatalogCapped = true; libCCAI_CatalogNodes[node].subCount = 1024; }
+    }
+    if (libCCAI_CatalogNodes[node].sub >= libCCAI_CatalogNodes[node].subCount) {
+        libCCAI_CatalogNodes[node].item += 1;
+        libCCAI_CatalogNodes[node].sub = 0;
+        libCCAI_CatalogNodes[node].subCount = -1;
+        return;
+    }
+    if (libCCAI_CatalogNodes[node].memberArray) { path += "[" + IntToString(libCCAI_CatalogNodes[node].sub) + "]"; }
+    value = CatalogFieldValueGet(cat, libCCAI_CatalogNodes[node].id, path, c_playerAny);
+    libCCAI_CatalogNodes[node].sub += 1;
+    if (value == null || value == "") { return; }
+    if (libCCAI_CatalogTarget < 0) {
+        if (StringToFixed(value) > 0.0) {
+            if (libCCAI_CatalogTarget == -1) { libCCAI_gf_CatalogChanged(node, libCCAI_ROLE_Combat); }
+            else { libCCAI_gf_CatalogChanged(node, libCCAI_ROLE_Healer); }
+        }
+        return;
+    }
+    // Count.Link can be a tech alias, not a catalog entry. Preserve its raw
+    // meaning above; Count.Unlock is the declared concrete planning candidate.
+    if (cat == c_gameCatalogRequirementNode && libCCAI_CatalogRoot == "Count" && !CatalogEntryIsValid(libCCAI_CatalogTarget, value)) {
+        scope = CatalogFieldType(libCCAI_CatalogNodes[node].scope, "Count");
+        if (CatalogFieldExists(scope, "Unlock")) { value = libCCAI_gf_CatalogValue(node, "Count", ".Unlock"); }
+    }
+    child = libCCAI_gf_CatalogRequest(libCCAI_CatalogTarget, value);
+    if (child == 0) { libCCAI_gf_CatalogChanged(node, libCCAI_ROLE_Unknown); return; }
+    libCCAI_gf_CatalogLink(node, child, libCCAI_CatalogMask, libCCAI_CatalogKind, libCCAI_CatalogNodes[node].item);
+    if (cat == c_gameCatalogUnit && libCCAI_CatalogRoot == "BuiltOn" && libCCAI_gf_CatalogValue(child, "ResourceType", "") == "Vespene") { libCCAI_gf_CatalogChanged(node, libCCAI_ROLE_Refinery); }
+}
+void libCCAI_gf_CatalogPropagateStep() {
+    int edge;
+    int child;
+    if (libCCAI_CatalogPropNode == 0) {
+        if (libCCAI_CatalogQueueCount == 0) { return; }
+        child = libCCAI_CatalogPropagation[libCCAI_CatalogQueueHead];
+        libCCAI_CatalogQueueHead = ModI(libCCAI_CatalogQueueHead + 1, 4096);
+        libCCAI_CatalogQueueCount -= 1;
+        libCCAI_CatalogPropNode = child;
+        libCCAI_CatalogPropRoles = libCCAI_CatalogNodes[child].roles;
+        libCCAI_CatalogPropEdge = libCCAI_CatalogNodes[child].incoming;
+    }
+    child = libCCAI_CatalogPropNode;
+    edge = libCCAI_CatalogPropEdge;
+    if (edge > 0) {
+        libCCAI_gf_CatalogChanged(libCCAI_CatalogEdges[edge].parent, libCCAI_CatalogPropRoles & libCCAI_CatalogEdges[edge].mask);
+        libCCAI_CatalogPropEdge = libCCAI_CatalogEdges[edge].nextIncoming;
+        return;
+    }
+    if (libCCAI_CatalogPropRoles != libCCAI_CatalogNodes[child].roles) {
+        libCCAI_CatalogPropRoles = libCCAI_CatalogNodes[child].roles;
+        libCCAI_CatalogPropEdge = libCCAI_CatalogNodes[child].incoming;
+        return;
+    }
+    libCCAI_CatalogNodes[child].queued = false;
+    libCCAI_CatalogPropNode = 0;
+}
+bool libCCAI_gf_CatalogReset() {
+    if (libCCAI_CatalogResetting || libCCAI_CatalogEpoch == 2147483647) { return false; }
+    libCCAI_CatalogEpoch += 1;
+    libCCAI_CatalogStableCount = 0;
+    libCCAI_CatalogResetting = true;
+    libCCAI_CatalogResetEdge = 1;
+    libCCAI_CatalogResetNode = 1;
+    return true;
+}
+void libCCAI_gf_CatalogResetStep() {
+    int i;
+    i = libCCAI_CatalogResetEdge;
+    if (i <= libCCAI_CatalogEdgeCount) {
+        DataTableValueRemove(true, "libCCAI_Catalog/recipe/" + IntToString(libCCAI_CatalogEdges[i].parent) + "/" + IntToString(libCCAI_CatalogEdges[i].command));
+        DataTableValueRemove(true, "libCCAI_Catalog/requirement/" + IntToString(libCCAI_CatalogEdges[i].parent) + "/" + IntToString(libCCAI_CatalogEdges[i].command));
+        DataTableValueRemove(true, libCCAI_CatalogEdges[i].key);
+        libCCAI_CatalogEdges[i].key = null;
+        libCCAI_CatalogResetEdge += 1;
+        return;
+    }
+    i = libCCAI_CatalogResetNode;
+    if (i <= libCCAI_CatalogNodeCount) {
+        DataTableValueRemove(true, libCCAI_gf_CatalogKey(libCCAI_CatalogNodes[i].catalog, libCCAI_CatalogNodes[i].id));
+        libCCAI_CatalogNodes[i].id = null;
+        libCCAI_CatalogNodes[i].scope = null;
+        libCCAI_CatalogResetNode += 1;
+        return;
+    }
+    libCCAI_CatalogNodeCount = 0;
+    libCCAI_CatalogEdgeCount = 0;
+    libCCAI_CatalogScan = 1;
+    libCCAI_CatalogQueueHead = 0;
+    libCCAI_CatalogQueueTail = 0;
+    libCCAI_CatalogQueueCount = 0;
+    libCCAI_CatalogPropNode = 0;
+    libCCAI_CatalogCapped = false;
+    libCCAI_CatalogResetting = false;
+}
+bool libCCAI_gf_CatalogPending() {
+    return libCCAI_CatalogResetting || libCCAI_CatalogScan <= libCCAI_CatalogNodeCount || libCCAI_CatalogQueueCount > 0 || libCCAI_CatalogPropNode > 0;
+}
+void libCCAI_gf_CatalogSlice(int budget) {
+    int work;
+    if (budget < 1 || budget > 256) { return; }
+    work = 0;
+    while (work < budget && libCCAI_gf_CatalogPending()) {
+        if (libCCAI_CatalogResetting) { libCCAI_gf_CatalogResetStep(); }
+        else {
+            libCCAI_CatalogAlternate = !libCCAI_CatalogAlternate;
+            if ((libCCAI_CatalogAlternate || libCCAI_CatalogScan > libCCAI_CatalogNodeCount) && (libCCAI_CatalogQueueCount > 0 || libCCAI_CatalogPropNode > 0)) { libCCAI_gf_CatalogPropagateStep(); }
+            else { libCCAI_gf_CatalogScanStep(libCCAI_CatalogScan); }
+        }
+        work += 1;
+    }
+    if (!libCCAI_gf_CatalogPending()) { libCCAI_CatalogStableCount = libCCAI_CatalogNodeCount; }
+    libCCAI_CatalogWork += work;
+    if (work > libCCAI_CatalogPeakWork) { libCCAI_CatalogPeakWork = work; }
+}
+// Needed live recipes use the same scanner, charged to their player's budget.
+// The global cursor still visits every node, skipping already completed nodes.
+void libCCAI_gf_CatalogAdvance(int p, int node, int budget) {
+    int i;
+    if (libCCAI_CatalogResetting || node < 1 || node > libCCAI_CatalogNodeCount || budget < 1 || budget > 16) { return; }
+    for (i = 0; i < budget && !libCCAI_CatalogNodes[node].scanned; i += 1) {
+        if (!libCCAI_gf_TrySpendScan(p)) { return; }
+        libCCAI_gf_CatalogScanStep(node);
+        libCCAI_CatalogWork += 1;
+    }
+}
+int libCCAI_gf_CatalogRecipeHead(int node, int command) {
+    if (libCCAI_CatalogResetting || node < 1 || node > libCCAI_CatalogNodeCount || command < 0) { return 0; }
+    return DataTableGetInt(true, "libCCAI_Catalog/recipe/" + IntToString(node) + "/" + IntToString(command));
+}
+bool libCCAI_gf_CatalogRecipeComplete(int node, int command) {
+    int outputRule;
+    int cls;
+    if (libCCAI_CatalogResetting || node < 1 || node > libCCAI_CatalogNodeCount || command < 0) { return false; }
+    cls = libCCAI_CatalogNodes[node].classId;
+    if (cls != c_classIdCAbilTrain && cls != c_classIdCAbilBuild && cls != c_classIdCAbilResearch) { return false; }
+    if (libCCAI_CatalogNodes[node].phase == 0) { return false; }
+    // Research outputs are InfoArray.Upgrade (rule2), after the unit rules.
+    // Earlier cursor positions must not expose an incomplete research recipe.
+    outputRule = 0;
+    if (cls == c_classIdCAbilResearch) { outputRule = 2; }
+    return libCCAI_CatalogNodes[node].scanned || libCCAI_CatalogNodes[node].rule > outputRule ||
+        (libCCAI_CatalogNodes[node].rule == outputRule && (libCCAI_CatalogNodes[node].item > command ||
+        (libCCAI_CatalogNodes[node].item == command && libCCAI_CatalogNodes[node].subCount >= 0 && libCCAI_CatalogNodes[node].sub >= libCCAI_CatalogNodes[node].subCount)));
+}
+// 0=unseen/reset,1=pending,2=finished supported facts,3=partial/capped.
+int libCCAI_gf_CatalogStatus(int node, int epoch) {
+    if (libCCAI_CatalogResetting || epoch != libCCAI_CatalogEpoch || node < 1 || node > libCCAI_CatalogNodeCount) { return 0; }
+    if (!libCCAI_CatalogNodes[node].scanned || (node > libCCAI_CatalogStableCount && libCCAI_gf_CatalogPending())) { return 1; }
+    if (libCCAI_CatalogCapped || (libCCAI_CatalogNodes[node].roles & libCCAI_ROLE_Unknown) != 0) { return 3; }
+    return 2;
+}
+int libCCAI_gf_CatalogBaseRoles(string unitType) {
+    int node;
+    if (libCCAI_CatalogResetting) { return 0; }
+    node = DataTableGetInt(true, libCCAI_gf_CatalogKey(c_gameCatalogUnit, unitType));
+    if (node < 1 || node > libCCAI_CatalogNodeCount) { return 0; }
+    return libCCAI_CatalogNodes[node].roles;
+}
+
+
+void libCCAI_gf_HarvestConsider(int p, unit u);
+void libCCAI_gf_HarvestChanged(unit u);
+void libCCAI_gf_ProductionConsider(int p, unit u);
+
+// Native race starts plus a single initial owned-unit snapshot cover script-spawned
+// races whose StartingUnitArray is empty. Newly created managed units seed directly.
+unitgroup[16] libCCAI_CatalogSeedUnits;
+int[16] libCCAI_CatalogSeedIndex;
+int libCCAI_CatalogSeedPlayer = 0;
+void libCCAI_gf_CatalogStartPlayer(int p) {
+    if (!libCCAI_gf_ValidPlayer(p)) { return; }
+    libCCAI_gf_CatalogRequest(c_gameCatalogRace, PlayerRace(p));
+    libCCAI_CatalogSeedUnits[p] = UnitGroup(null, p, RegionEntireMap(), UnitFilter(0, 0, (1 << c_targetFilterMissile), (1 << (c_targetFilterDead - 32))), 0);
+    libCCAI_CatalogSeedIndex[p] = 1;
+}
+void libCCAI_gf_CatalogSeedSlice() {
+    int visits;
+    int probes;
+    int p;
+    unit u;
+    visits = 0;
+    for (probes = 0; probes < 16 && visits < 4; probes += 1) {
+        libCCAI_CatalogSeedPlayer = ModI(libCCAI_CatalogSeedPlayer, 15) + 1;
+        p = libCCAI_CatalogSeedPlayer;
+        if (!libCCAI_Enabled[p]) { libCCAI_CatalogSeedUnits[p] = null; continue; }
+        if (libCCAI_CatalogSeedUnits[p] == null) { continue; }
+        if (libCCAI_CatalogSeedIndex[p] > UnitGroupCount(libCCAI_CatalogSeedUnits[p], c_unitCountAll)) { libCCAI_CatalogSeedUnits[p] = null; continue; }
+        u = UnitGroupUnit(libCCAI_CatalogSeedUnits[p], libCCAI_CatalogSeedIndex[p]);
+        libCCAI_CatalogSeedIndex[p] += 1;
+        visits += 1;
+        if (u != null && UnitIsAlive(u) && UnitGetOwner(u) == p) { libCCAI_gf_CatalogRequest(c_gameCatalogUnit, UnitGetType(u)); libCCAI_gf_HarvestConsider(p, u); libCCAI_gf_ProductionConsider(p, u); libCCAI_gf_ArmyPolicyConsider(p, u); }
+    }
+}
+trigger libCCAI_gt_CatalogCreated;
+bool libCCAI_gt_CatalogCreated_Func(bool testConds, bool runActions) {
+    unit u;
+    int p;
+    if (!runActions) { return true; }
+    u = EventUnitCreatedUnit();
+    if (u == null) { return true; }
+    p = UnitGetOwner(u);
+    libCCAI_gf_RequirementInvalidate(p);
+    libCCAI_gf_HarvestChanged(u);
+    if (libCCAI_gf_ValidPlayer(p)) { libCCAI_gf_ProductionConsider(p, u); libCCAI_gf_ArmyPolicyConsider(p, u); }
+    if (libCCAI_gf_ValidPlayer(p) && libCCAI_Enabled[p]) { libCCAI_gf_CatalogRequest(c_gameCatalogUnit, UnitGetType(u)); }
+    return true;
+}
+void libCCAI_gt_CatalogCreated_Init() {
+    libCCAI_gt_CatalogCreated = TriggerCreate("libCCAI_gt_CatalogCreated_Func");
+    TriggerAddEventUnitCreated(libCCAI_gt_CatalogCreated, null, null, null);
+}
+
+// Requirement structure only; no claim that a linked condition is satisfied.
+int libCCAI_gf_CatalogRequirementHead(int node, int command) {
+    if (libCCAI_CatalogResetting || node < 1 || node > libCCAI_CatalogNodeCount || libCCAI_CatalogNodes[node].catalog != c_gameCatalogAbil || command < 0) { return 0; }
+    return DataTableGetInt(true, "libCCAI_Catalog/requirement/" + IntToString(node) + "/" + IntToString(command));
+}
+int libCCAI_gf_CatalogRequirementUseHead(int node) {
+    if (libCCAI_CatalogResetting || node < 1 || node > libCCAI_CatalogNodeCount || libCCAI_CatalogNodes[node].catalog != c_gameCatalogRequirement) { return 0; }
+    return DataTableGetInt(true, libCCAI_gf_CatalogKey(c_gameCatalogRequirementNode, libCCAI_CatalogNodes[node].requirementUse));
+}
+
+// Prioritize a live candidate's capability dependencies using the same scanner
+// and role merge. Per-player cursors hold no duplicate catalog facts.
+struct libCCAI_CatalogFocusFrame {
+    int node;
+    int edge;
+    int mask;
+    bool started;
+};
+libCCAI_CatalogFocusFrame[16][16] libCCAI_CatalogFocusFrames;
+int[16] libCCAI_CatalogFocusRoot;
+int[16] libCCAI_CatalogFocusEpoch;
+int[16] libCCAI_CatalogFocusDepth;
+int[16] libCCAI_CatalogFocusState;
+int[16] libCCAI_CatalogFocusSteps;
+// 0=invalid,1=pending,2=local capability closure visited,3=bounded partial.
+int libCCAI_gf_CatalogFocusAdvance(int p, int root, int budget) {
+    int i;
+    int depth;
+    int node;
+    int edge;
+    int child;
+    if (!libCCAI_gf_ValidPlayer(p) || libCCAI_CatalogResetting || root < 1 || root > libCCAI_CatalogNodeCount || budget < 1 || budget > 16) { return 0; }
+    if (libCCAI_CatalogFocusEpoch[p] != libCCAI_CatalogEpoch || libCCAI_CatalogFocusRoot[p] != root) {
+        libCCAI_CatalogFocusEpoch[p] = libCCAI_CatalogEpoch;
+        libCCAI_CatalogFocusRoot[p] = root;
+        libCCAI_CatalogFocusDepth[p] = 0;
+        libCCAI_CatalogFocusState[p] = 1;
+        libCCAI_CatalogFocusSteps[p] = 0;
+        libCCAI_CatalogFocusFrames[p][0].node = root;
+        libCCAI_CatalogFocusFrames[p][0].mask = 0;
+        libCCAI_CatalogFocusFrames[p][0].started = false;
+    }
+    for (i = 0; i < budget && libCCAI_CatalogFocusState[p] == 1; i += 1) {
+        if (libCCAI_CatalogFocusSteps[p] >= 256) { libCCAI_CatalogFocusState[p] = 3; break; }
+        if (!libCCAI_gf_TrySpendScan(p)) { break; }
+        libCCAI_CatalogFocusSteps[p] += 1;
+        depth = libCCAI_CatalogFocusDepth[p];
+        node = libCCAI_CatalogFocusFrames[p][depth].node;
+        if (!libCCAI_CatalogNodes[node].scanned) { libCCAI_gf_CatalogScanStep(node); libCCAI_CatalogWork += 1; continue; }
+        if (!libCCAI_CatalogFocusFrames[p][depth].started) { libCCAI_CatalogFocusFrames[p][depth].edge = libCCAI_CatalogNodes[node].outgoing; libCCAI_CatalogFocusFrames[p][depth].started = true; }
+        edge = libCCAI_CatalogFocusFrames[p][depth].edge;
+        if (edge == 0) {
+            if (depth == 0) { libCCAI_CatalogFocusState[p] = 2; break; }
+            child = node;
+            node = libCCAI_CatalogFocusFrames[p][depth - 1].node;
+            libCCAI_gf_CatalogChanged(node, libCCAI_CatalogNodes[child].roles & libCCAI_CatalogFocusFrames[p][depth].mask);
+            libCCAI_CatalogFocusDepth[p] = depth - 1;
+            continue;
+        }
+        libCCAI_CatalogFocusFrames[p][depth].edge = libCCAI_CatalogEdges[edge].nextOutgoing;
+        if (libCCAI_CatalogEdges[edge].mask == 0) { continue; }
+        if (depth >= 15) { libCCAI_CatalogFocusState[p] = 3; break; }
+        depth += 1;
+        libCCAI_CatalogFocusDepth[p] = depth;
+        libCCAI_CatalogFocusFrames[p][depth].node = libCCAI_CatalogEdges[edge].child;
+        libCCAI_CatalogFocusFrames[p][depth].mask = libCCAI_CatalogEdges[edge].mask;
+        libCCAI_CatalogFocusFrames[p][depth].started = false;
+    }
+    return libCCAI_CatalogFocusState[p];
+}
