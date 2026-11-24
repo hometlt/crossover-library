@@ -52,9 +52,20 @@ void libCCAI_tu_Types(int p) {
         if (hits % 2 == 1 && libCCAI_tu_Ground[p] == 0) { libCCAI_tu_Ground[p] = t; }
     }
 }
-// Defences of a type within 8 of a place.
+// Defences of a type within 8 of a place, in whatever shape (a CABAL viper turret burrows into another unit type: counted by
+// the exact name it was never found again, so one more was ordered every ten seconds, 32 turrets and 8 pods, 4400 minerals, and
+// the army structure never had the money, 24.11.2026). Its abilities are read first, so that its other shapes are known.
 int libCCAI_tu_Count(int p, int type, point at) {
-    return UnitGroupCount(UnitGroup(libCCAI_port_TypeName[type], p, RegionCircle(at, 8.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll);
+    unitgroup near;
+    int i;
+    int n;
+    libCCAI_port_TypeMakes(type);
+    near = UnitGroup(null, p, RegionCircle(at, 8.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    n = 0;
+    for (i = 1; i <= UnitGroupCount(near, c_unitCountAll); i += 1) {
+        if (libCCAI_port_TypeBase(libCCAI_port_TypeOf(UnitGetType(UnitGroupUnit(near, i)))) == type) { n += 1; }
+    }
+    return n;
 }
 // Order one of a type at a place by a worker of the site; true when given.
 bool libCCAI_tu_Order(int p, int site, int kind, int type, point at) {

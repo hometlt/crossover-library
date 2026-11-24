@@ -1505,7 +1505,15 @@ bool libCCAI_port_OrderCarrier(int uid, int m, fixed x, fixed y) {
     if (cores > 0) { return true; }
     // The maker is busy with its own training (a dozer): no pending order is made out of that, the order is tried again each second while
     // the workers are held off (CarrierWantedAt above); a ZOCOM command centre never stood idle and no crawler was ever ordered, 21.11.2026.
-    if (libCCAI_port_UnitBusy(uid)) { return false; }
+    if (libCCAI_port_UnitBusy(uid)) {
+        // Another maker of the same kind that stands idle takes the order (a ZOCOM/CABAL base with two command centres kept asking the busy one).
+        for (i = 0; i < count; i += 1) {
+            c = libCCAI_port_UnitAt(player, i);
+            if (c == uid || libCCAI_port_UnitType(c) != libCCAI_port_UnitType(uid) || !libCCAI_port_UnitReady(c) || libCCAI_port_UnitBusy(c)) { continue; }
+            if (libCCAI_port_Give(libCCAI_port_UnitBy(c), Order(AbilityCommand(libCCAI_port_MakeAbil[m], libCCAI_port_MakeCommand[m])))) { libCCAI_port_StatCarrierTrain += 1; return true; }
+        }
+        return false;
+    }
     if (libCCAI_port_Give(u, Order(AbilityCommand(libCCAI_port_MakeAbil[m], libCCAI_port_MakeCommand[m])))) { libCCAI_port_StatCarrierTrain += 1; return true; }
     return false;
 }

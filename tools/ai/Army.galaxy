@@ -3590,6 +3590,9 @@ void libCCAI_gf_StrategyStep(int player, int count) {
         want = 1;
     }
     if (libCCAI_StratDefType[player] > 0 && want > 0 && libCCAI_gf_EcoPendingCount(player, libCCAI_ROLE_Tech) == 0) {
+        // The defence's other shapes are counted as it (a CABAL viper turret burrows into another type: not read, 32 turrets and
+        // 8 pods were built, 4400 minerals, and the army structure never had the money, 24.11.2026): its abilities are read once.
+        libCCAI_port_TypeMakes(libCCAI_StratDefType[player]);
         have = 0;
         for (i = 0; i < count; i += 1) {
             u = libCCAI_port_UnitAt(player, i);
