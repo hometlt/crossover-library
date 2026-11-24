@@ -379,7 +379,9 @@ void libCCAI_gf_EcoCensus(int player) {
         x = libCCAI_port_UnitX(u);
         y = libCCAI_port_UnitY(u);
         libCCAI_gf_EcoPendingSeen(player, role, x, y);
-        if (!ready && libCCAI_port_UnitRemaining(u) <= horizon && libCCAI_port_TypeFood(type) > 0) {
+        // Every supply structure going up is supply coming, however long it still takes: counting only those within the horizon ordered
+        // three Orc burrows at once (a Warcraft structure takes long to build) and seven by the fifth minute, 86 supply for 32 used.
+        if (!ready && libCCAI_port_TypeFood(type) > 0) {
             libCCAI_EcoSupplyComing[player] = libCCAI_EcoSupplyComing[player] + libCCAI_port_TypeFood(type);
         }
         if (role == libCCAI_ROLE_Supply) { continue; }
