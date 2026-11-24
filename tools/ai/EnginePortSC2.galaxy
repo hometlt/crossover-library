@@ -1134,11 +1134,31 @@ bool libCCAI_port_OrderDiscard(int uid) {
     return libCCAI_port_DiscardUnit(libCCAI_port_UnitBy(uid));
 }
 int[4096] libCCAI_port_PrepSince;
+string[4096] libCCAI_port_HeldName;
+int[4096] libCCAI_port_HeldSince;
 int[4096] libCCAI_port_PrepTries;
 int[4096] libCCAI_port_PrepBlock;
 bool libCCAI_port_PrepStuck;
+// The marks of one held structure, by its name (see ClearMarks).
+bool libCCAI_port_ClearMarksOf(unit u, string name) {
+    string validator;
+    string queue;
+    bool any;
+    any = false;
+    if (UnitHasBehavior2(u, name + "@ConstructionCompleted")) { UnitBehaviorRemove(u, name + "@ConstructionCompleted", 1); any = true; }
+    if (UnitHasBehavior2(u, name + "@ConstructionInProgress")) { UnitBehaviorRemove(u, name + "@ConstructionInProgress", 1); any = true; }
+    if (any) {
+        validator = name + "@Build";
+        queue = "Support";
+        if (CatalogEntryIsValid(c_gameCatalogValidator, validator) && CatalogFieldValueGet(c_gameCatalogValidator, validator, "CombineArray[0]", c_playerAny) == "RTSConstructionPrimaryNotOccupied") { queue = "Primary"; }
+        if (UnitHasBehavior2(u, "RTS" + queue + "QueueOccupied")) { UnitBehaviorRemove(u, "RTS" + queue + "QueueOccupied", 1); }
+    }
+    return any;
+}
 int libCCAI_port_Prepared(unit u, int m) {
     string product;
+    string held;
+    int k;
     if (libCCAI_port_MakePrepare[m] == null || libCCAI_port_MakePrepare[m] == "") { return 0; }
     product = libCCAI_port_TypeName[libCCAI_port_MakeProductOf[m]];
     if (UnitHasBehavior2(u, product + "@ConstructionCompleted")) {
@@ -1160,7 +1180,16 @@ int libCCAI_port_Prepared(unit u, int m) {
         return 1;
     }
     libCCAI_port_PrepSince[m] = 0;
-    if (libCCAI_port_Carries(u, 1) != "" || libCCAI_port_Carries(u, 2) != "") { return 2; }
+    if (libCCAI_port_Carries(u, 1) != "" || libCCAI_port_Carries(u, 2) != "") {
+        // Another structure held by the maker for two minutes while a different one is asked: let it go (an Allied yard held a prepared barracks
+        // nobody placed for 1000 s and the armour facility was refused 755 times; with this the facility stood at 700 s, 25.11.2026).
+        held = libCCAI_port_Carries(u, 1);
+        if (held == "") { held = libCCAI_port_Carries(u, 2); }
+        k = libCCAI_port_UnitId(u);
+        if (held == "" || held != libCCAI_port_HeldName[k]) { libCCAI_port_HeldName[k] = held; libCCAI_port_HeldSince[k] = libCCAI_port_Time(); }
+        else if (libCCAI_port_Time() - libCCAI_port_HeldSince[k] > 120) { libCCAI_port_HeldName[k] = ""; libCCAI_port_DiscardUnit(u); libCCAI_port_ClearMarksOf(u, held); }
+        return 2;
+    }
     // A preparing order the maker takes (Success) but that leaves no mark again and again: the structure is not offered yet (an
     // Allied yard shows its army structures only once a power plant stands; the order is taken and does nothing, 21.11.2026).
     // After eight such orders it is left, and the economy is told (PrepStuck) to build what unlocks it.
@@ -1754,23 +1783,9 @@ bool libCCAI_port_OrderLearn(int uid) {
 // busy). Removed as the mod's trigger does: the mark of that type and the occupied flag of its queue, nothing else. True when one was.
 bool libCCAI_port_ClearMarks(int uid, int type) {
     unit u;
-    string name;
-    string validator;
-    string queue;
-    bool any;
     u = libCCAI_port_UnitBy(uid);
     if (u == null || !libCCAI_port_TypeKnown(type)) { return false; }
-    name = libCCAI_port_TypeName[type];
-    any = false;
-    if (UnitHasBehavior2(u, name + "@ConstructionCompleted")) { UnitBehaviorRemove(u, name + "@ConstructionCompleted", 1); any = true; }
-    if (UnitHasBehavior2(u, name + "@ConstructionInProgress")) { UnitBehaviorRemove(u, name + "@ConstructionInProgress", 1); any = true; }
-    if (any) {
-        validator = name + "@Build";
-        queue = "Support";
-        if (CatalogEntryIsValid(c_gameCatalogValidator, validator) && CatalogFieldValueGet(c_gameCatalogValidator, validator, "CombineArray[0]", c_playerAny) == "RTSConstructionPrimaryNotOccupied") { queue = "Primary"; }
-        if (UnitHasBehavior2(u, "RTS" + queue + "QueueOccupied")) { UnitBehaviorRemove(u, "RTS" + queue + "QueueOccupied", 1); }
-    }
-    return any;
+    return libCCAI_port_ClearMarksOf(u, libCCAI_port_TypeName[type]);
 }
 bool libCCAI_port_OrderRelease(int uid, int type) {
     unit u;
