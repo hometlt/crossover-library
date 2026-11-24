@@ -1137,6 +1137,15 @@ void libCCAI_gf_EcoSupply(int player) {
         if (slot == 0) { need = 100000; }
         else { libCCAI_port_PrepStuck = false; }
     }
+    // A yard race puts its first supply structure up at once: the structures of its army are offered only once it stands (Allied: the power
+    // plant came at 2:40 with 450 minerals lying by and the first barracks at 4:10).
+    if (libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0 && libCCAI_ModelKind[player * 8 + libCCAI_ROLE_Supply] != libCCAI_MAKE_Train && libCCAI_port_Time() >= 30 && libCCAI_gf_EcoPendingCount(player, libCCAI_ROLE_Supply) == 0) {
+        slot = 0;
+        for (horizon = 0; horizon < libCCAI_port_UnitCount(player); horizon += 1) {
+            if (libCCAI_port_UnitType(libCCAI_port_UnitAt(player, horizon)) == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Supply]) { slot += 1; }
+        }
+        if (slot == 0) { need = 100000; }
+    }
     // Room for exactly what will be trained is just enough; anything less is ordered now.
     if (cap + coming - used > need) { return; }
     if (!libCCAI_gf_EcoAfford(player, libCCAI_ROLE_Supply, 0)) {
