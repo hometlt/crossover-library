@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CValidatorCombine id="RTSChangelingHasCustomDisguise"/>
+    <CEffectSwitch id="RTSChangelingCustomDisguise"/>
+    <CEffectCreateUnit id="RTSChangelingCreateDisguise" parent="DisguiseEx3CU" default="1"/>
+    <CEffectSwitch id="DisguiseEx3">
+        <CaseArray index="0" Validator="RTSChangelingHasCustomDisguise" Effect="RTSChangelingCustomDisguise"/>
+        <CaseArray Validator="DisguiseAsZealot" Effect="DisguiseAsZealotCU"/>
+    </CEffectSwitch>
+</Catalog>

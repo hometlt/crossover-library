@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Includes>
+    <Catalog path="GameData/TemplateData.xml"/>
+    <Catalog path="GameData/Support/Common.xml"/>
+    <Catalog path="GameData/Support/ScionPower.xml"/>
+    <Catalog path="GameData/Support/Power.xml"/>
+    <Catalog path="GameData/Support/PowerPool.xml"/>
+    <Catalog path="GameData/Support/PowerPanel.xml"/>
+    <Catalog path="GameData/Support/Air.xml"/>
+    <Catalog path="GameData/Support/AirportSlots.xml"/>
+    <Catalog path="GameData/Support/Engineers.xml"/>
+    <Catalog path="GameData/Support/Harvesters.xml"/>
+    <Catalog path="GameData/Support/AutoRefinery.xml"/>
+    <Catalog path="GameData/Support/Construction.xml"/>
+    <Catalog path="GameData/Support/RepairAndPowermanagement.xml"/>
+    <Catalog path="GameData/Support/RepairDrones.xml"/>
+    <Catalog path="GameData/Support/Salvage.xml"/>
+    <Catalog path="GameData/Support/LowCmdPriorityCheat.xml"/>
+    <Catalog path="GameData/Support/UnitTypes.xml"/>
+    <Catalog path="GameData/Support/Stealth.xml"/>
+    <Catalog path="GameData/Support/WeaponSlots.xml"/>
+    <Catalog path="GameData/Support/Announcer.xml"/>
+    <Catalog path="GameData/Support/Veterancy.xml"/>
+    <Catalog path="GameData/Support/Squads.xml"/>
+    <Catalog path="GameData/FactionData/Neutral.xml"/>
+    <Catalog path="GameData/FactionData/Terran.xml"/>
+    <Catalog path="GameData/FactionData/Protoss.xml"/>
+    <Catalog path="GameData/FactionData/Zerg.xml"/>
+    <Catalog path="GameData/Support/AttachmentMethods.xml"/>
+    <Catalog path="GameData/Support/GenericUtilities.xml"/>
+    <Catalog path="GameData/Support/Changeling.xml"/>
+</Includes>

@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CButton id="RTSRepair">
+        <Icon value="Assets\Icons\abilities\btn-cnc-ability-repair.dds"/>
+        <TintRacially value="1"/>
+        <HotkeySet value="RTSRepair"/>
+        <HotkeyAlias value="RTSRepair"/>
+        <Hotkey value="Button/Hotkey/RTSRepair"/>
+    </CButton>
+    <CEffectCreateHealer id="RTSRepair">
+        <EditorCategories value="Race:Terran"/>
+        <DrainResourceCostFactor index="Minerals" value="0.25"/>
+        <DrainResourceCostFactor index="Vespene" value="0.25"/>
+        <DrainResourceCostFactor index="Terrazine" value="0.25"/>
+        <DrainResourceCostFactor index="Custom" value="0.25"/>
+        <PeriodCount value="1"/>
+        <!--        <ValidatorArray value="NotWarpingIn"/>-->
+        <!--        <ValidatorArray value="HiddenCompareBA"/>-->
+        <!--        <ValidatorArray value="HiddenCompareAB"/>-->
+        <ValidatorArray value="NotStasis"/>
+        <RechargeVitalRate value="5"/>
+        <PeriodicPeriod value="0.5"/>
+    </CEffectCreateHealer>
+    <CEffectSwitch id="RTSRepairSwitch">
+        <CaseArray Validator="IsNotRTSRepairing" Effect="RTSRepairAB"/>
+        <CaseArray Validator="IsRTSRepairing" Effect="RTSRepairRB"/>
+    </CEffectSwitch>
+    <CEffectCreatePersistent id="RTSRepairCP">
+        <WhichLocation Value="TargetUnit"/>
+        <EditorCategories value="Race:Protoss"/>
+        <PeriodCount value="3"/>
+        <PeriodicEffectArray value="RTSRepairControllerRBCaster"/>
+        <PeriodicEffectArray value="RTSRepairControllerABCaster"/>
+        <PeriodicPeriodArray value="0"/>
+        <PeriodicPeriodArray value="0.0625"/>
+        <PeriodicPeriodArray value="0"/>
+        <ValidatorArray value="RTSRepairTargetFilters"/>
+    </CEffectCreatePersistent>
+    <CEffectRemoveBehavior id="RTSRepairRB">
+        <BehaviorLink value="RTSRepair"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CEffectApplyBehavior id="RTSRepairAB">
+        <Behavior value="RTSRepair"/>
+    </CEffectApplyBehavior>
+    <CEffectApplyBehavior id="RTSRepairControllerABCaster">
+        <WhichUnit Value="Caster"/>
+        <Behavior value="RTSRepairController"/>
+    </CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="RTSRepairControllerRBCaster">
+        <WhichUnit Value="Caster"/>
+        <BehaviorLink value="RTSRepairController"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CEffectApplyBehavior id="RTSRepairControllerABTarget">
+        <WhichUnit Effect="RTSRepairCP"/>
+        <Behavior value="RTSRepair"/>
+    </CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="RTSRepairControllerRBTarget">
+        <WhichUnit Effect="RTSRepairCP"/>
+        <BehaviorLink value="RTSRepair"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CEffectIssueOrder id="RTSRepairControllerIssueOrderSelf">
+        <EditorCategories value="Race:Protoss"/>
+        <WhichUnit Value="Caster"/>
+        <Abil value="RTSRepair"/>
+        <Target Value="CasterUnit"/>
+        <ValidatorArray value="IsNotRTSRepairing"/>
+        <ValidatorArray value="RTSRepairPreviousTargetIsDead"/>
+    </CEffectIssueOrder>
+    <CAbilEffectTarget id="RTSRepair">
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <Cost>
+            <!--            <Vital index="Energy" value="25"/>-->
+<!--            <Cooldown TimeUse="5"/>-->
+        </Cost>
+        <TargetFilters value="Ground,Structure;Ally,Neutral,Enemy,Missile,Stasis,Dead,Hidden"/>
+        <Range value="500"/>
+        <Arc value="360"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="TimeWarp"/>
+        <Effect index="0" value="RTSRepairSwitch"/>
+        <Flags index="AutoCast" value="1"/>
+        <Flags index="AutoCastOn" value="0"/>
+        <AutoCastFilters value="Ground,Structure;Ally,Neutral,Enemy,Missile,Stasis,Dead,Hidden"/>
+        <AutoCastRange value="500"/>
+        <AutoCastValidatorArray value="LifeNotFull"/>
+        <AutoCastValidatorArray value="IsNotRTSRepairing"/>
+        <AutoCastValidatorArray value="NotWarpingIn"/>
+        <AutoCastValidatorArray value="NotUnderConstruction"/>
+        <AutoCastValidatorArray value="NotStasis"/>
+    </CAbilEffectTarget>
+    <CValidatorUnitFilters id="RTSRepairPreviousTargetIsDead">
+        <WhichUnit Effect="RTSRepairCP"/>
+        <Filters value="Dead;-"/>
+    </CValidatorUnitFilters>
+    <CValidatorCombine id="RTSRepairTargetFilters">
+        <CombineArray value="LifeNotFull"/>
+        <CombineArray value="NotDeadOrConstruction"/>
+        <CombineArray value="NotTargetedByRTSPowerShutdown"/>
+        <ResultFailed value="CantTargetThatUnit"/>
+        <Type value="And"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="NotTargetedByRTSPowerShutdown">
+        <Behavior value="RTSPowerShutdown"/>
+        <Value value="0"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="IsNotRTSRepairing">
+        <ResultFailed value="Error,Error/AlreadyRepairing"/>
+        <Behavior value="RTSRepair"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="IsRTSRepairing">
+        <ResultFailed value="Error,Error/AlreadyRepairing"/>
+        <Behavior value="RTSRepair"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorCombine id="RTSRepairOutOfResources">
+        <CombineArray value="RTSRepairOutOfMinerals"/>
+        <CombineArray value="RTSRepairOutOfVespene"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="RTSRepairOutOfMinerals">
+        <Type value="And"/>
+        <CombineArray value="TargetCostsMinerals"/>
+        <CombineArray value="RTSOutOfMinerals"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="RTSRepairOutOfVespene">
+        <Type value="And"/>
+        <CombineArray value="TargetCostsVespene"/>
+        <CombineArray value="RTSOutOfVespene"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareField id="TargetCostsMinerals">
+        <Compare value="GE"/>
+        <Field value="CostResource[Minerals]"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareField>
+    <CValidatorUnitCompareField id="TargetCostsVespene">
+        <Compare value="GE"/>
+        <Field value="CostResource[Vespene]"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareField>
+    <CValidatorPlayerCompareResource id="RTSOutOfMinerals">
+        <Compare value="LT"/>
+        <Value value="1"/>
+    </CValidatorPlayerCompareResource>
+    <CValidatorPlayerCompareResource id="RTSOutOfVespene">
+        <Compare value="LT"/>
+        <Resource value="Vespene"/>
+        <Value value="1"/>
+    </CValidatorPlayerCompareResource>
+    <CActorModel id="RTSPowerLowSign" parent="ModelAnimationStyleContinuous">
+        <On Terms="Behavior.RTSPowerLow.On" Send="Create"/>
+        <On Terms="Behavior.RTSPowerLow.Off" Send="Destroy"/>
+        <Host Subject="_Unit"/>
+        <HostSiteOps Ops="SOpAttachOverhead"/>
+        <Scale value="1"/>
+    </CActorModel>
+    <CActorSiteOpRotationExplicit id="SOpPointToRight">
+        <Forward value="0.000000,5,0"/>
+        <IsLocal value="1"/>
+    </CActorSiteOpRotationExplicit>
+    <CActorSiteOpRotationExplicit id="SOpPointToLeft">
+        <Forward value="0.000000,-5,0"/>
+        <IsLocal value="1"/>
+    </CActorSiteOpRotationExplicit>
+    <CActorModel id="RTSRepairSign" parent="ModelAnimationStyleContinuous">
+        <On Terms="Behavior.RTSRepair.On" Send="Create"/>
+        <On Terms="Behavior.RTSRepair.Off" Send="Destroy"/>
+<!--        <On Terms="Behavior.NodProductionBoost.On" Send="HostSiteOpsSet ::Host {SOpAttachOverhead SOpPointToRight}"/>-->
+<!--        <On Terms="Behavior.NodProductionBoost.Off" Send="HostSiteOpsSet ::Host SOpAttachOverhead"/>-->
+        <!--        <On Terms="Effect.Repair22.TargetStart; At Target" Send="Create"/>-->
+        <!--        <On Terms="Effect.Repair22.TargetStop" Send="Destroy"/>-->
+        <Host Subject="_Unit"/>
+        <HostSiteOps Ops="SOpAttachOverhead"/>
+        <Scale value="1.000000"/>
+    </CActorModel>
+    <CActorSound id="RTSPowerLow" parent="SoundOneShot">
+        <FogVisibility value="Visible"/>
+    </CActorSound>
+    <CActorSound id="RTSPowerRestore" parent="SoundOneShot">
+        <FogVisibility value="Visible"/>
+        <On Terms="Behavior.RTSPowerLow.Off" Send="Create"/>
+    </CActorSound>
+    <CActorSound id="RTSPowerLowOthers" parent="SoundOneShot">
+        <Filter index="Ally" value="1"/>
+        <Filter index="Neutral" value="1"/>
+        <Filter index="Enemy" value="1"/>
+        <FogVisibility value="Visible"/>
+        <On Terms="Behavior.RTSPowerLow.On" Send="Create"/>
+        <On Terms="Behavior.RTSPowerLow.Off" Send="Destroy"/>
+    </CActorSound>
+    <CModel id="RTSRepairSign">
+        <Model value="Assets\Models\Buff_Repair.m3"/>
+    </CModel>
+    <CModel id="RTSPowerLowSign">
+        <Model value="assets\Models\Buff_LowPower.m3"/>
+    </CModel>
+    <CSound id="RTSPowerLow" parent="Spell">
+        <EditorCategories value="Race:Terran"/>
+        <AssetArray File="Assets\sounds\low-power-sound-effect.ogg" FacialGroup=""/>
+        <DupeMaximumMethod value="Replace"/>
+        <DupeWait value="1500,1500"/>
+        <Mode value="2D"/>
+        <Spread value="180.000000"/>
+    </CSound>
+    <CSound id="RTSPowerRestore" parent="Spell">
+        <EditorCategories value="Race:Terran"/>
+        <AssetArray File="Assets\sounds\power-restoration-sound-effects.ogg" FacialGroup=""/>
+        <DupeMaximumMethod value="Replace"/>
+        <DupeWait value="1500,1500"/>
+        <Mode value="2D"/>
+        <Spread value="180.000000"/>
+    </CSound>
+    <CSound id="RTSPowerLowOthers" parent="Alert">
+        <AssetArray File="Assets\sounds\allied-adjutant:-low-battery.ogg" FacialGroup=""/>
+        <DupeHistoryCount value="1"/>
+        <DupeRepeatCount value="1"/>
+        <DupeWait value="3000,3000"/>
+        <Mode value="3DHead"/>
+        <Volume value="6.000000,6.000000"/>
+    </CSound>
+    <CBehaviorBuff id="RTSRepair">
+        <Alignment value="Positive"/>
+        <InfoIcon value="Assets\Textures\btn-ability-protoss-chronoboost.dds"/>
+        <EditorCategories value="AbilityorEffectType:Units,Race:Protoss"/>
+        <Period value="0.25"/>
+        <PeriodicEffect value="RTSRepair"/>
+        <!--        <RemoveValidatorArray value="GenetronPowerSupplyGE001"/>-->
+        <RemoveValidatorArray value="TargetLifeNotFull"/>
+        <!--        <RemoveValidatorArray value="RTSRepairOutOfResources"/>-->
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RTSRepairController">
+        <InfoFlags index="Hidden" value="1"/>
+        <InitialEffect value="RTSRepairControllerABTarget"/>
+        <FinalEffect value="RTSRepairControllerRBTarget"/>
+        <Period value="0.5"/>
+        <PeriodicEffect value="RTSRepairControllerIssueOrderSelf"/>
+    </CBehaviorBuff>
+</Catalog>

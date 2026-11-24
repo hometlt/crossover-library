@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CValidatorUnitType id="UT" default="1">
+        <?token id="unit" type="CUnitLink" value="##id##"?>
+        <Value value="##id##" />
+    </CValidatorUnitType>
+    <CValidatorCombine id="isInfantry">
+        <ResultFailed value="Error,Error/MustTargetInfantryUnits" />
+    </CValidatorCombine>
+    <CValidatorCombine id="isVehicle">
+        <ResultFailed value="Error,Error/MustTargetVehicleUnits" />
+    </CValidatorCombine>
+    <CValidatorCombine id="isStructure">
+        <ResultFailed value="Error,Error/MustTargetStructureUnits" />
+    </CValidatorCombine>
+    <CValidatorCombine id="isDefense">
+        <ResultFailed value="Error,Error/MustTargetDefenseUnits" />
+    </CValidatorCombine>
+    <CValidatorCombine id="isAircraft">
+        <ResultFailed value="Error,Error/MustTargetAirUnits" />
+    </CValidatorCombine>
+</Catalog>

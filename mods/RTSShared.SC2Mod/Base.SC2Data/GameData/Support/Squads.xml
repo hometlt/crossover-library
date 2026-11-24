@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <!-- Squads: a selectable leader with unselectable members that stand around it, come back when lost and share its
+         equipment (as the Gestalt infantry of nexus-factions). Data only, no Galaxy.
+         Leader unit: AbilArray RTSSquadQueue and its squad ability (child of RTSSquad), BehaviorArray RTSSquadLeaderProtect.
+         Member unit: FlagArray Unselectable (members follow and fight with the leader; selection is the leader's).
+         Squad ability: <CAbilArmMagazine id="MySquad" parent="RTSSquad" member="MyMember"/>; MaxCount (4), InfoArray CountStart (4 members
+         at once), ExternalAngle (four corners), InfoArray Time (30 s per lost member) are overridable values. Its Create effect (token create, default
+         RTSSquadMemberCreate) runs on each new member; a mod with equipment uses its own CEffectSet that contains
+         RTSSquadMemberCreate and one RTSSquadEquipOnCreate child per equipment.
+         Equipment X (a behavior): leader toggle <CAbilBehavior id="MyX" parent="RTSSquadEquip" behavior="X"/>;
+         <CValidatorUnitCompareBehaviorCount id="RTSSquadLeaderHas_X" parent="RTSSquadLeaderHas" behavior="X"/>;
+         <CEffectApplyBehavior id="RTSSquadEquipOnCreate_X" parent="RTSSquadEquipOnCreate" behavior="X"/> (new members);
+         <CEffectEnumMagazine id="RTSSquadEquipAll_X" parent="RTSSquadEquipAll" behavior="X"/> as InitialEffect of X
+         (members already there get it when the leader switches it on) and RemoveValidatorArray RTSSquadLeaderHas_X on X
+         (a member loses it when its leader does: the caster of a member's X is the leader). -->
+
+    <!-- Passive queue the squad ability builds members in. -->
+    <CAbilQueue id="RTSSquadQueue">
+        <DataCollection value="HangarQueue5"/>
+        <QueueSize value="1"/>
+        <Flags index="Hidden" value="1"/>
+        <Flags index="Passive" value="1"/>
+    </CAbilQueue>
+
+    <CAbilArmMagazine default="1" id="RTSSquad">
+        <?token id="member" type="CUnitLink" value="##id##Member"?>
+        <?token id="create" type="CEffectLink" value="RTSSquadMemberCreate"?>
+        <SharedFlags index="TargetSnapToUnitRadius" value="1"/>
+        <Launch value="ReleaseAtSource"/>
+        <Flags index="AutoCreate" value="1"/>
+        <Flags index="Retarget" value="1"/>
+        <Leash value="0"/>
+        <InfoArray index="Ammo1" Time="30" CountStart="4" Manage="Recall" Unit="##member##">
+            <Flags index="AutoBuild" value="1"/>
+            <Flags index="AutoBuildOn" value="1"/>
+            <Flags index="External" value="1"/>
+        </InfoArray>
+        <EffectArray index="Create" value="##create##"/>
+        <ExternalAngle value="45"/>
+        <ExternalAngle value="135"/>
+        <ExternalAngle value="225"/>
+        <ExternalAngle value="315"/>
+        <MaxCount value="4"/>
+    </CAbilArmMagazine>
+
+    <!-- Member bookkeeping: each living member keeps one stack of RTSSquadMemberCount on its leader. -->
+    <CEffectApplyBehavior id="RTSSquadMemberCreate">
+        <Behavior value="RTSSquadMember"/>
+    </CEffectApplyBehavior>
+    <CBehaviorBuff id="RTSSquadMember">
+        <InfoFlags index="Hidden" value="1"/>
+        <InitialEffect value="RTSSquadMemberJoin"/>
+        <FinalEffect value="RTSSquadMemberLeave"/>
+    </CBehaviorBuff>
+    <CEffectApplyBehavior id="RTSSquadMemberJoin">
+        <WhichUnit Value="Caster"/>
+        <Behavior value="RTSSquadMemberCount"/>
+    </CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="RTSSquadMemberLeave">
+        <WhichUnit Value="Caster"/>
+        <BehaviorLink value="RTSSquadMemberCount"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CBehaviorBuff id="RTSSquadMemberCount">
+        <InfoFlags index="Hidden" value="1"/>
+        <MaxStackCount value="64"/>
+    </CBehaviorBuff>
+    <CValidatorUnitCompareBehaviorCount id="RTSSquadHasMembers">
+        <Behavior value="RTSSquadMemberCount"/>
+        <Compare value="GE"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <!-- The leader cannot be hurt while its squad has a living member: it falls last. -->
+    <CBehaviorBuff id="RTSSquadLeaderProtect">
+        <InfoFlags index="Hidden" value="1"/>
+        <DisableValidatorArray value="RTSSquadHasMembers"/>
+        <Modification>
+            <StateFlags index="Invulnerable" value="1"/>
+        </Modification>
+    </CBehaviorBuff>
+
+    <!-- Equipment templates (token behavior = the equipment behavior). -->
+    <CAbilBehavior default="1" id="RTSSquadEquip">
+        <?token id="behavior" type="CBehaviorLink" value="##id##"?>
+        <BehaviorArray value="##behavior##"/>
+        <Flags index="Toggle" value="1"/>
+        <Flags index="Transient" value="1"/>
+    </CAbilBehavior>
+    <CValidatorUnitCompareBehaviorCount default="1" id="RTSSquadLeaderHas">
+        <?token id="behavior" type="CBehaviorLink" value="##id##"?>
+        <WhichUnit Value="Caster"/>
+        <Behavior value="##behavior##"/>
+        <Compare value="GE"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CEffectApplyBehavior default="1" id="RTSSquadEquipOnCreate">
+        <?token id="behavior" type="CBehaviorLink" value="##id##"?>
+        <ValidatorArray value="RTSSquadLeaderHas_##behavior##"/>
+        <Behavior value="##behavior##"/>
+    </CEffectApplyBehavior>
+    <CEffectEnumMagazine default="1" id="RTSSquadEquipAll">
+        <?token id="behavior" type="CBehaviorLink" value="##id##"?>
+        <WhichUnit Value="Caster"/>
+        <EffectExternal value="RTSSquadEquipOnCreate_##behavior##"/>
+    </CEffectEnumMagazine>
+</Catalog>

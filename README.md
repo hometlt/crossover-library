@@ -1,7 +1,7 @@
 # RTSShared — общая зависимость RTS-модов
 
 `RTSShared.SC2Mod` — мод-зависимость SC2 с общими механиками RTS-модов в `Mods/`.
-Подключается зависимостью `file:Mods/crossover-library/RTSShared.SC2Mod` (DocumentInfo и двоичный DocumentHeader).
+Подключается зависимостью `file:Mods/crossover-library/mods/RTSShared.SC2Mod` (DocumentInfo и двоичный DocumentHeader).
 
 ## Состав (этап 1, 18.11.2026)
 
@@ -252,7 +252,7 @@ generals-data и scion-data (данные, строки Galaxy и Triggers, ст
 его уровни — `RTSPowerGeneration045` и т. д. Требование-шаблон `CNC` стало `RTS`. Имя, которое шаблон собирает через `##токен##`, переименовано вместе со всеми записями,
 на которые оно разворачивается.
 
-Затем папка мода переименована в `RTSShared.SC2Mod` (зависимости `file:Mods/crossover-library/RTSShared.SC2Mod` в DocumentInfo и
+Затем папка мода переименована в `RTSShared.SC2Mod` (зависимости `file:Mods/crossover-library/mods/RTSShared.SC2Mod` в DocumentInfo и
 DocumentHeader модов данных), лейаут — в `UI/Layout/RTSPowerPanel.SC2Layout`. Флаги высоты слотов аэродромов `CNCSlotHeight##height##@AB`
 стали `RTSSlotHeight##height##@AB` и перенесены из tib-data в `Support/AirportSlots.xml` вместе с баффами `RTSSlotHeight31/15`. Эти записи
 и в tib-data были закомментированы и остаются выключенными: высоту посадки задаёт LibCAIR по `CUser Airports.SlotsHeight`, а

@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CAbilRally id="RTSRally">
+        <InfoArray index="0" UseFilters="-;Worker">
+            <SetValidators value="NotResourcesOrEnemyTargetType"/>
+        </InfoArray>
+        <InfoArray SetOnGround="0" UseFilters="Worker;-"/>
+        <InfoArray SetOnGround="0">
+            <SetValidators value="Failure"/>
+        </InfoArray>
+        <OrderArray>
+            <DisplayType value="Rally"/>
+            <Color value="255,0,255,255"/>
+            <Model value="Assets\UI\Feedback\WayPointRally\WayPointRally.m3"/>
+            <LineTexture value="Assets\Textures\WayPointLine.dds"/>
+        </OrderArray>
+        <CmdButtonArray index="Rally1" DefaultButtonFace="Rally"/>
+        <CmdButtonArray index="Rally2" DefaultButtonFace="SetRallyPoint2"/>
+    </CAbilRally>
+    <CActorSiteOpLocalOffset id="SOpHigher005">
+        <LocalOffset value="0.000000,0.000000,0.050000"/>
+    </CActorSiteOpLocalOffset>
+    <CActorSiteOpForward id="SOpForwardWeapon1">
+        <Forward value="0.000000,-1.500000,0.000000"/>
+        <HostForward Subject="_Unit" Scope="Caster"/>
+        <HostForwardSiteOps Ops="SOpAttachWeapon"/>
+    </CActorSiteOpForward>
+    <CBehaviorBuff id="Detector6" parent="Detector">
+        <Alignment value="Positive"/>
+        <InfoFlags index="Hidden" value="1"/>
+        <InfoIcon value="Assets\Textures\btn-status-detector.dds"/>
+        <Modification Detect="6"/>
+    </CBehaviorBuff>
+    <CEffectApplyBehavior id="StealthExposureCaster">
+        <Behavior value="StealthExposure"/>
+        <WhichUnit Value="Caster"/>
+    </CEffectApplyBehavior>
+    <CEffectApplyBehavior id="CloakingField">
+        <ValidatorArray index="0" value="NotUncloakableUnit"/>
+    </CEffectApplyBehavior>
+    <CEffectModifyUnit id="Use5Energy">
+        <ImpactUnit Value="Caster"/>
+        <VitalArray index="Energy">
+            <Change value="-5"/>
+        </VitalArray>
+    </CEffectModifyUnit>
+    <CKineticFollow id="FollowTargetPosition">
+        <Where Value="TargetUnit"/>
+        <Follow value="Position"/>
+    </CKineticFollow>
+    <CMoverMissile id="Artillery">
+        <MotionPhases>
+            <Driver value="Ballistic"/>
+            <Acceleration value="3200"/>
+            <Speed value="10"/>
+            <MaxSpeed value="18.75"/>
+            <Gravity value="20"/>
+            <ClearanceAcceleration value="75"/>
+            <YawPitchRoll value="719.2968"/>
+        </MotionPhases>
+    </CMoverMissile>
+    <CTargetSortVital id="TSShieldsLargestFirst">
+        <Descending value="1"/>
+        <Vital value="Shields"/>
+    </CTargetSortVital>
+    <CTargetSortDistance id="RATSDistance"/>
+    <CTargetSortInterruptible id="RATSInterruptible">
+        <Value value="1"/>
+    </CTargetSortInterruptible>
+    <CValidatorUnitState id="TheCasterIsNotIdle">
+        <WhichUnit Value="Caster"/>
+        <Enabled value="0"/>
+        <State value="Idle"/>
+    </CValidatorUnitState>
+    <CValidatorUnitState id="TheTargetIsNotIdle">
+        <WhichUnit Value="Target"/>
+        <Enabled value="0"/>
+        <State value="Idle"/>
+    </CValidatorUnitState>
+    <CValidatorUnitCompareVital id="TargetHasNoShields">
+        <WhichUnit Value="Target"/>
+        <Vital value="Shields"/>
+    </CValidatorUnitCompareVital>
+    <CValidatorUnitCompareField id="Is1CargoSize">
+        <Field value="CargoSize"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareField>
+    <CValidatorCombine id="isWorker"/>
+    <CValidatorUnitFilters id="IsNotWorker">
+        <Filters value="-;Worker"/>
+    </CValidatorUnitFilters>
+    <CValidatorUnitFilters id="Isbio">
+        <Filters value="Ground,Biological;Stasis,Dead,Hidden,Invulnerable"/>
+    </CValidatorUnitFilters>
+    <CValidatorUnitCompareSpeed id="IsStationary">
+        <WhichUnit Value="Caster"/>
+    </CValidatorUnitCompareSpeed>
+    <CValidatorUnitCompareOrderCount id="IsAttacking">
+        <WhichUnit Value="Target"/>
+        <AbilLink value="attack"/>
+    </CValidatorUnitCompareOrderCount>
+    <CValidatorUnitFilters id="TargetIsStunned">
+        <Filters value="Stunned;-"/>
+    </CValidatorUnitFilters>
+    <CValidatorUnitFilters id="GroundUnitFilter">
+        <Filters value="Ground;Stasis,Dead,Hidden,Invulnerable"/>
+    </CValidatorUnitFilters>
+    <CValidatorCombine id="HasActiveDeathPrevent"/>
+    <CValidatorLocationCompareRange id="DistanceLessThan1Dot8">
+        <Compare value="LT"/>
+        <Range value="1.8"/>
+    </CValidatorLocationCompareRange>
+    <CValidatorLocationCompareRange id="DistanceLessThan1Dot5">
+        <Compare value="LT"/>
+        <Range value="1.5"/>
+    </CValidatorLocationCompareRange>
+    <CValidatorUnitCompareField id="TargetRadiusGE1Dot0">
+        <Compare value="GE"/>
+        <Field value="Radius"/>
+        <Value value="1.0"/>
+    </CValidatorUnitCompareField>
+    <CValidatorUnitCompareField id="TargetRadiusLE1Dot0">
+        <Compare value="LT"/>
+        <Field value="Radius"/>
+        <Value value="1.0"/>
+    </CValidatorUnitCompareField>
+    <CValidatorCombine id="TargetIsNotMovingOrAttacking">
+        <Type value="And"/>
+        <CombineArray value="TargetIsNotAttacking"/>
+        <CombineArray value="TargetIsNotMoving"/>
+    </CValidatorCombine>
+    <CValidatorUnitOrderQueue id="TargetIsNotAttacking">
+        <WhichUnit Value="Target"/>
+        <AbilLink value="attack"/>
+        <Find value="0"/>
+    </CValidatorUnitOrderQueue>
+    <CValidatorUnitOrderQueue id="TargetIsNotMoving">
+        <WhichUnit Value="Target"/>
+        <AbilLink value="move"/>
+        <Find value="0"/>
+    </CValidatorUnitOrderQueue>
+    <CValidatorCombine id="CasterIsNotMovingOrAttacking">
+        <Type value="And"/>
+        <CombineArray value="CasterIsNotAttacking"/>
+        <CombineArray value="CasterIsNotMoving"/>
+    </CValidatorCombine>
+    <CValidatorUnitOrderQueue id="CasterIsNotAttacking">
+        <WhichUnit Value="Caster"/>
+        <AbilLink value="attack"/>
+        <Find value="0"/>
+    </CValidatorUnitOrderQueue>
+    <CValidatorUnitOrderQueue id="CasterIsNotMoving">
+        <WhichUnit Value="Caster"/>
+        <AbilLink value="move"/>
+        <Find value="0"/>
+    </CValidatorUnitOrderQueue>
+    <CValidatorUnitFilters id="CanHaveEnergy">
+        <ResultFailed value="Error,MustTargetInfantryUnits"/>
+        <Filters value="CanHaveEnergy;-"/>
+    </CValidatorUnitFilters>
+    <CValidatorCombine id="IsPowerOrSupplySource">
+        <CombineArray value="IsPowerSource"/>
+        <CombineArray value="IsSupplySource"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="IsPowerSource">
+        <CombineArray value="CanHaveEnergy"/>
+        <CombineArray value="HasRTSPowerGeneration015"/>
+        <CombineArray value="HasRTSPowerGeneration030"/>
+        <CombineArray value="HasRTSPowerGeneration045"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="IsSupplySource">
+        <Type value="And"/>
+        <CombineArray value="IsSupplySourceBase"/>
+        <CombineArray value="NotResourceDropOffMinerals"/>
+        <CombineArray value="NotResourceDropOffVespene"/>
+        <CombineArray value="IsOverlord"/>
+        <CombineArray value="IsOverseer"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareField id="IsSupplySourceBase">
+        <Field value="Food"/>
+        <Value value="10"/>
+        <Compare value="GE"/>
+    </CValidatorUnitCompareField>
+    <CValidatorUnitCompareField id="NotResourceDropOffMinerals">
+        <Field value="ResourceDropOff[Minerals]"/>
+        <Value value="0"/>
+    </CValidatorUnitCompareField>
+    <CValidatorUnitCompareField id="NotResourceDropOffVespene">
+        <Field value="ResourceDropOff[Vespene]"/>
+        <Value value="0"/>
+    </CValidatorUnitCompareField>
+    <CValidatorCombine id="NotUncloakableUnit">
+        <Type value="And"/>
+        <CombineArray value="NotMothership"/>
+    </CValidatorCombine>
+    <CValidatorUnitFilters id="TargetIsEnemy">
+        <Filters value="-;Self,Player,Ally,Neutral"/>
+    </CValidatorUnitFilters>
+    <CValidatorUnitFilters id="TargetIsNotAlly">
+        <Filters value="-;Self,Player,Ally"/>
+    </CValidatorUnitFilters>
+    <CValidatorUnitFilters id="MassiveTargets">
+        <Filters value="Ground,Massive,Visible;Self,Light,Biological,RawResource,HarvestableResource,Missile,Stasis,Dead,Hidden,Invulnerable"/>
+    </CValidatorUnitFilters>
+    <CValidatorUnitFilters id="StructureTargets">
+        <Filters value="Ground,Structure,Visible;Self,Missile,Stasis,Dead,Hidden,Invulnerable"/>
+    </CValidatorUnitFilters>
+    <CValidatorUnitCompareVital id="CasterHas5Energy">
+        <WhichUnit Value="Caster"/>
+        <Compare value="GE"/>
+        <Value value="5"/>
+        <Vital value="Energy"/>
+    </CValidatorUnitCompareVital>
+</Catalog>

@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CButton id="RTSEngineerCapture" ><Icon value="Assets\Icons\abilities\btn-cnc-ability-capture.dds"/></CButton>
+    <CButton id="RTSEngineerRestoreHusk" ><Icon value="Assets\Icons\abilities\btn-cnc-ability-capture.dds"/></CButton>
+    <CAbilEffectTarget id="RTSEngineerRestoreHusk">
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <Range value="0.5"/>
+        <CastIntroTime value="0.125"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="RTSEngineerCapture"/>
+        <CmdButtonArray index="Cancel" DefaultButtonFace="Cancel"/>
+        <DefaultError value="RequiresRepairTarget"/>
+        <Effect index="0" value="RTSEngineerRestoreHusk"/>
+        <UninterruptibleArray index="Channel" value="1"/>
+        <CancelableArray index="Channel" value="1"/>
+        <Flags index="Smart" value="1"/>
+        <TargetFilters value="Ground,Visible;Structure,Missile,Stasis,Dead,Hidden,Invulnerable,MapBoss"/>
+    </CAbilEffectTarget>
+    <CAbilEffectTarget id="RTSCaptureHusk">
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <Range value="0.5"/>
+        <CastIntroTime value="0.125"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="RTSEngineerCapture"/>
+        <CmdButtonArray index="Cancel" DefaultButtonFace="Cancel"/>
+        <DefaultError value="RequiresRepairTarget"/>
+        <Effect index="0" value="RTSCaptureHusk"/>
+        <UninterruptibleArray index="Channel" value="1"/>
+        <CancelableArray index="Channel" value="1"/>
+        <Flags index="Smart" value="1"/>
+        <TargetFilters value="Ground,Visible;Structure,Missile,Stasis,Dead,Hidden,Invulnerable,MapBoss"/>
+    </CAbilEffectTarget>
+    <CEffectSet id="RTSEngineerRestoreHusk">
+        <TargetLocationType value="Unknown"/>
+        <ValidatorArray value="IsRTSHusk"/>
+        <ValidatorArray value="RTSHuskNotReborning"/>
+        <EffectArray value="RTSEngineerCaptureHeal"/>
+        <EffectArray value="RTSCaptureHuskSet"/>
+    </CEffectSet>
+    <CEffectSet id="RTSCaptureHusk">
+        <ValidatorArray value="TargetLifeFull"/>
+        <EffectArray value="RTSCaptureHuskSet"/>
+    </CEffectSet>
+    <CEffectSet id="RTSCaptureHuskSet">
+        <ValidatorArray value="IsRTSHusk"/>
+        <ValidatorArray value="RTSHuskNotReborning"/>
+        <EffectArray value="RTSEngineerCaptureChangeOwner"/>
+        <EffectArray value="RTSEnterBuildingApply"/>
+        <EffectArray value="RTSApplyHuskRestoredAB"/>
+    </CEffectSet>
+    <CEffectApplyBehavior id="RTSApplyHuskRestoredAB">
+        <Behavior value="RTSHuskRestored"/>
+    </CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="RTSApplyHuskRestoredRB">
+        <BehaviorLink value="RTSHuskRestored"/>
+        <WhichUnit Value="Caster"/>
+    </CEffectRemoveBehavior>
+    <CBehaviorBuff id="RTSHuskRestored">
+        <Alignment value="Positive"/>
+        <RemoveValidatorArray value="IsRTSHusk"/>
+        <!-- <InfoFlags index="Hidden" value="1"/> -->
+    </CBehaviorBuff>
+    <CValidatorCombine id="RTSHuskNotReborning">
+        <CombineArray value="RTSHuskRestoredNotPresent"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="RTSHuskRestoredNotPresent">
+        <WhichUnit Value="Target"/>
+        <Behavior value="RTSHuskRestored"/>
+        <Value value="0"/>
+        <Compare value="Eq"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="IsRTSHusk" parent="UBC" behavior="RTSHusk">
+        <WhichUnit Value="Target"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CRequirement id="HasRTSHuskRestored">
+        <NodeArray index="Use" Link="CBU_RTSHuskRestored"/>
+    </CRequirement>
+    <CRequirementCountBehavior parent="CBU" id="CBU_RTSHuskRestored" behavior="RTSHuskRestored"/>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSHuskRestoredBehavior" parent="UBC" behavior="RTSHuskRestored"/>
+    <CAbilEffectTarget id="RTSEngineerCapture">
+        <Effect index="0" value="RTSEngineerCaptureSwitch"/>
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <Range value="0.5"/>
+        <CastIntroTime value="0.125"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="RTSEngineerCapture"/>
+        <CmdButtonArray index="Cancel" DefaultButtonFace="Cancel"/>
+        <DefaultError value="RequiresRepairTarget"/>
+        <Effect index="0" value="RTSEngineerCaptureSwitch"/>
+        <UninterruptibleArray index="Channel" value="1"/>
+        <CancelableArray index="Channel" value="1"/>
+        <Flags index="Smart" value="1"/>
+        <!--        <SmartFilters value="-;Self,Player,Ally,Neutral,Enemy"/>-->
+        <TargetFilters value="Ground,Structure;Neutral,User1,Stasis,Invulnerable,MapBoss"/>
+    </CAbilEffectTarget>
+    <CEffectSwitch id="RTSEngineerCaptureSwitch">
+        <CaseArray Validator="IsRTSHusk" Effect="RTSCaptureHuskIO"/>
+        <CaseArray Validator="IsEnemyOrNeutral" Effect="RTSEngineerCaptureChannelInitialSet"/>
+        <CaseDefault value="RTSEngineerCapture"/>
+    </CEffectSwitch>
+    <CEffectIssueOrder id="RTSCaptureHuskIO">
+        <Abil value="RTSCaptureHusk"/>
+        <CmdFlags index="Alternate" value="1"/>
+        <CmdFlags index="SmartClick" value="1"/>
+        <CmdFlags index="IsOrder" value="1"/>
+        <WhichUnit Value="Caster"/>
+        <Target Value="TargetUnit"/>
+    </CEffectIssueOrder>
+    <CEffectSet id="RTSEngineerCapture">
+        <ValidatorArray value="RTSEngineerCaptureTargetFilters"/>
+        <EffectArray value="RTSEngineerCaptureHeal"/>
+        <EffectArray value="RTSEngineerCaptureChangeOwner"/>
+        <EffectArray value="RTSEnterBuildingApply"/>
+    </CEffectSet>
+    <CValidatorUnitFilters id="RTSEngineerCaptureTargetFilters">
+        <Filters value="Ground,Structure;Self,Air,Missile,Stasis,UnderConstruction,Dead,Hidden"/>
+        <ResultFailed value="RequiresRepairTarget"/>
+    </CValidatorUnitFilters>
+    <CEffectCreateHealer id="RTSEngineerCaptureHeal">
+        <LaunchUnit Value="Target"/>
+        <Flags index="Channeled" value="0"/>
+        <PeriodCount value="80"/>
+        <PeriodicPeriod value="0.125"/>
+        <RechargeVitalRate value="250"/>
+        <EditorCategories value="Race:UPL"/>
+    </CEffectCreateHealer>
+    <CEffectModifyUnit id="RTSEngineerCaptureChangeOwner">
+        <ValidatorArray value="TargetIsEnemyOrNeutral"/>
+        <ModifyFlags index="Owner" value="1"/>
+        <ModifyOwnerPlayer Value="Caster"/>
+        <ImpactUnit Value="Target"/>
+    </CEffectModifyUnit>
+    <CEffectSet id="RTSEngineerCaptureChannelInitialSet">
+        <EffectArray value="RTSEngineerCaptureChannelCreatePersistent"/>
+        <EffectArray value="RTSEngineerCaptureChannelCombat"/>
+    </CEffectSet>
+    <CEffectApplyBehavior id="RTSEngineerCaptureChannelCombat">
+        <EditorCategories value="Race:Terran"/>
+        <WhichUnit Value="Caster"/>
+    </CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="RTSEngineerCaptureChannelCombatRB">
+        <EditorCategories value="Race:Terran"/>
+        <WhichUnit Value="Caster"/>
+        <BehaviorLink value="RTSEngineerCaptureChannelCombat"/>
+    </CEffectRemoveBehavior>
+    <CEffectCreatePersistent id="RTSEngineerCaptureChannelCreatePersistent">
+        <EditorCategories value="Race:Terran"/>
+        <Flags index="Channeled" value="1"/>
+        <ExpireEffect value="RTSEngineerCapture"/>
+        <PeriodCount value="128"/>
+        <PeriodicValidator value="RTSEngineerCaptureChannelValidators"/>
+        <PeriodicPeriodArray value="0.0625"/>
+        <WhichLocation Value="TargetUnit"/>
+        <FinalEffect value="RTSEngineerCaptureChannelCombatRB"/>
+    </CEffectCreatePersistent>
+    <CBehaviorBuff id="RTSHusk">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RTSEngineerCaptureChannelCombat">
+        <Alignment value="Positive"/>
+        <InfoIcon value="Assets\Textures\btn-ability-terran-snipe-color.dds"/>
+        <EditorCategories value="Race:Nod,AbilityorEffectType:Units"/>
+        <!--        <DamageResponse Chance="1" Handled="NodChannelSabotageCombatRB"/>-->
+        <!--        <FinalEffect value="NodChannelSabotageRefundSet"/>-->
+        <Modification>
+            <StateFlags index="RevealProgress" value="1"/>
+            <StateFlags index="SuppressPassenger" value="1"/>
+        </Modification>
+        <InfoFlags index="Hidden" value="1"/>
+        <DisplayDuration index="Self" value="1"/>
+        <DisplayDuration index="Ally" value="1"/>
+        <DisplayDuration index="Enemy" value="1"/>
+        <Duration value="8"/>
+    </CBehaviorBuff>
+    <CModel id="RTSEngineerCaptureEffect" parent="PersistentSpellFX">
+        <Model value="Assets\Effects\Terran\NanoRepairBeamImpact\NanoRepairBeamImpact.m3"/>
+        <ScaleMax value="1.300000,1.300000,1.300000"/>
+        <ScaleMin value="1.300000,1.300000,1.300000"/>
+        <EditorCategories value="Race:UPL"/>
+    </CModel>
+    <CActorModel id="RTSEngineerCaptureEffect" parent="ModelAnimationStyleContinuous">
+        <On Terms="Effect.RTSEngineerCaptureHeal.Start; At Target" Send="Create"/>
+        <On Terms="Effect.RTSEngineerCaptureHeal.Stop; At Target" Send="AnimBracketStop BSD"/>
+        <Host Subject="_Selectable"/>
+        <HostSiteOps Ops="SOpAttachOverhead"/>
+        <AutoScaleFactor value="0.500000"/>
+    </CActorModel>
+    <CActorSound id="RTSEngineerCaptureHeal" parent="SoundContinuous">
+        <On Terms="Effect.RTSEngineerCaptureHeal.Start; At Target" Send="Create"/>
+        <On Terms="Effect.RTSEngineerCaptureHeal.Stop; At Target" Send="Destroy"/>
+        <Host Subject="_Selectable"/>
+    </CActorSound>
+    <CValidatorCombine id="RTSEngineerCaptureChannelValidators">
+        <Type value="And"/>
+        <!--        <CombineArray value="RTSEngineerCaptureChannelBehaviorValidator"/>-->
+        <CombineArray value="RTSEngineerCaptureChannelCasterFilters"/>
+        <CombineArray value="RTSEngineerCaptureChannelTargetFilters"/>
+        <CombineArray value="RTSEngineerCaptureChannelRange"/>
+    </CValidatorCombine>
+    <CValidatorLocationCompareRange id="RTSEngineerCaptureChannelRange">
+        <WhichLocation Value="TargetUnit"/>
+        <Compare value="LE"/>
+        <Range value="1.5"/>
+    </CValidatorLocationCompareRange>
+    <CValidatorUnitFilters id="RTSEngineerCaptureChannelTargetFilters">
+        <Filters value="Ground,Structure,Visible;Player,Ally,Destructible,Stasis,Dead,Hidden,Invulnerable"/>
+    </CValidatorUnitFilters>
+    <CValidatorUnitFilters id="RTSEngineerCaptureChannelCasterFilters">
+        <WhichUnit Value="Caster"/>
+        <Filters value="-;Stasis,Dead,Hidden,Stunned"/>
+    </CValidatorUnitFilters>
+    <CEffectModifyUnit id="WreckageChangeOwner">
+        <ModifyFlags index="Owner" value="1"/>
+        <ModifyOwnerPlayer Value="Neutral"/>
+        <ImpactUnit Value="Source"/>
+    </CEffectModifyUnit>
+    <CBehaviorBuff id="WreckageLoseHP">
+        <InfoFlags index="Hidden" value="1"/>
+        <Period value="1"/>
+        <PeriodicEffect value="WreckageLoseHP"/>
+        <DisableValidatorArray value="CasterLifeNotFull"/>
+    </CBehaviorBuff>
+    <CEffectDamage id="WreckageLoseHP">
+        <ImpactLocation Value="CasterUnit"/>
+        <Amount value="1"/>
+        <Death value="Blast"/>
+    </CEffectDamage>
+    <CEffectApplyBehavior id="RTSEnterBuildingApply">
+        <WhichUnit Value="Caster"/>
+        <Behavior value="RTSEnterBuilding"/>
+    </CEffectApplyBehavior>
+    <CBehaviorBuff id="RTSEnterBuilding">
+        <InfoFlags index="Hidden" value="1"/>
+        <Duration value="0.5"/>
+        <MaxStackCount value="1"/>
+        <Modification>
+            <ModifyFlags index="DisableWeapons" value="1"/>
+            <StateFlags index="Invulnerable" value="1"/>
+            <StateFlags index="Uncommandable" value="1"/>
+            <StateFlags index="Unselectable" value="1"/>
+            <StateFlags index="Untargetable" value="1"/>
+            <StateFlags index="SuppressCollision" value="1"/>
+        </Modification>
+        <FinalEffect value="RTSEnterBuildingRemove"/>
+    </CBehaviorBuff>
+    <CEffectDamage id="RTSEnterBuildingRemove">
+        <ImpactLocation Value="TargetUnit"/>
+        <Flags index="Kill" value="1"/>
+        <Flags index="NoKillCredit" value="1"/>
+        <Death value="Remove"/>
+    </CEffectDamage>
+    <CActorSimple id="RTSEnterBuildingVisual">
+        <On Terms="Behavior.RTSEnterBuilding.On" Send="Create"/>
+        <On Terms="ActorCreation" Target="_Unit" Send="AnimPlay Enter Walk PlayForever"/>
+        <On Terms="ActorCreation" Target="_Unit" Send="SetOpacity 0.000000 0.450000 RTSEnterBuilding"/>
+        <On Terms="Behavior.RTSEnterBuilding.Off" Send="Destroy"/>
+    </CActorSimple>
+</Catalog>

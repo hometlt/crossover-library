@@ -1,0 +1,2 @@
+﻿DocInfo/DescLong=Common Assets for All Races Mods
+DocInfo/Name=[ARX] Common Assets

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CAttachMethodFilter id="Weapon0102">
+        <Keys Keyword="Weapon" Index="1"/>
+        <Keys Keyword="Weapon" Index="2"/>
+        <Logic value="OR"/>
+    </CAttachMethodFilter>
+    <CAttachMethodFilter id="Weapon0203">
+        <Keys Keyword="Weapon" Index="2"/>
+        <Keys Keyword="Weapon" Index="3"/>
+        <Logic value="OR"/>
+    </CAttachMethodFilter>
+    <CAttachMethodFilter id="Weapon010203">
+        <Keys Keyword="Weapon" Index="1"/>
+        <Keys Keyword="Weapon" Index="2"/>
+        <Keys Keyword="Weapon" Index="3"/>
+        <Logic value="OR"/>
+    </CAttachMethodFilter>
+    <CAttachMethodFilter id="Weapon0405">
+        <Keys Keyword="Weapon" Index="4"/>
+        <Keys Keyword="Weapon" Index="5"/>
+        <Logic value="OR"/>
+    </CAttachMethodFilter>
+    <CAttachMethodFilter id="Weapon0607">
+        <Keys Keyword="Weapon" Index="6"/>
+        <Keys Keyword="Weapon" Index="7"/>
+        <Logic value="OR"/>
+    </CAttachMethodFilter>
+    <CAttachMethodFilter id="AMFilterWeapon04">
+        <Keys Keyword="Weapon" Index="4"/>
+    </CAttachMethodFilter>
+    <CAttachMethodFilter id="AMFilterWeapon05">
+        <Keys Keyword="Weapon" Index="5"/>
+    </CAttachMethodFilter>
+    <CAttachMethodFilter id="AMFilterWeapon06">
+        <Keys Keyword="Weapon" Index="6"/>
+    </CAttachMethodFilter>
+    <CAttachMethodFilter id="AMFilterWeapon07">
+        <Keys Keyword="Weapon" Index="7"/>
+    </CAttachMethodFilter>
+</Catalog>

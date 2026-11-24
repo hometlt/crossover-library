@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CActorModel id="CNCRumble" parent="ModelAddition">
+        <Model value="NydusRumble"/>
+        <On Terms="ActorOrphan" Send="Destroy"/>
+        <On Terms="UnitConstruction.*.Finish" Send="Destroy"/>
+    </CActorModel>
+    <CActorRange default="1" id="CNCRange" parent="RangeAbil">
+        <Icon value="Assets\Textures\RadarIcon2.dds"/>
+        <IconArcLength value="3.250000"/>
+    </CActorRange>
+    <CActorForceCylinder id="CNCRailgunAttackDeathForce">
+        <Receiver Subject="::Main"/>
+        <Host Subject="_ImpactGuide"/>
+        <HostSiteOps Ops="SOpForwardCasterPoint SOpMoveBy1" HoldPosition="1" HoldRotation="1"/>
+        <HostEnd Subject="_ImpactGuide"/>
+        <HostEndSiteOps Ops="SOpForwardCasterPointInverted SOpMoveBy1" HoldPosition="1" HoldRotation="1"/>
+        <Radius value="1.000000"/>
+        <Magnitude value="33.000000,7.000000"/>
+        <Duration value="0.150000"/>
+    </CActorForceCylinder>
+
+    <CActorSiteOpLocalOffset id="SOpHigher01"><LocalOffset value="0.000000,0.000000,0.100000"/><AcceptedHostedPropTransfers index="BaseModelScale" value="0"/></CActorSiteOpLocalOffset>
+    <CActorSiteOpLocalOffset id="SOpHigher02"><LocalOffset value="0.000000,0.000000,0.300000"/><AcceptedHostedPropTransfers index="BaseModelScale" value="0"/></CActorSiteOpLocalOffset>
+    <CActorSiteOpLocalOffset id="SOpHigher03"><LocalOffset value="0.000000,0.000000,0.500000"/><AcceptedHostedPropTransfers index="BaseModelScale" value="0"/></CActorSiteOpLocalOffset>
+    <CActorSiteOpAttach id="SOpAttach1"><AttachQuery Methods="Attacher 1"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach2"><AttachQuery Methods="Attacher 2"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach3"><AttachQuery Methods="Attacher 3"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach4"><AttachQuery Methods="Attacher 4"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach5"><AttachQuery Methods="Attacher 5"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach6"><AttachQuery Methods="Attacher 6"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach7"><AttachQuery Methods="Attacher 7"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach8"><AttachQuery Methods="Attacher 8"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach9"><AttachQuery Methods="Attacher 9"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach10"><AttachQuery Methods="Attacher 10"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach11"><AttachQuery Methods="Attacher 11"/></CActorSiteOpAttach>
+    <CActorSiteOpAttach id="SOpAttach12"><AttachQuery Methods="Attacher 12"/></CActorSiteOpAttach>
+
+    <CActorText id="CNCPickupTiberiumText" parent="PickupTextDefault"/>
+
+    <CActorModel id="GenericStun" parent="ModelAnimationStyleContinuous">
+        <On Terms="Behavior.GenericStun.On" Send="Create"/>
+        <On Terms="Behavior.GenericStun.Off" Send="AnimBracketStop BSD"/>
+        <Host Subject="_Selectable"/>
+        <HostSiteOps Ops="SOpAttachOverhead"/>
+        <ModelFlags index="AllowHitTest" value="0"/>
+        <ModelFlags index="AutomateGlobalLoops" value="1"/>
+    </CActorModel>
+    <CActorProgress id="TerranConstruction">
+        <On Terms="Abil.GDIBuild.BuiltStart" Send="Create"/>
+    </CActorProgress>
+
+    <!--    <CActorModel id="GenericStun" parent="ModelAnimationStyleContinuous">-->
+    <!--        <On Terms="Behavior.GenericStun.On" Send="Create"/>-->
+    <!--        <On Terms="Behavior.GenericStun.Off" Send="AnimBracketStop BSD"/>-->
+    <!--        <Host Subject="_Selectable"/>-->
+    <!--        <HostSiteOps Ops="SOpAttachOverhead"/>-->
+    <!--        <ModelFlags index="AllowHitTest" value="0"/>-->
+    <!--        <ModelFlags index="AutomateGlobalLoops" value="1"/>-->
+    <!--    </CActorModel>-->
+    <!--    <CActorProgress id="TerranConstruction">-->
+    <!--        <On Terms="Abil.GDIBuild.BuiltStart" Send="Create"/>-->
+    <!--    </CActorProgress>-->
+    <!--    <CModel id="GenericStun" parent="PersistentSpellFX">-->
+    <!--        <Model value="Assets\Effects\Neutral\Stun_Void\Stun_Void.m3"/>-->
+    <!--        <EditorCategories value="Race:Neutral"/>-->
+    <!--    </CModel>-->
+    <!--    <CModel id="CarryHighYieldMineralFieldMinerals">-->
+    <!--        <Model value="Assets\Buildings\Resources\Crystal\Crystal.m3"/>-->
+    <!--    </CModel>-->
+    <!--    <CModel id="CarryHighYieldMineralFieldMineralsDeath">-->
+    <!--        <Model value="Assets\Units\Neutral\Crystal_Death\Crystal_Death.m3"/>-->
+    <!--    </CModel>-->
+    <CActorSound id="CNCElectricSparksSounds" parent="SoundOneShot">
+        <On Terms="Effect.NodEMPAttackSearch.Start" Send="Create"/>
+        <On Terms="Effect.NodVisionSearchArea.Start" Send="Create"/>
+    </CActorSound>
+    <CActorEventMacro id="PhysicsDeathsVoidGround">
+        <On Terms="UnitDeathCustomize; KilledByEffect NodMilitantRocketWeaponDamage" Send="DeathCustomize RagdollSiegeTank"/>
+        <On Terms="UnitDeathCustomize; KilledByEffect NodMilitantRocketWeaponDamageUp" Send="DeathCustomize RagdollSiegeTank"/>
+    </CActorEventMacro>
+    <CActorSound id="CYMorphSound" parent="SoundOneShot">
+        <On Terms="AbilMorph.*.Start; MorphTo ZOCOMDefenseCrawler" Send="Create"/>
+        <On Terms="UnitDeath.ZOCOMDefenseCrawler" Send="Destroy"/>
+        <On Terms="AbilMorph.*.Start; MorphTo CABALDefenseCrawler" Send="Create"/>
+        <Sound value="Crawler_Morph"/>
+    </CActorSound>
+    <CActorSound id="MCVMorphSound" parent="SoundOneShot">
+        <On Terms="AbilMorph.*.Start; MorphTo ZOCOMDefenseCrawlerDeployed" Send="Create"/>
+        <On Terms="UnitDeath.ZOCOMDefenseCrawlerDeployed" Send="Destroy"/>
+        <On Terms="AbilMorph.*.Start; MorphTo CABALDefenseCrawlerDeployed" Send="Create"/>
+        <Sound value="Crawler_Morph"/>
+    </CActorSound>
+    <CActorSound id="Ghost_CloakOn" parent="SoundOneShot">
+        <Terms value="ValidateUnit NotCloaked"/>
+        <On Terms="Behavior.GhostCloak.On" Send="Create"/>
+        <On Terms="Behavior.NodHarvesterCloak.On" Send="Create"/>
+    </CActorSound>
+    <CActorSound id="Ghost_CloakOff" parent="SoundOneShot">
+        <Terms value="ValidateUnit NotCloakedAndNotDead"/>
+        <On Terms="Behavior.GhostCloak.Off" Send="Create"/>
+        <On Terms="Behavior.NodHarvesterCloak.Off" Send="Create"/>
+    </CActorSound>
+
+    <CActorModel id="FactoryRepair">
+        <AcceptedTransfers index="Position" value="0"/>
+        <AcceptedTransfers index="Rotation" value="0"/>
+        <EditorCategories value=""/>
+        <On Terms="ActorCreation" Send="AnimBracketStart BSD Stand Stand Death"/>
+        <On Terms="ActorOrphan" Send="Destroy"/>
+        <On Terms="AnimBracketState.*.AfterClosing; !AnimBracketExitReason ModelSwap; AnimName BSD" Send="Destroy"/>
+        <On Terms="ActorCreation" Send="SetOpacity"/>
+        <On Terms="ActorCreation" Send="SetOpacity 0.500000 1.000000"/>
+        <On Terms="ActorCreation" Send="SetTintColor 255,0,0"/>
+        <On Terms="Behavior.CABALRepairZoneFactory.On" Send="Create"/>
+        <On Terms="Behavior.CABALRepairZoneFactory.Off" Send="AnimBracketStop BSD"/>
+        <AddToProximitySystem value="0"/>
+        <Host Subject="_Selectable"/>
+        <HostSiteOps Ops="SOpShadow"/>
+        <Model value="RepairZone"/>
+        <AutoScaleFactor value="1.000000"/>
+        <AnimBlendTime value="0.000000"/>
+        <ModelFlags index="AllowHitTest" value="0"/>
+        <ModelFlags index="AutomateGlobalLoops" value="1"/>
+        <ProximityPosition value="CenterActor"/>
+    </CActorModel>
+
+
+    <CActorSiteOpAttach id="SOpAttachOriginHoldRotation">
+        <HoldRotation value="1"/>
+        <AttachQuery Methods="Origin"/>
+    </CActorSiteOpAttach>
+    <CActorSiteOpRotationExplicit id="SOp90Fixed">
+        <Forward value="1.000000,0.000000,0.000000"/>
+        <IsLocal value="1"/>
+    </CActorSiteOpRotationExplicit>
+    <CActorSiteOpRotationExplicit id="SOp180Fixed">
+        <Forward value="0.000000,1.000000,0.000000"/>
+        <IsLocal value="1"/>
+    </CActorSiteOpRotationExplicit>
+    <CActorSiteOpRotationExplicit id="SOp270Fixed">
+        <Forward value="-1.000000,0.000000,0.000000"/>
+        <IsLocal value="1"/>
+    </CActorSiteOpRotationExplicit>
+</Catalog>
