@@ -474,6 +474,11 @@ void libCCAI_port_ReadMakesPass(int type) {
             libCCAI_port_MakeProductOf[m] = made;
             libCCAI_port_MakeOwnerOf[m] = type;
             libCCAI_port_MakeTimeOf[m] = CeilingI(StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, abil, path + ".Time", c_playerAny)));
+            // No time on the entry: the engine takes the unit's own BuildTime (Hyperwar: every entry has none, so every
+            // structure counted as one second; an Orc burrow ordered before the last one was begun, seven at 28/86, 24.11.2026).
+            if (libCCAI_port_MakeTimeOf[m] <= 0 && cls != c_classIdCAbilResearch && CatalogEntryIsValid(c_gameCatalogUnit, product)) {
+                libCCAI_port_MakeTimeOf[m] = CeilingI(StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, product, "BuildTime", c_playerAny)));
+            }
             if (cls == c_classIdCAbilResearch) {
                 libCCAI_port_MakeKindOf[m] = libCCAI_MAKE_Research;
                 libCCAI_port_MakeCostAOf[m] = CatalogFieldValueGetAsInt(c_gameCatalogAbil, abil, path + ".Resource[Minerals]", c_playerAny);
@@ -1196,6 +1201,14 @@ string libCCAI_port_UserLink(int type) {
     return "PowerSource";
 }
 string libCCAI_port_WarpLink = "PowerSource";
+// Telemetry: warp-in orders that stopped on a busy maker, on no place, on no charge; the last type starved.
+int libCCAI_port_StatWarpBusy;
+int libCCAI_port_StatWarpNoSpot;
+int libCCAI_port_StatWarpStarved;
+int libCCAI_port_StatWarpStarvedType;
+// Telemetry: train orders on a maker with a warp ability, and of those the ones the warp entry matched.
+int libCCAI_port_StatWarpMaker;
+int libCCAI_port_StatWarpMatched;
 // A free powered place for a warp-in: by the finished power source nearest where the core wants
 // units (libCCAI_port_WantX/Y), none with enemies within 9 (units warped in one by one by a fight
 // all died); null when there is none. The turn spreads the warp-ins round the source.
@@ -1269,12 +1282,14 @@ bool libCCAI_port_OrderTrain(int uid, int type) {
     libCCAI_port_ReadMakes(own);
     if (libCCAI_port_TypeKnown(own) && libCCAI_port_TypeWarpAbil[own] != "") {
         abil = libCCAI_port_TypeWarpAbil[own];
+        libCCAI_port_StatWarpMaker += 1;
         for (k = 0; k < CatalogFieldValueCount(c_gameCatalogAbil, abil, "InfoArray", c_playerAny); k += 1) {
             if (CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[" + IntToString(k) + "].Unit", c_playerAny) != libCCAI_port_TypeName[type]) { continue; }
-            if (libCCAI_port_WarpState(u) != 0) { return false; }
+            libCCAI_port_StatWarpMatched += 1;
+            if (libCCAI_port_WarpState(u) != 0) { libCCAI_port_StatWarpBusy += 1; return false; }
             libCCAI_port_WarpLink = libCCAI_port_UserLink(own);
             at = libCCAI_port_WarpSpot(UnitGetOwner(u), uid);
-            if (at == null) { return false; }
+            if (at == null) { libCCAI_port_StatWarpNoSpot += 1; return false; }
             st = 0;
             if (UnitCheckAbilCmdState(u, AbilityCommand(abil, k), c_cmdStateHidden)) { st += 1; }
             if (UnitCheckAbilCmdState(u, AbilityCommand(abil, k), c_cmdStateDisabled)) { st += 2; }
@@ -1292,6 +1307,8 @@ bool libCCAI_port_OrderTrain(int uid, int type) {
             // state 770 - disabled, with charges, none left); the core is told what waits on charges.
             if (UnitCheckAbilCmdState(u, AbilityCommand(abil, k), c_cmdStateHasCharges) && UnitAbilityChargeInfo(u, AbilityCommand(abil, k), c_unitAbilChargeCountLeft) < 1.0) {
                 libCCAI_port_WarpStarvedAt[type] = libCCAI_port_Time() + 1;
+                libCCAI_port_StatWarpStarved += 1;
+                libCCAI_port_StatWarpStarvedType = type;
                 libCCAI_port_WarpStarvedAbil[type] = abil;
                 libCCAI_port_WarpStarvedEntry[type] = k;
                 return false;
@@ -1331,6 +1348,19 @@ bool libCCAI_port_OrderTrain(int uid, int type) {
 // through sets, created units' spawn effects, applied behaviours, and the cases of switches whose validator is none or
 // a unit type of this structure) that modifies a unit with a cost of that entry and a charge use below 0 (gives
 // charges back: Keiron, an edifice's dummy refills the citadel's materialize Train1 every 29 seconds). At most 64 effects.
+// A warp-in of a maker's that spends charges (Charge.CountUse above 0): marked as waiting on them now, before any order
+// is refused (the refusal alone never reached the core: Keiron trained nothing in 900 s, 24.11.2026). False otherwise.
+bool libCCAI_port_WarpSpendsCharge(int maker, int product) {
+    int m;
+    m = libCCAI_port_MakeFind(maker, product, libCCAI_MAKE_Train);
+    if (m < 0 || product <= 0 || product >= 2048 || libCCAI_port_MakeAbil[m] == "") { return false; }
+    if (CatalogEntryClass(c_gameCatalogAbil, libCCAI_port_MakeAbil[m]) != c_classIdCAbilWarpTrain) { return false; }
+    if (StringToInt(CatalogFieldValueGet(c_gameCatalogAbil, libCCAI_port_MakeAbil[m], "InfoArray[" + IntToString(libCCAI_port_MakeCommand[m]) + "].Charge.CountUse", c_playerAny)) < 1) { return false; }
+    libCCAI_port_WarpStarvedAt[product] = libCCAI_port_Time() + 1;
+    libCCAI_port_WarpStarvedAbil[product] = libCCAI_port_MakeAbil[m];
+    libCCAI_port_WarpStarvedEntry[product] = libCCAI_port_MakeCommand[m];
+    return true;
+}
 bool libCCAI_port_SuppliesCharge(int building, string abil, int entry) {
     string[64] stack;
     string name;
@@ -1373,6 +1403,14 @@ bool libCCAI_port_SuppliesCharge(int building, string abil, int entry) {
         else if (cls == c_classIdCEffectCreateUnit && top < 63) {
             stack[top] = CatalogFieldValueGet(c_gameCatalogEffect, e, "SpawnEffect", c_playerAny);
             top += 1;
+        }
+        // A counter the behaviour keeps (Keiron: an edifice's UserDataAdd, every 1/16 s): what it does past the count and
+        // short of it (its failure is the WarpChargeAdd that refills the citadel; not followed, no edifice was ever built
+        // for charges and 64 of 64 materializes waited on them, 24.11.2026).
+        else if (cls != c_classIdCEffectModifyUnit && cls != c_classIdCEffectApplyBehavior && top < 62 && CatalogFieldExists(CatalogEntryScope(c_gameCatalogEffect, e), "EffectSuccess") && CatalogFieldExists(CatalogEntryScope(c_gameCatalogEffect, e), "EffectFailure")) {
+            stack[top] = CatalogFieldValueGet(c_gameCatalogEffect, e, "EffectSuccess", c_playerAny);
+            stack[top + 1] = CatalogFieldValueGet(c_gameCatalogEffect, e, "EffectFailure", c_playerAny);
+            top += 2;
         }
         else if (cls == c_classIdCEffectSwitch) {
             c = CatalogFieldValueCount(c_gameCatalogEffect, e, "CaseArray", c_playerAny);

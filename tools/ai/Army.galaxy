@@ -4002,6 +4002,10 @@ void libCCAI_gf_ArmyBuilders(int player, int count) {
 const int libCCAI_ARMY_ChargeSources = 4;
 int[2048] libCCAI_ArmyChargeFrom;
 int[16] libCCAI_ArmyChargeAt;
+// Telemetry: the charge source found (+1, -1 none), times it was asked of the tech chain, times taken.
+int[16] libCCAI_ArmyChargeSeen;
+int[16] libCCAI_ArmyChargeAsked;
+int[16] libCCAI_ArmyChargeTaken;
 void libCCAI_gf_ArmyChargeSuppliers(int player, int count) {
     int i;
     int k;
@@ -4011,8 +4015,17 @@ void libCCAI_gf_ArmyChargeSuppliers(int player, int count) {
     now = libCCAI_port_Time();
     if (now < libCCAI_ArmyChargeAt[player]) { return; }
     libCCAI_ArmyChargeAt[player] = now + 15;
-    for (i = 0; i < libCCAI_OptCount[player]; i += 1) {
-        t = libCCAI_OptType[player * 30 + i];
+    // The army type first (the options may be empty while it is set), then the options; a warp-in that spends charges
+    // waits on them from the start.
+    for (i = -1; i < libCCAI_OptCount[player]; i += 1) {
+        if (i < 0) {
+            t = libCCAI_ArmyType[player];
+            if (t > 0 && t < 2048) { libCCAI_port_WarpSpendsCharge(libCCAI_ArmyMaker[player], t); }
+        }
+        else {
+            t = libCCAI_OptType[player * 30 + i];
+            if (t > 0 && t < 2048) { libCCAI_port_WarpSpendsCharge(libCCAI_OptMaker[player * 30 + i], t); }
+        }
         if (t <= 0 || t >= 2048 || libCCAI_port_WarpStarvedAt[t] == 0 || now - (libCCAI_port_WarpStarvedAt[t] - 1) > 30) { continue; }
         if (libCCAI_ArmyChargeFrom[t] == 0) {
             libCCAI_ArmyChargeFrom[t] = -1;
@@ -4022,8 +4035,10 @@ void libCCAI_gf_ArmyChargeSuppliers(int player, int count) {
             }
         }
         b = libCCAI_ArmyChargeFrom[t] - 1;
+        libCCAI_ArmyChargeSeen[player] = libCCAI_ArmyChargeFrom[t];
         if (b <= 0 || libCCAI_gf_ArmyHas(player, b, count) >= libCCAI_ARMY_ChargeSources) { continue; }
-        if (libCCAI_gf_TechDo(player, b, -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[player], count, libCCAI_gf_ArmyHas(player, b, count) > 0)) { return; }
+        libCCAI_ArmyChargeAsked[player] += 1;
+        if (libCCAI_gf_TechDo(player, b, -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[player], count, libCCAI_gf_ArmyHas(player, b, count) > 0)) { libCCAI_ArmyChargeTaken[player] += 1; return; }
     }
 }
 void libCCAI_gf_ArmyStep(int player) {
