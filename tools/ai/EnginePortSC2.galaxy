@@ -1190,6 +1190,9 @@ string libCCAI_port_UserLink(int type) {
             if (link != null && link != "") { return link; }
         }
     }
+    // A maker that uses no field but gives one warps in on its own field (the Keiron citadel materializes on
+    // PowerSourceKeiron; asked on "PowerSource", no source was found and no warp-in was ever asked, 24.11.2026).
+    if (libCCAI_port_PowerReach(type) >= 4.5) { return libCCAI_port_TypePowerLink[type]; }
     return "PowerSource";
 }
 string libCCAI_port_WarpLink = "PowerSource";

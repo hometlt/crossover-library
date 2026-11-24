@@ -296,6 +296,27 @@ bool libCCAI_gf_ModelBegin(int player) {
     libCCAI_ModelProvides[player * 8 + libCCAI_ROLE_Worker] = 0;
     // The hall the player stands on is its hall type even when nothing it has can make another.
     libCCAI_ModelType[player * 8 + libCCAI_ROLE_Hall] = ownHall;
+    // A builder the start lacks but a starting type trains: its structures are the race's (the Undead
+    // acolyte, trained by the necropolis, is the only one that places a ziggurat; 24.11.2026).
+    count = libCCAI_ModelOwnCount;
+    for (o = 0; o < count; o += 1) {
+        makes = libCCAI_port_TypeMakes(libCCAI_ModelOwn[o]);
+        for (entry = 0; entry < makes && libCCAI_ModelOwnCount < 16; entry += 1) {
+            if (libCCAI_port_MakeKind(libCCAI_ModelOwn[o], entry) != libCCAI_MAKE_Train || libCCAI_port_MakeRequires(libCCAI_ModelOwn[o], entry)) { continue; }
+            product = libCCAI_port_MakeProduct(libCCAI_ModelOwn[o], entry);
+            if (product <= 0 || product == worker || libCCAI_port_TypeIsStructure(product) || libCCAI_port_TypeHarvests(product)) { continue; }
+            known = false;
+            for (k = 0; k < libCCAI_port_TypeMakes(product); k += 1) {
+                if (libCCAI_port_MakeKind(product, k) == libCCAI_MAKE_Build) { known = true; break; }
+            }
+            for (k = 0; k < libCCAI_ModelOwnCount && known; k += 1) {
+                if (libCCAI_ModelOwn[k] == product) { known = false; }
+            }
+            if (!known) { continue; }
+            libCCAI_ModelOwn[libCCAI_ModelOwnCount] = product;
+            libCCAI_ModelOwnCount += 1;
+        }
+    }
     // First what needs nothing; then, for a role still without a recipe, what has a requirement.
     for (pass = 0; pass < 2; pass += 1) {
         for (o = 0; o < libCCAI_ModelOwnCount; o += 1) {
