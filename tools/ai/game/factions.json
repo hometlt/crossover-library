@@ -23,7 +23,7 @@
       "apiRace": "Terran",
       "race": "UED",
       "deps": [
-        "file:Mods/allraces-factions/UED.SC2Mod"
+        "file:Mods/crossover-allraces/mods/UED-Data.SC2Mod"
       ],
       "libs": [
         "LibUEDC"
@@ -33,7 +33,7 @@
       "apiRace": "Terran",
       "race": "UPLL",
       "deps": [
-        "file:Mods/allraces-factions/UPL.SC2Mod"
+        "file:Mods/crossover-allraces/mods/UPL-Data.SC2Mod"
       ],
       "libs": [
         "LibUPLL"
@@ -43,7 +43,7 @@
       "apiRace": "Terran",
       "race": "TerU",
       "deps": [
-        "file:Mods/allraces-factions/Umojan.SC2Mod"
+        "file:Mods/crossover-allraces/mods/Umojan-Data.SC2Mod"
       ],
       "libs": [
         "LibUMOJ"
@@ -53,7 +53,7 @@
       "apiRace": "Protoss",
       "race": "PrTD",
       "deps": [
-        "file:Mods/allraces-factions/TalDarim.SC2Mod"
+        "file:Mods/crossover-allraces/mods/TalDarim-Data.SC2Mod"
       ],
       "libs": [
         "LibEA49549C"
@@ -63,7 +63,7 @@
       "apiRace": "Zerg",
       "race": "ZHBR",
       "deps": [
-        "file:Mods/allraces-factions/Hybrids.SC2Mod"
+        "file:Mods/crossover-allraces/mods/Hybrids-Data.SC2Mod"
       ],
       "libs": [
         "LibZHBR"
@@ -73,7 +73,7 @@
       "apiRace": "Zerg",
       "race": "Dragon",
       "deps": [
-        "file:Mods/allraces-factions/Dragons.SC2Mod"
+        "file:Mods/crossover-allraces/mods/Dragons-Data.SC2Mod"
       ],
       "libs": [
         "LibDRAG"
@@ -83,7 +83,7 @@
       "apiRace": "Protoss",
       "race": "Keir",
       "deps": [
-        "file:Mods/allraces-factions/Scion.SC2Mod"
+        "file:Mods/crossover-allraces/mods/scion-data.SC2Mod"
       ],
       "libs": [
         "LibScio"
@@ -93,7 +93,7 @@
       "apiRace": "Terran",
       "race": "Gen",
       "deps": [
-        "file:Mods/allraces-factions/Scion.SC2Mod"
+        "file:Mods/crossover-allraces/mods/scion-data.SC2Mod"
       ],
       "libs": [
         "LibScio"
@@ -103,7 +103,7 @@
       "apiRace": "Zerg",
       "race": "Xayi",
       "deps": [
-        "file:Mods/allraces-factions/Scion.SC2Mod"
+        "file:Mods/crossover-allraces/mods/scion-data.SC2Mod"
       ],
       "libs": [
         "LibScio"
@@ -113,7 +113,7 @@
       "apiRace": "Protoss",
       "race": "Luxoria",
       "deps": [
-        "file:Mods/allraces-factions/Luxoria-Data.SC2Mod"
+        "file:Mods/crossover-allraces/mods/Luxoria-Data.SC2Mod"
       ],
       "libs": []
     },
@@ -121,7 +121,7 @@
       "apiRace": "Zerg",
       "race": "Synd",
       "deps": [
-        "file:Mods/allraces-factions/Synoid.SC2Mod"
+        "file:Mods/crossover-allraces/mods/Synoid-Data.SC2Mod"
       ],
       "libs": [
         "LibSynd"
@@ -291,6 +291,38 @@
         "LibCCGD",
         "LibCCSC"
       ]
+    },
+    "HWHuman": {
+      "apiRace": "Terran",
+      "race": "Human",
+      "deps": [
+        "file:Mods/crossover-warcraft/mods/Hyperwar-Versus-Vise-Data.SC2Mod"
+      ],
+      "libs": []
+    },
+    "HWNightElf": {
+      "apiRace": "Terran",
+      "race": "NightElf",
+      "deps": [
+        "file:Mods/crossover-warcraft/mods/Hyperwar-Versus-Vise-Data.SC2Mod"
+      ],
+      "libs": []
+    },
+    "HWOrc": {
+      "apiRace": "Terran",
+      "race": "Orc",
+      "deps": [
+        "file:Mods/crossover-warcraft/mods/Hyperwar-Versus-Vise-Data.SC2Mod"
+      ],
+      "libs": []
+    },
+    "HWUndead": {
+      "apiRace": "Terran",
+      "race": "Undead",
+      "deps": [
+        "file:Mods/crossover-warcraft/mods/Hyperwar-Versus-Vise-Data.SC2Mod"
+      ],
+      "libs": []
     }
   }
 }
