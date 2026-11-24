@@ -1800,7 +1800,9 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         rate += libCCAI_OptSupply[k] * 1000 / libCCAI_OptTime[k];
         // Makers the workers come from too (larvae): the army takes its turn at them while it
         // is less than a quarter of the workers in supply.
-        if (libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Worker, type) && supply * 4 < libCCAI_EcoWorkers[player]) { libCCAI_EcoYield[player] = true; }
+        // ... and only for a unit it can pay now: a Keiron citadel yielded for units that wanted gas there was none of, and no worker was
+        // trained after the first (13 workers at the 15th minute, the gas structures empty).
+        if (libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Worker, type) && supply * 4 < libCCAI_EcoWorkers[player] && libCCAI_port_Stock(player, 0) >= libCCAI_OptCostA[k] && libCCAI_port_Stock(player, 1) >= libCCAI_OptCostB[k]) { libCCAI_EcoYield[player] = true; }
         // Making something, or busy with an order of its own (turning into its other shape:
         // eight gateways turning into warp gates dropped every order given meanwhile).
         if (libCCAI_port_UnitQueue(u) > 0 || !libCCAI_port_UnitIdle(u)) {
