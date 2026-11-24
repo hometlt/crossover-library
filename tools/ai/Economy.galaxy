@@ -142,6 +142,7 @@ int[16] libCCAI_EcoSupplySeen;
 // Set by whoever plans the game: gas structures wanted, bases allowed, and the supply other
 // production will use, in thousandths of a supply per second.
 int[16] libCCAI_EcoGasWanted;
+int[16] libCCAI_EcoGasHold;
 // Set by the strategy: no more workers beyond 16 while the army is behind (the money goes into it).
 bool[16] libCCAI_EcoHoldWorkers;
 // How many times in a row a structure found no place round the yard (a yard builds only within its radius: the Scrin's
@@ -988,7 +989,8 @@ bool libCCAI_gf_EcoYardWanted(int player, int yards) {
     most = libCCAI_EcoHalls[player] + 1;
     if (libCCAI_port_Stock(player, 0) >= 2500) { most += 1; }
     if (yards >= most) { return false; }
-    return libCCAI_EcoYardFull[player] >= 4 || libCCAI_port_Stock(player, 0) >= 1200;
+    // 600, not 1200: an Allied yard builds one structure at a time and the money stood at 500-700 for 500 s, never reaching 1200 (25.11.2026).
+    return libCCAI_EcoYardFull[player] >= 4 || libCCAI_port_Stock(player, 0) >= 600;
 }
 // A race whose structures come from a maker a starting unit has to be put down to become (an MCV
 // into a construction yard): put it down by the home hall when there is no such maker.
@@ -1018,6 +1020,9 @@ void libCCAI_gf_EcoDeploy(int player) {
         for (i = 0; i < libCCAI_SiteCount; i += 1) {
             if (libCCAI_SiteOwner[i] == player + 1 && libCCAI_SiteHallReady[i] && i != libCCAI_EcoHome[player] - 1 && libCCAI_port_Time() >= libCCAI_SiteDangerUntil[i]) { site = i; }
         }
+        // No other base yet: the yard goes to the base being taken, whose hall only a yard standing within 30 of it can place (the Allied
+        // put every further yard by the home one and never held a second ore field, 1500 s on one refinery, 25.11.2026).
+        if (site == libCCAI_EcoHome[player] - 1 && libCCAI_EcoExpandSite[player] > 0 && libCCAI_port_Time() >= libCCAI_SiteDangerUntil[libCCAI_EcoExpandSite[player] - 1]) { site = libCCAI_EcoExpandSite[player] - 1; }
     }
     if (!libCCAI_gf_EcoPlace(player, libCCAI_ROLE_Deployed, site)) { libCCAI_gf_EcoNote(player, libCCAI_ROLE_Deployed, libCCAI_WHY_NoPlace); return; }
     if (!libCCAI_port_OrderDeploy(carrier, libCCAI_EcoPlaceX, libCCAI_EcoPlaceY)) { libCCAI_gf_EcoNote(player, libCCAI_ROLE_Deployed, libCCAI_WHY_OrderRefused); return; }
@@ -1033,7 +1038,6 @@ int libCCAI_DbgHeldOk;
 int libCCAI_DbgHeldRole;
 int[16] libCCAI_EcoHeldType;
 int[16] libCCAI_EcoHeldSince;
-int[16] libCCAI_EcoGasHold;
 void libCCAI_gf_EcoPlaceHeld(int player) {
     int count;
     int i;
@@ -1889,6 +1893,9 @@ void libCCAI_gf_EcoStep(int player) {
     libCCAI_gf_EcoDeploy(player);
     libCCAI_gf_EcoLearn(player);
     libCCAI_gf_EcoPlaceHeld(player);
+    // The first gas structure before supply: a yard that prepares every structure in one queue was always busy with power plants and barracks
+    // when the gas came last, and the Allied had no gas for 500 s and no army above infantry (25.11.2026).
+    if (libCCAI_EcoExtractors[player] == 0) { libCCAI_gf_EcoGas(player); }
     libCCAI_gf_EcoSupply(player);
     libCCAI_gf_EcoTrain(player);
     libCCAI_gf_EcoGas(player);
