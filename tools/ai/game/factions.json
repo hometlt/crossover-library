@@ -323,6 +323,94 @@
         "file:Mods/crossover-warcraft/mods/Hyperwar-Versus-Vise-Data.SC2Mod"
       ],
       "libs": []
+    },
+    "GGBeta": {
+      "apiRace": "Terran",
+      "race": "GGBeta",
+      "deps": [
+        "file:Mods/crossover-greygoo/mods/greygoo-data.SC2Mod"
+      ],
+      "libs": [
+        "LibGGCP"
+      ]
+    },
+    "GGGoo": {
+      "apiRace": "Terran",
+      "race": "GGGoo",
+      "deps": [
+        "file:Mods/crossover-greygoo/mods/greygoo-data.SC2Mod"
+      ],
+      "libs": [
+        "LibGGCP"
+      ]
+    },
+    "GGHumans": {
+      "apiRace": "Terran",
+      "race": "GGHumans",
+      "deps": [
+        "file:Mods/crossover-greygoo/mods/greygoo-data.SC2Mod"
+      ],
+      "libs": [
+        "LibGGCP"
+      ]
+    },
+    "GGShroud": {
+      "apiRace": "Terran",
+      "race": "GGShroud",
+      "deps": [
+        "file:Mods/crossover-greygoo/mods/greygoo-data.SC2Mod"
+      ],
+      "libs": [
+        "LibGGCP"
+      ]
+    },
+    "Atreides": {
+      "apiRace": "Terran",
+      "race": "EMAT",
+      "deps": [
+        "file:Mods/crossover-emperor/mods/Emperor-Data.SC2Mod"
+      ],
+      "libs": []
+    },
+    "Harkonnen": {
+      "apiRace": "Terran",
+      "race": "EMHK",
+      "deps": [
+        "file:Mods/crossover-emperor/mods/Emperor-Data.SC2Mod"
+      ],
+      "libs": []
+    },
+    "Ordos": {
+      "apiRace": "Terran",
+      "race": "EMOR",
+      "deps": [
+        "file:Mods/crossover-emperor/mods/Emperor-Data.SC2Mod"
+      ],
+      "libs": []
+    },
+    "GENUSA": {
+      "apiRace": "Terran",
+      "race": "GEN_USA",
+      "deps": [
+        "file:Mods/crossover-generals/mods/generals-data.SC2Mod"
+      ],
+      "libs": []
+    },
+    "GENChina": {
+      "apiRace": "Terran",
+      "race": "GEN_China",
+      "deps": [
+        "file:Mods/crossover-generals/mods/generals-data.SC2Mod"
+      ],
+      "libs": []
+    },
+    "GENGLA": {
+      "apiRace": "Terran",
+      "race": "GEN_GLA",
+      "deps": [
+        "file:Mods/crossover-generals/mods/generals-data.SC2Mod"
+      ],
+      "libs": []
     }
   }
 }
