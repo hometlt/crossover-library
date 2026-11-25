@@ -370,6 +370,8 @@ bool[16] libCCAI_ArmyGroupSet;
 fixed[16] libCCAI_ArmyGroupX;
 fixed[16] libCCAI_ArmyGroupY;
 int[16] libCCAI_ArmyGroupAt;
+// When the army last stood gathered at its point (or fought): the stuck point is judged from it.
+int[16] libCCAI_ArmyGatheredAt;
 int[16] libCCAI_ArmyGathered;
 int[16] libCCAI_ArmyAdvances;
 int[16] libCCAI_ArmyWaits;
@@ -745,7 +747,7 @@ void libCCAI_gf_ArmyOffer(int player, int type, int maker, int entry, int struct
     int path;
     int score;
     int count;
-    if (type == 0 || type == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker]) { return; }
+    if (type == 0 || type == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker] || type == libCCAI_gf_EcoGasWorker(player)) { return; }
     // A support unit that does not hit itself counts too when it casts spells (a medivac heals, a
     // sentry shields, a high templar storms: TypeHits 1024 / 2048).
     if ((!libCCAI_port_TypeAttacks(type) && (libCCAI_port_TypeHits(type) / 1024) % 4 == 0) || libCCAI_port_TypeIsStructure(type) || libCCAI_port_TypeDeploysInto(type) != 0) { return; }
@@ -2735,7 +2737,13 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     else if (libCCAI_ArmyPlan[player] == libCCAI_ARMY_Attack) {
         near = libCCAI_ArmyNearValue[player];
         if (libCCAI_ArmyCount[player] < libCCAI_ARMY_RetreatAt) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Lost; }
-        else if (foes >= libCCAI_ARMY_Worth && libCCAI_gf_PowerVs(player, libCCAI_PW_OwnNear, libCCAI_PW_FoeLocal) * libCCAI_ARMY_RetreatEdge < 10000) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Outmatched; }
+        // The wave that went is gone while what was made since waits at the rally: the attack is over, the army gathers and goes again
+        // as one (Blue: twenty waiting at home for 400 s, sent in by sixes, after the wave of 419 s had died, 25.11.2026).
+        else if (libCCAI_ArmyGroupSet[player] && libCCAI_ArmyMainValue[player] == 0) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Lost; }
+        // Outmatched where the front is, and by the whole army too: the head of a strung-out column turned back the whole attack
+        // (Allied, 3175 of army against 200 by the front, 25.11.2026); the rest coming up is waited for, not given up.
+        else if (foes >= libCCAI_ARMY_Worth && libCCAI_gf_PowerVs(player, libCCAI_PW_OwnNear, libCCAI_PW_FoeLocal) * libCCAI_ARMY_RetreatEdge < 10000
+            && libCCAI_gf_PowerVs(player, libCCAI_PW_OwnAll, libCCAI_PW_FoeLocal) * libCCAI_ARMY_RetreatEdge < 10000) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Outmatched; }
         if (libCCAI_ArmyWhyNot[player] == libCCAI_WAIT_Lost || libCCAI_ArmyWhyNot[player] == libCCAI_WAIT_Outmatched) {
             libCCAI_ArmyPlan[player] = libCCAI_ARMY_Gather;
             libCCAI_ArmyRetreats[player] = libCCAI_ArmyRetreats[player] + 1;
@@ -2832,12 +2840,16 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     joining = false;
     batchMoved = false;
     if (libCCAI_ArmyMode[player] == libCCAI_ARMY_Attack) {
+        // Many waiting at the rally for long (a batch stuck on its way lets no other go): the wave starts again from the rally with all of
+        // them (HyperWar Undead: 80 of 92 stood at home for 500 s of an attack, 25.11.2026).
+        if (libCCAI_ArmyGroupSet[player] && libCCAI_ArmyWaiting[player] >= 2 * libCCAI_ARMY_Batch && now - libCCAI_ArmyWaitingSince[player] >= 60) { libCCAI_ArmyGroupSet[player] = false; }
         if (!libCCAI_ArmyGroupSet[player]) {
             // The army that goes now is one wave; whatever is made from now on waits for a batch.
             libCCAI_ArmyGroupX[player] = libCCAI_ArmyRallyX[player];
             libCCAI_ArmyGroupY[player] = libCCAI_ArmyRallyY[player];
             libCCAI_ArmyGroupSet[player] = true;
             libCCAI_ArmyGroupAt[player] = now;
+            libCCAI_ArmyGatheredAt[player] = now;
             libCCAI_ArmyGathered[player] = 0;
             libCCAI_ArmyWaveNext[player] = libCCAI_ArmyWaveNext[player] + 1;
             libCCAI_ArmyWaveMain[player] = libCCAI_ArmyWaveNext[player];
@@ -2869,8 +2881,13 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
             batchMoved = true;
         }
         final = libCCAI_port_Distance(libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player], tx, ty) <= libCCAI_ARMY_Final;
+        if (libCCAI_ArmyLocal[player] >= libCCAI_ARMY_Worth || (libCCAI_ArmyMainValue[player] > 0 && libCCAI_ArmyGathered[player] * 100 >= libCCAI_ArmyMainValue[player] * libCCAI_ARMY_Gathered)) { libCCAI_ArmyGatheredAt[player] = now; }
         // A point stuck just short of the target (13 from an empty Terran start for 400 s, HWHuman): in at the end, so someone gets there.
-        if (!final && libCCAI_port_Distance(libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player], tx, ty) <= 20.0 && now - libCCAI_ArmyGroupAt[player] >= 3 * libCCAI_gf_GroupPatience(player)) { final = true; }
+        // Counted from the last time the army stood gathered at its point, not from the point's last step: the point kept stepping every
+        // patience, 22 from a target that had changed, while the army it waited for stood at home for 500 s (HWUndead, 25.11.2026). An army
+        // that never gathers at all goes in too, at last.
+        if (!final && now - libCCAI_ArmyGatheredAt[player] >= 3 * libCCAI_gf_GroupPatience(player)
+            && (libCCAI_port_Distance(libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player], tx, ty) <= 30.0 || now - libCCAI_ArmyGatheredAt[player] >= 6 * libCCAI_gf_GroupPatience(player))) { final = true; }
         engaged = libCCAI_ArmyLocal[player] >= libCCAI_ARMY_Worth;
         // The enemy met: the point goes to the nearest of it, and everybody with it.
         if (engaged && !final && libCCAI_port_Distance(libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player], libCCAI_ArmyFoeX[player], libCCAI_ArmyFoeY[player]) > 3.0) {
@@ -2931,6 +2948,14 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
         // Only the army's own units (its options) are commanded: other things that can fight are not its to move
         // (the Dragons' production structures can walk and fight, and walked off to the rally).
         if ((libCCAI_gf_ArmyOptionOf(player, type) < 0 && !libCCAI_gf_ArmyFighter(player, type)) || libCCAI_UnitJob[u] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(u)) { continue; }
+        // The gas taker that is not the worker is the economy's (acolytes taken to the attack left the haunted mines, 25.11.2026).
+        if (type == libCCAI_gf_EcoGasWorker(player)) { continue; }
+        // A form that cannot move is turned back, and is no part of the wave meanwhile: seven gargoyles of stone and a dozen burrowed
+        // fiends at home kept the wave from ever counting as gathered, and its point crept on by the clock (HyperWar Undead, 25.11.2026).
+        if (libCCAI_port_TypeStill(type)) {
+            if (libCCAI_port_UnitIdle(u)) { libCCAI_port_OrderUnmorph(u); }
+            continue;
+        }
         helper = libCCAI_gf_ConfigIsSupport(player, type);
         if (helper) {
             // Support stays by the bases: at the rally, or with the defence.

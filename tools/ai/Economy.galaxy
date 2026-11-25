@@ -291,7 +291,9 @@ bool libCCAI_gf_EcoAfford(int player, int role, int keep) {
     if (role != libCCAI_ROLE_Supply && role != 6 && role != 7) { a -= libCCAI_EcoArmyWant[player]; }
     // The next base's price, while it is saved for, is left alone by the economy's other spending too, not only the army's: the Allied had
     // 185 minerals each time the third refinery was asked, 682 times in 900 s, two refineries and some twenty prospectors all game (25.11.2026).
-    if (role != libCCAI_ROLE_Hall && role != libCCAI_ROLE_Supply) { a -= libCCAI_EcoSaving[player]; }
+    // Only from the army's structures (factory, tech): held from everything but halls and supply, a UPL saving for its next headquarters
+    // had 15 drones at 400 s instead of 28 and lost its game; from all but the workers too, still 17 (25.11.2026).
+    if (role == 6 || role == 7) { a -= libCCAI_EcoSaving[player]; }
     b = libCCAI_port_Stock(player, 1);
     for (slot = 0; slot < 8; slot += 1) {
         if (libCCAI_PendingRole[player * 8 + slot] == 0) { continue; }
@@ -302,10 +304,19 @@ bool libCCAI_gf_EcoAfford(int player, int role, int keep) {
 }
 // Who takes the gas when it is not the worker: the one that builds the gas structure, when that is a unit that harvests nothing
 // (a HyperWar acolyte puts up the haunted gold mine and channels at it; the ghoul, the worker, takes minerals only); 0 otherwise.
+// Worked out once the gas structure is known (asked for every army unit each tick): the taker + 1, 0 not yet.
+int[16] libCCAI_EcoGasTaker;
 int libCCAI_gf_EcoGasWorker(int player) {
     int maker;
+    int extractor;
+    if (libCCAI_EcoGasTaker[player] > 0) { return libCCAI_EcoGasTaker[player] - 1; }
+    extractor = libCCAI_ModelType[player * 8 + libCCAI_ROLE_Extractor];
+    if (extractor == 0) { return 0; }
     maker = libCCAI_ModelMaker[(player * 8 + libCCAI_ROLE_Extractor) * 4];
-    if (maker == 0 || maker == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker] || libCCAI_port_TypeIsStructure(maker) || libCCAI_port_TypeHarvests(maker)) { return 0; }
+    // A gas structure the workers harvest is theirs, whoever builds it (a Luxoria acolyte builds the serpent core: taken for the gas
+    // taker, it kept the desert monkeys off the gas, 16 of them at 400 s instead of 23, 26.11.2026).
+    if (libCCAI_port_TypeHarvestable(extractor) || maker == 0 || maker == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker] || libCCAI_port_TypeIsStructure(maker) || libCCAI_port_TypeHarvests(maker)) { maker = 0; }
+    libCCAI_EcoGasTaker[player] = maker + 1;
     return maker;
 }
 // How many workers a node takes; 0 when it cannot be gathered now.
@@ -1251,6 +1262,7 @@ void libCCAI_gf_EcoSupply(int player) {
 // Workers without a stop up to ECO_WorkersAim (the user: 60, the bases to be founded for them): while
 // the bases are short of room, a hall's worth more is made ahead, to fill the next base the moment it stands.
 const int libCCAI_ECO_WorkersAim = 60;
+const int libCCAI_ECO_WorkerSupply = 80;
 const int libCCAI_ECO_Ahead = 12;
 // Free base sites there are to expand to (a worker is made ahead of the bases only when there is
 // somewhere to put the next hall: the user, no site and no room, no more workers).
@@ -1310,6 +1322,11 @@ int libCCAI_gf_EcoWorkerTarget(int player) {
     if (target > libCCAI_ECO_MaxWorkers) { target = libCCAI_ECO_MaxWorkers; }
     // Counted in workers: a gatherer that counts for two is wanted half as many.
     target = (target + libCCAI_gf_EcoWorkerWeight(player) - 1) / libCCAI_gf_EcoWorkerWeight(player);
+    // The workers take no more than 80 supply: 70 ghouls of 2 supply each held 140 of 200, with 12000 minerals unspent and the army
+    // too small to finish anything (HyperWar Undead, 25.11.2026).
+    if (libCCAI_ModelSupply[player * 8 + libCCAI_ROLE_Worker] > 1 && target * libCCAI_ModelSupply[player * 8 + libCCAI_ROLE_Worker] > libCCAI_ECO_WorkerSupply) {
+        target = libCCAI_ECO_WorkerSupply / libCCAI_ModelSupply[player * 8 + libCCAI_ROLE_Worker];
+    }
     return target;
 }
 // Step 4: one worker at a time per maker (a hall, a larva), never queued ahead of the money.

@@ -628,6 +628,11 @@ bool libCCAI_port_TypeHarvests(int type) {
     libCCAI_port_ReadMakes(type);
     return libCCAI_port_TypeKnown(type) && libCCAI_port_TypeHarvest[type] != "";
 }
+// Is it a harvest target (Harvestable): its gas is taken by the workers' harvest, not by a gatherer's own ability.
+bool libCCAI_port_TypeHarvestable(int type) {
+    if (!libCCAI_port_TypeKnown(type)) { return false; }
+    return CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[type], "ResourceState", c_playerAny) == "Harvestable";
+}
 int libCCAI_port_TypeResource(int type) {
     string state;
     if (!libCCAI_port_TypeKnown(type)) { return 0; }
@@ -1045,6 +1050,33 @@ bool libCCAI_port_OrderGather(int uid, int resource) {
     }
     if (target == null || !UnitIsAlive(target)) { return false; }
     return libCCAI_port_Give(u, OrderTargetingUnit(AbilityCommand(libCCAI_port_TypeHarvest[type], 0), target));
+}
+// A form that cannot move (a gargoyle turned to stone, a crypt fiend burrowed: Movable 0), by type; read once.
+int[2048] libCCAI_port_TypeStillRead;
+bool libCCAI_port_TypeStill(int type) {
+    if (!libCCAI_port_TypeKnown(type)) { return false; }
+    if (libCCAI_port_TypeStillRead[type] == 0) {
+        libCCAI_port_TypeStillRead[type] = 1;
+        if (CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[type], "FlagArray[Movable]", c_playerAny) == "0") { libCCAI_port_TypeStillRead[type] = 2; }
+    }
+    return libCCAI_port_TypeStillRead[type] == 2;
+}
+// A unit in such a form is told to turn back (its morph is a toggle: the same command undoes it).
+bool libCCAI_port_OrderUnmorph(int uid) {
+    unit u;
+    int abils;
+    int i;
+    string abil;
+    u = libCCAI_port_UnitBy(uid);
+    if (u == null) { return false; }
+    abils = CatalogFieldValueCount(c_gameCatalogUnit, UnitGetType(u), "AbilArray", c_playerAny);
+    for (i = 0; i < abils; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, UnitGetType(u), "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilMorph) {
+            return libCCAI_port_Give(u, Order(AbilityCommand(abil, 0)));
+        }
+    }
+    return false;
 }
 // A gas structure that is no harvest target (a Warcraft gold mine haunted or entangled, put on a geyser): the gatherer is put to it
 // the way the race does it. One that takes its gatherers in is told to load the gatherer (a wisp sent at an entangled mine only walks
