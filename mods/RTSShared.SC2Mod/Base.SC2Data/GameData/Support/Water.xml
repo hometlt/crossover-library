@@ -2,7 +2,7 @@
 <Catalog>
     <!-- Water zones and fleets (25.11.2026).
 
-         A map marks its water with invisible water platforms (RTSWaterPlatform1x1/2x2/4x4/8x8, neutral, placed over the
+         A map marks its water with invisible water platforms (RTSWaterPlatform1x1/2x2/4x4/8x8/16x16, neutral, placed over the
          water like pathing blockers). Water and the low ground around it are one cliff level. Checked in game 25.11.
 
          - Pathing. A platform's footprint shape has border type 5, the engine's deep-water pathing type (E_PathingType
@@ -70,6 +70,17 @@
     <CFootprint id="RTSFootprintWaterMark8x8">
         <Layers index="Check" Area="-4,-4,4,4"><Rows index="0" value="........"/><Rows index="1" value="........"/><Rows index="2" value="........"/><Rows index="3" value="........"/><Rows index="4" value="........"/><Rows index="5" value="........"/><Rows index="6" value="........"/><Rows index="7" value="........"/></Layers>
         <Layers index="Place" Area="-4,-4,4,4"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="xxxxxxxx"/><Rows index="1" value="xxxxxxxx"/><Rows index="2" value="xxxxxxxx"/><Rows index="3" value="xxxxxxxx"/><Rows index="4" value="xxxxxxxx"/><Rows index="5" value="xxxxxxxx"/><Rows index="6" value="xxxxxxxx"/><Rows index="7" value="xxxxxxxx"/></Layers>
+        <EditorCategories value="FootprintGroup:SpecificDoodads"/>
+    </CFootprint>
+    <CFootprint id="RTSFootprintWater16x16">
+        <Layers index="Check" Area="-8,-8,8,8"><Rows index="0" value="................"/><Rows index="1" value="................"/><Rows index="2" value="................"/><Rows index="3" value="................"/><Rows index="4" value="................"/><Rows index="5" value="................"/><Rows index="6" value="................"/><Rows index="7" value="................"/><Rows index="8" value="................"/><Rows index="9" value="................"/><Rows index="10" value="................"/><Rows index="11" value="................"/><Rows index="12" value="................"/><Rows index="13" value="................"/><Rows index="14" value="................"/><Rows index="15" value="................"/></Layers>
+        <Layers index="Place" Area="-8,-8,8,8"><Rows index="0" value="................"/><Rows index="1" value="................"/><Rows index="2" value="................"/><Rows index="3" value="................"/><Rows index="4" value="................"/><Rows index="5" value="................"/><Rows index="6" value="................"/><Rows index="7" value="................"/><Rows index="8" value="................"/><Rows index="9" value="................"/><Rows index="10" value="................"/><Rows index="11" value="................"/><Rows index="12" value="................"/><Rows index="13" value="................"/><Rows index="14" value="................"/><Rows index="15" value="................"/></Layers>
+        <Shape><Radius value="11.3137"/><Offsets value="-8,-8;-8,8;8,8;8,-8"/><Borders value="3,0,5;0,1,5;1,2,5;2,3,5"/></Shape>
+        <EditorCategories value="FootprintGroup:SpecificDoodads"/>
+    </CFootprint>
+    <CFootprint id="RTSFootprintWaterMark16x16">
+        <Layers index="Check" Area="-8,-8,8,8"><Rows index="0" value="................"/><Rows index="1" value="................"/><Rows index="2" value="................"/><Rows index="3" value="................"/><Rows index="4" value="................"/><Rows index="5" value="................"/><Rows index="6" value="................"/><Rows index="7" value="................"/><Rows index="8" value="................"/><Rows index="9" value="................"/><Rows index="10" value="................"/><Rows index="11" value="................"/><Rows index="12" value="................"/><Rows index="13" value="................"/><Rows index="14" value="................"/><Rows index="15" value="................"/></Layers>
+        <Layers index="Place" Area="-8,-8,8,8"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="xxxxxxxxxxxxxxxx"/><Rows index="1" value="xxxxxxxxxxxxxxxx"/><Rows index="2" value="xxxxxxxxxxxxxxxx"/><Rows index="3" value="xxxxxxxxxxxxxxxx"/><Rows index="4" value="xxxxxxxxxxxxxxxx"/><Rows index="5" value="xxxxxxxxxxxxxxxx"/><Rows index="6" value="xxxxxxxxxxxxxxxx"/><Rows index="7" value="xxxxxxxxxxxxxxxx"/><Rows index="8" value="xxxxxxxxxxxxxxxx"/><Rows index="9" value="xxxxxxxxxxxxxxxx"/><Rows index="10" value="xxxxxxxxxxxxxxxx"/><Rows index="11" value="xxxxxxxxxxxxxxxx"/><Rows index="12" value="xxxxxxxxxxxxxxxx"/><Rows index="13" value="xxxxxxxxxxxxxxxx"/><Rows index="14" value="xxxxxxxxxxxxxxxx"/><Rows index="15" value="xxxxxxxxxxxxxxxx"/></Layers>
         <EditorCategories value="FootprintGroup:SpecificDoodads"/>
     </CFootprint>
     <!-- Building footprints refuse DropOff, so land buildings are not placed on water. A mod cannot amend the class
@@ -179,6 +190,16 @@
         <PlacementFootprint value="RTSFootprintWaterMark8x8"/>
     </CUnit>
     <CEffectCreateUnit id="RTSWaterMark8x8" parent="RTSWaterMark1x1"><SpawnUnit value="RTSWaterMark8x8"/></CEffectCreateUnit>
+    <CUnit id="RTSWaterPlatform16x16" parent="RTSWaterPlatform1x1">
+        <Footprint value="RTSFootprintWater16x16"/>
+        <PlacementFootprint value="RTSFootprintWater16x16"/>
+        <BehaviorArray index="0" Link="RTSWaterPlatform16x16"/>
+    </CUnit>
+    <CUnit id="RTSWaterMark16x16" parent="RTSWaterMark1x1">
+        <Footprint value="RTSFootprintWaterMark16x16"/>
+        <PlacementFootprint value="RTSFootprintWaterMark16x16"/>
+    </CUnit>
+    <CEffectCreateUnit id="RTSWaterMark16x16" parent="RTSWaterMark1x1"><SpawnUnit value="RTSWaterMark16x16"/></CEffectCreateUnit>
     <CActorUnit id="RTSWaterPlatform1x1" parent="PathingBlocker" unitName="RTSWaterPlatform1x1"></CActorUnit>
     <CActorUnit id="RTSWaterMark1x1" parent="PathingBlocker" unitName="RTSWaterMark1x1"><EditorModel value="Invisible"/></CActorUnit>
     <CActorUnit id="RTSWaterPlatform2x2" parent="PathingBlocker" unitName="RTSWaterPlatform2x2"><Scale value="2"/></CActorUnit>
@@ -187,6 +208,8 @@
     <CActorUnit id="RTSWaterMark4x4" parent="PathingBlocker" unitName="RTSWaterMark4x4"><EditorModel value="Invisible"/></CActorUnit>
     <CActorUnit id="RTSWaterPlatform8x8" parent="PathingBlocker" unitName="RTSWaterPlatform8x8"><Scale value="8"/></CActorUnit>
     <CActorUnit id="RTSWaterMark8x8" parent="PathingBlocker" unitName="RTSWaterMark8x8"><EditorModel value="Invisible"/></CActorUnit>
+    <CActorUnit id="RTSWaterPlatform16x16" parent="PathingBlocker" unitName="RTSWaterPlatform16x16"><Scale value="16"/></CActorUnit>
+    <CActorUnit id="RTSWaterMark16x16" parent="PathingBlocker" unitName="RTSWaterMark16x16"><EditorModel value="Invisible"/></CActorUnit>
 
     <!-- Platform pulse (its initial effect creates the mark): RTSInWater to every ground unit over the platform, drowning for land units. The search
          rectangle is 0.25 inside the platform on each side: the search hits a unit whose radius touches it, and a unit
@@ -200,6 +223,7 @@
     <CBehaviorBuff id="RTSWaterPlatform2x2" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform2x2"/><InitialEffect value="RTSWaterMark2x2"/></CBehaviorBuff>
     <CBehaviorBuff id="RTSWaterPlatform4x4" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform4x4"/><InitialEffect value="RTSWaterMark4x4"/></CBehaviorBuff>
     <CBehaviorBuff id="RTSWaterPlatform8x8" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform8x8"/><InitialEffect value="RTSWaterMark8x8"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSWaterPlatform16x16" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform16x16"/><InitialEffect value="RTSWaterMark16x16"/></CBehaviorBuff>
     <CEffectEnumArea id="RTSWaterPlatform1x1">
         <ImpactLocation Value="CasterUnit"/>
         <SearchFilters value="Ground;Self,Structure,Missile,UnderConstruction,Dead,Hidden,Invulnerable"/>
@@ -208,6 +232,7 @@
     <CEffectEnumArea id="RTSWaterPlatform2x2" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="1.5" RectangleHeight="1.5"/></CEffectEnumArea>
     <CEffectEnumArea id="RTSWaterPlatform4x4" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="3.5" RectangleHeight="3.5"/></CEffectEnumArea>
     <CEffectEnumArea id="RTSWaterPlatform8x8" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="7.5" RectangleHeight="7.5"/></CEffectEnumArea>
+    <CEffectEnumArea id="RTSWaterPlatform16x16" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="15.5" RectangleHeight="15.5"/></CEffectEnumArea>
     <CEffectSet id="RTSWaterPlatformSet">
         <EffectArray value="RTSInWater"/>
         <EffectArray value="RTSDrown"/>
