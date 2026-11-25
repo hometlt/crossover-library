@@ -358,5 +358,9 @@ bool libCCAI_gf_ModelBegin(int player) {
             if (k != 0 && k != type) { libCCAI_ModelOutpost[player] = product; break; }
         }
     }
+    // A worker that is put down to become a structure (an Allied prospector becomes a command hub, which takes the ore in): it founds
+    // the bases a yard cannot reach (the Allied held two refineries and some twenty prospectors all game, 25.11.2026).
+    type = libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker];
+    if (libCCAI_ModelOutpost[player] == 0 && type != 0 && libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0 && libCCAI_port_TypeDeploysInto(type) != 0) { libCCAI_ModelOutpost[player] = type; }
     return hall;
 }

@@ -289,6 +289,9 @@ bool libCCAI_gf_EcoAfford(int player, int role, int keep) {
     // What the army still lacks for its first structure is kept back from the workers, halls and gas structures (a ZOCOM spent every
     // mineral on dozers and command centres and had no army structure at 5 minutes, 21.11.2026).
     if (role != libCCAI_ROLE_Supply && role != 6 && role != 7) { a -= libCCAI_EcoArmyWant[player]; }
+    // The next base's price, while it is saved for, is left alone by the economy's other spending too, not only the army's: the Allied had
+    // 185 minerals each time the third refinery was asked, 682 times in 900 s, two refineries and some twenty prospectors all game (25.11.2026).
+    if (role != libCCAI_ROLE_Hall && role != libCCAI_ROLE_Supply) { a -= libCCAI_EcoSaving[player]; }
     b = libCCAI_port_Stock(player, 1);
     for (slot = 0; slot < 8; slot += 1) {
         if (libCCAI_PendingRole[player * 8 + slot] == 0) { continue; }
@@ -1675,6 +1678,8 @@ void libCCAI_gf_EcoExpandOutpost(int player, int site) {
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(player, i);
         type = libCCAI_port_UnitType(u);
+        // One being put down by the site (a prospector turning into a command hub takes 30 s): wait for it, another is not sent.
+        if (!libCCAI_port_UnitReady(u) && type == outpost && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_SiteX[site], libCCAI_SiteY[site]) <= 12.0) { return; }
         if (!libCCAI_port_UnitReady(u)) { continue; }
         if ((type == outpost || type == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed]) && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_SiteX[site], libCCAI_SiteY[site]) <= 12.0) { stands = true; }
         if (type == libCCAI_ModelOutpost[player] && (carrier < 0 || u == libCCAI_EcoOutpostUnit[player] - 1)) { carrier = u; }
