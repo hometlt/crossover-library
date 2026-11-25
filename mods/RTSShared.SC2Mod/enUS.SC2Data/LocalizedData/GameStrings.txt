@@ -200,4 +200,3 @@ Behavior/Rank/RTSVeterancy1=Veteran
 Behavior/Rank/RTSVeterancy2=Elite
 Behavior/Rank/RTSVeterancy3=Heroic
 UI/RTSSuperweapons/Ready=Ready
-e_cmdCantBuildTooCloseToDropOff=Can’t place here: shipyards are built only on water, other buildings only on land

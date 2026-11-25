@@ -1,0 +1,1 @@
+﻿e_cmdCantBuildTooCloseToDropOff=Can’t place here: shipyards are built only on water, other buildings only on land

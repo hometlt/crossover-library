@@ -26,10 +26,6 @@
     <CMoverFlock id="RTSFleetAir" parent="Fly">
 
     </CMoverFlock>
-    <CMoverAvoid id="RTSFleetSubmarine" parent="Ground">
-        <PathMode value="Float"/>
-
-    </CMoverAvoid>
     <CMoverMissile id="RTSAirbombMover">
         <MotionPhases>
             <Driver value="Throw"/>

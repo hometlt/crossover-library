@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <!-- Water zones and fleets (25.11.2026).
+    <!-- RTSNaval: water zones and fleets (25.11.2026). A mod of its own so that a map with water connects only this (a
+         dependency of the map); RTSShared depends on it, so tib-data and the other game mods get it through RTSShared.
 
          A map marks its water with invisible water platforms (RTSWaterPlatform1x1/2x2/4x4/8x8/16x16, neutral, placed over the
          water like pathing blockers). Water and the low ground around it are one cliff level. Checked in game 25.11.
@@ -284,4 +285,9 @@
         <CombineArray value="RTSTargetIsWaterUnit"/>
         <Negate value="1"/>
     </CValidatorCombine>
+    <!-- Submarines: ground units on water (Float), seen only by detectors as Buried and Cloaked units. -->
+    <CMoverAvoid id="RTSFleetSubmarine" parent="Ground">
+        <PathMode value="Float"/>
+
+    </CMoverAvoid>
 </Catalog>
