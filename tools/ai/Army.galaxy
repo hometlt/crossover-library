@@ -2869,6 +2869,8 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
             batchMoved = true;
         }
         final = libCCAI_port_Distance(libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player], tx, ty) <= libCCAI_ARMY_Final;
+        // A point stuck just short of the target (13 from an empty Terran start for 400 s, HWHuman): in at the end, so someone gets there.
+        if (!final && libCCAI_port_Distance(libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player], tx, ty) <= 20.0 && now - libCCAI_ArmyGroupAt[player] >= 3 * libCCAI_gf_GroupPatience(player)) { final = true; }
         engaged = libCCAI_ArmyLocal[player] >= libCCAI_ARMY_Worth;
         // The enemy met: the point goes to the nearest of it, and everybody with it.
         if (engaged && !final && libCCAI_port_Distance(libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player], libCCAI_ArmyFoeX[player], libCCAI_ArmyFoeY[player]) > 3.0) {
