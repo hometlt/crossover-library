@@ -27,6 +27,7 @@
 
     </CMoverFlock>
     <CMoverAvoid id="RTSFleetSubmarine" parent="Ground">
+        <PathMode value="Float"/>
 
     </CMoverAvoid>
     <CMoverMissile id="RTSAirbombMover">

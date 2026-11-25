@@ -29,4 +29,5 @@
     <Catalog path="GameData/Support/AttachmentMethods.xml"/>
     <Catalog path="GameData/Support/GenericUtilities.xml"/>
     <Catalog path="GameData/Support/Changeling.xml"/>
+    <Catalog path="GameData/Support/Water.xml"/>
 </Includes>

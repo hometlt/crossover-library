@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <!-- Water zones and fleets (25.11.2026).
+
+         A map marks its water with invisible water platforms (RTSWaterPlatform1x1/2x2/4x4/8x8, neutral, placed over the
+         water like pathing blockers). Water and the low ground around it are one cliff level. Checked in game 25.11.
+
+         - Pathing. A platform's footprint shape has border type 5, the engine's deep-water pathing type (E_PathingType
+           WaterDeep; the third number of each Borders entry is the pathing type: 0 ground, 1 shallow water, 2 building,
+           3 cliff, 4 none, 5 deep water). The pathfinder keeps Ground movers out of it and Float movers (ships, which
+           cannot even be placed on land) inside it; the Amphibious path mode crosses it. Adjacent platforms join into
+           one sea.
+         - Building. At birth a platform creates its water mark (RTSWaterMarkNxN): a footprint without shape that marks
+           its cells DropOff. The building footprints amended here refuse DropOff, so land buildings cannot be placed on
+           water; shipyards (placement footprint RTSFootprint3x3Water) need it, so they are placed only on water. On
+           land DropOff lies only under resource drop-off buildings, which no building can overlap anyway. Found in game:
+           a unit's footprint marks cells only when the unit has Collide Structure; such a unit with a shape blocks
+           building on it, so mark and shape are two units; the engine's Water flag cannot be set by a unit footprint;
+           a building command refuses NoBuild cells even when the footprint check ignores NoBuild. The placement error
+           (e_cmdCantBuildTooCloseToDropOff) is reworded in this mod's GameStrings.
+         - Every 0.5 s a platform gives the ground units over it RTSInWater and kills those that are neither naval
+           (RTSNaval) nor amphibious (RTSAmphibious); RTSNaval kills its unit after a second out of water. These catch
+           what the pathfinder cannot: units created, dropped or morphed in the wrong place.
+
+         Wiring a unit: ships get Mover RTSFleetSurface (submarines RTSFleetSubmarine) and BehaviorArray RTSNaval;
+         amphibious units Mover RTSAmphibious and BehaviorArray RTSAmphibious; shipyards PlacementFootprint
+         RTSFootprint3x3Water and Footprint RTSFootprint3x3ContourWater. Submarines are naval units with the Buried and Cloaked flags (seen only by detectors),
+         like burrowed units. -->
+
+    <!-- Footprints. Platform: the deep-water shape only. Mark: DropOff over the platform's cells. -->
+    <CFootprint id="RTSFootprintWater1x1">
+        <Layers index="Check" Area="0,0,1,1"><Rows index="0" value="."/></Layers>
+        <Layers index="Place" Area="0,0,1,1"><Rows index="0" value="."/></Layers>
+        <Shape><Radius value="0.7071"/><Offsets value="-0.5,-0.5;-0.5,0.5;0.5,0.5;0.5,-0.5"/><Borders value="3,0,5;0,1,5;1,2,5;2,3,5"/></Shape>
+        <EditorCategories value="FootprintGroup:SpecificDoodads"/>
+    </CFootprint>
+    <CFootprint id="RTSFootprintWaterMark1x1">
+        <Layers index="Check" Area="0,0,1,1"><Rows index="0" value="."/></Layers>
+        <Layers index="Place" Area="0,0,1,1"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="x"/></Layers>
+        <EditorCategories value="FootprintGroup:SpecificDoodads"/>
+    </CFootprint>
+    <CFootprint id="RTSFootprintWater2x2">
+        <Layers index="Check" Area="-1,-1,1,1"><Rows index="0" value=".."/><Rows index="1" value=".."/></Layers>
+        <Layers index="Place" Area="-1,-1,1,1"><Rows index="0" value=".."/><Rows index="1" value=".."/></Layers>
+        <Shape><Radius value="1.4142"/><Offsets value="-1,-1;-1,1;1,1;1,-1"/><Borders value="3,0,5;0,1,5;1,2,5;2,3,5"/></Shape>
+        <EditorCategories value="FootprintGroup:SpecificDoodads"/>
+    </CFootprint>
+    <CFootprint id="RTSFootprintWaterMark2x2">
+        <Layers index="Check" Area="-1,-1,1,1"><Rows index="0" value=".."/><Rows index="1" value=".."/></Layers>
+        <Layers index="Place" Area="-1,-1,1,1"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="xx"/><Rows index="1" value="xx"/></Layers>
+        <EditorCategories value="FootprintGroup:SpecificDoodads"/>
+    </CFootprint>
+    <CFootprint id="RTSFootprintWater4x4">
+        <Layers index="Check" Area="-2,-2,2,2"><Rows index="0" value="...."/><Rows index="1" value="...."/><Rows index="2" value="...."/><Rows index="3" value="...."/></Layers>
+        <Layers index="Place" Area="-2,-2,2,2"><Rows index="0" value="...."/><Rows index="1" value="...."/><Rows index="2" value="...."/><Rows index="3" value="...."/></Layers>
+        <Shape><Radius value="2.8284"/><Offsets value="-2,-2;-2,2;2,2;2,-2"/><Borders value="3,0,5;0,1,5;1,2,5;2,3,5"/></Shape>
+        <EditorCategories value="FootprintGroup:SpecificDoodads"/>
+    </CFootprint>
+    <CFootprint id="RTSFootprintWaterMark4x4">
+        <Layers index="Check" Area="-2,-2,2,2"><Rows index="0" value="...."/><Rows index="1" value="...."/><Rows index="2" value="...."/><Rows index="3" value="...."/></Layers>
+        <Layers index="Place" Area="-2,-2,2,2"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="xxxx"/><Rows index="1" value="xxxx"/><Rows index="2" value="xxxx"/><Rows index="3" value="xxxx"/></Layers>
+        <EditorCategories value="FootprintGroup:SpecificDoodads"/>
+    </CFootprint>
+    <CFootprint id="RTSFootprintWater8x8">
+        <Layers index="Check" Area="-4,-4,4,4"><Rows index="0" value="........"/><Rows index="1" value="........"/><Rows index="2" value="........"/><Rows index="3" value="........"/><Rows index="4" value="........"/><Rows index="5" value="........"/><Rows index="6" value="........"/><Rows index="7" value="........"/></Layers>
+        <Layers index="Place" Area="-4,-4,4,4"><Rows index="0" value="........"/><Rows index="1" value="........"/><Rows index="2" value="........"/><Rows index="3" value="........"/><Rows index="4" value="........"/><Rows index="5" value="........"/><Rows index="6" value="........"/><Rows index="7" value="........"/></Layers>
+        <Shape><Radius value="5.6569"/><Offsets value="-4,-4;-4,4;4,4;4,-4"/><Borders value="3,0,5;0,1,5;1,2,5;2,3,5"/></Shape>
+        <EditorCategories value="FootprintGroup:SpecificDoodads"/>
+    </CFootprint>
+    <CFootprint id="RTSFootprintWaterMark8x8">
+        <Layers index="Check" Area="-4,-4,4,4"><Rows index="0" value="........"/><Rows index="1" value="........"/><Rows index="2" value="........"/><Rows index="3" value="........"/><Rows index="4" value="........"/><Rows index="5" value="........"/><Rows index="6" value="........"/><Rows index="7" value="........"/></Layers>
+        <Layers index="Place" Area="-4,-4,4,4"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="xxxxxxxx"/><Rows index="1" value="xxxxxxxx"/><Rows index="2" value="xxxxxxxx"/><Rows index="3" value="xxxxxxxx"/><Rows index="4" value="xxxxxxxx"/><Rows index="5" value="xxxxxxxx"/><Rows index="6" value="xxxxxxxx"/><Rows index="7" value="xxxxxxxx"/></Layers>
+        <EditorCategories value="FootprintGroup:SpecificDoodads"/>
+    </CFootprint>
+    <!-- Building footprints refuse DropOff, so land buildings are not placed on water. A mod cannot amend the class
+         default footprint, so the stock placement footprints that buildings use are amended here (tib-data amends its own
+         in their files). The shipyard footprint is stock Footprint3x3 that needs DropOff instead. -->
+    <CFootprint id="Footprint1x1"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <CFootprint id="Footprint1x1Contour"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <CFootprint id="Footprint1x1CreepNormal"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <CFootprint id="Footprint1x1Underground"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <CFootprint id="Footprint2x2"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <CFootprint id="Footprint3x3"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <CFootprint id="Footprint3x3Contour"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <CFootprint id="Footprint3x3CappedGeyser"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <CFootprint id="Footprint4x4"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <CFootprint id="Footprint5x5Contour"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <CFootprint id="Footprint5x5DropOff"><Layers index="Check"><Sets index="0"><Negative index="DropOff" value="1"/></Sets></Layers></CFootprint>
+    <!-- Shipyard footprint (the building's own, checked again when it is placed): stock Footprint3x3Contour without
+         the DropOff refusal. -->
+    <CFootprint id="RTSFootprint3x3ContourWater" parent="Footprint3x3Contour">
+        <Layers index="Check"><Sets index="0"><Negative index="DropOff" value="0"/></Sets></Layers>
+    </CFootprint>
+    <CFootprint id="RTSFootprint3x3Water">
+        <Layers index="Check" Area="-1,-1,2,2">
+            <Sets index="0" Character="x"><Negative index="DropOff" value="0"/><Positive index="DropOff" value="1"/></Sets>
+            <Rows value="xxx"/><Rows value="xxx"/><Rows value="xxx"/>
+        </Layers>
+        <Layers index="Place" Area="-1,-1,2,2"><Rows value="xxx"/><Rows value="xxx"/><Rows value="xxx"/></Layers>
+        <Shape>
+            <Radius value="2.1213"/>
+            <Offsets value="-1.5,-1.5;-1.5,1.5;1.5,1.5;1.5,-1.5"/>
+            <Borders value="3,0,2;0,1,2;1,2,2;2,3,2"/>
+        </Shape>
+    </CFootprint>
+
+    <!-- Movers: Float keeps a ship inside deep water; Amphibious paths over land and water. -->
+    <CMoverAvoid id="RTSFleetSurface" parent="Ground">
+        <PathMode value="Float"/>
+    </CMoverAvoid>
+    <CMoverAvoid id="RTSAmphibious" parent="Ground">
+        <PathMode value="Amphibious"/>
+    </CMoverAvoid>
+
+    <!-- Platforms (placed by the map; invisible in game, the editor shows the pathing blocker helper) and their marks. -->
+    <CUnit id="RTSWaterPlatform1x1" parent="PATHINGBLOCKER">
+        <Footprint value="RTSFootprintWater1x1"/>
+        <PlacementFootprint value="RTSFootprintWater1x1"/>
+        <Radius value="0"/>
+        <InnerRadius value="0"/>
+        <Collide index="Burrow" value="0"/>
+        <Collide index="Ground" value="0"/>
+        <Collide index="Structure" value="0"/>
+        <Collide index="Small" value="0"/>
+        <FlagArray index="Movable" value="0"/>
+        <FlagArray index="Turnable" value="0"/>
+        <FlagArray index="NoScore" value="1"/>
+        <FlagArray index="CreateVisible" value="1"/>
+        <FogVisibility value="Snapshot"/>
+        <BehaviorArray Link="RTSWaterPlatform1x1"/>
+        <EditorCategories value="ObjectType:Other,ObjectFamily:Melee"/>
+    </CUnit>
+    <CUnit id="RTSWaterMark1x1" parent="RTSWaterPlatform1x1">
+        <Footprint value="RTSFootprintWaterMark1x1"/>
+        <PlacementFootprint value="RTSFootprintWaterMark1x1"/>
+        <Collide index="Structure" value="1"/>
+        <BehaviorArray index="0" removed="1"/>
+    </CUnit>
+    <CEffectCreateUnit id="RTSWaterMark1x1">
+        <SpawnUnit value="RTSWaterMark1x1"/>
+        <SpawnOwner Value="Caster"/>
+        <WhichLocation Value="CasterUnit"/>
+        <!-- exactly on the platform: no placement search, no offset; a mark is no birth and uses no food -->
+        <CreateFlags index="Placement" value="0"/>
+        <CreateFlags index="OffsetByRadius" value="0"/>
+        <CreateFlags index="NormalizeSpawnOffset" value="0"/>
+        <CreateFlags index="Birth" value="0"/>
+        <CreateFlags index="DropOff" value="0"/>
+        <CreateFlags index="UseFood" value="0"/>
+        <CreateFlags index="ProvideFood" value="0"/>
+    </CEffectCreateUnit>
+    <CUnit id="RTSWaterPlatform2x2" parent="RTSWaterPlatform1x1">
+        <Footprint value="RTSFootprintWater2x2"/>
+        <PlacementFootprint value="RTSFootprintWater2x2"/>
+        <BehaviorArray index="0" Link="RTSWaterPlatform2x2"/>
+    </CUnit>
+    <CUnit id="RTSWaterMark2x2" parent="RTSWaterMark1x1">
+        <Footprint value="RTSFootprintWaterMark2x2"/>
+        <PlacementFootprint value="RTSFootprintWaterMark2x2"/>
+    </CUnit>
+    <CEffectCreateUnit id="RTSWaterMark2x2" parent="RTSWaterMark1x1"><SpawnUnit value="RTSWaterMark2x2"/></CEffectCreateUnit>
+    <CUnit id="RTSWaterPlatform4x4" parent="RTSWaterPlatform1x1">
+        <Footprint value="RTSFootprintWater4x4"/>
+        <PlacementFootprint value="RTSFootprintWater4x4"/>
+        <BehaviorArray index="0" Link="RTSWaterPlatform4x4"/>
+    </CUnit>
+    <CUnit id="RTSWaterMark4x4" parent="RTSWaterMark1x1">
+        <Footprint value="RTSFootprintWaterMark4x4"/>
+        <PlacementFootprint value="RTSFootprintWaterMark4x4"/>
+    </CUnit>
+    <CEffectCreateUnit id="RTSWaterMark4x4" parent="RTSWaterMark1x1"><SpawnUnit value="RTSWaterMark4x4"/></CEffectCreateUnit>
+    <CUnit id="RTSWaterPlatform8x8" parent="RTSWaterPlatform1x1">
+        <Footprint value="RTSFootprintWater8x8"/>
+        <PlacementFootprint value="RTSFootprintWater8x8"/>
+        <BehaviorArray index="0" Link="RTSWaterPlatform8x8"/>
+    </CUnit>
+    <CUnit id="RTSWaterMark8x8" parent="RTSWaterMark1x1">
+        <Footprint value="RTSFootprintWaterMark8x8"/>
+        <PlacementFootprint value="RTSFootprintWaterMark8x8"/>
+    </CUnit>
+    <CEffectCreateUnit id="RTSWaterMark8x8" parent="RTSWaterMark1x1"><SpawnUnit value="RTSWaterMark8x8"/></CEffectCreateUnit>
+    <CActorUnit id="RTSWaterPlatform1x1" parent="PathingBlocker" unitName="RTSWaterPlatform1x1"></CActorUnit>
+    <CActorUnit id="RTSWaterMark1x1" parent="PathingBlocker" unitName="RTSWaterMark1x1"><EditorModel value="Invisible"/></CActorUnit>
+    <CActorUnit id="RTSWaterPlatform2x2" parent="PathingBlocker" unitName="RTSWaterPlatform2x2"><Scale value="2"/></CActorUnit>
+    <CActorUnit id="RTSWaterMark2x2" parent="PathingBlocker" unitName="RTSWaterMark2x2"><EditorModel value="Invisible"/></CActorUnit>
+    <CActorUnit id="RTSWaterPlatform4x4" parent="PathingBlocker" unitName="RTSWaterPlatform4x4"><Scale value="4"/></CActorUnit>
+    <CActorUnit id="RTSWaterMark4x4" parent="PathingBlocker" unitName="RTSWaterMark4x4"><EditorModel value="Invisible"/></CActorUnit>
+    <CActorUnit id="RTSWaterPlatform8x8" parent="PathingBlocker" unitName="RTSWaterPlatform8x8"><Scale value="8"/></CActorUnit>
+    <CActorUnit id="RTSWaterMark8x8" parent="PathingBlocker" unitName="RTSWaterMark8x8"><EditorModel value="Invisible"/></CActorUnit>
+
+    <!-- Platform pulse (its initial effect creates the mark): RTSInWater to every ground unit over the platform, drowning for land units. The search
+         rectangle is 0.25 inside the platform on each side: the search hits a unit whose radius touches it, and a unit
+         walking along the shore keeps its centre a radius away from the water, so it must not be touched. -->
+    <CBehaviorBuff id="RTSWaterPlatform1x1">
+        <InfoFlags index="Hidden" value="1"/>
+        <Period value="0.5"/>
+        <PeriodicEffect value="RTSWaterPlatform1x1"/>
+        <InitialEffect value="RTSWaterMark1x1"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RTSWaterPlatform2x2" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform2x2"/><InitialEffect value="RTSWaterMark2x2"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSWaterPlatform4x4" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform4x4"/><InitialEffect value="RTSWaterMark4x4"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSWaterPlatform8x8" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform8x8"/><InitialEffect value="RTSWaterMark8x8"/></CBehaviorBuff>
+    <CEffectEnumArea id="RTSWaterPlatform1x1">
+        <ImpactLocation Value="CasterUnit"/>
+        <SearchFilters value="Ground;Self,Structure,Missile,UnderConstruction,Dead,Hidden,Invulnerable"/>
+        <AreaArray RectangleWidth="0.5" RectangleHeight="0.5" Effect="RTSWaterPlatformSet"/>
+    </CEffectEnumArea>
+    <CEffectEnumArea id="RTSWaterPlatform2x2" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="1.5" RectangleHeight="1.5"/></CEffectEnumArea>
+    <CEffectEnumArea id="RTSWaterPlatform4x4" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="3.5" RectangleHeight="3.5"/></CEffectEnumArea>
+    <CEffectEnumArea id="RTSWaterPlatform8x8" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="7.5" RectangleHeight="7.5"/></CEffectEnumArea>
+    <CEffectSet id="RTSWaterPlatformSet">
+        <EffectArray value="RTSInWater"/>
+        <EffectArray value="RTSDrown"/>
+    </CEffectSet>
+    <CEffectApplyBehavior id="RTSInWater">
+        <WhichUnit Value="Target"/>
+        <Behavior value="RTSInWater"/>
+    </CEffectApplyBehavior>
+    <CBehaviorBuff id="RTSInWater">
+        <InfoFlags index="Hidden" value="1"/>
+        <Duration value="1"/>
+        <MaxStackCount value="1"/>
+        <MaxStackCountPerCaster value="1"/>
+    </CBehaviorBuff>
+    <CEffectDamage id="RTSDrown">
+        <ValidatorArray value="RTSTargetIsLandUnit"/>
+        <ImpactLocation Value="TargetUnit"/>
+        <Flags index="Kill" value="1"/>
+        <Flags index="NoKillCredit" value="1"/>
+    </CEffectDamage>
+
+    <!-- Markers. RTSNaval also checks every second that its unit is over water. -->
+    <CBehaviorBuff id="RTSAmphibious">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RTSNaval">
+        <InfoFlags index="Hidden" value="1"/>
+        <Period value="1"/>
+        <PeriodicEffect value="RTSBeached"/>
+    </CBehaviorBuff>
+    <CEffectDamage id="RTSBeached">
+        <ValidatorArray value="RTSTargetIsOutOfWater"/>
+        <ImpactLocation Value="TargetUnit"/>
+        <Flags index="Kill" value="1"/>
+        <Flags index="NoKillCredit" value="1"/>
+    </CEffectDamage>
+
+    <!-- Validators (target unit). -->
+    <CValidatorUnitCompareBehaviorCount id="RTSTargetIsNaval"><WhichUnit Value="Target"/><Behavior value="RTSNaval"/><Compare value="GE"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSTargetIsAmphibious"><WhichUnit Value="Target"/><Behavior value="RTSAmphibious"/><Compare value="GE"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSTargetIsOutOfWater"><WhichUnit Value="Target"/><Behavior value="RTSInWater"/><Compare value="Eq"/><Value value="0"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorCombine id="RTSTargetIsWaterUnit">
+        <Type value="Or"/>
+        <CombineArray value="RTSTargetIsNaval"/>
+        <CombineArray value="RTSTargetIsAmphibious"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="RTSTargetIsLandUnit">
+        <Type value="And"/>
+        <CombineArray value="RTSTargetIsWaterUnit"/>
+        <Negate value="1"/>
+    </CValidatorCombine>
+</Catalog>

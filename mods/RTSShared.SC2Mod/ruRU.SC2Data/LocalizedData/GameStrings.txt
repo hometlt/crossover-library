@@ -198,3 +198,4 @@ Behavior/Rank/RTSVeterancy1=Ветеран
 Behavior/Rank/RTSVeterancy2=Элита
 Behavior/Rank/RTSVeterancy3=Герой
 UI/RTSSuperweapons/Ready=Готово
+e_cmdCantBuildTooCloseToDropOff=Здесь строить нельзя: верфи строятся только на воде, остальные здания — только на суше.
