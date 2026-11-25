@@ -634,6 +634,10 @@ int libCCAI_port_TypeResource(int type) {
     state = CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[type], "ResourceState", c_playerAny);
     if (state == "Raw") { return 1; }
     if (state == "Harvestable") { return 2; }
+    // A Warcraft gold mine haunted or entangled (put on a geyser, taking vespene) is no harvest target: an acolyte channels at it,
+    // a wisp goes into it. It is the race's gas structure all the same (the HyperWar Undead and Night Elves had no gas all game, 25.11.2026).
+    if (CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[type], "ResourceType", c_playerAny) == "Vespene"
+        && CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[type], "BuiltOn[0]", c_playerAny) != "") { return 2; }
     return 0;
 }
 int libCCAI_port_TypeMakes(int type) {
@@ -1041,6 +1045,36 @@ bool libCCAI_port_OrderGather(int uid, int resource) {
     }
     if (target == null || !UnitIsAlive(target)) { return false; }
     return libCCAI_port_Give(u, OrderTargetingUnit(AbilityCommand(libCCAI_port_TypeHarvest[type], 0), target));
+}
+// A gas structure that is no harvest target (a Warcraft gold mine haunted or entangled, put on a geyser): the gatherer is put to it
+// the way the race does it. One that takes its gatherers in is told to load the gatherer (a wisp sent at an entangled mine only walks
+// there); else the gatherer uses its own right-click ability at it (an acolyte channels; a plain right click made it stand by).
+bool libCCAI_port_OrderTakeGas(int uid, int sid) {
+    unit u;
+    unit s;
+    int abils;
+    int i;
+    string abil;
+    u = libCCAI_port_UnitBy(uid);
+    s = libCCAI_port_UnitBy(sid);
+    if (u == null || s == null || !UnitIsAlive(s)) { return false; }
+    abils = CatalogFieldValueCount(c_gameCatalogUnit, UnitGetType(s), "AbilArray", c_playerAny);
+    for (i = 0; i < abils; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, UnitGetType(s), "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil != "" && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilTransport) {
+            if (UnitIssueOrder(s, OrderTargetingUnit(AbilityCommand(abil, 0), u), c_orderQueueAddToEnd)) { return true; }
+            return false;
+        }
+    }
+    abils = CatalogFieldValueCount(c_gameCatalogUnit, UnitGetType(u), "AbilArray", c_playerAny);
+    for (i = 0; i < abils; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, UnitGetType(u), "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil == "" || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilEffectTarget) { continue; }
+        if (CatalogFieldValueGet(c_gameCatalogAbil, abil, "Flags[Smart]", c_playerAny) != "1") { continue; }
+        if (libCCAI_port_Give(u, OrderTargetingUnit(AbilityCommand(abil, 0), s))) { return true; }
+    }
+    if (libCCAI_port_Give(u, OrderTargetingUnit(AbilityCommand("smart", 0), s))) { return true; }
+    return false;
 }
 // Counted for the in-game check: preparations started, structures placed after one, held ones let out.
 int libCCAI_port_StatPrepare;

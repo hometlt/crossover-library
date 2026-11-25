@@ -300,12 +300,23 @@ bool libCCAI_gf_EcoAfford(int player, int role, int keep) {
     }
     return a >= libCCAI_ModelCostA[player * 8 + role] && b >= libCCAI_ModelCostB[player * 8 + role];
 }
+// Who takes the gas when it is not the worker: the one that builds the gas structure, when that is a unit that harvests nothing
+// (a HyperWar acolyte puts up the haunted gold mine and channels at it; the ghoul, the worker, takes minerals only); 0 otherwise.
+int libCCAI_gf_EcoGasWorker(int player) {
+    int maker;
+    maker = libCCAI_ModelMaker[(player * 8 + libCCAI_ROLE_Extractor) * 4];
+    if (maker == 0 || maker == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker] || libCCAI_port_TypeIsStructure(maker) || libCCAI_port_TypeHarvests(maker)) { return 0; }
+    return maker;
+}
 // How many workers a node takes; 0 when it cannot be gathered now.
 // Workers a gas structure of the player keeps busy just now: what its workers fill by nature,
 // more or fewer by the balance of the resources (three at most, none at least).
 int libCCAI_gf_EcoGasRoom(int player) {
     int room;
-    room = libCCAI_port_TypeGatherers(libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker], true) + libCCAI_EcoGasBias[player];
+    int taker;
+    taker = libCCAI_gf_EcoGasWorker(player);
+    if (taker == 0) { taker = libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker]; }
+    room = libCCAI_port_TypeGatherers(taker, true) + libCCAI_EcoGasBias[player];
     if (room > 3) { room = 3; }
     if (room < 0) { room = 0; }
     return room;
@@ -343,6 +354,7 @@ void libCCAI_gf_EcoCensus(int player) {
     int making;
     int horizon;
     int worker;
+    int gasWorker;
     bool ready;
     fixed x;
     fixed y;
@@ -443,10 +455,12 @@ void libCCAI_gf_EcoCensus(int player) {
             libCCAI_PendingRole[player * 8 + slot] = 0;
         }
     }
+    gasWorker = libCCAI_gf_EcoGasWorker(player);
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(player, i);
-        if (libCCAI_port_UnitType(u) != worker || !libCCAI_port_UnitReady(u)) { continue; }
-        libCCAI_EcoWorkers[player] = libCCAI_EcoWorkers[player] + 1;
+        if (!libCCAI_port_UnitReady(u)) { continue; }
+        if (libCCAI_port_UnitType(u) == worker) { libCCAI_EcoWorkers[player] = libCCAI_EcoWorkers[player] + 1; }
+        else if (gasWorker == 0 || libCCAI_port_UnitType(u) != gasWorker) { continue; }
         if (libCCAI_UnitJob[u] != libCCAI_JOB_Gather) { continue; }
         node = libCCAI_UnitNode[u] - 1;
         if (libCCAI_gf_EcoNodeUsable(player, node)) { libCCAI_NodeWorkers[node] = libCCAI_NodeWorkers[node] + 1; }
@@ -488,8 +502,10 @@ int libCCAI_gf_EcoPick(int player, int uid) {
     int room;
     int island;
     int site;
+    int taker;
     fixed x;
     fixed y;
+    taker = libCCAI_gf_EcoGasWorker(player);
     x = libCCAI_port_UnitX(uid);
     y = libCCAI_port_UnitY(uid);
     // A worker by a base reached by air gathers there only, and one elsewhere never there (no walk between).
@@ -509,6 +525,8 @@ int libCCAI_gf_EcoPick(int player, int uid) {
             load = libCCAI_NodeWorkers[node];
             room = libCCAI_gf_EcoNodeRoom(player, node);
             if (extra == 1 && libCCAI_SiteResourceGas[node]) { continue; }
+            // Gas taken by another kind than the worker is that kind's alone (ghouls sent there stood by the haunted mine, 25.11.2026).
+            if (libCCAI_SiteResourceGas[node] && taker != 0 && libCCAI_port_UnitType(uid) != taker) { continue; }
             if (room == 0 || load >= room + extra) { continue; }
             score = load * 100 + FloorI(libCCAI_port_Distance(x, y, libCCAI_SiteResourceX[node], libCCAI_SiteResourceY[node]));
             if (libCCAI_SiteResourceGas[node]) { score -= 250; }
@@ -553,8 +571,11 @@ void libCCAI_gf_EcoAssign(int player) {
     fixed sy;
     fixed len;
     fixed t;
+    int gasWorker;
+    bool gas;
     free = 0;
     gasFree = 0;
+    gasWorker = libCCAI_gf_EcoGasWorker(player);
     now = libCCAI_port_Time();
     for (k = 0; k < libCCAI_EcoNodeCount; k += 1) {
         node = libCCAI_EcoNode[k];
@@ -567,7 +588,8 @@ void libCCAI_gf_EcoAssign(int player) {
     count = libCCAI_port_UnitCount(player);
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(player, i);
-        if (libCCAI_port_UnitType(u) != libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker] || !libCCAI_port_UnitReady(u)) { continue; }
+        gas = gasWorker != 0 && libCCAI_port_UnitType(u) == gasWorker;
+        if ((libCCAI_port_UnitType(u) != libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker] && !gas) || !libCCAI_port_UnitReady(u)) { continue; }
         if (libCCAI_UnitJob[u] == libCCAI_JOB_Away) { continue; }
         if (libCCAI_UnitJob[u] == libCCAI_JOB_Build) {
             // A builder is left alone until its build has appeared or failed and it stands idle,
@@ -594,6 +616,8 @@ void libCCAI_gf_EcoAssign(int player) {
             else { continue; }
         }
         node = libCCAI_gf_EcoPick(player, u);
+        // The gas taker goes to gas only, and is left where it is when no gas wants it.
+        if (gas && (node < 0 || !libCCAI_SiteResourceGas[node])) { continue; }
         wx = libCCAI_port_UnitX(u);
         wy = libCCAI_port_UnitY(u);
         if (node >= 0) {
@@ -649,7 +673,8 @@ void libCCAI_gf_EcoAssign(int player) {
             libCCAI_port_OrderMove(u, tx, ty);
             continue;
         }
-        if (!libCCAI_port_OrderGather(u, node)) { continue; }
+        // A gas structure that is no harvest target (a haunted or entangled gold mine) is taken the race's own way.
+        if (!libCCAI_port_OrderGather(u, node) && !(libCCAI_SiteResourceGas[node] && libCCAI_NodeStructure[node] > 0 && libCCAI_port_OrderTakeGas(u, libCCAI_NodeStructure[node] - 1))) { continue; }
         if (libCCAI_SiteResourceGas[node]) { gasFree -= 1; }
         else { gasFree = 0; }
         if (libCCAI_NodeWorkers[node] < libCCAI_gf_EcoNodeRoom(player, node)) { free -= 1; }
@@ -754,6 +779,33 @@ void libCCAI_gf_EcoTrainBuilder(int player, int role) {
             if (!libCCAI_port_UnitReady(u) || libCCAI_port_UnitQueue(u) > 0 || libCCAI_port_MakeFind(libCCAI_port_UnitType(u), b, libCCAI_MAKE_Train) < 0) { continue; }
             if (libCCAI_port_OrderTrain(u, b)) { return; }
         }
+    }
+}
+// The gas taker that is not the worker is trained for the gas structures standing, two more for the building it also does
+// (three acolytes for six haunted mines left the Undead without gas, 25.11.2026).
+void libCCAI_gf_EcoTrainGasTakers(int player) {
+    int taker;
+    int i;
+    int u;
+    int have;
+    int want;
+    int count;
+    taker = libCCAI_gf_EcoGasWorker(player);
+    if (taker == 0 || libCCAI_EcoExtractors[player] == 0) { return; }
+    if (libCCAI_port_Stock(player, 0) < libCCAI_port_TypeCost(taker, 0) || libCCAI_port_Stock(player, 1) < libCCAI_port_TypeCost(taker, 1)) { return; }
+    if (libCCAI_port_SupplyUsed(player) + libCCAI_port_TypeFood(taker) * -1 > libCCAI_port_SupplyCap(player)) { return; }
+    want = libCCAI_EcoExtractors[player] * libCCAI_gf_EcoGasRoom(player) + 2;
+    have = 0;
+    count = libCCAI_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(player, i);
+        if (libCCAI_port_UnitType(u) == taker || libCCAI_port_UnitMaking(u) == taker) { have += 1; }
+    }
+    if (have >= want) { return; }
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(player, i);
+        if (!libCCAI_port_UnitReady(u) || libCCAI_port_UnitQueue(u) > 0 || libCCAI_port_MakeFind(libCCAI_port_UnitType(u), taker, libCCAI_MAKE_Train) < 0) { continue; }
+        if (libCCAI_port_OrderTrain(u, taker)) { return; }
     }
 }
 bool libCCAI_gf_EcoBuild(int player, int role, fixed x, fixed y, int node) {
@@ -1903,6 +1955,7 @@ void libCCAI_gf_EcoStep(int player) {
     if (libCCAI_EcoExtractors[player] == 0) { libCCAI_gf_EcoGas(player); }
     libCCAI_gf_EcoSupply(player);
     libCCAI_gf_EcoTrain(player);
+    libCCAI_gf_EcoTrainGasTakers(player);
     libCCAI_gf_EcoGas(player);
     libCCAI_gf_EcoExpand(player);
 }
