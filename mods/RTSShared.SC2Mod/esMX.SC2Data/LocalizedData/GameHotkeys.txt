@@ -1,7 +1,4 @@
-﻿Button/Hotkey/RTSAirplaneTargetAirport=C
-Button/Hotkey/RTSAirplaneRetreat=B
-Button/Hotkey/RTSAirplaneTakeOff=V
-Button/Hotkey/RTSEngineerCapture=D
+﻿Button/Hotkey/RTSEngineerCapture=D
 Button/Hotkey/RTSEngineerRestoreHusk=U
 Button/Hotkey/RTSSupportPage=V
 Button/Hotkey/RTSBuildingPage=B

@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CBehaviorBuff id="RTSDefense">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CValidatorUnitCompareBehaviorCount id="HasPowerShortage">
+        <Value value="1"/>
+        <Behavior value="RTSPowerShortage"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorCompareTrackedUnitsCount id="GenetronPowerSupplyHasPowerShortage">
+        <ResultFailed value="NotEnoughEnergy"/>
+        <Compare value="GT"/>
+        <BehaviorLink value="GenetronPowerSupplyTracker"/>
+        <TrackedUnitValidatorArray value="HasPowerShortage"/>
+        <TrackedUnitFilters value="-;Dead"/>
+    </CValidatorCompareTrackedUnitsCount>
+    <CValidatorPlayerRequirement id="PlayerHasPowerShortage">
+        <Find value="1"/>
+        <Value value="PlayerHasPowerShortage"/>
+    </CValidatorPlayerRequirement>
+    <CRequirement id="PlayerHasPowerShortage">
+        <NodeArray index="Use" Link="RTSPowerShortage"/>
+    </CRequirement>
+    <CRequirementCountBehavior id="RTSPowerShortage" parent="CB" />
+    <CBehaviorBuff id="RTSPowerShortage">
+        <Alignment value="Negative"/>
+        <InfoIcon value="Assets\Textures\btn-ability-protoss-chronoboost.dds"/>
+        <EditorCategories value="AbilityorEffectType:Units,Race:Protoss"/>
+        <BuffFlags index="DisableWhileUnderConstruction" value="1"/>
+        <TimeScaleSource Value="Global"/>
+        <!--        <BehaviorCategories index="Fast" value="1"/>-->
+        <!--        <InfoFlags index="Hidden" value="0"/>-->
+        <!--        <DisableValidatorArray value="GenetronPowerSupplyGE05"/>-->
+        <!--        <DisableValidatorArray value="PlayerHasNoPowerPlant"/>-->
+        <!--        <DisableValidatorArray value="PlayerHasPowerShortage"/>-->
+        <!--        <DisableValidatorArray value="GenetronPowerSupplyHasPowerShortage"/>-->
+                
+        <Modification >
+            <RateMultiplierArray index="Charge" value="0.5"/>
+            <RateMultiplierArray index="Cooldown" value="0.5"/>
+            <RateMultiplierArray index="Morph" value="0.5"/>
+            <RateMultiplierArray index="Progress" value="0.5"/>
+            <RateMultiplierArray index="Queueable" value="0.5"/>
+            <RateMultiplierArray index="Spawn" value="0.5"/>
+            <RateMultiplierArray index="Creep" value="0.5"/>
+            
+            <BehaviorCategoryDurationFactor index="User10" value="1"/>
+
+
+            <StateFlags index="SuppressAttack" value="1"/>
+            <StateFlags index="SuppressRadar" value="1"/>
+
+            <AbilCategoriesDisable index="CanBeDisabled" value="1"/>
+            <AbilClassDisableArray index="CAbilAttack" value="1"/>
+
+            <ModifyFlags index="DisableWeapons" value="1"/>
+
+        </Modification>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RTSPowerDrain">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <InitialEffect value="RTSPowerUserAB"/>
+        <InfoFlags index="Hidden" value="1"/>
+        <MaxStackCount value="65535"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RTSPowerGeneration">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <InitialEffect value="RTSPowerUserAB"/>
+        <InfoFlags index="Hidden" value="1"/>
+        <MaxStackCount value="65535"/>
+    </CBehaviorBuff>
+    <CButton id="RTSPowerShutdown">
+        <Icon value="Assets\Icons\abilities\btn-cnc-ability-powershutdown.dds"/>
+        <TintRacially value="1"/>
+    </CButton>
+    <CEffectSwitch id="RTSPowerShutdownSwitch">
+        <CaseArray Validator="IsNotRTSPowerShutdown" Effect="RTSPowerShutdownAB"/>
+        <CaseArray Validator="IsRTSPowerShutdown" Effect="RTSPowerShutdownRB"/>
+    </CEffectSwitch>
+    <CEffectApplyBehavior id="RTSPowerShutdownAB">
+        <Behavior value="RTSPowerShutdown"/>
+        <ValidatorArray value="RTSPowerShutdownTargetFilters"/>
+    </CEffectApplyBehavior>
+    <CEffectRemoveBehavior id="RTSPowerShutdownRB">
+        <ValidatorArray value="NotRTSPowerShutdownCooldown"/>
+        <BehaviorLink value="RTSPowerShutdown"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CBehaviorBuff id="RTSPowerShutdown">
+        <InfoIcon value="Assets\icons\ui\icon-power-nobg.dds"/>
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <TimeScaleSource Value="Global"/>
+        <Modification>
+            <RateMultiplierArray index="Charge" value="0.001"/>
+            <RateMultiplierArray index="Cooldown" value="0.001"/>
+            <RateMultiplierArray index="Morph" value="0.001"/>
+            <RateMultiplierArray index="Progress" value="0.001"/>
+            <RateMultiplierArray index="Queueable" value="0.001"/>
+            <RateMultiplierArray index="Spawn" value="0.001"/>
+            <RateMultiplierArray index="Creep" value="0.001"/>
+            
+            <BehaviorCategoryDurationFactor index="User10" value="999"/>
+
+            <!-- <StateFlags index="Stun" value="1"/> -->
+            <StateFlags index="SuppressAttack" value="1"/>
+            <StateFlags index="SuppressDetection" value="1"/>
+            <StateFlags index="SuppressFoodMade" value="1"/>
+            <StateFlags index="SuppressRadar" value="1"/>
+            <StateFlags index="SuppressTech" value="1"/>
+
+            <AbilCategoriesDisable index="CanBeDisabled" value="1"/>
+            <!-- <AbilClassDisableArray index="CAbilTrain" value="1"/> -->
+            <!-- <AbilClassDisableArray index="CAbilWarpTrain" value="1"/> -->
+            <AbilClassDisableArray index="CAbilBuild" value="1"/>
+            <!-- <AbilClassDisableArray index="CAbilResearch" value="1"/> -->
+            <!-- <AbilClassDisableArray index="CAbilSpecialize" value="1"/> -->
+            <!-- <AbilClassDisableArray index="CAbilEffectTarget" value="1"/> -->
+            <!-- <AbilClassDisableArray index="CAbilEffectInstant" value="1"/> -->
+            <AbilClassDisableArray index="CAbilAttack" value="1"/>
+
+            <BehaviorCategoriesDisable index="Aura" value="1"/>
+            <BehaviorCategoriesDisable index="Cloak" value="1"/>
+            <!-- <BehaviorCategoriesDisable index="User10" value="1"/> -->
+            <BehaviorClassDisableArray index="CBehaviorPowerSource" value="1"/>
+            <BehaviorClassDisableArray index="CBehaviorResource" value="1"/>
+            
+            <BehaviorLinkDisableArray value="SensorTowerRadar"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain5"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain10"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain15"/>
+            
+            <ModifyFlags index="DisableWeapons" value="1"/>
+            <!-- <BehaviorLinkDisableArray value="NodVoiceOfKaneAura"/>
+            <BehaviorLinkDisableArray value="NodDisruptionTowerCloakField"/> -->
+        </Modification>
+        <Alignment value="Negative"/>
+        <InitialEffect value="RTSPowerShutdownInitialSet"/>
+    </CBehaviorBuff>
+    <CEffectSet id="RTSPowerShutdownInitialSet">
+        <!-- <EffectArray value="RTSPowerShutdownCooldownAB"/> -->
+    </CEffectSet>
+    <CBehaviorBuff id="RTSPowerShutdownCooldown">
+        <InfoIcon value="Assets\icons\ui\icon-power-nobg.dds"/>
+        <DisplayDuration index="Self" value="1"/>
+        <DisplayDuration index="Ally" value="1"/>
+        <Duration value="30"/>
+        <Alignment value="Negative"/>
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+    </CBehaviorBuff>
+    <CAbilEffectTarget id="RTSPowerShutdown">
+        <EditorCategories value="AbilityorEffectType:Units,Race:Nod"/>
+        <TargetFilters value="Structure;Ally,Neutral,Enemy,Missile,Stasis,Dead,Hidden"/>
+        <Range value="500"/>
+        <Arc value="360"/>
+        <CmdButtonArray index="Execute" DefaultButtonFace="RTSPowerShutdown"/>
+        <Effect index="0" value="RTSPowerShutdownSwitch"/>
+        <AINotifyEffect value="ChronoBoost"/>
+    </CAbilEffectTarget>
+    <CValidatorCombine id="RTSPowerShutdownTargetFilters">
+        <CombineArray value="RTSPowerShutdownViableTargets"/>
+        <CombineArray value="NotDeadOrConstruction"/>
+        <CombineArray value="NotRTSPowerShutdownCooldown"/>
+        <ResultFailed value="CantTargetThatUnit"/>
+        <Type value="And"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="NotRTSPowerShutdownCooldown">
+        <Behavior value="RTSPowerShutdownCooldown"/>
+        <Value value="0"/>
+        <ResultFailed value="Error,Error/CooldownActive"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="IsNotRTSPowerShutdown">
+        <ResultFailed value="Error,Error/AlreadyShutdown"/>
+        <Behavior value="RTSPowerShutdown"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="IsRTSPowerShutdown">
+        <ResultFailed value="Error,Error/AlreadyShutdown"/>
+        <Behavior value="RTSPowerShutdown"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasPowerShutdown">
+        <Value value="1"/>
+        <Behavior value="RTSPowerShutdown"/>
+        <WhichUnit Value="Target"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <!-- Moved from tib-data (20.11.2026): built only on RTSShared behaviors -->
+    <CValidatorUnitCompareBehaviorCount id="HasRTSPowerGeneration">
+        <Behavior value="RTSPowerGenerationLevel"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSPowerGeneration005">
+        <Behavior value="RTSPowerGeneration005"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSPowerGeneration015">
+        <Behavior value="RTSPowerGeneration015"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSPowerGeneration030">
+        <Behavior value="RTSPowerGeneration030"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="HasRTSPowerGeneration045">
+        <Behavior value="RTSPowerGeneration045"/>
+        <Value value="1"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <CEffectRemoveBehavior id="RTSPowerShutdownCancelRepair">
+        <BehaviorLink value="RTSRepair"/>
+        <Count value="1"/>
+    </CEffectRemoveBehavior>
+    <CEffectApplyBehavior id="RTSPowerShutdownCooldownAB">
+        <Behavior value="RTSPowerShutdownCooldown"/>
+    </CEffectApplyBehavior>
+    <CActorSound id="RTSPowerShutdownImpactSound" parent="SoundOneShot">
+        <Sound value="Obelisk_TimeWarpImpact"/>
+        <On Terms="BehaviorLevel.RTSPowerShutdown.Start; Level 1" Send="Create"/>
+        <Host Subject="_Unit"/>
+    </CActorSound>
+    <!-- Moved from tib-data (21.11.2026): power state tints and validators; race items are added by the race mods -->
+    <CActorEventMacro id="RTSUnpoweredAnim">
+        <On Terms="Behavior.RTSPowerShortage.On; ValidateUnit RTSStructureNotSabotaged" Send="SetTintColor 150,150,200 1.000000"/>
+        <On Terms="Behavior.RTSPowerShortage.On; ValidateUnit RTSStructureNotSabotaged" Send="SetTintColor 150,150,200 "/>
+        <On Terms="Behavior.RTSPowerShortage.Off; ValidateUnit RTSPoweredRestoreAllowed" Send="SetTintColor 255,255,255 1.000000"/>
+        <On Terms="Behavior.RTSPowerShortage.Off; ValidateUnit RTSPoweredRestoreAllowed" Send="SetTintColor 255,255,255"/>
+    </CActorEventMacro>
+    <CActorEventMacro id="RTSPowerShutdownAnim">
+        <On Terms="Behavior.RTSPowerShutdown.On" Send="SetTintColor 60,60,60 1.000000"/>
+        <On Terms="Behavior.RTSPowerShutdown.On" Send="SetTintColor 60,60,60"/>
+        <On Terms="Behavior.RTSPowerShutdown.Off; ValidateUnit IsNotRTSPowerShutdown" Send="SetTintColor 255,255,255 1.000000"/>
+        <On Terms="Behavior.RTSPowerShutdown.Off; ValidateUnit IsNotRTSPowerShutdown" Send="SetTintColor 255,255,255"/>
+
+        
+        
+        <On Terms="Behavior.RTSRepairDrone@PowerShutdown.On" Send="SetTintColor 60,60,60 1.000000"/>
+        <On Terms="Behavior.RTSRepairDrone@PowerShutdown.On" Send="SetTintColor 60,60,60"/>
+        <On Terms="Behavior.RTSRepairDrone@PowerShutdown.Off" Send="SetTintColor 255,255,255 1.000000"/>
+        <On Terms="Behavior.RTSRepairDrone@PowerShutdown.Off" Send="SetTintColor 255,255,255"/>
+    </CActorEventMacro>
+    <CValidatorCombine id="RTSStructureNotSabotaged">
+        <Type value="And"/>
+    </CValidatorCombine>
+    <CRequirementOr id="RTSPowerPlant">
+        <!--has any power plant-->
+    </CRequirementOr>
+    <CRequirementNot id="NoRTSPowerPlant">
+        <!--no power plant-->
+        <OperandArray index="0" value="RTSPowerPlant"/>
+    </CRequirementNot>
+    <CValidatorCombine id="RTSPoweredRestoreAllowed">
+        <Type value="And"/>
+        <CombineArray value="IsNotRTSPowerShutdown"/>
+        <CombineArray value="RTSStructureNotSabotaged"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="RTSNotSabotagedPowered">
+        <Type value="And"/>
+        <CombineArray value="RTSStructureNotSabotaged"/>
+        <CombineArray value="HasNoPowerShortage"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="RTSNotSabotagedUnpowered">
+        <Type value="And"/>
+        <CombineArray value="RTSStructureNotSabotaged"/>
+        <CombineArray value="HasPowerShortage"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="HasNoPowerShortage">
+        <Behavior value="RTSPowerShortage"/>
+    </CValidatorUnitCompareBehaviorCount>
+</Catalog>

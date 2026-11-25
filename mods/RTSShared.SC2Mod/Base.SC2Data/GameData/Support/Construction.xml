@@ -267,10 +267,6 @@
             <AbilClassDisableArray index="CAbilTrain" value="1"/>
             <AbilClassDisableArray index="CAbilWarpTrain" value="1"/>
             <BehaviorClassDisableArray index="CBehaviorPowerSource" value="1"/>
-            <BehaviorLinkDisableArray value="RTSEnergyDrain5"/>
-            <BehaviorLinkDisableArray value="RTSEnergyDrain10"/>
-            <BehaviorLinkDisableArray value="RTSEnergyDrain15"/>
-            <BehaviorLinkDisableArray value="RTSPowerGeneration015"/>
         </Modification>
     </CBehaviorBuff>
     <CEffectApplyBehavior id="RTSUnderConstruction">
@@ -564,14 +560,8 @@
     <CValidatorUnitCompareBehaviorCount id="RTSHasConstructionSupportQueue"        behavior="RTSHasConstructionSupportQueue"        parent="UBC"/>
     <CRequirementCountBehavior parent="CBU" id="RTSPrimaryQueueOccupied"       behavior="RTSPrimaryQueueOccupied"       />
     <CRequirementCountBehavior parent="CBU" id="RTSSupportQueueOccupied"       behavior="RTSSupportQueueOccupied"       />
-    <CRequirementCountBehavior parent="CBU" id="RTSPowerShutdown" behavior="RTSPowerShutdown"/>
     <CRequirementNot id="RTSPrimaryQueueNotOccupied"><OperandArray index="0" value="RTSPrimaryQueueOccupied"/></CRequirementNot>
     <CRequirementNot id="RTSSupportQueueNotOccupied"><OperandArray index="0" value="RTSSupportQueueOccupied"/></CRequirementNot>
-    <CRequirementNot id="NotRTSPowerShutdown"><OperandArray index="0" value="RTSPowerShutdown"/></CRequirementNot>
-    <CRequirementAnd id="RTSPrimaryQueueNotOccupiedAndNotPowerShutdown">
-        <OperandArray value="RTSPrimaryQueueNotOccupied"/>
-        <OperandArray value="NotRTSPowerShutdown"/>
-    </CRequirementAnd>
     <CBehaviorBuff id="RTSPrimaryQueueOccupied">
        <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>

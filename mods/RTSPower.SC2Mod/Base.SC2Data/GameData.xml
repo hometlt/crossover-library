@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Includes>
+    <Catalog path="GameData/ScionPower.xml"/>
+    <Catalog path="GameData/Power.xml"/>
+    <Catalog path="GameData/PowerPool.xml"/>
+    <Catalog path="GameData/PowerPanel.xml"/>
+    <Catalog path="GameData/Amendments.xml"/>
+</Includes>

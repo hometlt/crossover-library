@@ -97,14 +97,9 @@
     <CValidatorCombine id="RTSRepairTargetFilters">
         <CombineArray value="LifeNotFull"/>
         <CombineArray value="NotDeadOrConstruction"/>
-        <CombineArray value="NotTargetedByRTSPowerShutdown"/>
         <ResultFailed value="CantTargetThatUnit"/>
         <Type value="And"/>
     </CValidatorCombine>
-    <CValidatorUnitCompareBehaviorCount id="NotTargetedByRTSPowerShutdown">
-        <Behavior value="RTSPowerShutdown"/>
-        <Value value="0"/>
-    </CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="IsNotRTSRepairing">
         <ResultFailed value="Error,Error/AlreadyRepairing"/>
         <Behavior value="RTSRepair"/>

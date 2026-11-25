@@ -1,0 +1,10 @@
+﻿Abil/Name/RTSAirplaneRetreat=返回机场
+Abil/Name/RTSAirplaneTakeOff=机场-飞机起飞
+Behavior/Name/RTSAirplaneDocked=机场-着陆
+Behavior/Name/RTSAirplaneTakingOff=机场 - 起飞
+Button/Name/RTSAirplaneRetreat=返回机场
+Button/Tooltip/RTSAirplaneRetreat=返回机场进行维修和重新武装。
+Button/Name/RTSAirplaneTakeOff=起飞
+Button/Name/RTSAirplaneTargetAirport=降落在目标机场
+Button/Tooltip/RTSAirplaneTakeOff=命令飞机离开机场
+Button/Tooltip/RTSAirplaneTargetAirport=降落在目标机场进行修理和重新装弹

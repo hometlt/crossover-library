@@ -1,7 +1,4 @@
-﻿Abil/EditorPrefix/RTSAirplaneRetreat=1
-Behavior/Name/RTSAirplanePassiveCircling=The Pioneer armed combat aircraft keeps circling when stopped.
-User/Name/Airports=Airports
-Abil/EditorSuffix/RTSDeployable=
+﻿Abil/EditorSuffix/RTSDeployable=
 Actor/Name/RTSDeployZone=RTSDeployZone
 Actor/Name/RTSDeployZoneVisual=Deploy zone visual effects
 Actor/Name/RTSPower=RTSPower

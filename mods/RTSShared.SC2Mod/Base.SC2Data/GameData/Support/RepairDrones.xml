@@ -56,7 +56,6 @@
         <!-- <AbilArray Link="RTSMaintenanceDroneRepairAir"/> -->
         <BehaviorArray Link="AbilityTargetExclusionBehavior"/>
         <BehaviorArray Link="RTSMaintenanceDroneWander"/>
-        <BehaviorArray Link="RTSRepairDrone@PowerShutdown"/>
         <BehaviorArray Link="NodRepairDroneLinkStart"/>
         <BehaviorArray Link="RTSDroneCreatorTracker"/>
         <BehaviorArray Link="RTSRepairDroneReturnToCreator"/>
@@ -190,11 +189,9 @@
     </CValidatorUnitFilters>
     <CValidatorCombine id="IsRepairDroneGroundTarget">
         <CombineArray value="IsMechanicalGroundUnit"/>
-        <CombineArray value="HasNoRTSAirplaneDocked"/>
     </CValidatorCombine>
     <CValidatorCombine id="IsRepairDroneAirTarget">
         <CombineArray value="IsMechanicalAirUnit"/>
-        <CombineArray value="HasRTSAirplaneDocked"/>
     </CValidatorCombine>
     <CEffectSet id="RTSRepairDroneAir@CreateSet">
         <EffectArray value="NodRepairDrone@LinkSearch"/>
@@ -349,23 +346,6 @@
     <CBehaviorUnitTracker id="RTSDroneCreatorTracker">
         <InfoFlags index="Hidden" value="1"/>
     </CBehaviorUnitTracker>
-    <CBehaviorBuff id="RTSRepairDrone@PowerShutdown">
-        <DisableValidatorArray value="RTSRepairDrone@LinkedCreatorHasPowerShutdown"/>
-        <Modification>
-            <AbilLinkDisableArray value="RTSMaintenanceDroneRepairGround"/>
-            <AbilLinkDisableArray value="RTSMaintenanceDroneRepairAir"/>
-        </Modification>
-    </CBehaviorBuff>
-    <CValidatorCompareTrackedUnitsCount id="RTSRepairDrone@LinkedCreatorHasPowerShortage">
-        <Value value="1"/>
-        <TrackedUnitValidatorArray value="HasPowerShortage"/>
-        <BehaviorLink value="RTSDroneCreatorTracker"/>
-    </CValidatorCompareTrackedUnitsCount>
-    <CValidatorCompareTrackedUnitsCount id="RTSRepairDrone@LinkedCreatorHasPowerShutdown">
-        <Value value="1"/>
-        <TrackedUnitValidatorArray value="HasPowerShutdown"/>
-        <BehaviorLink value="RTSDroneCreatorTracker"/>
-    </CValidatorCompareTrackedUnitsCount>
     <CValidatorCompareTrackedUnitsCount id="RTSRepairDroneDistanceToStructureCheck">
         <BehaviorLink value="RTSDroneCreatorTracker"/>
         <Compare value="GT"/>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <!-- Power parts of RTSShared base records: this mod adds them to the base entries of the same id. -->
+    <CRequirementCountBehavior parent="CBU" id="RTSPowerShutdown" behavior="RTSPowerShutdown"/>
+    <CRequirementNot id="NotRTSPowerShutdown"><OperandArray index="0" value="RTSPowerShutdown"/></CRequirementNot>
+    <CRequirementAnd id="RTSPrimaryQueueNotOccupiedAndNotPowerShutdown">
+        <OperandArray value="RTSPrimaryQueueNotOccupied"/>
+        <OperandArray value="NotRTSPowerShutdown"/>
+    </CRequirementAnd>
+    <CBehaviorBuff id="RTSUnderConstruction">
+        <Modification>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain5"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain10"/>
+            <BehaviorLinkDisableArray value="RTSEnergyDrain15"/>
+            <BehaviorLinkDisableArray value="RTSPowerGeneration015"/>
+        </Modification>
+    </CBehaviorBuff>
+    <CValidatorCombine id="IsPowerSource">
+        <CombineArray value="HasRTSPowerGeneration015"/>
+        <CombineArray value="HasRTSPowerGeneration030"/>
+        <CombineArray value="HasRTSPowerGeneration045"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="RTSRepairTargetFilters">
+        <CombineArray value="NotTargetedByRTSPowerShutdown"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareBehaviorCount id="NotTargetedByRTSPowerShutdown">
+        <Behavior value="RTSPowerShutdown"/>
+        <Value value="0"/>
+    </CValidatorUnitCompareBehaviorCount>
+    <!-- A child copies its parent when it is declared, so the base templates declared under RTSRepairDrone need the
+         item too: amending RTSRepairDrone alone does not reach them (seen in game 25.11). -->
+    <CUnit id="RTSRepairDrone"  default="1">
+        <BehaviorArray Link="RTSRepairDrone@PowerShutdown"/>
+    </CUnit>
+    <CUnit id="RTSRepairDroneAir" parent="RTSRepairDrone" default="1">
+        <BehaviorArray Link="RTSRepairDrone@PowerShutdown"/>
+    </CUnit>
+    <CUnit id="RTSRepairDroneGround" parent="RTSRepairDrone" default="1">
+        <BehaviorArray Link="RTSRepairDrone@PowerShutdown"/>
+    </CUnit>
+    <CBehaviorBuff id="RTSRepairDrone@PowerShutdown">
+        <DisableValidatorArray value="RTSRepairDrone@LinkedCreatorHasPowerShutdown"/>
+        <Modification>
+            <AbilLinkDisableArray value="RTSMaintenanceDroneRepairGround"/>
+            <AbilLinkDisableArray value="RTSMaintenanceDroneRepairAir"/>
+        </Modification>
+    </CBehaviorBuff>
+    <CValidatorCompareTrackedUnitsCount id="RTSRepairDrone@LinkedCreatorHasPowerShortage">
+        <Value value="1"/>
+        <TrackedUnitValidatorArray value="HasPowerShortage"/>
+        <BehaviorLink value="RTSDroneCreatorTracker"/>
+    </CValidatorCompareTrackedUnitsCount>
+    <CValidatorCompareTrackedUnitsCount id="RTSRepairDrone@LinkedCreatorHasPowerShutdown">
+        <Value value="1"/>
+        <TrackedUnitValidatorArray value="HasPowerShutdown"/>
+        <BehaviorLink value="RTSDroneCreatorTracker"/>
+    </CValidatorCompareTrackedUnitsCount>
+</Catalog>

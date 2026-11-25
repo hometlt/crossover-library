@@ -164,9 +164,6 @@
     </CValidatorCombine>
     <CValidatorCombine id="IsPowerSource">
         <CombineArray value="CanHaveEnergy"/>
-        <CombineArray value="HasRTSPowerGeneration015"/>
-        <CombineArray value="HasRTSPowerGeneration030"/>
-        <CombineArray value="HasRTSPowerGeneration045"/>
     </CValidatorCombine>
     <CValidatorCombine id="IsSupplySource">
         <Type value="And"/>

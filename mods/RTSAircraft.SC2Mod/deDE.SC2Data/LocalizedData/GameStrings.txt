@@ -1,0 +1,10 @@
+﻿Abil/Name/RTSAirplaneRetreat=Rückkehr zum Flughafen
+Abil/Name/RTSAirplaneTakeOff=Flughafen-Flugzeug startet
+Behavior/Name/RTSAirplaneDocked=Flughafen-gelandet
+Behavior/Name/RTSAirplaneTakingOff=Flughafen - startet
+Button/Name/RTSAirplaneRetreat=Rückkehr zum Flughafen
+Button/Tooltip/RTSAirplaneRetreat=Kehren Sie zum Flughafen zurück, um zu reparieren und wiederzubewaffnen.
+Button/Name/RTSAirplaneTakeOff=Starten
+Button/Name/RTSAirplaneTargetAirport=Auf Zielflugplatz landen
+Button/Tooltip/RTSAirplaneTakeOff=Befehl an das Flugzeug, den Flughafen zu verlassen.
+Button/Tooltip/RTSAirplaneTargetAirport=Auf dem Zielflughafen landen, um zu reparieren und wiederzubewaffnen.

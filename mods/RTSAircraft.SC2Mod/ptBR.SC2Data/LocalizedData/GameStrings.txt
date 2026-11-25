@@ -1,0 +1,10 @@
+﻿Abil/Name/RTSAirplaneRetreat=Retornar ao aeroporto
+Abil/Name/RTSAirplaneTakeOff=Aeroporto-Avião decolando
+Behavior/Name/RTSAirplaneDocked=Aeroporto-aterrissado
+Behavior/Name/RTSAirplaneTakingOff=Aeroporto - decolando
+Button/Name/RTSAirplaneRetreat=Retornar ao aeroporto
+Button/Tooltip/RTSAirplaneRetreat=Retornar ao aeroporto para reparo e rearmamento.
+Button/Name/RTSAirplaneTakeOff=Decolar
+Button/Name/RTSAirplaneTargetAirport=Pousar no Aeroporto Alvo
+Button/Tooltip/RTSAirplaneTakeOff=Ordenar que o Avião saia do aeroporto
+Button/Tooltip/RTSAirplaneTargetAirport=Pousar no aeroporto alvo para reparo e rearmamento

@@ -52,4 +52,48 @@
             <RevolverAccelRange value="337.5"/>
         </MotionOverlays>
     </CMoverMissile>
+    <!-- Generic templates (were among the Genetron power records until the RTSPower split, 25.11.2026). -->
+    <CRequirement id="RTS" default="1"/>
+    <CUnit default="1" id="Dummy"/>
+    <CAccumulatorUserData id="RTSUD" default="1"/>
+    <CBehaviorBuff id="RTSBuff" default="1"/>
+    <CBehaviorBuff id="DummyUnit" parent="RTSBuff">
+        <InfoFlags index="Hidden" value="1"/>
+        <Modification>
+            <StateFlags index="Invulnerable" value="1"/>
+        </Modification>
+    </CBehaviorBuff>
+    <CEffectApplyBehavior id="RTSAB" default="1"/>
+    <CEffectUserData id="RTSUD" default="1"/>
+    <CEffectApplyBehavior parent="RTSAB" id="DummyUnit"/>
+    <CEffectUserData parent="RTSUD" id="DataDefaultSet1">
+        <Operation value="Set"/>
+    </CEffectUserData>
+    <CEffectUserData parent="RTSUD" id="DataDefaultSet0">
+        <Amount value="0"/>
+        <Operation value="Set"/>
+    </CEffectUserData>
+    <CEffectModifyUnit id="RTSMU" default="1"/>
+    <CEffectEnumTrackedUnits id="RTSETU" default="1"/>
+    <CAccumulatorConstant id="RTSConstant" default="1"/>
+    <CAccumulatorVitals id="RTSVitals" default="1"/>
+    <CAccumulatorArithmetic id="RTSArithmetic" default="1"/>
+    <CBehaviorUnitTracker id="RTSTracker" default="1">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorUnitTracker>
+    <CEffectSet id="RTSSet" default="1"/>
+    <CEffectSwitch id="RTSSwitch" default="1"/>
+    <CEffectCreateUnit id="RTSCU" default="1"/>
+    <CEffectEnumArea id="RTSEA" default="1"/>
+    <CEffectCreatePersistent id="RTSCP" default="1"/>
+    <CEffectAddTrackedUnit id="RTSATU" default="1"/>
+    <CRequirementCountUnit id="RTSRCU" default="1"/>
+    <CRequirementCountUnit id="RTSRN" default="1"/>
+    <CAccumulatorUserData parent="RTSUD" id="DefaultDataAdd"/>
+    <!-- Banking of air actors (the RTSAir actor template); the aircraft mechanics are in RTSAircraft. -->
+    <CActorSiteOpBanker id="RTSBankerAir" parent="SOpBanker">
+        <RollAngleMax value="30.000000"/>
+        <RollInRate value="23.450001"/>
+        <RollOutRate value="18.799999"/>
+    </CActorSiteOpBanker>
 </Catalog>

@@ -1,0 +1,10 @@
+﻿Abil/Name/RTSAirplaneRetreat=공항으로 귀환
+Abil/Name/RTSAirplaneTakeOff=공항-항공기 이륙
+Behavior/Name/RTSAirplaneDocked=공항-착륙함
+Behavior/Name/RTSAirplaneTakingOff=공항-이륙 중
+Button/Name/RTSAirplaneRetreat=공항으로 귀환
+Button/Tooltip/RTSAirplaneRetreat=수리 및 재무장을 위해 공항으로 귀환합니다
+Button/Name/RTSAirplaneTakeOff=이륙
+Button/Name/RTSAirplaneTargetAirport=대상 비행장에 착륙
+Button/Tooltip/RTSAirplaneTakeOff=비행기가 비행장을 이륙하도록 명령합니다
+Button/Tooltip/RTSAirplaneTargetAirport=수리 및 재무장을 위해 대상 비행장에 착륙합니다

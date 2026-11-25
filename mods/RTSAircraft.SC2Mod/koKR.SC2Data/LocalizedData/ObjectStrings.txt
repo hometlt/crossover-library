@@ -1,0 +1,3 @@
+﻿Abil/EditorPrefix/RTSAirplaneRetreat=1
+Behavior/Name/RTSAirplanePassiveCircling=The Pioneer armed combat aircraft keeps circling when stopped.
+User/Name/Airports=Airports

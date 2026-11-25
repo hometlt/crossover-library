@@ -17,9 +17,11 @@
         <ValidatorArray value="HasNoCargo"/>
     </CEffectApplyBehavior>
     <CEffectSet id="RTSSalvage@Set">
-       <EffectArray value="RTSAirportDeathResponse"/>
+       <EffectArray value="RTSSalvage@BeforeDeath"/>
        <EffectArray value="RTSSalvageDeath"/>
     </CEffectSet>
+    <!-- What other mods do to a structure before it is salvaged (RTSAircraft: release the airport's aircraft). -->
+    <CEffectSet id="RTSSalvage@BeforeDeath"/>
     <CEffectDamage id="RTSSalvageDeath">
         <EditorCategories value="Race:Terran"/>
         <ImpactLocation Value="SourceUnit"/>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <!-- Aircraft parts of RTSShared base records: this mod adds them to the base entries of the same id. -->
+    <CValidatorCombine id="IsRepairDroneGroundTarget">
+        <CombineArray value="HasNoRTSAirplaneDocked"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="IsRepairDroneAirTarget">
+        <CombineArray value="HasRTSAirplaneDocked"/>
+    </CValidatorCombine>
+    <CEffectSet id="RTSSalvage@BeforeDeath">
+        <EffectArray value="RTSAirportDeathResponse"/>
+    </CEffectSet>
+</Catalog>

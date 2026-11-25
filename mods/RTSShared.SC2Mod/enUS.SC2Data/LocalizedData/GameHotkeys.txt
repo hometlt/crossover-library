@@ -1,13 +1,9 @@
-﻿Button/Hotkey/RTSAirplaneTargetAirport=O
-Button/Hotkey/RTSAirplaneRetreat=B
-Button/Hotkey/RTSAirplaneTakeOff=V
-Button/Hotkey/RTSEngineerCapture=D
+﻿Button/Hotkey/RTSEngineerCapture=D
 Button/Hotkey/RTSEngineerRestoreHusk=U
 Button/Hotkey/RTSSupportPage=V
 Button/Hotkey/RTSBuildingPage=B
 Button/Hotkey/RTSHaltPrimary=X
 Button/Hotkey/RTSHaltSupport=X
-Button/Hotkey/RTSPowerShutdown=Z
 Button/Hotkey/RTSSalvage=R
 Button/Hotkey/RTSRepair=E
 Button/Hotkey/RTSMaintenanceDroneRepairAir=P

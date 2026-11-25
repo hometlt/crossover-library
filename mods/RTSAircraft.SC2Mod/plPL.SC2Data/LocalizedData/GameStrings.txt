@@ -1,0 +1,10 @@
+﻿Abil/Name/RTSAirplaneRetreat=Powrót na lotnisko
+Abil/Name/RTSAirplaneTakeOff=Lotnisko-Samolot startuje
+Behavior/Name/RTSAirplaneDocked=Lotnisko-wylądował
+Behavior/Name/RTSAirplaneTakingOff=Lotnisko - startuje
+Button/Name/RTSAirplaneRetreat=Powrót na lotnisko
+Button/Tooltip/RTSAirplaneRetreat=Powrót na lotnisko w celu naprawy i przezbrojenia.
+Button/Name/RTSAirplaneTakeOff=Start
+Button/Name/RTSAirplaneTargetAirport=Wyląduj na Docelowym Lotnisku
+Button/Tooltip/RTSAirplaneTakeOff=Nakaż samolotowi opuszczenie lotniska
+Button/Tooltip/RTSAirplaneTargetAirport=Wyląduj na docelowym lotnisku w celu naprawy i uzupełnienia uzbrojenia

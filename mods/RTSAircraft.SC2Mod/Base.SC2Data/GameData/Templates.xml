@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <CUnit default="1" id="RTSAirplane" >
+        <Mob value="Multiplayer"/>
+        <DamageDealtXP value="1"/>
+        <DamageTakenXP value="1"/>
+        <FlagArray index="PreventDestroy" value="1"/>
+        <FlagArray index="UseLineOfSight" value="1"/>
+        <ScoreResult value="BuildOrder"/>
+        <GlossaryAlias value="##id##"/>
+        <DeathRevealRadius value="3"/>
+        <Sight value="9"/>
+        <ScoreMakeCostFactor index="Minerals" value="1"/>
+        <ScoreMakeCostFactor index="Vespene" value="1"/>
+        <ScoreKillCostFactor index="Minerals" value="1"/>
+        <ScoreKillCostFactor index="Vespene" value="1"/>
+        <FlagArray index="ArmySelect" value="1"/>
+        <LifeArmorName value="Unit/LifeArmorName/MechAirPlating"/>
+        <Speed value="2.75"/>
+        <CostCategory value="Army"/>
+        <AttackTargetPriority value="20"/>
+        <AbilArray Link="move"/>
+        <AbilArray Link="attack"/>
+        <AbilArray Link="stop"/>
+        <AbilArray Link="RTSAirplaneRetreat"/>
+        <AbilArray Link="RTSAirplaneTargetAirport"/>
+        <AbilArray Link="RTSAirplaneTargetAirpad"/>
+        <AbilArray Link="RTSAirplaneTakeOff"/>
+        <BehaviorArray Link="RTSAirplaneAirportTracker"/>             
+<!--        <BehaviorArray Link="DisablestopautoandattackinVanguardmovementcommand"/>-->
+<!--        <BehaviorArray Link="StopautocirclingdisabledinPeacekeeperbomberattackcommand"/>-->
+<!--        <BehaviorArray Link="Theaircraftiscirclingtheactor"/>-->
+<!--        <AbilArray Link="RTSAirportPlaneLanding"/>-->
+        <!-- <BehaviorArray Link="RTSAirplaneIsTrackingAirport"/>         -->
+        <!-- <BehaviorArray Link="MyAirportTrackerHasNoUnitTest"/>         -->
+        <CardLayouts>
+
+            <LayoutButtons Face="MovePatrol" Type="AbilCmd" AbilCmd="move,Patrol" Row="0" Column="3"/>
+            <LayoutButtons Face="MoveHoldPosition" Type="AbilCmd" AbilCmd="move,HoldPos" Row="0" Column="2"/>
+            <LayoutButtons Face="Attack" Type="AbilCmd" AbilCmd="attack,Execute" Row="0" Column="4"/>
+            <LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="move,Move" Row="0" Column="0"/>
+
+            <!-- <LayoutButtons Face="MovePatrol" Type="AbilCmd" AbilCmd="RTSAirplaneMove,Patrol" Row="0" Column="3"/>
+            <LayoutButtons Face="MoveHoldPosition" Type="AbilCmd" AbilCmd="RTSAirplaneMove,HoldPos" Row="0" Column="2"/>
+            <LayoutButtons Face="Attack" Type="AbilCmd" AbilCmd="CNCAirplaneAttack,Execute" Row="0" Column="4"/>
+            <LayoutButtons Face="Move" Type="AbilCmd" AbilCmd="RTSAirplaneMove,Move" Row="0" Column="0"/> -->
+            
+            <LayoutButtons Face="Stop" Type="AbilCmd" AbilCmd="stop,Stop" Row="0" Column="1"/>
+            <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="RTSAirplaneTakeOff,255" Row="0" Column="4"/>-->
+            <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="RTSAirplaneTargetAirpadDummy,Execute" Row="2" Column="2"/>-->
+            <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="RTSAirplaneTargetAirpad,Execute" Row="2" Column="3"/>-->
+            <!--            <LayoutButtons Face="MothershipCoreAttack" Type="AbilCmd" AbilCmd="ReloadingDummy,Execute" Row="2" Column="4"/>-->
+            <LayoutButtons Face="RTSAirplaneRetreat" Type="AbilCmd" AbilCmd="RTSAirplaneRetreat,Execute" Row="2" Column="4"/>
+            <LayoutButtons Face="RTSAirplaneTakeOff" Type="AbilCmd" AbilCmd="RTSAirplaneTakeOff,Execute" Row="2" Column="3"/>
+            <LayoutButtons Face="RTSAirplaneTargetAirport" Type="AbilCmd" AbilCmd="RTSAirplaneTargetAirport,Execute" Row="1" Column="4"/>
+        </CardLayouts>
+        <EditorCategories value="ObjectType:Unit,ObjectFamily:CNC"/>
+        <StationaryTurningRate value="990"/>
+        <TurningRate value="990"/>
+        <PlaneArray index="Air" value="1"/>
+        <Collide index="Flying" value="1"/>
+        <Mover value="Fly"/>
+        <Height value="3.75"/>
+        <VisionHeight value="4"/>
+        <SubgroupPriority value="15"/>
+        <!--        <BehaviorArray Link="LackOfAmmo"/>-->
+        <!--        <BehaviorArray Link="Aircraftautomaticallyreplenishesammunitionpeacekeepingbomber"/>-->
+<!--        <BehaviorArray Link="UpgradeLevel12242"/>-->
+<!--        <BehaviorArray Link="Auweiheshanbi"/>-->
+        <!--        <BehaviorArray Link="AutoHeal42"/>-->
+    </CUnit>
+</Catalog>

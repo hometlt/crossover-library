@@ -1,10 +1,8 @@
 // LibraryName: RTS - Announcer
 include "TriggerLibs/NativeLib"
-include "LibRPWR"
 include "LibRANN_h"
 void libRANN_InitLibraries () {
     libNtve_InitVariables();
-    libRPWR_InitVariables();
 }
 
 bool libRANN_InitVariables_completed = false;
@@ -103,7 +101,7 @@ bool libRANN_gt_LowPower_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    libRANN_gf_Announce("LowPower", libRPWR_gv_eventPlayer);
+    libRANN_gf_Announce("LowPower", libRANN_gv_eventPlayer);
     return true;
 }
 
@@ -118,7 +116,7 @@ bool libRANN_gt_PowerRestored_Func (bool testConds, bool runActions) {
     if (!runActions) {
         return true;
     }
-    libRANN_gf_Announce("PowerRestored", libRPWR_gv_eventPlayer);
+    libRANN_gf_Announce("PowerRestored", libRANN_gv_eventPlayer);
     return true;
 }
 

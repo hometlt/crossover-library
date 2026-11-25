@@ -1,0 +1,877 @@
+include "TriggerLibs/NativeLib"
+
+include "LibCAIR_h"
+
+//--------------------------------------------------------------------------------------------------
+// Library: CC - AirCraft
+//--------------------------------------------------------------------------------------------------
+// External Library Initialization
+void libCAIR_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+// Functions
+point libCAIR_gf_Circledunitsturntoacquisitionpoint (unit lp_attackingunit, point lp_locationoftheattackedunit, bool lp_whetherthetargetpointistotheleftoftheunit) {
+    // Variable Declarations
+    point[37] lv_circlepoint;
+    int lv_a;
+    int lv_b;
+    fixed lv_distance;
+    point lv_closestpoint;
+    fixed lv_anglefromcentertonearestpoint;
+    fixed lv_theproperangle;
+    point lv_finalpoint;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_distance = 200.0;
+
+    // Implementation
+    lv_anglefromcentertonearestpoint = AngleBetweenPoints(lp_locationoftheattackedunit, UnitGetPosition(lp_attackingunit));
+    if (((TechTreeUnitCount(1, "Nexus", c_techCountCompleteOnly) == 1) && (lv_anglefromcentertonearestpoint < -150.0) && (lv_anglefromcentertonearestpoint > -180.0))) {
+        lv_theproperangle = (180.0 - (lv_anglefromcentertonearestpoint - -180.0));
+    }
+    else {
+        if ((lp_whetherthetargetpointistotheleftoftheunit == false)) {
+            lv_theproperangle = (lv_anglefromcentertonearestpoint - 30.0);
+        }
+        else {
+            lv_theproperangle = (lv_anglefromcentertonearestpoint + 30.0);
+        }
+    }
+    lv_finalpoint = PointWithOffsetPolar(lp_locationoftheattackedunit, 7.0, lv_theproperangle);
+    return lv_finalpoint;
+}
+
+void libCAIR_gf_Accuraterotation (fixed lp_angleX, fixed lp_angleY, fixed lp_angleZ, actor lp_actor) {
+    // Automatic Variable Declarations
+    // Implementation
+    ActorSend(lp_actor, libCAIR_gf_ZhunQueXuanZhuanFunc(lp_angleX, lp_angleY, lp_angleZ));
+}
+
+string libCAIR_gf_ZhunQueXuanZhuanFunc (fixed lp_angleX, fixed lp_angleY, fixed lp_angleZ) {
+    // Variable Declarations
+    fixed lv_forwardX;
+    fixed lv_forwardY;
+    fixed lv_forwardZ;
+    fixed lv_upX;
+    fixed lv_upY;
+    fixed lv_upZ;
+    fixed lv_oB;
+    fixed lv_angleBOX;
+    fixed lv_x;
+    fixed lv_y;
+    string lv_message;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+
+    // Implementation
+    lv_forwardX = (Cos(lp_angleY) * Cos(lp_angleZ));
+    lv_forwardY = (Cos(lp_angleY) * Sin(lp_angleZ));
+    lv_forwardZ = Sin(lp_angleY);
+    lv_x = (Cos(lp_angleX) * Cos((lp_angleY + 90.0)));
+    lv_y = Cos((lp_angleX + 90.0));
+    lv_oB = SquareRoot(((lv_x * lv_x) + (lv_y * lv_y)));
+    lv_angleBOX = (ATan2(lv_y, lv_x) + lp_angleZ);
+    lv_upX = (lv_oB * Cos(lv_angleBOX));
+    lv_upY = (lv_oB * Sin(lv_angleBOX));
+    lv_upZ = (Cos(lp_angleX) * Sin((lp_angleY + 90.0)));
+    lv_message = libCAIR_gf_Combinedaccuraterotation(lv_forwardX, lv_forwardY, lv_forwardZ, lv_upX, lv_upY, lv_upZ);
+    return lv_message;
+}
+
+string libCAIR_gf_Combinedaccuraterotation (fixed lp_forward_X, fixed lp_forward_Y, fixed lp_forward_Z, fixed lp_up_X, fixed lp_up_Y, fixed lp_up_Z) {
+    // Variable Declarations
+    string lv_temp;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_temp = "";
+
+    // Implementation
+    lv_temp = ("SetRotation {" + (libNtve_gf_Convert3DVectorToString(lp_forward_X, lp_forward_Y, lp_forward_Z) + " " + libNtve_gf_Convert3DVectorToString(lp_up_X, lp_up_Y, lp_up_Z)) + "}");
+    return (lv_temp);
+}
+
+bool libCAIR_gf_Theanglebetweentheunitandthetargetpointisabout (unit lp_unit, point lp_point) {
+    // Variable Declarations
+    fixed lv_anglebetween;
+    fixed lv_unitorientation;
+    bool lv_oneispositiveandtheotherisnegative;
+    unit lv_attackingunit;
+    fixed lv_angle;
+    point lv_centerpoint;
+    point lv_movingtargetpoint;
+    fixed lv_angledifference;
+    fixed lv_preliminarydifference;
+    bool lv_whetherthetargetpointistotheleftoftheunit;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_oneispositiveandtheotherisnegative = true;
+
+    // Implementation
+    lv_anglebetween = AngleBetweenPoints(UnitGetPosition(lp_unit), lp_point);
+    lv_unitorientation = UnitGetFacing(lp_unit);
+    if (((lv_unitorientation >= 0.0) && (lv_anglebetween >= 0.0))) {
+        lv_oneispositiveandtheotherisnegative = false;
+        if (((lv_unitorientation >= lv_anglebetween))) {
+            lv_whetherthetargetpointistotheleftoftheunit = false;
+        }
+        else {
+            lv_whetherthetargetpointistotheleftoftheunit = true;
+        }
+    }
+
+    if (((lv_unitorientation < 0.0) && (lv_anglebetween < 0.0))) {
+        lv_oneispositiveandtheotherisnegative = false;
+        if (((lv_unitorientation >= lv_anglebetween))) {
+            lv_whetherthetargetpointistotheleftoftheunit = false;
+        }
+        else {
+            lv_whetherthetargetpointistotheleftoftheunit = true;
+        }
+    }
+
+    if ((lv_oneispositiveandtheotherisnegative == true)) {
+        if ((lv_anglebetween < 0.0)) {
+            lv_preliminarydifference = (lv_anglebetween-(lv_unitorientation - 360.0));
+            if ((lv_preliminarydifference <= 180.0)) {
+                lv_whetherthetargetpointistotheleftoftheunit = true;
+            }
+            else {
+                lv_whetherthetargetpointistotheleftoftheunit = false;
+            }
+        }
+        else {
+            if ((lv_unitorientation < 0.0)) {
+                lv_preliminarydifference = (lv_unitorientation-(lv_anglebetween - 360.0));
+                if ((lv_preliminarydifference <= 180.0)) {
+                    lv_whetherthetargetpointistotheleftoftheunit = false;
+                }
+                else {
+                    lv_whetherthetargetpointistotheleftoftheunit = true;
+                }
+            }
+
+        }
+    }
+
+    return lv_whetherthetargetpointistotheleftoftheunit;
+}
+
+trigger auto_libCAIR_gf_Actormessagerotation_Trigger = null;
+unit auto_libCAIR_gf_Actormessagerotation_lp_attackingunit;
+fixed auto_libCAIR_gf_Actormessagerotation_lp_headtiltangle;
+fixed auto_libCAIR_gf_Actormessagerotation_lp_sidewaistangle;
+
+void libCAIR_gf_Actormessagerotation (unit lp_attackingunit, fixed lp_headtiltangle, fixed lp_sidewaistangle) {
+    auto_libCAIR_gf_Actormessagerotation_lp_attackingunit = lp_attackingunit;
+    auto_libCAIR_gf_Actormessagerotation_lp_headtiltangle = lp_headtiltangle;
+    auto_libCAIR_gf_Actormessagerotation_lp_sidewaistangle = lp_sidewaistangle;
+
+    if (auto_libCAIR_gf_Actormessagerotation_Trigger == null) {
+        auto_libCAIR_gf_Actormessagerotation_Trigger = TriggerCreate("auto_libCAIR_gf_Actormessagerotation_TriggerFunc");
+    }
+
+    TriggerExecute(auto_libCAIR_gf_Actormessagerotation_Trigger, false, false);
+}
+
+bool auto_libCAIR_gf_Actormessagerotation_TriggerFunc (bool testConds, bool runActions) {
+    unit lp_attackingunit = auto_libCAIR_gf_Actormessagerotation_lp_attackingunit;
+    fixed lp_headtiltangle = auto_libCAIR_gf_Actormessagerotation_lp_headtiltangle;
+    fixed lp_sidewaistangle = auto_libCAIR_gf_Actormessagerotation_lp_sidewaistangle;
+
+    // Automatic Variable Declarations
+    // Implementation
+    libNtve_gf_SendActorMessageToUnit(lp_attackingunit, libCAIR_gf_ZhunQueXuanZhuanFunc(lp_sidewaistangle, lp_headtiltangle, UnitGetFacing(lp_attackingunit)));
+    return true;
+}
+
+fixed libCAIR_gf_Angledifferencebetweenunitandtargetpoint (unit lp_unit, point lp_point) {
+    // Variable Declarations
+    fixed lv_anglebetween;
+    fixed lv_unitorientation;
+    bool lv_oneispositiveandtheotherisnegative;
+    unit lv_attackingunit;
+    fixed lv_angle;
+    point lv_centerpoint;
+    point lv_movetargetpoint;
+    fixed lv_angledifference;
+    fixed lv_preliminarydifference;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_oneispositiveandtheotherisnegative = true;
+
+    // Implementation
+    lv_anglebetween = AngleBetweenPoints(UnitGetPosition(lp_unit), lp_point);
+    lv_unitorientation = UnitGetFacing(lp_unit);
+    if (((lv_unitorientation >= 0.0) && (lv_anglebetween >= 0.0))) {
+        lv_oneispositiveandtheotherisnegative = false;
+        if (((lv_unitorientation >= lv_anglebetween))) {
+            lv_angledifference = (lv_unitorientation - lv_anglebetween);
+        }
+        else {
+            lv_angledifference = (lv_anglebetween - lv_unitorientation);
+        }
+    }
+
+    if (((lv_unitorientation < 0.0) && (lv_anglebetween < 0.0))) {
+        lv_oneispositiveandtheotherisnegative = false;
+        lv_anglebetween = AbsF(lv_anglebetween);
+        lv_unitorientation = AbsF(lv_unitorientation);
+        if (((lv_unitorientation >= lv_anglebetween))) {
+            lv_angledifference = (lv_unitorientation - lv_anglebetween);
+        }
+        else {
+            lv_angledifference = (lv_anglebetween - lv_unitorientation);
+        }
+    }
+
+    if ((lv_oneispositiveandtheotherisnegative == true)) {
+        if ((lv_anglebetween < 0.0)) {
+            lv_preliminarydifference = (lv_anglebetween-(lv_unitorientation - 360.0));
+            if ((lv_preliminarydifference <= 180.0)) {
+                lv_angledifference = lv_preliminarydifference;
+            }
+            else {
+                lv_angledifference = (360.0 - lv_preliminarydifference);
+            }
+        }
+        else {
+            if ((lv_unitorientation < 0.0)) {
+                lv_preliminarydifference = (lv_unitorientation-(lv_anglebetween - 360.0));
+                if ((lv_preliminarydifference <= 180.0)) {
+                    lv_angledifference = lv_preliminarydifference;
+                }
+                else {
+                    lv_angledifference = (360.0 - lv_preliminarydifference);
+                }
+            }
+
+        }
+    }
+
+    return lv_angledifference;
+}
+
+trigger auto_libCAIR_gf_Continuemovingtotargetpoint_Trigger = null;
+unit auto_libCAIR_gf_Continuemovingtotargetpoint_lp_attackingunit;
+point auto_libCAIR_gf_Continuemovingtotargetpoint_lp_point;
+fixed auto_libCAIR_gf_Continuemovingtotargetpoint_lp_movingdistance;
+
+void libCAIR_gf_Continuemovingtotargetpoint (unit lp_attackingunit, point lp_point, fixed lp_movingdistance) {
+    auto_libCAIR_gf_Continuemovingtotargetpoint_lp_attackingunit = lp_attackingunit;
+    auto_libCAIR_gf_Continuemovingtotargetpoint_lp_point = lp_point;
+    auto_libCAIR_gf_Continuemovingtotargetpoint_lp_movingdistance = lp_movingdistance;
+
+    if (auto_libCAIR_gf_Continuemovingtotargetpoint_Trigger == null) {
+        auto_libCAIR_gf_Continuemovingtotargetpoint_Trigger = TriggerCreate("auto_libCAIR_gf_Continuemovingtotargetpoint_TriggerFunc");
+    }
+
+    TriggerExecute(auto_libCAIR_gf_Continuemovingtotargetpoint_Trigger, false, false);
+}
+
+bool auto_libCAIR_gf_Continuemovingtotargetpoint_TriggerFunc (bool testConds, bool runActions) {
+    unit lp_attackingunit = auto_libCAIR_gf_Continuemovingtotargetpoint_lp_attackingunit;
+    point lp_point = auto_libCAIR_gf_Continuemovingtotargetpoint_lp_point;
+    fixed lp_movingdistance = auto_libCAIR_gf_Continuemovingtotargetpoint_lp_movingdistance;
+
+    // Variable Declarations
+    fixed lv_distance;
+    point lv_predeterminedtargetpoint;
+
+    // Automatic Variable Declarations
+    const int auto0432006A_n = 1;
+    int auto0432006A_i;
+
+    // Variable Initialization
+
+    // Implementation
+    lv_distance = DistanceBetweenPoints(UnitGetPosition(lp_attackingunit), lp_point);
+    for (auto0432006A_i = 1; auto0432006A_i <= auto0432006A_n; auto0432006A_i += 1) {
+        lv_predeterminedtargetpoint = PointWithOffsetPolar(UnitGetPosition(lp_attackingunit), lp_movingdistance, AngleBetweenPoints(UnitGetPosition(lp_attackingunit), lp_point));
+        if ((RegionContainsPoint(RegionPlayableMap(), lv_predeterminedtargetpoint) == true)) {
+            libCAIR_gf_ContinuousOrientationAlgorithm(lp_attackingunit, lv_predeterminedtargetpoint);
+            UnitCreateEffectPoint(lp_attackingunit, "RTSAirplaneCirclineAF", lv_predeterminedtargetpoint);
+            Wait(0.0625, c_timeGame);
+        }
+        else {
+            break;
+        }
+    }
+    return true;
+}
+
+trigger auto_libCAIR_gf_ContinuousOrientationAlgorithm_Trigger = null;
+unit auto_libCAIR_gf_ContinuousOrientationAlgorithm_lp_attackingunit;
+point auto_libCAIR_gf_ContinuousOrientationAlgorithm_lp_point;
+
+void libCAIR_gf_ContinuousOrientationAlgorithm (unit lp_attackingunit, point lp_point) {
+    auto_libCAIR_gf_ContinuousOrientationAlgorithm_lp_attackingunit = lp_attackingunit;
+    auto_libCAIR_gf_ContinuousOrientationAlgorithm_lp_point = lp_point;
+
+    if (auto_libCAIR_gf_ContinuousOrientationAlgorithm_Trigger == null) {
+        auto_libCAIR_gf_ContinuousOrientationAlgorithm_Trigger = TriggerCreate("auto_libCAIR_gf_ContinuousOrientationAlgorithm_TriggerFunc");
+    }
+
+    TriggerExecute(auto_libCAIR_gf_ContinuousOrientationAlgorithm_Trigger, false, false);
+}
+
+bool auto_libCAIR_gf_ContinuousOrientationAlgorithm_TriggerFunc (bool testConds, bool runActions) {
+    unit lp_attackingunit = auto_libCAIR_gf_ContinuousOrientationAlgorithm_lp_attackingunit;
+    point lp_point = auto_libCAIR_gf_ContinuousOrientationAlgorithm_lp_point;
+
+    // Variable Declarations
+    fixed lv_anglebetween;
+    fixed lv_anglebetween2;
+    fixed lv_unitorientation;
+    fixed lv_unitOrientation2;
+    bool lv_oneispositiveandtheotherisnegative;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_oneispositiveandtheotherisnegative = true;
+
+    // Implementation
+    lv_anglebetween = AngleBetweenPoints(UnitGetPosition(lp_attackingunit), lp_point);
+    lv_unitorientation = UnitGetFacing(lp_attackingunit);
+    if (((lv_unitorientation >= 0.0) && (lv_anglebetween >= 0.0))) {
+        if ((lv_unitorientation < (lv_anglebetween - 10.0))) {
+            UnitSetFacing(lp_attackingunit, (lv_unitorientation + 10.0), 0.0625);
+        }
+        else {
+            if ((lv_unitorientation > (lv_anglebetween + 10.0))) {
+                UnitSetFacing(lp_attackingunit, (lv_unitorientation - 10.0), 0.0625);
+            }
+            else {
+                UnitSetFacing(lp_attackingunit, lv_anglebetween, 0.0625);
+            }
+        }
+        lv_oneispositiveandtheotherisnegative = false;
+    }
+
+    if (((lv_unitorientation < 0.0) && (lv_anglebetween < 0.0))) {
+        if ((lv_unitorientation < (lv_anglebetween - 10.0))) {
+            UnitSetFacing(lp_attackingunit, (lv_unitorientation + 10.0), 0.0625);
+        }
+        else {
+            if ((lv_unitorientation > (lv_anglebetween + 10.0))) {
+                UnitSetFacing(lp_attackingunit, (lv_unitorientation - 10.0), 0.0625);
+            }
+            else {
+                UnitSetFacing(lp_attackingunit, lv_anglebetween, 0.0625);
+            }
+        }
+        lv_oneispositiveandtheotherisnegative = false;
+    }
+
+    if ((lv_oneispositiveandtheotherisnegative == true)) {
+        if ((lv_anglebetween < 0.0)) {
+            if (((lv_unitorientation + (0.0 - lv_anglebetween)) <= 180.0)) {
+                if (((lv_unitorientation + (0.0 - lv_anglebetween)) <= 10.0)) {
+                    UnitSetFacing(lp_attackingunit, lv_anglebetween, 0.0625);
+                }
+                else {
+                    UnitSetFacing(lp_attackingunit, (lv_unitorientation - 10.0), 0.0625);
+                }
+            }
+            else {
+                if (((lv_unitorientation + (0.0 - lv_anglebetween)) > 180.0)) {
+                    if (((lv_unitorientation + (0.0 - lv_anglebetween)) >= 350.0)) {
+                        UnitSetFacing(lp_attackingunit, lv_anglebetween, 0.0625);
+                    }
+                    else {
+                        UnitSetFacing(lp_attackingunit, (lv_unitorientation + 10.0), 0.0625);
+                    }
+                }
+
+            }
+        }
+        else {
+            if ((lv_unitorientation < 0.0)) {
+                if (((lv_anglebetween + (0.0 - lv_unitorientation)) <= 180.0)) {
+                    if (((lv_anglebetween + (0.0 - lv_unitorientation)) <= 10.0)) {
+                        UnitSetFacing(lp_attackingunit, lv_anglebetween, 0.0625);
+                    }
+                    else {
+                        UnitSetFacing(lp_attackingunit, (lv_unitorientation + 10.0), 0.0625);
+                    }
+                }
+                else {
+                    if (((lv_anglebetween + (0.0 - lv_unitorientation)) > 180.0)) {
+                        if (((lv_anglebetween + (0.0 - lv_unitorientation)) >= 350.0)) {
+                            UnitSetFacing(lp_attackingunit, lv_anglebetween, 0.0625);
+                        }
+                        else {
+                            UnitSetFacing(lp_attackingunit, (lv_unitorientation - 10.0), 0.0625);
+                        }
+                    }
+
+                }
+            }
+
+        }
+    }
+
+    return true;
+}
+
+trigger auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_Trigger = null;
+unit auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_lp_attackingunit;
+point auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_lp_centerpoint;
+
+void libCAIR_gf_Cruiseoncewhendestroyingatarget (unit lp_attackingunit, point lp_centerpoint) {
+    auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_lp_attackingunit = lp_attackingunit;
+    auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_lp_centerpoint = lp_centerpoint;
+
+    if (auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_Trigger == null) {
+        auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_Trigger = TriggerCreate("auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_TriggerFunc");
+    }
+
+    TriggerExecute(auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_Trigger, false, false);
+}
+
+bool auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_TriggerFunc (bool testConds, bool runActions) {
+    unit lp_attackingunit = auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_lp_attackingunit;
+    point lp_centerpoint = auto_libCAIR_gf_Cruiseoncewhendestroyingatarget_lp_centerpoint;
+
+    // Variable Declarations
+    point lv_movetargetpoint;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+
+    // Implementation
+    UnitBehaviorAdd(lp_attackingunit, "RTSAirplaneCircling", lp_attackingunit, 1);
+    lv_movetargetpoint = libCAIR_gf_SurroundAttackAcquisitionPoint(lp_attackingunit, lp_centerpoint, 10.0);
+    libCAIR_gf_Continuemovingtotargetpoint(lp_attackingunit, lv_movetargetpoint, 0.2);
+    return true;
+}
+
+point libCAIR_gf_SurroundAttackAcquisitionPoint (unit lp_attackingunit, point lp_locationoftheattackedunit, fixed lp_radius) {
+    // Variable Declarations
+    point[37] lv_circlePoint;
+    int lv_a;
+    int lv_b;
+    fixed lv_distance;
+    point lv_closestpoint;
+    fixed lv_anglefromcentertonearestpoint;
+    fixed lv_theproperangle;
+    point lv_finalpoint;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_distance = 200.0;
+
+    // Implementation
+    lv_anglefromcentertonearestpoint = AngleBetweenPoints(lp_locationoftheattackedunit, UnitGetPosition(lp_attackingunit));
+    if (((TechTreeUnitCount(1, "Nexus", c_techCountCompleteOnly) == 1) && (lv_anglefromcentertonearestpoint < -150.0) && (lv_anglefromcentertonearestpoint > -180.0))) {
+        lv_theproperangle = (180.0 - (lv_anglefromcentertonearestpoint - -180.0));
+    }
+    else {
+        lv_theproperangle = (lv_anglefromcentertonearestpoint - 30.0);
+    }
+    lv_finalpoint = PointWithOffsetPolar(lp_locationoftheattackedunit, lp_radius, lv_theproperangle);
+    return lv_finalpoint;
+}
+
+// Triggers
+//--------------------------------------------------------------------------------------------------
+// Trigger: Offense Circling
+//--------------------------------------------------------------------------------------------------
+bool libCAIR_gt_OffenseCircling_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_airplane;
+    unit lv_target;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_airplane = EventUnit();
+
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+
+    do {
+        lv_target = OrderGetTargetUnit(UnitOrder(lv_airplane, 0));
+        libCAIR_gf_Continuemovingtotargetpoint(lv_airplane, libCAIR_gf_SurroundAttackAcquisitionPoint(lv_airplane, UnitGetPosition(lv_target), 5.0), 0.2);
+        Wait(0.0625, c_timeGame);
+    }while ((UnitIsAlive(lv_target) == true) && (UnitHasBehavior2(lv_airplane, "RTSAirplaneOffenseCircling") == true));
+    return true;
+}
+
+//--------------------------------------------------------------------------------------------------
+void libCAIR_gt_OffenseCircling_Init () {
+    libCAIR_gt_OffenseCircling = TriggerCreate("libCAIR_gt_OffenseCircling_Func");
+    TriggerAddEventUnitBehaviorChange(libCAIR_gt_OffenseCircling, null, "RTSAirplaneOffenseCircling", c_unitBehaviorChangeActivate);
+}
+
+//--------------------------------------------------------------------------------------------------
+// Trigger: Passive Circling
+//--------------------------------------------------------------------------------------------------
+bool libCAIR_gt_PassiveCircling_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_airplane;
+    point lv_target;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_airplane = EventUnit();
+    lv_target = PointWithOffsetPolar(UnitGetPosition(lv_airplane), 0.1, (UnitGetFacing(lv_airplane) - 150.0));
+
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+
+    do {
+        libCAIR_gf_Continuemovingtotargetpoint(lv_airplane, libCAIR_gf_SurroundAttackAcquisitionPoint(lv_airplane, lv_target, 3.0), 0.2);
+        Wait(0.0625, c_timeGame);
+    }while ((UnitHasBehavior(lv_airplane, "RTSAirplanePassiveCircling") == true));
+    return true;
+}
+
+//--------------------------------------------------------------------------------------------------
+void libCAIR_gt_PassiveCircling_Init () {
+    libCAIR_gt_PassiveCircling = TriggerCreate("libCAIR_gt_PassiveCircling_Func");
+    TriggerAddEventUnitBehaviorChange(libCAIR_gt_PassiveCircling, null, "RTSAirplanePassiveCircling", c_unitBehaviorChangeActivate);
+}
+
+//--------------------------------------------------------------------------------------------------
+// Trigger: Aircraft Locked
+//--------------------------------------------------------------------------------------------------
+bool libCAIR_gt_AircraftLocked_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_airplane;
+    unit lv_airport;
+    point lv_landingpoint;
+    int lv_slot;
+    string lv_uD;
+    string lv_uDTemp;
+    fixed lv_offsetX;
+    fixed lv_offsetY;
+    fixed lv_facing;
+    fixed lv_height;
+    string lv_behAirplaneLocked;
+
+    // Automatic Variable Declarations
+    const int auto62D51F55_ae = 4;
+    int auto62D51F55_var;
+    string auto3D243DBB_userType;
+    int auto3D243DBB_i;
+
+    // Variable Initialization
+    lv_airplane = EventUnit();
+    lv_airport = UnitGroupUnit(UnitGetTrackedUnitGroup(lv_airplane, "RTSAirplaneAirportTracker"), 1);
+    lv_landingpoint = UnitGetPosition(lv_airport);
+
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+
+    auto62D51F55_var = 1;
+    for ( ; auto62D51F55_var <= auto62D51F55_ae; auto62D51F55_var += 1 ) {
+        lv_behAirplaneLocked = (("RTSAirplaneLockedSlot" + IntToString(auto62D51F55_var)));
+        if ((UnitHasBehavior2(lv_airplane, lv_behAirplaneLocked) == true)) {
+            lv_slot = auto62D51F55_var;
+            break;
+        }
+
+    }
+    auto3D243DBB_userType = "Airports";
+    auto3D243DBB_i = 1;
+    for ( ; auto3D243DBB_i <= UserDataInstanceCount(auto3D243DBB_userType) ; auto3D243DBB_i += 1 ) {
+        lv_uDTemp = UserDataInstance(auto3D243DBB_userType, auto3D243DBB_i);
+        if ((UnitGetType(lv_airport) == UserDataGetUnit("Airports", lv_uDTemp, "Airport", 1))) {
+            lv_uD = lv_uDTemp;
+            break;
+        }
+
+    }
+    lv_offsetX = UserDataGetFixed("Airports", lv_uD, "SlotsOffsetX", lv_slot);
+    lv_offsetY = UserDataGetFixed("Airports", lv_uD, "SlotsOffsetY", lv_slot);
+    lv_facing = UserDataGetFixed("Airports", lv_uD, "SlotsFacing", lv_slot);
+    lv_height = UserDataGetFixed("Airports", lv_uD, "SlotsHeight", lv_slot);
+    lv_landingpoint = PointWithOffsetPolar(PointWithOffsetPolar(lv_landingpoint, lv_offsetX, (UnitGetFacing(lv_airport) - 90.0)), lv_offsetY, (UnitGetFacing(lv_airport) + 0.0));
+    UnitIssueOrder(lv_airplane, OrderTargetingPoint(AbilityCommand("RTSAirplaneTargetAirpad", 0), lv_landingpoint), c_orderQueueAddToFront);
+    return true;
+}
+
+//--------------------------------------------------------------------------------------------------
+void libCAIR_gt_AircraftLocked_Init () {
+    libCAIR_gt_AircraftLocked = TriggerCreate("libCAIR_gt_AircraftLocked_Func");
+    TriggerAddEventUnitBehaviorChange(libCAIR_gt_AircraftLocked, null, "RTSAirplaneLocked", c_unitBehaviorChangeCreate);
+}
+
+//--------------------------------------------------------------------------------------------------
+// Trigger: Aircraft Landing
+//--------------------------------------------------------------------------------------------------
+bool libCAIR_gt_AircraftLanding_Func (bool testConds, bool runActions) {
+    int init_i;
+
+    // Variable Declarations
+    unit lv_airplane;
+    unit lv_airport;
+    point lv_landingpoint;
+    point lv_lowerlandingpoint;
+    point lv_upperlandingpoint;
+    fixed lv_angledifference;
+    fixed lv_turningtime;
+    int lv_aircraftheading;
+    string lv_airportcustomvaluestringtotal;
+    string[5] lv_airportcustomvaluestringgroup;
+    fixed lv_landingTime;
+    int lv_slot;
+    string lv_uD;
+    string lv_uDTemp;
+    fixed lv_offsetX;
+    fixed lv_offsetY;
+    fixed lv_facing;
+    fixed lv_height;
+    string lv_behAirportDocked;
+    string lv_behAirplaneLocked;
+    string lv_behAirplaneDocked;
+
+    // Automatic Variable Declarations
+    const int auto4FD6C590_ae = 4;
+    int auto4FD6C590_var;
+    string auto20300811_userType;
+    int auto20300811_i;
+
+    // Variable Initialization
+    lv_airplane = EventUnit();
+    lv_airport = UnitGroupUnit(UnitGetTrackedUnitGroup(lv_airplane, "RTSAirplaneAirportTracker"), 1);
+    lv_landingpoint = EventPlayerEffectUsedPoint(c_effectLocationTargetPoint);
+    lv_airportcustomvaluestringtotal = "";
+    for (init_i = 0; init_i <= 4; init_i += 1) {
+        lv_airportcustomvaluestringgroup[init_i] = "";
+    }
+
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+
+    auto4FD6C590_var = 1;
+    for ( ; auto4FD6C590_var <= auto4FD6C590_ae; auto4FD6C590_var += 1 ) {
+        lv_behAirplaneLocked = (("RTSAirplaneLockedSlot" + IntToString(auto4FD6C590_var)));
+        if ((UnitHasBehavior2(lv_airplane, lv_behAirplaneLocked) == true)) {
+            lv_slot = auto4FD6C590_var;
+            break;
+        }
+
+    }
+    auto20300811_userType = "Airports";
+    auto20300811_i = 1;
+    for ( ; auto20300811_i <= UserDataInstanceCount(auto20300811_userType) ; auto20300811_i += 1 ) {
+        lv_uDTemp = UserDataInstance(auto20300811_userType, auto20300811_i);
+        if ((UnitGetType(lv_airport) == UserDataGetUnit("Airports", lv_uDTemp, "Airport", 1))) {
+            lv_uD = lv_uDTemp;
+            break;
+        }
+
+    }
+    lv_offsetX = UserDataGetFixed("Airports", lv_uD, "SlotsOffsetX", lv_slot);
+    lv_offsetY = UserDataGetFixed("Airports", lv_uD, "SlotsOffsetY", lv_slot);
+    lv_facing = UserDataGetFixed("Airports", lv_uD, "SlotsFacing", lv_slot);
+    lv_height = UserDataGetFixed("Airports", lv_uD, "SlotsHeight", lv_slot);
+    lv_landingpoint = PointWithOffsetPolar(PointWithOffsetPolar(lv_landingpoint, lv_offsetX, (UnitGetFacing(lv_airport) - 90.0)), lv_offsetY, (UnitGetFacing(lv_airport) + 0.0));
+    lv_behAirplaneDocked = (("RTSAirplaneDocked" + IntToString(lv_slot)));
+    lv_behAirportDocked = (("RTSAirportDocked" + IntToString(lv_slot)));
+    UnitBehaviorAdd(lv_airplane, "RTSAirplaneAutoTakeOff", lv_airplane, 1);
+    lv_offsetX = UserDataGetFixed("Airports", lv_uD, "SlotsOffsetX", lv_slot);
+    lv_offsetY = UserDataGetFixed("Airports", lv_uD, "SlotsOffsetY", lv_slot);
+    lv_facing = UserDataGetFixed("Airports", lv_uD, "SlotsFacing", lv_slot);
+    lv_height = UserDataGetFixed("Airports", lv_uD, "SlotsHeight", lv_slot);
+    lv_landingpoint = PointWithOffsetPolar(PointWithOffsetPolar(UnitGetPosition(lv_airport), lv_offsetX, (UnitGetFacing(lv_airport) - 90.0)), lv_offsetY, (UnitGetFacing(lv_airport) + 0.0));
+    lv_aircraftheading = FixedToInt(((0.0 + UnitGetFacing(lv_airport)) + lv_facing));
+    UnitIssueOrder(lv_airplane, OrderTargetingPoint(AbilityCommand("move", 0), lv_landingpoint), c_orderQueueAddToFront);
+    lv_angledifference = libCAIR_gf_Angledifferencebetweenunitandtargetpoint(lv_airplane, PointWithOffsetPolar(lv_landingpoint, 1.0, lv_aircraftheading));
+    lv_turningtime = MinF((lv_angledifference / UnitGetPropertyFixed(lv_airplane, c_unitPropTurnRate, c_unitPropCurrent)), 1.0);
+    UnitSetFacing(lv_airplane, lv_aircraftheading, lv_turningtime);
+    Wait(0.75, c_timeGame);
+    if (((UnitIsAlive(lv_airplane) == false) || (UnitIsAlive(lv_airport) == false))) {
+        return true;
+    }
+
+    UnitSetPosition(lv_airplane, lv_landingpoint, false);
+    if ((UnitHasBehavior2(lv_airplane, "RTSAirplaneHeavy") == true)) {
+        lv_landingTime = 2.0;
+    }
+    else {
+        if ((UnitHasBehavior2(lv_airplane, "RTSAirplaneMedium") == true)) {
+            lv_landingTime = 1.6;
+        }
+        else {
+            lv_landingTime = 0.75;
+        }
+    }
+    UnitSetHeight(lv_airplane, (UnitGetHeight(lv_airport) + lv_height), lv_landingTime);
+    Wait(lv_landingTime, c_timeGame);
+    if (((UnitIsAlive(lv_airplane) == false) || (UnitIsAlive(lv_airport) == false))) {
+        return true;
+    }
+
+    UnitSetHeight(lv_airplane, (UnitGetHeight(lv_airport) + lv_height), 0.0);
+    UnitSetFacing(lv_airplane, lv_aircraftheading, 0.0);
+    UnitCreateEffectUnit(lv_airplane, (("RTS@LandFinalize")), lv_airplane);
+    return true;
+}
+
+//--------------------------------------------------------------------------------------------------
+void libCAIR_gt_AircraftLanding_Init () {
+    libCAIR_gt_AircraftLanding = TriggerCreate("libCAIR_gt_AircraftLanding_Func");
+    TriggerAddEventUnitBehaviorChange(libCAIR_gt_AircraftLanding, null, "RTSAirplaneLanding", c_unitBehaviorChangeCreate);
+}
+
+//--------------------------------------------------------------------------------------------------
+// Trigger: Aircraft Landing Cancelled
+//--------------------------------------------------------------------------------------------------
+bool libCAIR_gt_AircraftLandingCancelled_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_airplane;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_airplane = EventUnit();
+
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+
+    UnitCreateEffectUnit(lv_airplane, "RTSAirplaneLandingCancelMaster", lv_airplane);
+    return true;
+}
+
+//--------------------------------------------------------------------------------------------------
+void libCAIR_gt_AircraftLandingCancelled_Init () {
+    libCAIR_gt_AircraftLandingCancelled = TriggerCreate("libCAIR_gt_AircraftLandingCancelled_Func");
+    TriggerAddEventUnitAbility(libCAIR_gt_AircraftLandingCancelled, null, AbilityCommand("RTSAirplaneTargetAirpad", 0), c_unitAbilStageCancel, false);
+}
+
+//--------------------------------------------------------------------------------------------------
+// Trigger: Aircraft Taking Off
+//--------------------------------------------------------------------------------------------------
+bool libCAIR_gt_AircraftTakingOff_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_airport;
+    unit lv_airplane;
+    fixed lv_waitingtime;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_airplane = EventPlayerEffectUsedUnit(c_effectUnitTarget);
+
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+
+    if ((UnitGetType(lv_airplane) == "AlliedCentury")) {
+        UnitSetHeight(lv_airplane, 3.75, 1.6);
+        UnitBehaviorSetDuration(lv_airplane, "RTSAirplaneTakingOff", 1.6);
+    }
+    else {
+        UnitSetHeight(lv_airplane, 3.75, 0.75);
+        UnitBehaviorSetDuration(lv_airplane, "RTSAirplaneTakingOff", 0.75);
+    }
+    return true;
+}
+
+//--------------------------------------------------------------------------------------------------
+void libCAIR_gt_AircraftTakingOff_Init () {
+    libCAIR_gt_AircraftTakingOff = TriggerCreate("libCAIR_gt_AircraftTakingOff_Func");
+    TriggerAddEventPlayerEffectUsed(libCAIR_gt_AircraftTakingOff, c_playerAny, "RTSAirplaneTakeOffMaster");
+}
+
+//--------------------------------------------------------------------------------------------------
+// Trigger: AircraftServiceCleanup
+//--------------------------------------------------------------------------------------------------
+bool libCAIR_gt_AircraftServiceCleanup_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    int lv_typeIndex;
+    int lv_index;
+    int lv_slot;
+    unitgroup lv_airports;
+    unit lv_airport;
+    unit lv_plane;
+    string lv_instance;
+    string lv_suffix;
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_typeIndex = 1;
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    while ((lv_typeIndex <= UserDataInstanceCount("Airports"))) {
+        lv_instance = UserDataInstance("Airports", lv_typeIndex);
+        lv_airports = UnitGroup(UserDataGetUnit("Airports", lv_instance, "Airport", 1), c_playerAny, RegionEntireMap(), null, 0);
+        lv_index = 1;
+        while ((lv_index <= UnitGroupCount(lv_airports, c_unitCountAlive))) {
+            lv_airport = UnitGroupUnit(lv_airports, lv_index);
+            lv_slot = 1;
+            while ((lv_slot <= 4)) {
+                lv_suffix = IntToString(lv_slot);
+                lv_plane = UnitGroupUnit(UnitGetTrackedUnitGroup(lv_airport, ("RTSAirportDockedTrackerSlot" + lv_suffix)), 1);
+                if ((!((UnitIsAlive(lv_plane))))) {
+                    if ((UnitBehaviorCount(lv_airport, ("RTSAirportDockedSlot" + lv_suffix)) > 0)) {
+                        UnitBehaviorRemove(lv_airport, ("RTSAirportDockedSlot" + lv_suffix), 1);
+                    }
+                    if ((UnitBehaviorCount(lv_airport, ("RTSAirportLockedSlot" + lv_suffix)) > 0)) {
+                        UnitBehaviorRemove(lv_airport, ("RTSAirportLockedSlot" + lv_suffix), 1);
+                    }
+                }
+                lv_slot += 1;
+            }
+            lv_index += 1;
+        }
+        lv_typeIndex += 1;
+    }
+    return true;
+}
+
+void libCAIR_gt_AircraftServiceCleanup_Init () {
+    libCAIR_gt_AircraftServiceCleanup = TriggerCreate("libCAIR_gt_AircraftServiceCleanup_Func");
+    TriggerAddEventTimePeriodic(libCAIR_gt_AircraftServiceCleanup, 0.5, c_timeGame);
+}
+
+void libCAIR_InitTriggers () {
+    libCAIR_gt_OffenseCircling_Init();
+    libCAIR_gt_PassiveCircling_Init();
+    libCAIR_gt_AircraftLocked_Init();
+    libCAIR_gt_AircraftLanding_Init();
+    libCAIR_gt_AircraftLandingCancelled_Init();
+    libCAIR_gt_AircraftTakingOff_Init();
+    libCAIR_gt_AircraftServiceCleanup_Init();
+}
+
+//--------------------------------------------------------------------------------------------------
+// Library Initialization
+//--------------------------------------------------------------------------------------------------
+bool libCAIR_InitLib_completed = false;
+
+void libCAIR_InitLib () {
+    if (libCAIR_InitLib_completed) {
+        return;
+    }
+
+    libCAIR_InitLib_completed = true;
+
+    libCAIR_InitLibraries();
+    libCAIR_InitTriggers();
+}
+
+
+
+void libCAIR_gf_InitializeAircraft () {
+    // Automatic Variable Declarations
+    // Implementation
+    libCAIR_InitLib();
+}

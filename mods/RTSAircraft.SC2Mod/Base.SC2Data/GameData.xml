@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Includes>
+    <Catalog path="GameData/Templates.xml"/>
+    <Catalog path="GameData/Air.xml"/>
+    <Catalog path="GameData/AirportSlots.xml"/>
+    <Catalog path="GameData/Amendments.xml"/>
+</Includes>

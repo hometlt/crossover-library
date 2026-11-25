@@ -1,0 +1,3 @@
+﻿Button/Hotkey/RTSAirplaneTargetAirport=C
+Button/Hotkey/RTSAirplaneRetreat=B
+Button/Hotkey/RTSAirplaneTakeOff=V

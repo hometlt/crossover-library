@@ -1,6 +1,7 @@
 include "TriggerLibs/natives"
 int libRANN_gv_panelDialog;
 int libRANN_gv_panelLabel;
+int libRANN_gv_eventPlayer;
 trigger libRANN_gt_Repairing;
 trigger libRANN_gt_StructureSold;
 trigger libRANN_gt_SuperweaponDetected;
