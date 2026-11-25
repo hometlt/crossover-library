@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Unit table</title>
+<style>
+  :root { --bg:#16181d; --panel:#1e2128; --line:#2c313b; --text:#d8dce4; --dim:#8a93a3; --acc:#6cb6ff; --chg:#5a4a12; --bad:#ff7b72; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.35 system-ui, sans-serif; display:flex; flex-direction:column; height:100vh; }
+  header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); }
+  select, input, button { background:#0f1115; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 6px; font:inherit; }
+  button { cursor:pointer; } button.primary { background:#1f6feb; border-color:#1f6feb; } button:disabled { opacity:.5; cursor:default; }
+  #status { color:var(--dim); margin-left:auto; } #status.bad { color:var(--bad); }
+  main { flex:1; display:flex; min-height:0; }
+  #grid { flex:1; overflow:auto; }
+  table { border-collapse:collapse; width:max-content; }
+  th, td { border-bottom:1px solid var(--line); padding:2px 6px; text-align:right; white-space:nowrap; }
+  th { position:sticky; top:0; background:var(--panel); color:var(--dim); font-weight:600; cursor:pointer; z-index:1; }
+  td.l, th.l { text-align:left; }
+  tr.unit td { border-top:1px solid #3a404c; }
+  tr.sel td { background:#20283a; }
+  td input { width:62px; text-align:right; padding:1px 4px; background:transparent; border-color:transparent; }
+  td input:hover, td input:focus { border-color:var(--line); background:#0f1115; }
+  input.chg { background:var(--chg) !important; }
+  input:disabled { color:var(--dim); }
+  .name { color:var(--acc); cursor:pointer; } .id { color:var(--dim); font-size:11px; }
+  .bonus { color:var(--dim); text-align:left; }
+  aside { width:400px; border-left:1px solid var(--line); overflow:auto; background:var(--panel); padding:8px; }
+  aside:empty { display:none; }
+  aside .close { float:right; }
+  aside h3 { margin:12px 0 4px; font-size:13px; } aside h3 .id { font-weight:normal; }
+  aside .row { display:flex; gap:6px; align-items:center; padding:1px 0; }
+  aside .row label { flex:1; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  aside .row input { width:170px; }
+  .note { color:var(--dim); font-size:11px; }
+</style>
+</head>
+<body>
+<header>
+  <select id="mod"></select><button id="load">Загрузить</button>
+  <select id="race"></select>
+  <input id="search" placeholder="поиск юнита" size="16">
+  <label><input type="checkbox" id="structures"> здания</label>
+  <label title="снаряды, читы, ресурсы и прочие записи без цены, припасов и оружия"><input type="checkbox" id="service"> служебные</label>
+  <button id="save" class="primary" disabled>Сохранить</button><button id="discard" disabled>Отменить</button>
+  <span id="status">выберите мод</span>
+</header>
+<main><div id="grid"></div><aside id="detail"></aside></main>
+<script>
+const $ = id => document.getElementById(id)
+let data = null, selected = null, sort = null
+const pending = new Map() // key -> { ns, id, path, value }
+const key = (ns, id, path) => `${ns}|${id}|${path.join('.')}`
+const status = (text, bad) => { $('status').textContent = text; $('status').className = bad ? 'bad' : '' }
+const api = async (url, body) => {
+  const r = await fetch(url, body ? { method:'POST', body:JSON.stringify(body) } : undefined), j = await r.json()
+  if (!r.ok) throw new Error(j.error); return j
+}
+
+// A resolved value by field path: indexed array items match by `index`, others by position.
+function read(fields, path) {
+  let v = fields
+  for (const seg of path) {
+    if (Array.isArray(v)) v = v.find(x => x && x.index === seg) ?? v[Number(seg)]
+    else v = v?.[seg]
+    if (v && typeof v === 'object' && !Array.isArray(v) && 'value' in v && Object.keys(v).length <= 2) v = v.value
+  }
+  return typeof v === 'string' ? v : undefined
+}
+// Every scalar of a record as [path, value]; indexed `{index,value}` items become one leaf named by the index.
+function flatten(v, path = [], out = []) {
+  if (typeof v === 'string') out.push([path, v])
+  else if (Array.isArray(v)) v.forEach((x, i) => {
+    if (x && typeof x === 'object' && 'index' in x) {
+      const { index, ...rest } = x
+      if (Object.keys(rest).length === 1 && 'value' in rest) out.push([[...path, index], rest.value])
+      else flatten(rest, [...path, index], out)
+    } else flatten(x, [...path, String(i)], out)
+  })
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) flatten(x, [...path, k], out)
+  return out
+}
+const saved = new Map() // written to the mod since the last load; shown over the loaded values
+const base = (rec, path) => saved.get(key(rec.ns, rec.id, path)) ?? read(rec.fields, path) ?? ''
+const current = (rec, path) => pending.get(key(rec.ns, rec.id, path))?.value ?? base(rec, path)
+
+// One editable cell; `neg` shows and writes the negated value (Food is stored negative).
+function cell(rec, path, opts = {}) {
+  const td = document.createElement('td')
+  if (!rec) return td
+  const input = document.createElement('input'), raw = current(rec, path)
+  input.value = opts.neg && raw !== '' ? String(-Number(raw)) : raw
+  input.disabled = !rec.editable
+  input.title = `${rec.ns} ${rec.id} ${path.join('.')}` + (rec.editable ? `\n${rec.where}` : `\nобъявлено в ${rec.where}, здесь не правится`)
+  if (pending.has(key(rec.ns, rec.id, path))) input.className = 'chg'
+  input.onchange = () => {
+    const v = input.value.trim()
+    stage(rec, path, opts.neg && v !== '' ? String(-Number(v)) : v)
+  }
+  td.append(input); return td
+}
+function stage(rec, path, value) {
+  const k = key(rec.ns, rec.id, path)
+  if (value === base(rec, path)) pending.delete(k)
+  else pending.set(k, { ns:rec.ns, id:rec.id, path, value })
+  render(); if (selected) detail(selected)
+}
+
+const num = s => (s === '' || s === undefined ? 0 : Number(s))
+function weaponStats(w) {
+  const period = num(current(w, ['Period'])) || 1
+  const total = w.damage.reduce((sum, d) => sum + num(current(d, ['Amount'])) * d.mult, 0)
+  const bonus = w.damage.flatMap(d => flatten(d.fields.AttributeBonus ?? [], []).map(([p, v]) => `${p[0]} +${v}`))
+  return { total, dps: total / period, bonus: [...new Set(bonus)].join(', ') }
+}
+
+const COLS = [
+  ['Юнит', 'l'], ['Мин'], ['Газ'], ['Припасы'], ['HP'], ['Броня'], ['Щиты'], ['Бр.щит.'], ['Скорость'], ['Обзор'],
+  ['Оружие', 'l'], ['Дальн.'], ['Период'], ['Урон'], ['Бонус', 'l'], ['Всего'], ['DPS≈'],
+]
+const UNIT_PATHS = [[['CostResource','Minerals']], [['CostResource','Vespene']], [['Food'], { neg:true }], [['LifeMax']], [['LifeArmor']], [['ShieldsMax']], [['ShieldArmor']], [['Speed']], [['Sight']]]
+const SORT = [u => u.name || u.id, ...UNIT_PATHS.map(([p, o]) => u => num(current(u, p)) * (o?.neg ? -1 : 1))]
+
+function units() {
+  if (!data) return []
+  const q = $('search').value.toLowerCase(), race = $('race').value
+  const real = u => !/ObjectType:Projectile/.test(u.fields.EditorCategories ?? '') && (u.weapons.length > 0
+    || num(current(u, ['CostResource','Minerals'])) + num(current(u, ['CostResource','Vespene'])) > 0 || num(current(u, ['Food'])) < 0)
+  let list = data.units.filter(u => (race === '*' || u.race === race) && ($('structures').checked || !u.structure) && ($('service').checked || real(u))
+    && (!q || u.id.toLowerCase().includes(q) || u.name.toLowerCase().includes(q)))
+  if (sort) { const [i, dir] = sort, f = SORT[i]; list = list.sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * dir }) }
+  return list
+}
+
+function render() {
+  $('save').disabled = $('discard').disabled = pending.size === 0
+  $('save').textContent = `Сохранить${pending.size ? ` (${pending.size})` : ''}`
+  if (!data) return
+  const table = document.createElement('table'), head = table.createTHead().insertRow()
+  COLS.forEach(([title, cls], i) => {
+    const th = document.createElement('th'); th.textContent = title; if (cls) th.className = cls
+    if (i < SORT.length) th.onclick = () => { sort = sort?.[0] === i ? [i, -sort[1]] : [i, 1]; render() }
+    head.append(th)
+  })
+  const body = table.createTBody()
+  for (const u of units()) {
+    const rows = Math.max(1, u.weapons.length)
+    for (let r = 0; r < rows; r++) {
+      const tr = body.insertRow(); if (r === 0) tr.className = 'unit'; if (selected === u.id) tr.classList.add('sel')
+      if (r === 0) {
+        const td = document.createElement('td'); td.className = 'l'
+        td.innerHTML = `<span class="name"></span> <span class="id"></span>`
+        td.querySelector('.name').textContent = u.name || u.id; td.querySelector('.id').textContent = u.name ? u.id : ''
+        td.querySelector('.name').onclick = () => { selected = u.id; render(); detail(u.id) }
+        tr.append(td, ...UNIT_PATHS.map(([p, o]) => cell(u, p, o)))
+      } else tr.append(...COLS.slice(0, 10).map(() => document.createElement('td')))
+      const w = u.weapons[r]
+      const wt = document.createElement('td'); wt.className = 'l id'; wt.textContent = w ? w.id : '—'; tr.append(wt)
+      if (!w) { tr.append(...COLS.slice(11).map(() => document.createElement('td'))); continue }
+      const s = weaponStats(w), d = w.damage[0]
+      const bonus = document.createElement('td'); bonus.className = 'bonus'; bonus.textContent = s.bonus
+      const txt = v => { const td = document.createElement('td'); td.textContent = v; return td }
+      tr.append(cell(w, ['Range']), cell(w, ['Period']), cell(d, ['Amount']), bonus,
+        txt(w.damage.length > 1 || d?.mult > 1 ? s.total.toFixed(1) : ''), txt(s.dps.toFixed(1)))
+    }
+  }
+  $('grid').replaceChildren(table)
+}
+
+// All fields of the unit, its weapons and damage effects; absent fields can be added by path.
+function detail(id) {
+  const u = data.units.find(x => x.id === id), box = $('detail')
+  if (!u) return
+  box.replaceChildren()
+  const close = document.createElement('button'); close.className = 'close'; close.textContent = '✕'
+  close.onclick = () => { selected = null; box.replaceChildren(); render() }
+  box.append(close)
+  const filter = document.createElement('input'); filter.placeholder = 'фильтр полей'; filter.style.width = 'calc(100% - 40px)'
+  filter.value = box.dataset.filter ?? ''; filter.oninput = () => { box.dataset.filter = filter.value; detail(id) }
+  box.append(filter)
+  const records = [u, ...u.weapons.flatMap(w => [w, ...w.damage])].filter((r, i, all) => all.findIndex(x => x.ns === r.ns && x.id === r.id) === i)
+  const f = filter.value.toLowerCase()
+  for (const rec of records) {
+    const h = document.createElement('h3'); h.innerHTML = `${rec.ns} <span class="id"></span>`; h.querySelector('.id').textContent = `${rec.id} · ${rec.cls}`
+    box.append(h)
+    const note = document.createElement('div'); note.className = 'note'
+    note.textContent = rec.editable ? rec.where : `объявлено в ${rec.where}, здесь не правится`; box.append(note)
+    const leaves = flatten(rec.fields)
+    for (const [k] of pending) { const [ns, rid, p] = k.split('|'); if (ns === rec.ns && rid === rec.id && !leaves.some(([q]) => q.join('.') === p)) leaves.push([p.split('.'), '']) }
+    for (const [path] of leaves) {
+      if (f && !path.join('.').toLowerCase().includes(f)) continue
+      const row = document.createElement('div'); row.className = 'row'
+      const label = document.createElement('label'); label.textContent = path.join('.'); label.title = path.join('.')
+      const input = document.createElement('input'); input.value = current(rec, path); input.disabled = !rec.editable
+      if (pending.has(key(rec.ns, rec.id, path))) input.className = 'chg'
+      input.onchange = () => stage(rec, path, input.value.trim())
+      row.append(label, input); box.append(row)
+    }
+    if (rec.editable) {
+      const row = document.createElement('div'); row.className = 'row'
+      const p = document.createElement('input'); p.placeholder = 'новое поле, напр. AttributeBonus.Armored'; p.style.flex = '1'
+      const v = document.createElement('input'); v.placeholder = 'значение'; v.style.width = '90px'
+      v.onchange = () => { if (p.value.trim()) stage(rec, p.value.trim().split('.'), v.value.trim()) }
+      row.append(p, v); box.append(row)
+    }
+  }
+}
+
+async function load() {
+  if (pending.size && !confirm('Есть несохранённые правки. Загрузить другой мод и потерять их?')) return
+  pending.clear(); saved.clear(); status('загрузка… (большой мод читается до полутора минут)')
+  try { apply(await api('/api/load', { mod:$('mod').value })) } catch (e) { status(e.message, true) }
+}
+function apply(next) {
+  data = next
+  const races = [...new Set(data.units.map(u => u.race))].sort(), prev = $('race').value
+  $('race').replaceChildren(new Option('все фракции', '*'), ...races.map(r => new Option(`${r} (${data.units.filter(u => u.race === r && !u.structure).length})`, r)))
+  if (races.includes(prev)) $('race').value = prev
+  status(`${data.mod}: ${data.units.length} юнитов`)
+  render(); if (selected) detail(selected)
+}
+$('load').onclick = load
+$('save').onclick = async () => {
+  status('сохранение…')
+  try {
+    const edits = [...pending.values()], r = await api('/api/edit', { mod:data.mod, edits })
+    for (const [k, e] of pending) saved.set(k, e.value)
+    pending.clear(); render(); if (selected) detail(selected)
+    status(`сохранено правок: ${edits.length} в ${r.files.join(', ')}. Наследники пересчитаются после «Загрузить».`)
+  }
+  catch (e) { status(e.message, true) }
+}
+$('discard').onclick = () => { pending.clear(); render(); if (selected) detail(selected) }
+for (const id of ['race', 'search', 'structures', 'service']) $(id).oninput = render
+window.onbeforeunload = e => { if (pending.size) e.preventDefault() }
+api('/api/mods').then(mods => { $('mod').replaceChildren(...mods.map(m => new Option(m, m))); const t = mods.find(m => /tib-data\.SC2Mod$/.test(m)); if (t) $('mod').value = t })
+</script>
+</body>
+</html>
