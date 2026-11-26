@@ -462,7 +462,9 @@ void libCCAI_gf_EcoCensus(int player) {
         if (libCCAI_PendingRole[player * 8 + slot] != 0 && now > libCCAI_PendingUntil[player * 8 + slot]) {
             // A hall a yard was told to build that never appeared (a yard's reach is short): none again for 40 s, or the yard keeps
             // ordering it every ten seconds and takes nothing else (a Yuri yard stood idle for the army 21.11.2026, 1000 minerals unspent).
-            if (libCCAI_PendingRole[player * 8 + slot] == libCCAI_ROLE_Hall && libCCAI_ModelOutpost[player] == 0 && libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0 && libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Hall, libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed])) { libCCAI_EcoHallBlock[player] = now + 40; }
+            // Any structure that places it, not only a yard put down from a carrier: an Emperor construction yard, given at the start,
+            // ordered a refinery far off for 400 s and placed nothing else (26.11.2026).
+            if (libCCAI_PendingRole[player * 8 + slot] == libCCAI_ROLE_Hall && libCCAI_ModelOutpost[player] == 0 && libCCAI_port_TypeIsStructure(libCCAI_port_UnitType(libCCAI_PendingUnit[player * 8 + slot]))) { libCCAI_EcoHallBlock[player] = now + 40; }
             libCCAI_PendingRole[player * 8 + slot] = 0;
         }
     }
@@ -837,7 +839,7 @@ bool libCCAI_gf_EcoBuild(int player, int role, fixed x, fixed y, int node) {
     // of the game, and takes nothing else (an Allied yard held a refinery 400 s, 2600 minerals unspent, 21.11.2026):
     // a hall is not ordered from a yard that stands more than 30 from the site (not for a race that founds its bases with an outpost: its
     // platforms place anywhere in the build radius of what stands, and Scrin stopped growing with this, 21.11.2026).
-    if (role == libCCAI_ROLE_Hall && libCCAI_ModelOutpost[player] == 0 && libCCAI_ModelRange[player * 8 + role] == 0 && libCCAI_ModelKind[player * 8 + role] == libCCAI_MAKE_Build && libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0 && libCCAI_gf_ModelIsMaker(player, role, libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed]) && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), x, y) > 30.0) {
+    if (role == libCCAI_ROLE_Hall && libCCAI_ModelOutpost[player] == 0 && libCCAI_ModelRange[player * 8 + role] == 0 && libCCAI_ModelKind[player * 8 + role] == libCCAI_MAKE_Build && libCCAI_port_TypeIsStructure(libCCAI_port_UnitType(u)) && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), x, y) > 30.0) {
         libCCAI_gf_EcoNote(player, role, libCCAI_WHY_OutOfReach);
         return false;
     }

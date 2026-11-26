@@ -326,7 +326,8 @@ bool libCCAI_port_PlaceSuperseded(string abil) {
     for (i = 1; i <= n; i += 1) {
         instance = UserDataInstance("ConstructionData", i);
         if (UserDataGetGameLink("ConstructionData", instance, "abilityPlace", 1) != abil) { continue; }
-        if (UserDataGetGameLink("ConstructionData", instance, "abilityPlaceGroup", 1) != "") { return true; }
+        // Only by another ability: the Emperor yards list one RtsPlace as both, and passed over it placed nothing at all (26.11.2026).
+        if (UserDataGetGameLink("ConstructionData", instance, "abilityPlaceGroup", 1) != "" && UserDataGetGameLink("ConstructionData", instance, "abilityPlaceGroup", 1) != abil) { return true; }
     }
     return false;
 }
@@ -1260,6 +1261,9 @@ int libCCAI_port_Prepared(unit u, int m) {
     // Allied yard shows its army structures only once a power plant stands; the order is taken and does nothing, 21.11.2026).
     // After eight such orders it is left, and the economy is told (PrepStuck) to build what unlocks it.
     if (libCCAI_port_Time() < libCCAI_port_PrepBlock[m]) { return 2; }
+    // Not while its queue trains: preparing asks for a free queue (RTSPrimaryQueueNotOccupied), and an Emperor yard training
+    // its harvesters took every preparing order and did nothing with it, no structure but one windtrap in 420 s (26.11.2026).
+    if (UnitQueueGetProperty(u, c_unitQueuePropertyUsed) > 0) { return 2; }
     libCCAI_port_PrepTries[m] += 1;
     if (libCCAI_port_PrepTries[m] > 3) {
         // left for 45 seconds, so that what waits behind it (the supply structure that opens it) gets the maker; not ordered again at once

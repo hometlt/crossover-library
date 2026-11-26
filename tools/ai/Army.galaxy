@@ -1634,6 +1634,18 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         // still got; only what hangs on the maker itself (an add-on, a buff) waits for one.
         if (libCCAI_gf_TechDo(player, libCCAI_OptMaker[at], libCCAI_OptEntry[at], u, libCCAI_ROLE_Tech, keep, count, false)) { missing = true; }
     }
+    // A core that deploys into a maker of the army and stands idle is put down where it stands: a CABAL offense crawler trained
+    // for a second maker stood idle from 820 s to the end, the maker it was for long forgotten, with 3000 minerals unspent (26.11.2026).
+    for (k = 0; k < count; k += 1) {
+        u = libCCAI_port_UnitAt(player, k);
+        if (libCCAI_port_TypeDeploysInto(libCCAI_port_UnitType(u)) == 0 || !libCCAI_port_UnitReady(u) || !libCCAI_port_UnitIdle(u) || libCCAI_UnitJob[u] != libCCAI_JOB_None) { continue; }
+        for (i = 0; i < n; i += 1) {
+            if (libCCAI_OptOn[player * 30 + i] && libCCAI_OptStruct[player * 30 + i] == libCCAI_port_TypeDeploysInto(libCCAI_port_UnitType(u))) {
+                libCCAI_port_OrderDeploy(u, libCCAI_port_UnitX(u), libCCAI_port_UnitY(u));
+                break;
+            }
+        }
+    }
     // One more maker of a kind all of which are busy, out of what a chain under way does not
     // need, one every thirty seconds; with nothing missing, upgrades after that.
     weight = libCCAI_TechWantA[player];
@@ -2953,7 +2965,8 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
         // A form that cannot move is turned back, and is no part of the wave meanwhile: seven gargoyles of stone and a dozen burrowed
         // fiends at home kept the wave from ever counting as gathered, and its point crept on by the clock (HyperWar Undead, 25.11.2026).
         if (libCCAI_port_TypeStill(type)) {
-            if (libCCAI_port_UnitIdle(u)) { libCCAI_port_OrderUnmorph(u); }
+            // Not a form that makes units or is a structure: the CABAL crawlers deployed are its factories (26.11.2026).
+            if (libCCAI_port_UnitIdle(u) && libCCAI_port_TypeMakes(type) == 0 && !libCCAI_port_TypeIsStructure(type)) { libCCAI_port_OrderUnmorph(u); }
             continue;
         }
         helper = libCCAI_gf_ConfigIsSupport(player, type);
