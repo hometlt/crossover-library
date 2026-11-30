@@ -5,7 +5,9 @@
 // raw-preserving catalog patcher (writeEntityField) into the XML file of the selected mod that declares the entity;
 // entities declared only in stock or in another mod are refused, never copied.
 //
-// Usage: node server.mjs [--port 8791] [--sc2 DIR] [--modkit DIR]   then open http://localhost:8791
+// Usage: node server.mjs [--port 8791] [--sc2 DIR] [--mods DIR] [--modkit DIR]   then open http://localhost:8791
+// --sc2 is the game installation (CASC); --mods is the folder that holds the crossover projects (file:Mods/... root),
+// by default the one this tool lives in (Mods/crossover-library/tools/unit-table).
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
@@ -14,10 +16,10 @@ import { pathToFileURL, fileURLToPath } from 'node:url'
 const args = process.argv.slice(2)
 const opt = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback }
 const PORT = Number(opt('--port', 8791))
+const HERE = path.dirname(fileURLToPath(import.meta.url))
 const SC2 = opt('--sc2', process.env.SC2_ROOT ?? 'F:/GAMES/Blizzard/StarCraft II')
 const MODKIT = opt('--modkit', process.env.MODKIT_ROOT ?? 'C:/MODDING')
-const MODS = path.join(SC2, 'Mods')
-const HERE = path.dirname(fileURLToPath(import.meta.url))
+const MODS = path.resolve(opt('--mods', path.resolve(HERE, '../../..')))
 const B = path.join(MODKIT, 'modkit-extensions-blizzard')
 const imp = p => import(pathToFileURL(path.join(B, p)).href)
 const { openCascInstallation, cascInstallationArchive } = await imp('casc/dist/casc/installation.js')
