@@ -1,0 +1,293 @@
+{
+  "base.sc2assets/assets/effects/genetron/avengerattackmissileimpact.m3": {
+    "sha256": "9cc0f1d853d74d9fab6c133f67b41ebf8e92e7c4dd3586feac789b299426d5c5",
+    "replaces": [
+      "ac52441402aaa3d62ef88dab3bd6b186b7105b0e7063ee5cb9e5dbdd57e598e4",
+      "90319f9f12af92c3e58d0c0ec529baf4885af052a423edcf70df1454ea193258"
+    ]
+  },
+  "base.sc2assets/assets/effects/genetron/jupiterrevenantbombimpact.m3": {
+    "sha256": "7d501caa0af91aec34337faaba0e3b379695bd5d88242f3b90574eb608482650",
+    "replaces": [
+      "2325fdeca784cae97799fdeb3ab8c307c69fc977556ce1e23ff0a369745afb96",
+      "de30097c5b2130574d8e2b599dbdd8be80531ce72ec94ac58daaea54425be349"
+    ]
+  },
+  "base.sc2assets/assets/effects/genetron/jupiterrevenantbombmissile.m3": {
+    "sha256": "c05845efa4868bbbbafd13d16bb539ada6a38f9e8f32072bba7f9db26d0c5dd5",
+    "replaces": [
+      "63c1eef1cd96df0967a7e48e26975f7b1d1aa031ee26f6fb39d10c61d5d7c56d",
+      "a5ce67d14e94c343b9ee31b029f57ed202b9e3a36697f50363defa8c1e9f3fa2"
+    ]
+  },
+  "base.sc2assets/assets/effects/genetron/moleattackmissile.m3": {
+    "sha256": "87cdfe91aea7824b91d31f91e160470eb85568a907a1b63201bcd81375016099",
+    "replaces": [
+      "c3efb00df90d0e6bef881eb7dd85e661a2620fd224f6744f7845281aa02fb237",
+      "abb2a943931d1ce866ad280f987205a5680a127fad4863f09c60c5f25062b383"
+    ]
+  },
+  "base.sc2assets/assets/effects/genetron/spitfireattackbeam.m3": {
+    "sha256": "ce783f8e4e38a5d503089199893b99c667687ca3e4b5d598f64e4b666cff4d20",
+    "replaces": [
+      "fde6e8d67a488be815619bade7ca89aa8d74ef42dd2003735eabab8354d147df",
+      "dd69d7c7571009789a5382ff3e68c5eb64ef604ddaa775d52c2e748f87512620"
+    ]
+  },
+  "base.sc2assets/assets/effects/keiron/aegisshieldbubble.m3": {
+    "sha256": "423af6d8681b14a3e17837e03ef9beb11d2568ba3c6c0388938d08af391a3cb2",
+    "replaces": [
+      "33d5c068a4dcb466d09408a5b06e73a907b9ac5a27723770302c9c97c9ef7a46"
+    ]
+  },
+  "base.sc2assets/assets/effects/keiron/paragonemissaryorbcharge.m3": {
+    "sha256": "93718b2efafbe526d4b57b22c0bba13ce62e320ae06544c98f09d36895ffffb2",
+    "replaces": [
+      "3fe9c2e99da0cb95b9eb274574706033c34926e2dcc93cf359867b12be7b32cb",
+      "95771142b105f421a6500810afe8a037e52ea258d82c395d4961665d6ac098b7"
+    ]
+  },
+  "base.sc2assets/assets/effects/keiron/shacklemissile.m3": {
+    "sha256": "0499b7007234afc1e5e823a950f6c9c8242cc63d07d9f4a3ccfe71d0557b475c",
+    "replaces": [
+      "1321d2326d6bad24f9358b2cd64d3c7bc4b5fcf87ed055f730d21b5ef661bd3b",
+      "7fcc4f17cff94c1d49c8ff9d17399cb7b7ec5d872712fc349a4be1533f90e15c"
+    ]
+  },
+  "base.sc2assets/assets/effects/keiron/ward_shell.m3": {
+    "sha256": "d6785cc0473dd78adb2629d659a36d00e1732de53e5f22f447cc08e12d83e298",
+    "replaces": [
+      "86cfaa2a73c8f3488bb09bae7cb15ec79e300adde6d709453489ebc71179af1f"
+    ]
+  },
+  "base.sc2assets/assets/effects/xayid/exterminatorattackimpact.m3": {
+    "sha256": "f909f78813972ee79c11828faf9d35050a6610302bfbce669e64814a194bfff3",
+    "replaces": [
+      "f016811b6c67426709dbfeec6bf8493cc025bd66af6e3bc2f746cb3f91358ab4",
+      "2d1a8e9a9396b9f344e7f2f37d58d1f45748685a3b945d91202fa7a11d0771e1"
+    ]
+  },
+  "base.sc2assets/assets/effects/xayid/krakenmissile.m3": {
+    "sha256": "4c9fcad104044a67973e6290101a881039b01bd40fddfb94d2355ce46b4aac2a",
+    "replaces": [
+      "f38531631b66e7ee539a81d61733e8560d27e2b280c261ff6d80929d9a526dd8"
+    ]
+  },
+  "base.sc2assets/assets/effects/zhybrid/timewarp/timewarp.m3": {
+    "sha256": "ab3833b05445dc0a4307afd80c70812e155ec616a17c609af538d7c53eac607f",
+    "replaces": [
+      "a50457799af074de76d4b834800478a0bcc1ae0b511346e3b824f59db363394c",
+      "14429a0114430baea9693aa114e6f75093735aa6573c19873e197d6689f6e0c1"
+    ]
+  },
+  "base.sc2assets/assets/effects/zhybrid/timewarp_spacetimewarp/timewarp_spacetimewarp.m3": {
+    "sha256": "b85345dfb50d9d1d0f8b0b8bb488c40a6a2470fd093c49bd11456a827f50f720",
+    "replaces": [
+      "cf7d6c99a02f7003153aa1f57c5e7b6c15f2db1e707e8ac15a24dee305371610",
+      "aabb9cda9525c339fe2d7fa42f7c16e4b780bd59569713b3886e9db759aab7b7"
+    ]
+  },
+  "base.sc2assets/assets/effects/effect_anti_aircraftgunslaunch_beam.m3": {
+    "sha256": "14eddf9e657aa61cbf6a7a895162ffe864bdc48604d9346c16ac40e779045deb",
+    "replaces": [
+      "4f0fc05ea615c7c0632a32a11b01667104ef21a3af0fc8eddb1638c156604e4c",
+      "6711dc5f6eb84da565325097bdccd83bb04d242c9f491a83011479bec10984c2"
+    ]
+  },
+  "base.sc2assets/assets/effects/effect_space_arcademegabombimpact_b.m3": {
+    "sha256": "60161741dfb58e7bcd5c459b11d2ad8ac56fcb1d4a3fa6c6cfa69019d9f34aee",
+    "replaces": [
+      "03a52b539ba31692eab0f54d3af393391fa9f7508bac1f410cb4d9bed13b389b",
+      "2f26c4c0a1bf74878f992c2b7432b2703461be729226d05bed1e9c83b5bdbf40"
+    ]
+  },
+  "base.sc2assets/assets/effects/effect_space_hunterkillermissileimpact.m3": {
+    "sha256": "b80c54116cd6732ec9613c9c07ea38aa8a92a5746dd2de4b3cf8f027f886e609",
+    "replaces": [
+      "505c96c085618b14820925f454b17066d1e34a5d8499cf712cc351939a1ec55e",
+      "5a75ae2fb9618a09d868a2b6eafbd83e73170e1c6958beb155ed1f68eef612f2"
+    ]
+  },
+  "base.sc2assets/assets/effects/effect_space_kerriganapocalypseexplosion.m3": {
+    "sha256": "6f57ca5437bdf2b0aef5a9408e5eac0ffe721eb81b274ecfbb71c37920ae4e44",
+    "replaces": [
+      "2dbaf7a09771df127a62e8517392876ad648f64909f38f1a97b1858633224539",
+      "9d08938f3a21021791a436f359a415b705effb8bb2e179be95e91d81ba57bc8e"
+    ]
+  },
+  "base.sc2assets/assets/effects/effect_space_nova_pulsegrenade.m3": {
+    "sha256": "ea735db38987eee407ab9c66332900fefec5bcca142342a559f8749696c44357",
+    "replaces": [
+      "663817ab59057dea835e8404750e8e58f1bd4c2d5668a67bb080bf6045e15395",
+      "2270ad66b7decd8bc788810a832899131cc646daced3f9477d7e1085e0b5eb2b"
+    ]
+  },
+  "base.sc2assets/assets/effects/effect_space_odinshouldermissileimpact.m3": {
+    "sha256": "b255e919b09ba4964584766aefe88237f40e96c70e4601b239253d3fbaeaab2c",
+    "replaces": [
+      "066abd9d94bcba53c6fb822321182351080bb2cf5056d1858a4f486f4281cb71",
+      "600c83ac6693ae27ae82ec8244f64ab6594a010262a95ca255a4a286bebba462"
+    ]
+  },
+  "base.sc2assets/assets/effects/effect_space_soa_orbitalstrike_impact_upgrade.m3": {
+    "sha256": "a3cf1d83958ef93f364265331bb822d17a8a2c0f3e64f6221f6e3e33a36ec05f",
+    "replaces": [
+      "d7239ff4c503e4b5a27c21d3b63a7e93707d05466f4e5177f2e8cfaaafe01282",
+      "71d66ba09e584d5b94af51c767691ed7e2c8428dbd84df0ec658d6e0e1d72abd"
+    ]
+  },
+  "base.sc2assets/assets/effects/effect_space_thorshouldermissileimpact.m3": {
+    "sha256": "574521f62baef33d0c6b057a28e884c48547d3dc9f5f2179035a8a18bf4c4b66",
+    "replaces": [
+      "5bf84ee8d5b5eece0d5cc339c6df8472af17196799eb8f48b13812f5e4bb3a0e",
+      "ac9b946ce1a7e240bf519439f639749270a9446abc960e4eacb3b698ca331bfc"
+    ]
+  },
+  "base.sc2assets/assets/models/tg_beam_blue_b.m3": {
+    "sha256": "b29bda1ad095c59c6111cd6cbdd72389dc9821ab32c4600e619ed5b4302e717f",
+    "replaces": [
+      "cd51d914e4b2f3d1086096335af77e0a84da3d513aeb729c274c15fcf74d41d8",
+      "4ed58f63e57faa21a307bc3dae114eb581f2a3f96c81936d54ad0dd982b6bdbb"
+    ]
+  },
+  "base.sc2assets/assets/effects/protoss/reaverattackimpact@scbweffect/reaverattackimpact@scbweffect.m3": {
+    "sha256": "64c8018e03e3095fa3b97a6266b8d55b20e56fd4045bdafb43a918055df697c9",
+    "replaces": [
+      "c49dad4c7fdc76c982b85366e460d99e511e21429b1aa1942f5010b69f9db080",
+      "e0dad56e98f45d3efb640a686129b6d6e3f966aa627b8423521402b993467806"
+    ]
+  },
+  "base.sc2assets/assets/effects/protoss/sardines_reavermod/reaver_missile_impact_nodistortion.m3": {
+    "sha256": "178e1b5c34f872fef57ba285be9ebe5ec4d2f54089fb2d51f392852edbcb6b49",
+    "replaces": [
+      "fedbc712175952541466d0303dd282378636c6844a6fae7eb763ac47e73d4488",
+      "cc711deb4ffb993a4fe172d9ef5b5524fb3d3ddd24871482adc71d1a4e1031ce"
+    ]
+  },
+  "base.sc2assets/assets/effects/protoss/sardines_reavermod/reaver_missile_impact_nodistortion_lightpurple_halfwhite.m3": {
+    "sha256": "1148e6297d01b8753ec8836e803ded5514b82e2f853138af6a6c7a59f881624b",
+    "replaces": [
+      "23d5e28588fdc416639b1f6b76f9bb5fc1ca7accbc1f240aaba979d41400e1a3",
+      "f2ba2c0d4b78ca27a38ed21300474bec019680354bbf3ef5f1a5dc4f09064d6c"
+    ]
+  },
+  "base.sc2assets/assets/effects/terran/firebatattackimpact@scbweffect/firebatattackimpact@scbweffect.m3": {
+    "sha256": "b2199969d7295742f81c322f4e583c2085e4ae6c1b5d7edd248fa1b805968b74",
+    "replaces": [
+      "27b50b994446710dbc74918299d6951640c2102724f3ee852fe12f9898cf766e",
+      "aa754dc960ef7b406d958cbfe3c7f7e6813d8f7299bf93b0e1fede45e81c34da"
+    ]
+  },
+  "base.sc2assets/assets/effects/terran/firebatattacklaunch@scbweffect/firebatattacklaunch@scbweffect.m3": {
+    "sha256": "369f6ca128813615c602e7a6a3bd6ac79f7530703ec69ae722ad06dd25423cb7",
+    "replaces": [
+      "14b87494fee6473d74cea44b3afb4a0675436d24ab395b62d23e9e101e1204e3",
+      "6eea2fb2ff8f41714d35c4b4895b43f605decf91eae27d6bea4f72dab7ebd8d0"
+    ]
+  },
+  "base.sc2assets/assets/effects/terran/siegetankattackimpact@scbweffect/siegetankattackimpact@scbweffect.m3": {
+    "sha256": "984b233085bb74e1aab8c35f66d7e78c28e6acc8d28126ecc051036c37821fa4",
+    "replaces": [
+      "86ca6bd1f2699388e4d7f0358badf29ff2c23aa5a8aeef6a24ca39cbbafe1970",
+      "c22c3f79b0c7fbe82a11253ef286e7b320b459bd84594eebbc863d3f3f96aa4b"
+    ]
+  },
+  "base.sc2assets/assets/effects/terran/siegetankattackimpactdirect@scbweffect/siegetankattackimpactdirect@scbweffect.m3": {
+    "sha256": "2e8ce95503d9140ba829298b6c6d0719d35e331a69b14e1a609e48297f8d3351",
+    "replaces": [
+      "dbc034aaf6b7f9e8e5a7491f6229743c02f3b0927aa9718ccd4cae243766df55",
+      "9cf5c8734828a1fa28f0ad0911128017249aac308876ac7594e2c19534417dd1"
+    ]
+  },
+  "base.sc2assets/assets/effects/terran/valkyriescbwweapon@impact/valkyriescbwweapon@impact.m3": {
+    "sha256": "95ea0b3aed69509319b23ce6543226343704fbd935422fa910b648de3b35e13f",
+    "replaces": [
+      "c2335d6765732657b148b207726e1cc59979f25a074ff902e61ef97f1f5398d4",
+      "004ff87a04a292941ac40a5483a21a688fc3d2a83cc2fb19b23c2380d1736ee7"
+    ]
+  },
+  "base.sc2assets/assets/effects/terran/valkyriescbwweapon@missile/valkyriescbwweapon@missile.m3": {
+    "sha256": "d14ab5e82a5c2b0d12aef7666bd507ee3cbbb3c30ec3538820607bb5ab600fec",
+    "replaces": [
+      "63087eaceff6d9896cff20df4853c98d5853ef728cb53ea1c42daa2c14248a81",
+      "bce98713214efcee608f4f40d71fd06cf0bded7b2f968718e0fa63715a4a3271"
+    ]
+  },
+  "base.sc2assets/assets/effects/terran/vultureattackimpact@scbweffect/vultureattackimpact@scbweffect.m3": {
+    "sha256": "3d48dbf72e7c62731aeb670ac32eb97c617b9254b6501ec92f130ff260de1971",
+    "replaces": [
+      "d7ee323637137c356afcc831078b7c57443f145e47b546d9786dfeb584f57319",
+      "fbabd8a53823d20a664d2484021c3da50e764ac6ce32a68b54e47628b5f2bbf3"
+    ]
+  },
+  "base.sc2assets/assets/effects/terran/vultureattacklaunch@scbweffect/vultureattacklaunch@scbweffect.m3": {
+    "sha256": "d27a06b8c09fee41210edb8691720c894d77da35e2b7cb78b62d482b5a38ff93",
+    "replaces": [
+      "d7c699d85650c103668239c7257e11a69ba89fe22f31e1d541450866cdfb3c63",
+      "a041a314679618d343d14d1779ccb6700b8e070688952cc82ad2fc4179c65836"
+    ]
+  },
+  "base.sc2assets/assets/effects/zerg/defilerscbwconsume/defilerscbwconsume.m3": {
+    "sha256": "adcc7851cc51f072cbacb087bbfb65586c763ab7c4cfa70c392e8b2aaa39aa6a",
+    "replaces": [
+      "8b2ff590489461bcb09418a30bda713a90d15f9eb6c501e12b40f851f2a1d699",
+      "a65652046b62ae57c2c23825ed91f2cff9928925e341e8c8a3d8a1a4d59e5ae4"
+    ]
+  },
+  "base.sc2assets/assets/effects/neutral/wheelsmoke/wheelsmoke.m3": {
+    "sha256": "0780ffddc64b73e5d2c1152962dd14ff1e27f8685a0e61fc15a05af37de7401b",
+    "replaces": [
+      "10e86a58f3f81459ae15b953ec8fccbd0a1c0fa1316fe0fd01e10a4f8d913a15",
+      "1a4d3e701ec3d78a94277c88eff6dd241931abea2f982d2f56a7de3ea75f1687"
+    ]
+  },
+  "base.sc2assets/assets/effects/neutral/wheelspark/wheelspark.m3": {
+    "sha256": "cd66acc6c15f75618262cf16ea37a6be96bb89558c0b978613239ccf0d0f3e82",
+    "replaces": [
+      "5ec0ac46b9e546698883de487842f95de99438edf13d9b4c93e3cc3e205b563c",
+      "e2454ed4ab09e78fc722ec42ef46410df7b93b05bbf04cb82e1ef8db1a6afa97"
+    ]
+  },
+  "base.sc2assets/assets/models/tr-17_stardust.m3": {
+    "sha256": "5d987a63d8029337950e4fcfeb5182088fcc9bb35e0463af4297f2cacd271c08",
+    "replaces": [
+      "94b6b8d50e5da2e4a14cde60f9808aaa1232d84c274b510cd4ac32f2eccbacf5"
+    ]
+  },
+  "base.sc2assets/assets/effects/terran/terranlargebuildingdeath/terranlargebuildingdeath_low_scevo.m3": {
+    "sha256": "f69be9ac885f1b2cde3ba99501a5352c3d4f93b08b7ff75f37d1516620e3b64c",
+    "replaces": [
+      "19dd65ae2f9153d2a40d090a66d495e5302210482473e7bfe67eb6543c1dda55"
+    ]
+  },
+  "base.sc2assets/assets/effects/upl/infantryflamethrowerattacklaunch/infantryflamethrowerattacklaunch.m3": {
+    "sha256": "c7dfc994376d65695fdead5a262a845e9044de309bf46077065d54b27285fc65",
+    "replaces": [
+      "ec6f6e7e3f68f6eeba4d91838b46e4a15ac4eabee946a013af4df029c1962d81"
+    ]
+  },
+  "base.sc2assets/assets/effects/upl/infantryflamethrowerattacklaunch/infantryflamethrowerattacklaunch_upl.m3": {
+    "sha256": "c7dfc994376d65695fdead5a262a845e9044de309bf46077065d54b27285fc65",
+    "replaces": [
+      "ec6f6e7e3f68f6eeba4d91838b46e4a15ac4eabee946a013af4df029c1962d81"
+    ]
+  },
+  "base.sc2assets/assets/effects/upl/tr17impact/tr17impact.m3": {
+    "sha256": "ab72146000568bd5cf7ba1ff8eded541e1842bb2d66d2d524ec436fb35d67bc8",
+    "replaces": [
+      "0d81068bf2c0cadc7b78948711fb624d115e3dbaea8317cf0679f75ea54b7093"
+    ]
+  },
+  "base.sc2assets/assets/effects/upl/tr17impact/tr17impact_upl.m3": {
+    "sha256": "ab72146000568bd5cf7ba1ff8eded541e1842bb2d66d2d524ec436fb35d67bc8",
+    "replaces": [
+      "0d81068bf2c0cadc7b78948711fb624d115e3dbaea8317cf0679f75ea54b7093"
+    ]
+  },
+  "base.sc2assets/assets/models/buff_highpower.m3": {
+    "sha256": "32047f64a2dda3a4c097b4b29b1578cd3ecefa20b85ce53c31df1ceda192738d",
+    "replaces": [
+      "0d144bb4779eb8e7c1d8bd1a6944d2a1af17417cab68ae825a2b2e59cb86d1ac"
+    ]
+  }
+}
