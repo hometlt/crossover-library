@@ -1,0 +1,57 @@
+int ck_F2Removed;
+int ck_F2InitialMinerals;
+int ck_F2BlockedGas;
+int ck_F2BlockedAt;
+int ck_F2PeakGas;
+int ck_F2Probes;
+
+unitfilter ck_F2ResourceFilter(int attribute) {
+    return UnitFilter(1 << attribute, 0, 0, 1 << (c_targetFilterDead - 32));
+}
+
+void ck_F2RemoveGas() {
+    unitgroup list;
+    int i;
+    list = UnitGroup(null, 0, RegionEntireMap(), ck_F2ResourceFilter(c_targetFilterRawResource), 0);
+    for (i = UnitGroupCount(list, c_unitCountAll); i >= 1; i -= 1) {
+        UnitRemove(UnitGroupUnit(list, i));
+        ck_F2Removed += 1;
+    }
+    ck_F2InitialMinerals = UnitGroupCount(UnitGroup(null, 0, RegionEntireMap(), ck_F2ResourceFilter(c_targetFilterHarvestableResource), 0), c_unitCountAll);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    PlayerModifyPropertyInt(2, c_playerPropVespene, c_playerPropOperSetTo, 0);
+}
+
+bool ck_F2Sample_Func(bool testConds, bool runActions) {
+    int blocked;
+    int now;
+    int stock;
+    if (!runActions) { return true; }
+    now = libCCAI_port_Time();
+    if (now > ck_EconomySeconds) { return true; }
+    ck_F2Probes += 1;
+    stock = libCCAI_port_Stock(1, 1);
+    if (stock > ck_F2PeakGas) { ck_F2PeakGas = stock; }
+    blocked = libCCAI_TechBlockedGas[1];
+    if (blocked > 0 && ck_F2BlockedAt == 0) { ck_F2BlockedAt = now; }
+    if (blocked > ck_F2BlockedGas) { ck_F2BlockedGas = blocked; }
+    return true;
+}
+
+void ck_F2InstallSample() {
+    trigger sample;
+    sample = TriggerCreate("ck_F2Sample_Func");
+    TriggerAddEventTimePeriodic(sample, 1.0, c_timeGame);
+}
+
+void ck_PutF2() {
+    ck_Put(811, ck_F2Removed);
+    ck_Put(812, ck_F2InitialMinerals);
+    ck_Put(813, UnitGroupCount(UnitGroup(null, 0, RegionEntireMap(), ck_F2ResourceFilter(c_targetFilterRawResource), 0), c_unitCountAll));
+    ck_Put(814, ck_F2PeakGas);
+    ck_Put(815, libCCAI_port_Gathered(1, 0));
+    ck_Put(816, libCCAI_port_Gathered(1, 1));
+    ck_Put(817, ck_F2BlockedGas);
+    ck_Put(818, ck_F2BlockedAt);
+    ck_Put(819, ck_F2Probes);
+}

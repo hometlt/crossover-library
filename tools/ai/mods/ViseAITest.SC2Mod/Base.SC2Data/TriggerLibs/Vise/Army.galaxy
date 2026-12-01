@@ -90,7 +90,7 @@ const int libVISE_ARMY_MakersPerHall = 2;
 // Minerals banked from which the money is put to work (the user: a lot of minerals lying unspent):
 // two more makers of a kind a hall, the attack's edge lower (a lost army is replaced quickly), two
 // more defence structures a base.
-const int libVISE_ARMY_Surplus = 1000;
+const int libVISE_ARMY_Surplus = 600;
 const int libVISE_ARMY_EdgeRich = 110;
 // The fighting units a player can get to: 12 at most are listed, 4 at most in use at a time, one
 // more with every 5 units of army.
@@ -213,6 +213,12 @@ int[16] libVISE_OptCount;
 int[16] libVISE_ArmyOn;
 int[480] libVISE_OptType;
 int[480] libVISE_OptMaker;
+const int libVISE_ARMY_AlternateRecipes = 4;
+int[480] libVISE_OptAltCount;
+int[1920] libVISE_OptAltMaker;
+int[1920] libVISE_OptAltEntry;
+int[16] libVISE_ArmyAltOrders;
+int[16] libVISE_ArmyAltCommandOrders;
 int[480] libVISE_OptStruct;
 int[480] libVISE_OptEntry;
 int[480] libVISE_OptCostA;
@@ -244,16 +250,31 @@ int[16] libVISE_DbgTrail;
 int libVISE_DbgDrops;
 int[4096] libVISE_UnitAsked;
 int[4096] libVISE_UnitAskedAt;
+int[4096] libVISE_UnitAskedMaker;
+int[4096] libVISE_UnitAskedEntry;
 // The types a player has or can get to by building (64 a player), and a queue for walking what
 // entries ask for; add-ons and researches ordered so far; when the next of a few things is due.
 int[1024] libVISE_TechKnown;
 int[16] libVISE_TechKnownCount;
-int[16] libVISE_TechQueueType;
-int[16] libVISE_TechQueueEntry;
+const int libVISE_TECH_PathNodes = 64;
+const int libVISE_TECH_PathEdges = 512;
+int[64] libVISE_TechQueueType;
+int[64] libVISE_TechQueueEntry;
+int[64] libVISE_TechQueueDegree;
+int[65] libVISE_TechEdgeFirst;
+int[512] libVISE_TechEdgeTo;
+int[64] libVISE_TechWalk;
+int[64] libVISE_TechPathForms;
 int libVISE_TechQueueTail;
+int libVISE_TechEdgeTail;
+int libVISE_TechPathFormCount;
+int libVISE_TechPathCost;
+int[16] libVISE_TechPathCycles;
+int[16] libVISE_TechPathLimits;
 int[16] libVISE_TechAttached;
 int[16] libVISE_TechResearched;
 int[16] libVISE_TechSpendAt;
+bool libVISE_TechManagedResearch;
 // What the next step of a chain costs when the money for it is not there yet: held back from
 // the training of units, so that the cheap unit does not eat what the dearer way needs.
 // For looking at a game: what TechDo last ordered, and a thing it found no maker for; why the
@@ -270,6 +291,8 @@ int[4096] libVISE_UnitRestUntil;
 bool[4096] libVISE_UnitNoAttach;
 // Times a unit was told to change shape for a condition; past twenty the condition is let be.
 int[16] libVISE_TechMorphs;
+int[16] libVISE_TechMorphAt;
+int[16] libVISE_TechMorphRejected;
 // A type of maker the training leaves alone for now: one of them has to be free to change shape.
 int[16] libVISE_TechHold;
 // The maker held back for an add-on (uid + 1, 0 none), since when, for which option; when the next may be.
@@ -299,10 +322,6 @@ int[512] libVISE_FoePeak;
 // with FoePeak (the current half) a sliding window: a type seen 2 s before the old peak would
 // have expired no longer drops to what is in sight now (often nothing).
 int[512] libVISE_FoePrev;
-// Enemy fighting units seen to die, by type (as FoeType), since the memory last turned over (the user: after a
-// fight, count what was destroyed, so that the enemy's army is known to be weaker). Filled by the Strike script's
-// death trigger; taken off what the memory holds.
-int[512] libVISE_FoeKilled;
 int[16] libVISE_FoeHalf;
 int[512] libVISE_FoeNow;
 bool[512] libVISE_FoeFlies;
@@ -313,6 +332,9 @@ int[16] libVISE_FoeLight;
 int[16] libVISE_FoeAirWorth;
 int[16] libVISE_FoeAntiArmored;
 int[16] libVISE_FoeAntiLight;
+// Same four target categories as TypeFight 6-9. Target worth includes production forecasts.
+int[64] libVISE_FoeTraitWorth;
+int[64] libVISE_FoeBonusWorth;
 // The worth of the enemy's units known that hit the air.
 int[16] libVISE_FoeAntiAir;
 // The worth of the enemy's units known that hit the ground from afar and nothing in the air (siege
@@ -324,14 +346,15 @@ int[16] libVISE_FoeSiege;
 // looked at every 30 seconds: the army is made of fliers then (ArmyFit), what walks would only stand at home.
 bool[16] libVISE_ArmyNoGround;
 int[16] libVISE_ArmyNoGroundAt;
-// The enemy known's ground units that hit an area (a colossus, a disruptor, a tank, a baneling): their worth and
-// the longest range among them. Units that outrange them (a tank, a viking, a liberator) fit against
-// them, short-ranged light ones do not (the user: mass colossi killed 90 marines and ghosts a fight).
-int[16] libVISE_FoeSplash;
-int[16] libVISE_FoeSplashRange;
+// Ground targets at player, air targets at player + 16. Map telemetry keeps the ground slots.
+int[32] libVISE_FoeSplash;
+int[32] libVISE_FoeSplashRange;
+// The same target slots split by source plane: add 32 for airborne sources.
+int[64] libVISE_FoeSplashFrom;
+int[64] libVISE_FoeSplashReachFrom;
 // What the enemy's structures known can make (tech intel, the user: many factories - tanks, many
-// barracks - infantry, many starports - air): per known structure that trains, ARMY_ForeUnits of each
-// of its units, by worth, and of those what hits air / flies / is armoured / light / is siege-like.
+// barracks - infantry, many starports - air): divide ARMY_ForeUnits across the distinct mobile
+// combat products of each known structure, including threats that rely on abilities.
 // Counted with what is seen in the fit of a unit (ArmyFit), not in the strength estimate.
 const int libVISE_ARMY_ForeUnits = 3;
 int[16] libVISE_ForeTotal;
@@ -340,6 +363,8 @@ int[16] libVISE_ForeAntiAir;
 int[16] libVISE_ForeArmored;
 int[16] libVISE_ForeLight;
 int[16] libVISE_ForeSiege;
+bool[2048] libVISE_ForeMarked;
+int[2048] libVISE_ForeMakers;
 const fixed libVISE_ARMY_SiegeRange = 7.0;
 int[16] libVISE_FoeTypes;
 int[16] libVISE_FoeValue;
@@ -358,6 +383,11 @@ int[16] libVISE_ArmyRetreats;
 int[16] libVISE_ArmyFirstAttack;
 int[16] libVISE_ArmyFirstRetreat;
 int[16] libVISE_ArmyCalmUntil;
+// What the army was worth when it last turned back outmatched (0: not since it last went): it goes again only a third
+// stronger, or near the supply cap (HWHuman against Terran Hard: five attacks, four back outmatched by the same siege
+// tanks and bunker 25 s after each other, the army spent piecemeal while it was worth six times what the enemy showed).
+int[16] libVISE_ArmyBackOwn;
+const int libVISE_ARMY_BackGrowth = 130;
 // The group's point and when it last moved; the worth of the army that stood by it; how often it
 // moved on and how often it waited. Where an attack goes. When an enemy fighting unit was last
 // seen; the unit sent to look before an attack, since when, when the last look ended, how many.
@@ -365,11 +395,14 @@ bool[16] libVISE_ArmyGroupSet;
 fixed[16] libVISE_ArmyGroupX;
 fixed[16] libVISE_ArmyGroupY;
 int[16] libVISE_ArmyGroupAt;
+// When the army last stood gathered at its point (or fought): the stuck point is judged from it.
+int[16] libVISE_ArmyGatheredAt;
 int[16] libVISE_ArmyGathered;
 int[16] libVISE_ArmyAdvances;
 int[16] libVISE_ArmyWaits;
 fixed[16] libVISE_ArmyAimX;
 fixed[16] libVISE_ArmyAimY;
+bool[16] libVISE_ArmyStartCleared;
 int[16] libVISE_FoeSeenAt;
 int[16] libVISE_ArmyLookUnit;
 int[16] libVISE_ArmyLookSince;
@@ -422,6 +455,8 @@ int[128] libVISE_ArmyLogFoe;
 int[16] libVISE_ArmyLogged;
 // The most enemy units seen at one time that fly, and that do not.
 int[16] libVISE_EnemyAir;
+int[16] libVISE_ArmyAirCounter;
+int[16] libVISE_ArmyAirStarts;
 int[16] libVISE_EnemyGround;
 // The army now: units, what it is doing, where it stands and where it is sent.
 int[16] libVISE_ArmyCount;
@@ -434,6 +469,13 @@ fixed libVISE_gf_GroupRadius(int player) {
     // PvT 37:22 -> 24:10 when it grew for every army).
     if (libVISE_ArmyCount[player] > 30 && libVISE_FoeValue[player] == 0) { r += IntToFixed(MinI(libVISE_ArmyCount[player] - 30, 60)) / 5.0; }
     return r;
+}
+// The wait at a group point: a big army against a known enemy keeps its radius of 8 and so never gathers three quarters
+// within it; at 20 s a step its point went 0.4 a second and the army never reached the enemy's bases in 25 minutes (UED
+// against Terran Hard, 90 units at x 50-100 against bases at x 163, 24.11.2026): half the wait past 30 units.
+int libVISE_gf_GroupPatience(int player) {
+    if (libVISE_ArmyCount[player] > 30) { return libVISE_ARMY_Patience / 2; }
+    return libVISE_ARMY_Patience;
 }
 int[16] libVISE_ArmyPlan;
 int[16] libVISE_ArmyMode;
@@ -448,6 +490,7 @@ fixed[16] libVISE_ArmyEnemyY;
 // Enemy structures the player has seen, 64 a player (index player * 64 + k).
 int[16] libVISE_KnownCount;
 fixed[1024] libVISE_KnownX;
+bool[64] libVISE_KnownSeen;
 fixed[1024] libVISE_KnownY;
 int[1024] libVISE_KnownType;
 // The scout: its unit (number + 1; 0 none), where it is going (site + 1; -1 the enemy's start;
@@ -559,12 +602,11 @@ const fixed libVISE_ARMY_MeleeShare = 0.6;
 const fixed libVISE_ARMY_JoinRange = 6.0;
 fixed[128] libVISE_PwDpsG;
 fixed[128] libVISE_PwDpsA;
-fixed[128] libVISE_PwBonusArm;
-fixed[128] libVISE_PwBonusLight;
+// Slots per side: ground armored, air armored, ground light, air light.
+fixed[512] libVISE_PwBonus;
+fixed[512] libVISE_PwTraitLife;
 fixed[128] libVISE_PwLifeG;
 fixed[128] libVISE_PwLifeA;
-fixed[128] libVISE_PwLifeArm;
-fixed[128] libVISE_PwLifeLight;
 // Hits a second against ground and air, and armour times life (the side's armour, weighted).
 fixed[128] libVISE_PwHitsG;
 fixed[128] libVISE_PwHitsA;
@@ -651,12 +693,71 @@ bool libVISE_gf_TechGiven(int player, int type) {
     }
     return false;
 }
-void libVISE_gf_TechPush(int type, int entry) {
-    if (libVISE_TechQueueTail >= 16) { return; }
-    libVISE_TechQueueType[libVISE_TechQueueTail] = type;
-    libVISE_TechQueueEntry[libVISE_TechQueueTail] = entry;
-    libVISE_TechQueueTail += 1;
+// Build a graph of unique maker/entry pairs. Edges for a node are contiguous because
+// TechPath expands one recipe at a time. Price a shared prerequisite only on discovery.
+bool libVISE_gf_TechPathAdd(int parent, int type, int entry, int price) {
+    int node;
+    int edge;
+    for (node = 0; node < libVISE_TechQueueTail; node += 1) {
+        if (libVISE_TechQueueType[node] == type && libVISE_TechQueueEntry[node] == entry) { break; }
+    }
+    if (node == libVISE_TechQueueTail) {
+        if (node >= libVISE_TECH_PathNodes) { return false; }
+        libVISE_TechQueueType[node] = type;
+        libVISE_TechQueueEntry[node] = entry;
+        libVISE_TechQueueDegree[node] = 0;
+        libVISE_TechQueueTail += 1;
+        libVISE_TechPathCost += price;
+    }
+    if (parent < 0) { return true; }
+    for (edge = libVISE_TechEdgeFirst[parent]; edge < libVISE_TechEdgeTail; edge += 1) {
+        if (libVISE_TechEdgeTo[edge] == node) { return true; }
+    }
+    if (libVISE_TechEdgeTail >= libVISE_TECH_PathEdges) { return false; }
+    libVISE_TechEdgeTo[libVISE_TechEdgeTail] = node;
+    libVISE_TechQueueDegree[node] = libVISE_TechQueueDegree[node] + 1;
+    libVISE_TechEdgeTail += 1;
+    return true;
 }
+
+bool libVISE_gf_TechPathAcyclic() {
+    int head;
+    int tail;
+    int node;
+    int edge;
+    int next;
+    tail = 0;
+    for (node = 0; node < libVISE_TechQueueTail; node += 1) {
+        if (libVISE_TechQueueDegree[node] != 0) { continue; }
+        libVISE_TechWalk[tail] = node;
+        tail += 1;
+    }
+    for (head = 0; head < tail; head += 1) {
+        node = libVISE_TechWalk[head];
+        for (edge = libVISE_TechEdgeFirst[node]; edge < libVISE_TechEdgeFirst[node + 1]; edge += 1) {
+            next = libVISE_TechEdgeTo[edge];
+            libVISE_TechQueueDegree[next] = libVISE_TechQueueDegree[next] - 1;
+            if (libVISE_TechQueueDegree[next] == 0) {
+                libVISE_TechWalk[tail] = next;
+                tail += 1;
+            }
+        }
+    }
+    return tail == libVISE_TechQueueTail;
+}
+
+bool libVISE_gf_TechPathAddForm(int base, int form) {
+    int i;
+    for (i = 0; i < libVISE_TechPathFormCount; i += 1) {
+        if (libVISE_TechPathForms[i] == form) { return true; }
+    }
+    if (i >= libVISE_TECH_PathNodes) { return false; }
+    libVISE_TechPathForms[i] = form;
+    libVISE_TechPathFormCount += 1;
+    libVISE_TechPathCost += libVISE_port_MorphCost(base, form, 0) + 10 * libVISE_port_MorphCost(base, form, 1);
+    return true;
+}
+
 // What it takes to make an entry usable: the price of everything it asks for, down the chain of
 // what those ask for (minerals + 10 * gas); -1 when something on the way cannot be got (nobody
 // the player can get to makes it, or it is a kind of condition nothing is known to answer).
@@ -670,34 +771,39 @@ int libVISE_gf_TechPath(int player, int type, int entry) {
     int kind;
     int what;
     int maker;
-    int cost;
-    cost = 0;
+    int price;
     head = 0;
     libVISE_TechQueueTail = 0;
-    libVISE_gf_TechPush(type, entry);
+    libVISE_TechEdgeTail = 0;
+    libVISE_TechPathFormCount = 0;
+    libVISE_TechPathCost = 0;
+    libVISE_gf_TechPathAdd(-1, type, entry, 0);
     while (head < libVISE_TechQueueTail) {
+        libVISE_TechEdgeFirst[head] = libVISE_TechEdgeTail;
         t = libVISE_TechQueueType[head];
         e = libVISE_TechQueueEntry[head];
-        head += 1;
         n = libVISE_port_MakeConds(t, e);
         for (i = 0; i < n; i += 1) {
+            // A player-wide requirement already met, including through an alternative,
+            // needs no further prerequisite path. Per-maker conditions still need a plan.
+            if (libVISE_port_CondMet(player, -1, t, e, i)) { continue; }
             kind = libVISE_port_MakeCondKind(t, e, i);
-            what = libVISE_port_MakeCondWhat(t, e, i);
+            what = libVISE_port_MakeCondWhat(player, t, e, i);
             if (what == 0) { return -1; }
             if (kind == libVISE_COND_Behavior) {
                 // A buff: the structure that gives it, which the maker builds itself or anyone does.
                 mk = libVISE_gf_TechEntryOf(t, what, libVISE_MAKE_Build);
                 if (mk >= 0) {
-                    cost += (libVISE_port_TypeCost(what, 0) + 10 * libVISE_port_TypeCost(what, 1));
-                    libVISE_gf_TechPush(t, mk);
+                    price = libVISE_port_TypeCost(what, 0) + 10 * libVISE_port_TypeCost(what, 1);
+                    if (!libVISE_gf_TechPathAdd(head, t, mk, price)) { libVISE_TechPathLimits[player] = libVISE_TechPathLimits[player] + 1; return -1; }
                     continue;
                 }
             }
             if (kind == libVISE_COND_Attached) {
                 mk = libVISE_gf_TechEntryOf(t, what, libVISE_MAKE_Attach);
                 if (mk < 0) { return -1; }
-                cost += (libVISE_port_TypeCost(what, 0) + 10 * libVISE_port_TypeCost(what, 1));
-                libVISE_gf_TechPush(t, mk);
+                price = libVISE_port_TypeCost(what, 0) + 10 * libVISE_port_TypeCost(what, 1);
+                if (!libVISE_gf_TechPathAdd(head, t, mk, price)) { libVISE_TechPathLimits[player] = libVISE_TechPathLimits[player] + 1; return -1; }
                 continue;
             }
             maker = what;
@@ -705,25 +811,64 @@ int libVISE_gf_TechPath(int player, int type, int entry) {
                 mk = libVISE_gf_TechMakerOf(player, what, libVISE_MAKE_Research);
                 if (mk < 0) { return -1; }
                 maker = libVISE_TechKnown[player * 64 + mk / 256];
-                cost += libVISE_port_MakeCost(maker, mk - (mk / 256) * 256, 0) + 10 * libVISE_port_MakeCost(maker, mk - (mk / 256) * 256, 1);
-                libVISE_gf_TechPush(maker, mk - (mk / 256) * 256);
+                mk = mk % 256;
+                price = libVISE_port_MakeCost(maker, mk, 0) + 10 * libVISE_port_MakeCost(maker, mk, 1);
+                if (!libVISE_gf_TechPathAdd(head, maker, mk, price)) { libVISE_TechPathLimits[player] = libVISE_TechPathLimits[player] + 1; return -1; }
             }
             // A type to have (asked for outright, or the one that does the research); a dearer
             // shape of it (a Lair of a Hatchery) is paid for on top.
             if (kind == libVISE_COND_Have && libVISE_port_MakeCondForm(t, e, i) != what) {
                 mk = libVISE_port_MakeCondForm(t, e, i);
-                cost += libVISE_port_MorphCost(what, mk, 0) + 10 * libVISE_port_MorphCost(what, mk, 1);
+                if (!libVISE_gf_TechPathAddForm(what, mk)) { libVISE_TechPathLimits[player] = libVISE_TechPathLimits[player] + 1; return -1; }
             }
             if (libVISE_gf_TechGiven(player, maker)) { continue; }
             mk = libVISE_gf_TechMakerOf(player, maker, libVISE_MAKE_Build);
             if (mk < 0) { mk = libVISE_gf_TechMakerOf(player, maker, libVISE_MAKE_Attach); }
             if (mk < 0) { return -1; }
-            cost += (libVISE_port_TypeCost(maker, 0) + 10 * libVISE_port_TypeCost(maker, 1));
-            libVISE_gf_TechPush(libVISE_TechKnown[player * 64 + mk / 256], mk - (mk / 256) * 256);
+            price = libVISE_port_TypeCost(maker, 0) + 10 * libVISE_port_TypeCost(maker, 1);
+            if (!libVISE_gf_TechPathAdd(head, libVISE_TechKnown[player * 64 + mk / 256], mk % 256, price)) { libVISE_TechPathLimits[player] = libVISE_TechPathLimits[player] + 1; return -1; }
         }
+        head += 1;
     }
-    return cost;
+    libVISE_TechEdgeFirst[head] = libVISE_TechEdgeTail;
+    if (!libVISE_gf_TechPathAcyclic()) { libVISE_TechPathCycles[player] = libVISE_TechPathCycles[player] + 1; return -1; }
+    return libVISE_TechPathCost;
 }
+// One composition option can use multiple producer types and commands.
+void libVISE_gf_ArmyRememberMaker(int at, int maker, int entry) {
+    int i;
+    int slot;
+    for (i = 0; i < libVISE_OptAltCount[at]; i += 1) {
+        slot = at * libVISE_ARMY_AlternateRecipes + i;
+        if (libVISE_OptAltMaker[slot] == maker && libVISE_OptAltEntry[slot] == entry) { return; }
+    }
+    if (i >= libVISE_ARMY_AlternateRecipes) { return; }
+    slot = at * libVISE_ARMY_AlternateRecipes + i;
+    libVISE_OptAltMaker[slot] = maker;
+    libVISE_OptAltEntry[slot] = entry;
+    libVISE_OptAltCount[at] = libVISE_OptAltCount[at] + 1;
+}
+
+void libVISE_gf_ArmyPromoteMaker(int at, int maker, int entry) {
+    int i;
+    int slot;
+    for (i = 0; i < libVISE_OptAltCount[at]; i += 1) {
+        slot = at * libVISE_ARMY_AlternateRecipes + i;
+        if (libVISE_OptAltMaker[slot] != maker || libVISE_OptAltEntry[slot] != entry) { continue; }
+        libVISE_OptAltMaker[slot] = libVISE_OptMaker[at];
+        libVISE_OptAltEntry[slot] = libVISE_OptEntry[at];
+        return;
+    }
+    if (libVISE_OptAltCount[at] < libVISE_ARMY_AlternateRecipes) {
+        libVISE_gf_ArmyRememberMaker(at, libVISE_OptMaker[at], libVISE_OptEntry[at]);
+        return;
+    }
+    // The old preferred route was cheaper than any cached alternate.
+    slot = at * libVISE_ARMY_AlternateRecipes + libVISE_ARMY_AlternateRecipes - 1;
+    libVISE_OptAltMaker[slot] = libVISE_OptMaker[at];
+    libVISE_OptAltEntry[slot] = libVISE_OptEntry[at];
+}
+
 // A fighting unit the player can get to, put on its list of options: trained by maker (entry),
 // which is a starting type (structure 0) or a structure that builder builds (builderEntry).
 // Whatever its entries ask for has to be gettable; what that costs is part of how dear it is.
@@ -733,7 +878,8 @@ void libVISE_gf_ArmyOffer(int player, int type, int maker, int entry, int struct
     int path;
     int score;
     int count;
-    if (type == 0 || type == libVISE_ModelType[player * 8 + libVISE_ROLE_Worker]) { return; }
+    bool existing;
+    if (type == 0 || type == libVISE_ModelType[player * 8 + libVISE_ROLE_Worker] || type == libVISE_gf_EcoGasWorker(player)) { return; }
     // A support unit that does not hit itself counts too when it casts spells (a medivac heals, a
     // sentry shields, a high templar storms: TypeHits 1024 / 2048).
     if ((!libVISE_port_TypeAttacks(type) && (libVISE_port_TypeHits(type) / 1024) % 4 == 0) || libVISE_port_TypeIsStructure(type) || libVISE_port_TypeDeploysInto(type) != 0) { return; }
@@ -747,13 +893,21 @@ void libVISE_gf_ArmyOffer(int player, int type, int maker, int entry, int struct
         path += i + (libVISE_port_TypeCost(structure, 0) + 10 * libVISE_port_TypeCost(structure, 1));
     }
     score = 2 * libVISE_port_TypeCost(type, 0) + 10 * libVISE_port_TypeCost(type, 1) + path;
-    // The same unit by a dearer way is not listed twice; a full list gives up its dearest.
+    // Keep one option per product. Prefer the cheapest route when building fresh capacity.
     count = libVISE_OptCount[player];
     at = -1;
     for (i = 0; i < count; i += 1) {
         if (libVISE_OptType[player * 30 + i] == type) { at = i; }
     }
-    if (at >= 0 && score >= libVISE_OptScore[player * 30 + at]) { return; }
+    existing = at >= 0;
+    if (existing) {
+        i = player * 30 + at;
+        if (score >= libVISE_OptScore[i]) {
+            if (libVISE_OptMaker[i] != maker || libVISE_OptEntry[i] != entry) { libVISE_gf_ArmyRememberMaker(i, maker, entry); }
+            return;
+        }
+        if (libVISE_OptMaker[i] != maker || libVISE_OptEntry[i] != entry) { libVISE_gf_ArmyPromoteMaker(i, maker, entry); }
+    }
     if (at < 0 && count < libVISE_ARMY_Options) {
         at = count;
         libVISE_OptCount[player] = count + 1;
@@ -766,6 +920,7 @@ void libVISE_gf_ArmyOffer(int player, int type, int maker, int entry, int struct
         if (score >= libVISE_OptScore[player * 30 + at]) { return; }
     }
     at = player * 30 + at;
+    if (!existing) { libVISE_OptAltCount[at] = 0; }
     libVISE_OptType[at] = type;
     libVISE_OptMaker[at] = maker;
     libVISE_OptEntry[at] = entry;
@@ -783,6 +938,15 @@ void libVISE_gf_ArmyOffer(int player, int type, int maker, int entry, int struct
     libVISE_OptFails[at] = 0;
 }
 // Which of the player's options a type is; -1 when it is none.
+// A fighter that is none of the options (a kind set aside, made by a structure the options do not know, given at the start):
+// it hits, takes supply, makes nothing, gathers nothing and is no structure (UED and ZOCOM against Terran Hard: 45 of 72 and
+// 55 of 62 fighters stood idle at the rally, the army counted as few, 24.11.2026). A walking production structure makes
+// things and stays out (the Dragons).
+bool libVISE_gf_ArmyFighter(int player, int type) {
+    if (type <= 0 || type == libVISE_ModelType[player * 8 + libVISE_ROLE_Worker] || libVISE_port_TypeIsStructure(type)) { return false; }
+    if (!libVISE_port_TypeAttacks(type) || libVISE_port_TypeFood(type) >= 0 || libVISE_port_TypeMakes(type) > 0 || libVISE_port_TypeHarvests(type)) { return false; }
+    return libVISE_port_TypeDeploysInto(type) == 0;
+}
 int libVISE_gf_ArmyOptionOf(int player, int type) {
     int i;
     for (i = 0; i < libVISE_OptCount[player]; i += 1) {
@@ -795,41 +959,83 @@ int libVISE_gf_ArmyOptionOf(int player, int type) {
 // against many light units, hitting what flies when the enemy flies, being of a kind the enemy's
 // bonuses do not hit; a unit that cannot hit the enemy's ground or air loses that share.
 // 0 while nothing of the enemy is known.
-int libVISE_gf_ArmyFit(int player, int traits) {
+int libVISE_gf_ArmyFitBase(int player, int traits, int total) {
     int fit;
-    int total;
     int air;
-    // What is seen and what the known structures can make (tech intel).
-    total = libVISE_FoeValue[player] + libVISE_ForeTotal[player];
+    int siege;
+    bool flies;
     // No ground way to the enemy: fliers, the rest only for the defence (whatever is known of the enemy).
     fit = 0;
+    flies = (traits / 512) % 2 == 1;
     if (libVISE_ArmyNoGround[player]) {
-        if ((traits / 512) % 2 == 1) { fit = 60; }
+        if (flies) { fit = 60; }
         else { fit = -60; }
     }
     if (total <= 0) { return fit; }
     air = 30 * (libVISE_FoeAirWorth[player] + libVISE_ForeAir[player]) / total;
-    if ((traits / 4) % 2 == 1) { fit += 30 * (libVISE_FoeArmored[player] + libVISE_ForeArmored[player]) / total; }
-    if ((traits / 8) % 2 == 1) { fit += 30 * (libVISE_FoeLight[player] + libVISE_ForeLight[player]) / total; }
-    if ((traits / 16) % 2 == 1 && libVISE_FoeCount[player] >= libVISE_ARMY_Many) { fit += 5 + 20 * (libVISE_FoeLight[player] + libVISE_ForeLight[player]) / total; }
     if ((traits / 2) % 2 == 1) { fit += air; }
     else { fit -= air; }
     if (traits % 2 == 0) { fit -= 30 - air; }
-    if ((traits / 32) % 2 == 1) { fit -= 30 * libVISE_FoeAntiArmored[player] / total; }
-    if ((traits / 64) % 2 == 1) { fit -= 45 * libVISE_FoeAntiLight[player] / total; }
     // A flier against an enemy that hits little in the air (siege tanks, marauders, hellbats).
-    if ((traits / 512) % 2 == 1) { fit += 30 * (total - libVISE_FoeAntiAir[player] - libVISE_ForeAntiAir[player]) / total - 10; }
+    if (flies) { fit += 30 * (total - libVISE_FoeAntiAir[player] - libVISE_ForeAntiAir[player]) / total - 10; }
     // The enemy's siege units known: a flier that hits the ground counts for much, a ground unit
     // against them for little (and the more of them the stronger).
-    if (libVISE_FoeSiege[player] + libVISE_ForeSiege[player] > 0) {
-        if ((traits / 512) % 2 == 1 && traits % 2 == 1) { fit += 60 * (libVISE_FoeSiege[player] + libVISE_ForeSiege[player]) / total; }
-        else if ((traits / 512) % 2 == 0) { fit -= 40 * (libVISE_FoeSiege[player] + libVISE_ForeSiege[player]) / total; }
+    siege = libVISE_FoeSiege[player] + libVISE_ForeSiege[player];
+    if (siege > 0) {
+        if (flies && traits % 2 == 1) { fit += 60 * siege / total; }
+        else if (!flies) { fit -= 40 * siege / total; }
     }
     return fit;
 }
+int libVISE_gf_ArmyFitUnit(int player, int type, int traits) {
+    int fit;
+    int total;
+    int i;
+    int slot;
+    int plane;
+    int air;
+    int light;
+    bool splashGround;
+    bool splashAir;
+    total = libVISE_FoeValue[player] + libVISE_ForeTotal[player];
+    fit = libVISE_gf_ArmyFitBase(player, traits, total);
+    if (total <= 0) { return fit; }
+    slot = player * 4;
+    plane = (traits / 512) % 2;
+    for (i = 0; i < 4; i += 1) {
+        if (libVISE_FoeTraitWorth[slot + i] > 0 && libVISE_port_TypeFight(type, 6 + i) > 0) {
+            fit += 30 * libVISE_FoeTraitWorth[slot + i] / total;
+        }
+    }
+    if ((traits / 32) % 2 == 1) { fit -= 30 * libVISE_FoeBonusWorth[slot + plane] / total; }
+    if ((traits / 64) % 2 == 1) { fit -= 45 * libVISE_FoeBonusWorth[slot + plane + 2] / total; }
+    if ((traits / 16) % 2 == 1 && libVISE_FoeCount[player] >= libVISE_ARMY_Many) {
+        air = libVISE_FoeAirWorth[player] + libVISE_ForeAir[player];
+        splashGround = total > air && libVISE_port_TypeFight(type, 10) > 0;
+        splashAir = air > 0 && libVISE_port_TypeFight(type, 11) > 0;
+        light = 0;
+        if (splashGround) { light += libVISE_FoeTraitWorth[slot + 2]; }
+        if (splashAir) { light += libVISE_FoeTraitWorth[slot + 3]; }
+        if (splashGround || splashAir) { fit += 5 + 20 * light / total; }
+    }
+    return fit;
+}
+// Older map telemetry has only traits, so it uses the aggregate estimate.
+int libVISE_gf_ArmyFit(int player, int traits) {
+    int fit;
+    int total;
+    total = libVISE_FoeValue[player] + libVISE_ForeTotal[player];
+    fit = libVISE_gf_ArmyFitBase(player, traits, total);
+    if (total <= 0) { return fit; }
+    if ((traits / 4) % 2 == 1) { fit += 30 * (libVISE_FoeArmored[player] + libVISE_ForeArmored[player]) / total; }
+    if ((traits / 8) % 2 == 1) { fit += 30 * (libVISE_FoeLight[player] + libVISE_ForeLight[player]) / total; }
+    if ((traits / 16) % 2 == 1 && libVISE_FoeCount[player] >= libVISE_ARMY_Many) { fit += 5 + 20 * (libVISE_FoeLight[player] + libVISE_ForeLight[player]) / total; }
+    if ((traits / 32) % 2 == 1) { fit -= 30 * libVISE_FoeAntiArmored[player] / total; }
+    if ((traits / 64) % 2 == 1) { fit -= 45 * libVISE_FoeAntiLight[player] / total; }
+    return fit;
+}
 // Take one more option into use: the one that suits the enemy best, else whose way is cheapest,
-// among those not in use (and not given up); a point of fit outweighs 10 of OptScore (about 5
-// minerals). With air true only one that can hit air. False when there is none.
+// among those not in use (and not given up). False when there is none.
 // From ARMY_TechFrom seconds on the dearer way counts for an option, not against it: the army
 // moves on to tech (tanks, immortals, colossi) instead of more of the cheapest (40-77 reapers a
 // Terran game, zerglings and zealots, while Elite went to tanks and immortals: matrix x2).
@@ -846,23 +1052,29 @@ const int libVISE_ARMY_TechOpen = 100;
 // minerals + 2 gas (measured in the game: a marine 6, a tank 8, a hellbat 17, a ghost 2:
 // a dear unit whose strength is its abilities, which the army rarely uses). 99 where the twin
 // knows nothing of fights (the Runtime sim).
-// The fit of one option: the fit of its traits, and against an enemy of area-hitting ground units (as
-// much of what is known as FoeSplash is; the longest of their ranges, FoeSplashRange, in tenths) a
-// unit that outranges them by a step counts for much (up to +60), a light one of shorter range against
-// them for less (down to -30).
+// Compare each splash source with the option's weapon against that source's plane.
 int libVISE_gf_ArmyFitOpt(int player, int at) {
     int fit;
     int share;
     int range;
     int total;
-    fit = libVISE_gf_ArmyFit(player, libVISE_OptHits[at]);
+    int splash;
+    int reach;
+    int plane;
+    int slot;
+    splash = player + 16 * ((libVISE_OptHits[at] / 512) % 2);
+    fit = libVISE_gf_ArmyFitUnit(player, libVISE_OptType[at], libVISE_OptHits[at]);
     total = libVISE_FoeValue[player] + libVISE_ForeTotal[player];
-    if (libVISE_FoeSplash[player] <= 0 || total <= 0 || libVISE_FoeSplashRange[player] <= 0) { return fit; }
-    share = 100 * libVISE_FoeSplash[player] / total;
-    if (share > 100) { share = 100; }
-    range = libVISE_port_TypeFight(libVISE_OptType[at], 3);
-    if (range >= libVISE_FoeSplashRange[player] + 10) { return fit + share * 60 / 100; }
-    if ((libVISE_OptHits[at] / 64) % 2 == 1 && range <= libVISE_FoeSplashRange[player] - 20) { return fit - share * 30 / 100; }
+    if (total <= 0) { return fit; }
+    for (plane = 0; plane < 2; plane += 1) {
+        slot = splash + 32 * plane;
+        reach = libVISE_FoeSplashReachFrom[slot];
+        if (reach <= 0) { continue; }
+        share = MinI(100, 100 * libVISE_FoeSplashFrom[slot] / total);
+        range = libVISE_port_TypeFight(libVISE_OptType[at], 12 + plane);
+        if (range >= reach + 10) { fit += share * 60 / 100; }
+        else if ((libVISE_OptHits[at] / 64) % 2 == 1 && range <= reach - 20) { fit -= share * 30 / 100; }
+    }
     return fit;
 }
 int libVISE_gf_ArmyEff(int type) {
@@ -904,7 +1116,7 @@ int libVISE_gf_ArmyOnOfStruct(int player, int maker) {
 // left one factory and one starport all game (TvP ob11: 76 marines, 32 ghosts, no tanks, lost to
 // colossi). It is taken in only when nothing else is left (a Zerg's larvae train everything).
 const int libVISE_ARMY_KindsPerStruct = 2;
-bool libVISE_gf_ArmyTurnOn(int player, bool air) {
+bool libVISE_gf_ArmyTurnOn(int player) {
     int i;
     int best;
     int pass;
@@ -912,11 +1124,10 @@ bool libVISE_gf_ArmyTurnOn(int player, bool air) {
     for (pass = 0; pass < 2 && best < 0; pass += 1) {
         for (i = 0; i < libVISE_OptCount[player]; i += 1) {
             if (libVISE_OptOn[player * 30 + i] || libVISE_OptFails[player * 30 + i] >= 3 || libVISE_port_Time() < libVISE_OptBlocked[player * 30 + i]) { continue; }
-            if (air && (libVISE_OptHits[player * 30 + i] / 2) % 2 == 0) { continue; }
             if (!libVISE_port_TypeAttacks(libVISE_OptType[player * 30 + i])) { continue; }
-            if (!air && libVISE_OptRetired[player * 30 + i]) { continue; }
-            if (!air && libVISE_port_Time() < libVISE_ARMY_TechDeep && libVISE_OptScore[player * 30 + i] - 2 * libVISE_OptCostA[player * 30 + i] - 10 * libVISE_OptCostB[player * 30 + i] > libVISE_ARMY_EarlyPath) { continue; }
-            if (pass == 0 && !air && libVISE_OptStruct[player * 30 + i] != 0 && libVISE_gf_ArmyOnOfStruct(player, libVISE_OptStruct[player * 30 + i]) >= libVISE_ARMY_KindsPerStruct) { continue; }
+            if (libVISE_OptRetired[player * 30 + i]) { continue; }
+            if (libVISE_port_Time() < libVISE_ARMY_TechDeep && libVISE_OptScore[player * 30 + i] - 2 * libVISE_OptCostA[player * 30 + i] - 10 * libVISE_OptCostB[player * 30 + i] > libVISE_ARMY_EarlyPath) { continue; }
+            if (pass == 0 && libVISE_OptStruct[player * 30 + i] != 0 && libVISE_gf_ArmyOnOfStruct(player, libVISE_OptStruct[player * 30 + i]) >= libVISE_ARMY_KindsPerStruct) { continue; }
             if (best < 0 || libVISE_gf_ArmyTurnScore(player, player * 30 + i) > libVISE_gf_ArmyTurnScore(player, player * 30 + best)) { best = i; }
         }
     }
@@ -940,6 +1151,8 @@ void libVISE_gf_ArmyModel(int player) {
     int t;
     int p;
     libVISE_ArmyType[player] = 0;
+    libVISE_ArmyAltOrders[player] = 0;
+    libVISE_ArmyAltCommandOrders[player] = 0;
     libVISE_OptCount[player] = 0;
     libVISE_ArmyOn[player] = 0;
     libVISE_gf_TechKnow(player);
@@ -974,7 +1187,7 @@ void libVISE_gf_ArmyModel(int player) {
             }
         }
     }
-    if (!libVISE_gf_ArmyTurnOn(player, false)) { return; }
+    if (!libVISE_gf_ArmyTurnOn(player)) { return; }
     for (i = 0; i < libVISE_OptCount[player]; i += 1) {
         if (!libVISE_OptOn[player * 30 + i]) { continue; }
         libVISE_ArmyType[player] = libVISE_OptType[player * 30 + i];
@@ -993,8 +1206,11 @@ void libVISE_gf_ArmyBegin(int player) {
     libVISE_ArmyMode[player] = libVISE_ARMY_Gather;
     libVISE_ArmyStamp[player] = -1;
     libVISE_ArmyRallySet[player] = false;
+    libVISE_ArmyStartCleared[player] = false;
     libVISE_KnownCount[player] = 0;
     libVISE_EnemyAir[player] = 0;
+    libVISE_ArmyAirCounter[player] = 0;
+    libVISE_ArmyAirStarts[player] = 0;
     libVISE_EnemyGround[player] = 0;
     libVISE_FoeTypes[player] = 0;
     libVISE_FoeValue[player] = 0;
@@ -1012,6 +1228,7 @@ void libVISE_gf_ArmyBegin(int player) {
     libVISE_ArmyFirstAttack[player] = 0;
     libVISE_ArmyFirstRetreat[player] = 0;
     libVISE_ArmyCalmUntil[player] = 0;
+    libVISE_ArmyBackOwn[player] = 0;
     libVISE_ArmyLogged[player] = 0;
     libVISE_ArmyGroupSet[player] = false;
     libVISE_ArmyGroupAt[player] = 0;
@@ -1041,6 +1258,8 @@ void libVISE_gf_ArmyBegin(int player) {
     libVISE_TechLast[player] = 0;
     libVISE_TechStuck[player] = 0;
     libVISE_TechMorphs[player] = 0;
+    libVISE_TechMorphAt[player] = 0;
+    libVISE_TechMorphRejected[player] = 0;
     libVISE_TechHold[player] = 0;
     libVISE_ArmyHoldUnit[player] = 0;
     libVISE_ArmyHoldAt[player] = 0;
@@ -1105,48 +1324,69 @@ bool libVISE_gf_ArmyReady(int player, int type, int count) {
     }
     return false;
 }
-// Remember the enemy structures in sight, and how much of what the enemy shows flies.
+// Refresh structure intelligence before using it for production and routes.
 void libVISE_gf_ArmyKnow(int player, int seen) {
     int i;
     int k;
     int n;
     int air;
     int ground;
-    bool known;
+    int type;
+    int first;
+    int end;
+    fixed x;
+    fixed y;
     air = 0;
     ground = 0;
+    first = player * 64;
+    end = first + libVISE_KnownCount[player];
+    for (k = first; k < end; k += 1) { libVISE_KnownSeen[k - first] = false; }
     for (i = 0; i < seen; i += 1) {
-        if (libVISE_port_SeenStructure(i)) { continue; }
-        if (libVISE_port_SeenFlies(i)) { air += 1; }
-        else { ground += 1; }
+        if (!libVISE_port_SeenStructure(i)) {
+            if (libVISE_port_SeenFlies(i)) { air += 1; }
+            else { ground += 1; }
+            continue;
+        }
+        type = libVISE_port_SeenType(i);
+        if (type <= 0) { continue; }
+        x = libVISE_port_SeenX(i);
+        y = libVISE_port_SeenY(i);
+        for (k = first; k < end; k += 1) {
+            if (libVISE_port_Distance(libVISE_KnownX[k], libVISE_KnownY[k], x, y) < 2.0) { break; }
+        }
+        // Important structures can replace a plain one without dropping the rest of the list.
+        if (k == end) {
+            if (end == first + 64) {
+                if (!libVISE_port_TypeDropOff(type) && !libVISE_port_TypeAttacks(type) && libVISE_port_TypeMakes(type) == 0) { continue; }
+                for (k = first; k < end; k += 1) {
+                    n = libVISE_KnownType[k];
+                    if (!libVISE_port_TypeDropOff(n) && !libVISE_port_TypeAttacks(n) && libVISE_port_TypeMakes(n) == 0) { break; }
+                }
+                if (k == end) { continue; }
+            }
+            else { end += 1; }
+            libVISE_DbgKnown[0] = libVISE_DbgKnown[0] + 1;
+        }
+        libVISE_KnownX[k] = x;
+        libVISE_KnownY[k] = y;
+        libVISE_KnownType[k] = type;
+        libVISE_KnownSeen[k - first] = true;
     }
     if (air > libVISE_EnemyAir[player]) { libVISE_EnemyAir[player] = air; }
     if (ground > libVISE_EnemyGround[player]) { libVISE_EnemyGround[player] = ground; }
-    for (i = 0; i < seen; i += 1) {
-        if (!libVISE_port_SeenStructure(i)) { continue; }
-        n = libVISE_KnownCount[player];
-        known = false;
-        for (k = 0; k < n; k += 1) {
-            if (libVISE_port_Distance(libVISE_KnownX[player * 64 + k], libVISE_KnownY[player * 64 + k], libVISE_port_SeenX(i), libVISE_port_SeenY(i)) < 2.0) { known = true; break; }
+    // A saturated snapshot can omit visible structures. Only a complete snapshot
+    // and vision of the remembered position can disprove an existing contact.
+    if (seen < 128) {
+        for (k = end - 1; k >= first; k -= 1) {
+            if (libVISE_KnownSeen[k - first] || !libVISE_port_Visible(player, libVISE_KnownX[k], libVISE_KnownY[k])) { continue; }
+            end -= 1;
+            libVISE_KnownX[k] = libVISE_KnownX[end];
+            libVISE_KnownY[k] = libVISE_KnownY[end];
+            libVISE_KnownType[k] = libVISE_KnownType[end];
+            libVISE_DbgKnown[1] = libVISE_DbgKnown[1] + 1;
         }
-        if (known) { continue; }
-        // The list full (64): a hall or a defence takes the place of a plain structure (pylons and
-        // gateways filled it, and the enemy's later bases were never remembered: ob19).
-        if (n >= 64) {
-            if (!libVISE_port_TypeDropOff(libVISE_port_SeenType(i)) && !libVISE_port_TypeAttacks(libVISE_port_SeenType(i))) { continue; }
-            n = -1;
-            for (k = 0; k < 64; k += 1) {
-                if (!libVISE_port_TypeDropOff(libVISE_KnownType[player * 64 + k]) && !libVISE_port_TypeAttacks(libVISE_KnownType[player * 64 + k])) { n = k; break; }
-            }
-            if (n < 0) { continue; }
-            libVISE_KnownCount[player] = 63;
-        }
-        libVISE_KnownX[player * 64 + n] = libVISE_port_SeenX(i);
-        libVISE_KnownY[player * 64 + n] = libVISE_port_SeenY(i);
-        libVISE_KnownType[player * 64 + n] = libVISE_port_SeenType(i);
-        libVISE_KnownCount[player] = n + 1;
-        libVISE_DbgKnown[0] += 1;
     }
+    libVISE_KnownCount[player] = end - first;
 }
 // The money the army may spend: what is there less what the economy holds back and what the
 // structures already ordered will cost.
@@ -1171,13 +1411,14 @@ bool libVISE_gf_StructTrains(int type) {
 }
 // Have a structure built through one of the army's two model slots (the slot is pointed at the
 // structure; never while something else ordered through it is still on its way).
-void libVISE_gf_ArmyStructure(int player, int role, int builder, int entry, int keep) {
+bool libVISE_gf_ArmyStructure(int player, int role, int builder, int entry, int keep) {
     int site;
     int i;
     int have;
     int product;
     int k;
-    if (libVISE_gf_EcoPendingCount(player, role) > 0) { return; }
+    bool placed;
+    if (libVISE_gf_EcoPendingCount(player, role) > 0) { return true; }
     // A structure that trains units is built at most ARMY_MakersPerHall to a hall (and 2 at least):
     // six barracks stood by five minutes on two halls whatever the other caps said (TvT seed 9,
     // run t1), and the factory came at 5:08.
@@ -1189,18 +1430,24 @@ void libVISE_gf_ArmyStructure(int player, int role, int builder, int entry, int 
         }
         k = libVISE_ARMY_MakersPerHall * libVISE_EcoHalls[player];
         if (libVISE_port_Stock(player, 0) > libVISE_ARMY_Surplus) { k += 2 * libVISE_EcoHalls[player]; }
-        if (have >= 2 && have >= k) { return; }
+        // Money piling up past 2000 and 3000: two more to a hall for each (a Yuri with 2300 minerals and four barracks).
+        if (libVISE_port_Stock(player, 0) > 2 * libVISE_ARMY_Surplus) { k += 2 * libVISE_EcoHalls[player]; }
+        if (libVISE_port_Stock(player, 0) > 3 * libVISE_ARMY_Surplus) { k += 2 * libVISE_EcoHalls[player]; }
+        if (have >= 2 && have >= k) { return false; }
     }
     libVISE_gf_ModelPoint(player, role, builder, entry);
-    if (!libVISE_gf_EcoAfford(player, role, keep)) { return; }
+    if (!libVISE_port_CoreStands(player, builder, entry) && !libVISE_gf_EcoAfford(player, role, keep)) { return false; }
     // At home, or where the strategy asks (defences at the front base).
-    site = libVISE_EcoHome[player] - 1;
-    if (libVISE_ArmyPlaceSite[player] >= 0) { site = libVISE_ArmyPlaceSite[player]; }
-    if (libVISE_gf_EcoPlace(player, role, site)) { libVISE_EcoYardFull[player] = 0; libVISE_gf_EcoBuild(player, role, libVISE_EcoPlaceX, libVISE_EcoPlaceY, -1); }
-    else {
-        libVISE_gf_EcoNote(player, role, libVISE_WHY_NoPlace);
-        if (libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] != 0) { libVISE_EcoYardFull[player] += 1; }
+    site = libVISE_ArmyPlaceSite[player];
+    if (site < 0) { placed = libVISE_gf_EcoPlaceNearBases(player, role); }
+    else { placed = libVISE_gf_EcoPlace(player, role, site); }
+    if (placed) {
+        libVISE_EcoYardFull[player] = 0;
+        return libVISE_gf_EcoBuildRecipe(player, role, libVISE_EcoPlaceX, libVISE_EcoPlaceY, -1, builder, entry);
     }
+    libVISE_gf_EcoNote(player, role, libVISE_WHY_NoPlace);
+    if (libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] != 0) { libVISE_EcoYardFull[player] = libVISE_EcoYardFull[player] + 1; }
+    return false;
 }
 // A finished unit of a type that is making nothing (with bare: one without an add-on); -1 none.
 int libVISE_gf_TechUnitOf(int player, int type, bool bare, int count) {
@@ -1231,6 +1478,98 @@ bool libVISE_gf_TechCan(int player, int uid, int type, int entry) {
     }
     return true;
 }
+// Prefer a recipe this player can use now. Keep the planned path when no producer is ready.
+int libVISE_gf_TechPreferReadyMaker(int player, int product, int kind, int count) {
+    int i;
+    int entry;
+    int maker;
+    int uid;
+    int fallback;
+    fallback = libVISE_gf_TechMakerOf(player, product, kind);
+    if (fallback < 0) { return -1; }
+    for (i = fallback / 256; i < libVISE_TechKnownCount[player]; i += 1) {
+        maker = libVISE_TechKnown[player * 64 + i];
+        entry = libVISE_gf_TechEntryOf(maker, product, kind);
+        if (entry < 0) { continue; }
+        uid = libVISE_gf_TechUnitOf(player, maker, kind == libVISE_MAKE_Attach, count);
+        if (uid < 0) { continue; }
+        for (; entry < libVISE_port_TypeMakes(maker); entry += 1) {
+            if (libVISE_port_MakeKind(maker, entry) != kind || libVISE_port_MakeProduct(maker, entry) != product) { continue; }
+            if (libVISE_gf_TechCan(player, uid, maker, entry)) { return i * 256 + entry; }
+        }
+    }
+    return fallback;
+}
+// 0 means no morph route, -1 means handled or waiting, and a positive result is a
+// prerequisite unit to pass to the current tech walk.
+int libVISE_gf_TechStructureMorph(int player, int goal, int keep, int count) {
+    int i;
+    int u;
+    int type;
+    int next;
+    int maker;
+    int from;
+    int form;
+    int hold;
+    int now;
+    int need;
+    int minerals;
+    int gas;
+    if (!libVISE_port_TypeIsStructure(goal)) { return 0; }
+    if (libVISE_port_MorphBegun(player, goal)) { return -1; }
+    maker = -1;
+    from = 0;
+    form = 0;
+    hold = 0;
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(player, i);
+        type = libVISE_port_UnitExactType(u);
+        if (!libVISE_port_TypeIsStructure(type) || type == goal) { continue; }
+        next = libVISE_port_StructureMorphNext(type, goal);
+        if (next == 0) { continue; }
+        if (hold == 0 || next == goal) { hold = libVISE_port_UnitType(u); }
+        if (!libVISE_port_UnitReady(u) || libVISE_port_UnitBusy(u)) { continue; }
+        if (maker < 0 || next == goal) { maker = u; from = type; form = next; }
+        if (next == goal) { break; }
+    }
+    if (maker < 0) {
+        if (hold != 0) {
+            libVISE_TechHold[player] = hold;
+            return -1;
+        }
+        // Start the normal build chain for a missing origin of the requested form.
+        for (i = 0; i < libVISE_TechKnownCount[player]; i += 1) {
+            type = libVISE_TechKnown[player * 64 + i];
+            if (libVISE_port_StructureMorphNext(type, goal) > 0 &&
+                libVISE_gf_TechMakerOf(player, type, libVISE_MAKE_Build) >= 0) { return type; }
+        }
+        return 0;
+    }
+    if (libVISE_port_MorphBegun(player, form)) {
+        libVISE_TechHold[player] = hold;
+        return -1;
+    }
+    need = libVISE_port_StructureMorphGate(player, from, form);
+    if (need < 0 || need == goal || need == form) { return 0; }
+    if (need > 0) { return need; }
+    minerals = libVISE_port_MorphCost(from, form, 0);
+    gas = libVISE_port_MorphCost(from, form, 1);
+    if (libVISE_gf_ArmyMoney(player, keep) < minerals || libVISE_port_Stock(player, 1) < gas) {
+        libVISE_TechWantA[player] = minerals;
+        libVISE_TechWantB[player] = gas;
+        return -1;
+    }
+    now = libVISE_port_Time();
+    if (now < libVISE_TechMorphAt[player]) { return -1; }
+    libVISE_TechMorphAt[player] = now + 5;
+    if (libVISE_port_OrderMorph(maker, form)) {
+        libVISE_TechMorphs[player] = libVISE_TechMorphs[player] + 1;
+        libVISE_TechLast[player] = form;
+    }
+    else { libVISE_TechMorphRejected[player] = libVISE_TechMorphRejected[player] + 1; }
+    return -1;
+}
+
 // Get on with what stands between the player and a thing. The thing is either the use of an
 // entry by a maker (entry >= 0: everything the entry asks for, for that unit), or a unit of a
 // type (entry < 0). One step a call: the first thing missing is followed down - a structure to
@@ -1250,6 +1589,7 @@ bool libVISE_gf_TechDo(int player, int type, int entry, int uid, int role, int k
     int product;
     int maker;
     int found;
+    int morph;
     bool missing;
     bool attach;
     want = 0;
@@ -1260,12 +1600,15 @@ bool libVISE_gf_TechDo(int player, int type, int entry, int uid, int role, int k
         if (want != 0) {
             if (!(more && level == 0) && libVISE_gf_ArmyHas(player, want, count) > 0) { return true; }
             attach = false;
-            mk = libVISE_gf_TechMakerOf(player, want, libVISE_MAKE_Build);
+            mk = libVISE_gf_TechPreferReadyMaker(player, want, libVISE_MAKE_Build, count);
             if (mk < 0) {
-                mk = libVISE_gf_TechMakerOf(player, want, libVISE_MAKE_Attach);
+                mk = libVISE_gf_TechPreferReadyMaker(player, want, libVISE_MAKE_Attach, count);
                 attach = true;
             }
             if (mk < 0) {
+                morph = libVISE_gf_TechStructureMorph(player, want, keep, count);
+                if (morph < 0) { return true; }
+                if (morph > 0 && morph != want) { want = morph; continue; }
                 libVISE_TechStuck[player] = want;
                 return false;
             }
@@ -1296,31 +1639,23 @@ bool libVISE_gf_TechDo(int player, int type, int entry, int uid, int role, int k
         for (i = 0; i < n && !missing; i += 1) {
             if (libVISE_port_CondMet(player, uid, type, entry, i)) { continue; }
             kind = libVISE_port_MakeCondKind(type, entry, i);
-            what = libVISE_port_MakeCondWhat(type, entry, i);
+            what = libVISE_port_MakeCondWhat(player, type, entry, i);
             if (what == 0) { return false; }
             // Read as missing while a finished one stands there: the reading is off (a count, a
             // branch of an "or"); the engine has the last word when the order is given.
-            if (kind == libVISE_COND_Have && libVISE_gf_TechHasReady(player, what, count)) {
-                mk = libVISE_port_MakeCondForm(type, entry, i);
-                if (mk == what || libVISE_TechMorphs[player] > 20 || libVISE_port_MorphCost(what, mk, 0) + libVISE_port_MorphCost(what, mk, 1) <= 0) { continue; }
-                // A dearer shape of what the player has (a Lair of a Hatchery): one is told to change.
-                if (libVISE_port_MorphBegun(player, mk)) { return true; }
-                if (libVISE_gf_ArmyMoney(player, keep) < libVISE_port_MorphCost(what, mk, 0) || libVISE_port_Stock(player, 1) < libVISE_port_MorphCost(what, mk, 1)) {
-                    libVISE_TechWantA[player] = libVISE_port_MorphCost(what, mk, 0);
-                    libVISE_TechWantB[player] = libVISE_port_MorphCost(what, mk, 1);
-                    return true;
-                }
-                found = libVISE_gf_TechUnitOf(player, what, false, count);
-                if (found < 0) { libVISE_TechHold[player] = what; }
-                if (found >= 0) {
-                    libVISE_port_OrderMorph(found, mk);
-                    libVISE_TechMorphs[player] = libVISE_TechMorphs[player] + 1;
-                    libVISE_TechLast[player] = mk;
-                }
-                return true;
-            }
             missing = true;
-            if (kind == libVISE_COND_Have) { want = what; }
+            if (kind == libVISE_COND_Have) {
+                mk = libVISE_port_MakeCondForm(type, entry, i);
+                if (mk > 0 && mk != what) {
+                    morph = libVISE_gf_TechStructureMorph(player, mk, keep, count);
+                    if (morph < 0) { return true; }
+                    if (morph > 0) { want = morph; continue; }
+                }
+                // An exact count or alias can be stricter than the planner's base-type census.
+                // Leave those cases to the engine without hiding later prerequisites.
+                if (libVISE_gf_TechHasReady(player, what, count)) { missing = false; continue; }
+                want = what;
+            }
             else if (kind == libVISE_COND_Behavior) {
                 // A buff from a structure beside the maker. The maker builds it itself: one a
                 // maker, next to itself. Anyone else builds it: one is got like any structure.
@@ -1340,8 +1675,15 @@ bool libVISE_gf_TechDo(int player, int type, int entry, int uid, int role, int k
                 if (uid < 0) { return false; }
                 mk = libVISE_gf_TechEntryOf(type, what, libVISE_MAKE_Attach);
                 if (mk < 0) { return false; }
-                // An add-on going up, or the maker at work: wait.
-                if (libVISE_port_UnitHasAddon(uid) || libVISE_port_UnitQueue(uid) > 0) { return true; }
+                if (libVISE_port_UnitHasAddon(uid)) {
+                    if (level != 0 || action != libVISE_TECH_None || libVISE_port_AttachPending(uid, type, entry, i)) { return true; }
+                    found = libVISE_gf_TechUnitOf(player, type, true, count);
+                    if (found < 0) { return false; }
+                    // Check the original recipe again with the free maker's local conditions.
+                    uid = found;
+                    break;
+                }
+                if (libVISE_port_UnitQueue(uid) > 0) { return true; }
                 if (libVISE_UnitNoAttach[uid]) { return false; }
                 entry = mk;
                 product = what;
@@ -1349,7 +1691,7 @@ bool libVISE_gf_TechDo(int player, int type, int entry, int uid, int role, int k
             }
             else {
                 if (libVISE_port_UpgradeBegun(player, what)) { return true; }
-                mk = libVISE_gf_TechMakerOf(player, what, libVISE_MAKE_Research);
+                mk = libVISE_gf_TechPreferReadyMaker(player, what, libVISE_MAKE_Research, count);
                 if (mk < 0) { return false; }
                 maker = libVISE_TechKnown[player * 64 + mk / 256];
                 found = libVISE_gf_TechUnitOf(player, maker, false, count);
@@ -1368,15 +1710,16 @@ bool libVISE_gf_TechDo(int player, int type, int entry, int uid, int role, int k
         }
         if (missing) { continue; }
         if (action == libVISE_TECH_None) { return false; }
-        if (libVISE_gf_ArmyMoney(player, keep) < libVISE_port_MakeCost(type, entry, 0) || libVISE_port_Stock(player, 1) < libVISE_port_MakeCost(type, entry, 1)) {
+        // A carrier core that already stands deploys for nothing: its price was paid when it was trained.
+        if (!(action == libVISE_TECH_Build && libVISE_port_CoreStands(player, type, entry)) && (libVISE_gf_ArmyMoney(player, keep) < libVISE_port_MakeCost(type, entry, 0) || libVISE_port_Stock(player, 1) < libVISE_port_MakeCost(type, entry, 1))) {
             libVISE_TechWantA[player] = libVISE_port_MakeCost(type, entry, 0);
             libVISE_TechWantB[player] = libVISE_port_MakeCost(type, entry, 1);
             if (action == libVISE_TECH_Build) { libVISE_gf_EcoNote(player, role, libVISE_WHY_NoMoney); }
             return true;
         }
-        libVISE_TechLast[player] = product;
         if (action == libVISE_TECH_Build) {
-            libVISE_gf_ArmyStructure(player, role, type, entry, keep);
+            if (!libVISE_gf_ArmyStructure(player, role, type, entry, keep)) { return false; }
+            libVISE_TechLast[player] = product;
             return true;
         }
         if (action == libVISE_TECH_Attach) {
@@ -1387,19 +1730,21 @@ bool libVISE_gf_TechDo(int player, int type, int entry, int uid, int role, int k
                 libVISE_UnitNoAttach[uid] = true;
                 return false;
             }
-            if (libVISE_port_OrderAttach(uid, product)) {
-                libVISE_TechAttached[player] = libVISE_TechAttached[player] + 1;
-                libVISE_UnitAttachAt[uid] = libVISE_port_Time();
-                libVISE_UnitRestUntil[uid] = libVISE_port_Time() + libVISE_port_MakeTime(type, entry) + 3;
-            }
+            if (!libVISE_port_OrderAttachRecipe(uid, product, type, entry)) { return false; }
+            libVISE_TechAttached[player] = libVISE_TechAttached[player] + 1;
+            libVISE_UnitAttachAt[uid] = libVISE_port_Time();
+            libVISE_UnitRestUntil[uid] = libVISE_port_Time() + libVISE_port_MakeTime(type, entry) + 3;
         }
-        else if (libVISE_port_OrderResearch(uid, product)) { libVISE_TechResearched[player] = libVISE_TechResearched[player] + 1; }
+        else {
+            if (!libVISE_port_OrderResearchRecipe(uid, type, entry)) { return false; }
+            libVISE_TechResearched[player] = libVISE_TechResearched[player] + 1;
+        }
+        libVISE_TechLast[player] = product;
         return true;
     }
     return false;
 }
-// Money left over goes into upgrades: any research a free structure of the player offers, that
-// is not begun and whose conditions stand. One every five seconds.
+// Fallback for hosts without the upgrades tactic: one surplus research every five seconds.
 void libVISE_gf_TechSpend(int player, int keep, int count) {
     int i;
     int e;
@@ -1411,14 +1756,14 @@ void libVISE_gf_TechSpend(int player, int keep, int count) {
     for (i = 0; i < count; i += 1) {
         u = libVISE_port_UnitAt(player, i);
         if (!libVISE_port_UnitReady(u) || libVISE_port_UnitQueue(u) > 0) { continue; }
-        type = libVISE_port_UnitType(u);
+        type = libVISE_port_UnitExactType(u);
         makes = libVISE_port_TypeMakes(type);
         for (e = 0; e < makes; e += 1) {
             if (libVISE_port_MakeKind(type, e) != libVISE_MAKE_Research) { continue; }
             upgrade = libVISE_port_MakeProduct(type, e);
             if (libVISE_port_UpgradeBegun(player, upgrade) || !libVISE_gf_TechCan(player, u, type, e)) { continue; }
             if (libVISE_gf_ArmyMoney(player, keep) < libVISE_port_MakeCost(type, e, 0) || libVISE_port_Stock(player, 1) < libVISE_port_MakeCost(type, e, 1)) { continue; }
-            if (!libVISE_port_OrderResearch(u, upgrade)) { continue; }
+            if (!libVISE_port_OrderResearchRecipe(u, type, e)) { continue; }
             libVISE_TechResearched[player] = libVISE_TechResearched[player] + 1;
             libVISE_TechSpendAt[player] = libVISE_port_Time() + 5;
             return;
@@ -1440,11 +1785,84 @@ void libVISE_gf_TechSpend(int player, int keep, int count) {
 bool libVISE_gf_GasStarved(int player) {
     return libVISE_port_Time() > 240 && libVISE_port_Gathered(player, 1) * 10 < libVISE_port_Gathered(player, 0);
 }
+// Against observed combat aircraft, prefer an available answer. If it needs technology,
+// use the cheapest eligible path instead of waiting behind unrelated tech in the option list.
+int libVISE_gf_ArmyAirOption(int player, int now, int gas) {
+    int at;
+    int best;
+    int rank;
+    int bestRank;
+    bool starved;
+    best = -1;
+    bestRank = -1;
+    if (libVISE_FoeAirWorth[player] <= 0) { return best; }
+    starved = libVISE_gf_GasStarved(player);
+    for (at = player * 30; at < player * 30 + libVISE_OptCount[player]; at += 1) {
+        if ((libVISE_OptHits[at] / 2) % 2 == 0 || libVISE_OptFails[at] >= 3 || now < libVISE_OptBlocked[at]) { continue; }
+        rank = 0;
+        if (!starved || libVISE_OptCostB[at] <= gas) { rank = 1; }
+        if (libVISE_OptReady[at] && (libVISE_OptCostB[at] == 0 || libVISE_OptCostB[at] <= gas)) {
+            rank = 2;
+            if (libVISE_OptOn[at]) { rank = 3; }
+        }
+        if (rank > bestRank || (rank == bestRank && libVISE_OptScore[at] < libVISE_OptScore[best])) {
+            best = at;
+            bestRank = rank;
+        }
+    }
+    return best;
+}
+
+int libVISE_gf_ArmyAirExtraWeight(int air, int foe, int total, int antiAir) {
+    int target;
+    int deficit;
+    int gap;
+    if (air <= 0 || foe <= 0 || total <= 0) { return 0; }
+    // A confirmed all-air army calls for at least 80 percent, leaving room for an army on the ground.
+    target = 80 * MinI(air, foe) / foe;
+    gap = 100 - target;
+    deficit = target * total - 100 * antiAir;
+    if (deficit <= 0) { return 0; }
+    return (deficit + gap - 1) / gap;
+}
+
+// A maker with no better order must not fill the army with air-only fighters.
+// Keep a small reserve and allow more while reconnaissance calls for them.
+bool libVISE_gf_ArmyAirSpecialistAllowed(int player, int at, int supply) {
+    int air;
+    int total;
+    if (libVISE_OptHits[at] % 4 != 2 || libVISE_OptHave[at] < 2) { return true; }
+    air = libVISE_FoeAirWorth[player] + libVISE_ForeAir[player];
+    total = libVISE_FoeValue[player] + libVISE_ForeTotal[player];
+    return air > 0 && (air * 2 >= total ||
+        libVISE_OptHave[at] * libVISE_OptSupply[at] * total < supply * air);
+}
+
+int libVISE_gf_ArmyRecipe(int player, int uid, int at, int maker) {
+    int i;
+    int slot;
+    int entry;
+    bool hasRecipe;
+    hasRecipe = maker == libVISE_OptMaker[at];
+    if (hasRecipe && libVISE_gf_TechCan(player, uid, maker, libVISE_OptEntry[at]) &&
+        libVISE_port_TrainRecipeReady(uid, maker, libVISE_OptEntry[at])) { return libVISE_OptEntry[at]; }
+    for (i = 0; i < libVISE_OptAltCount[at]; i += 1) {
+        slot = at * libVISE_ARMY_AlternateRecipes + i;
+        if (libVISE_OptAltMaker[slot] != maker) { continue; }
+        hasRecipe = true;
+        entry = libVISE_OptAltEntry[slot];
+        if (libVISE_gf_TechCan(player, uid, maker, entry) && libVISE_port_TrainRecipeReady(uid, maker, entry)) { return entry; }
+    }
+    if (hasRecipe) { return -2; }
+    return -1;
+}
+
 void libVISE_gf_ArmyProduce(int player, int count) {
     int coming;
     int i;
     int k;
     int u;
+    int candidate;
     int n;
     int at;
     int now;
@@ -1460,18 +1878,33 @@ void libVISE_gf_ArmyProduce(int player, int count) {
     int weight;
     int total;
     int best;
+    int pass;
     int share;
     int bestShare;
+    int bestRecipe;
+    int recipe;
     int rate;
+    int makerRate;
+    int recipeRate;
     int off;
+    int airOption;
+    int airWeight;
+    int airExtra;
+    int airReady;
     bool air;
     bool missing;
+    bool alternateIdle;
+    bool spawnedMaker;
+    bool workerYield;
+    libVISE_ArmyAirCounter[player] = 0;
     n = libVISE_OptCount[player];
     if (n == 0 || libVISE_ArmyOn[player] == 0 || libVISE_EcoHome[player] == 0) { return; }
     off = 0;
     now = libVISE_port_Time();
     keep = libVISE_EcoReserve;
-    if (libVISE_EcoSaving[player] > 0 && libVISE_ArmyMode[player] != libVISE_ARMY_Defend) {
+    // (Not while there is no army yet: the army's first structure goes before the hall's savings, or a CABAL kept 450 of 635 minerals
+    // for its next command centre and had no crawler by the fifth minute, 21.11.2026.)
+    if (libVISE_EcoSaving[player] > 0 && libVISE_ArmyMode[player] != libVISE_ARMY_Defend && (libVISE_ArmyCount[player] > 0 || now < 100)) {
         have = (now - libVISE_EcoSavingSince[player]) * 100 / libVISE_ARMY_SavingWindow;
         if (have > 100 || libVISE_ArmyCount[player] >= libVISE_ARMY_Floor) { have = 100; }
         keep += libVISE_EcoSaving[player] * have / 100;
@@ -1502,7 +1935,10 @@ void libVISE_gf_ArmyProduce(int player, int count) {
         }
         if (!libVISE_port_UnitReady(u)) { continue; }
         for (at = player * 30; at < player * 30 + n; at += 1) {
-            if (libVISE_OptOn[at] && !libVISE_OptReady[at] && libVISE_OptMaker[at] == type && libVISE_gf_TechCan(player, u, type, libVISE_OptEntry[at])) { libVISE_OptReady[at] = true; }
+            if (!libVISE_OptOn[at] && (libVISE_FoeAirWorth[player] <= 0 || (libVISE_OptHits[at] / 2) % 2 == 0)) { continue; }
+            if (libVISE_OptReady[at]) { continue; }
+            recipe = libVISE_gf_ArmyRecipe(player, u, at, type);
+            if (recipe >= 0) { libVISE_OptReady[at] = true; }
         }
     }
     money = libVISE_gf_ArmyMoney(player, keep);
@@ -1513,7 +1949,7 @@ void libVISE_gf_ArmyProduce(int player, int count) {
         // enough to go or the game is past its opening: a Protoss started a stargate, a robotics
         // facility and a forge at 4:17-5:00 with five units, and an Elite attack came at 5:20.
         if (libVISE_ArmyOn[player] < libVISE_ARMY_MaxOn && ((now >= libVISE_ARMY_TechOpen && libVISE_ArmyOn[player] < 2 && money > 100) || libVISE_ArmyCount[player] >= libVISE_ArmyOn[player] * libVISE_ARMY_OnEvery || (money > libVISE_ARMY_Spare && (libVISE_ArmyCount[player] >= libVISE_ARMY_AttackAt || now > libVISE_STRAT_ArmyUntil)))) {
-            if (libVISE_gf_ArmyTurnOn(player, false)) { libVISE_ArmyGrowAt[player] = now + 20; }
+            if (libVISE_gf_ArmyTurnOn(player)) { libVISE_ArmyGrowAt[player] = now + 20; }
         }
         else if (libVISE_ArmyOn[player] >= libVISE_ARMY_MaxOn && money > libVISE_ARMY_Spare && gas > 100) {
             // The unit in use that suits the enemy worst (the cheapest among equals) gives way,
@@ -1532,7 +1968,7 @@ void libVISE_gf_ArmyProduce(int player, int count) {
             }
             if (!air && best >= 0 && k > libVISE_gf_ArmyTurnScore(player, best) + libVISE_ARMY_Better) {
                 libVISE_OptRetired[best] = true;
-                if (libVISE_gf_ArmyTurnOn(player, false)) {
+                if (libVISE_gf_ArmyTurnOn(player)) {
                     libVISE_OptOn[best] = false;
                     libVISE_ArmyOn[player] = libVISE_ArmyOn[player] - 1;
                 }
@@ -1541,12 +1977,16 @@ void libVISE_gf_ArmyProduce(int player, int count) {
             }
         }
     }
-    if (libVISE_EnemyAir[player] > 0) {
-        air = false;
-        for (i = 0; i < n; i += 1) {
-            if (libVISE_OptOn[player * 30 + i] && (libVISE_OptHits[player * 30 + i] / 2) % 2 == 1) { air = true; }
+    airOption = libVISE_gf_ArmyAirOption(player, now, gas);
+    if (airOption >= 0) {
+        libVISE_ArmyAirCounter[player] = libVISE_OptType[airOption] * 10;
+        if (libVISE_OptReady[airOption]) { libVISE_ArmyAirCounter[player] = libVISE_ArmyAirCounter[player] + 1; }
+        if (!libVISE_OptOn[airOption]) {
+            libVISE_OptOn[airOption] = true;
+            libVISE_OptRetired[airOption] = false;
+            libVISE_ArmyOn[player] = libVISE_ArmyOn[player] + 1;
+            libVISE_ArmyAirStarts[player] = libVISE_ArmyAirStarts[player] + 1;
         }
-        if (!air) { libVISE_gf_ArmyTurnOn(player, true); }
     }
     // Minerals piling up while gas is short: the cheapest unit that costs no gas comes (back) into
     // use, even as a fifth kind; the minerals have nothing else to go into. One already in use
@@ -1585,23 +2025,39 @@ void libVISE_gf_ArmyProduce(int player, int count) {
     libVISE_TechWantB[player] = 0;
     libVISE_TechHold[player] = 0;
     missing = false;
-    for (i = 0; i < n && !missing; i += 1) {
+    for (i = -1; i < n && !missing; i += 1) {
         at = player * 30 + i;
-        if (!libVISE_OptOn[at] || libVISE_OptReady[at]) { continue; }
-        if (libVISE_gf_ArmyHas(player, libVISE_OptMaker[at], count) == 0 && libVISE_OptStruct[at] != 0) {
+        if (i < 0) { at = airOption; }
+        else if (at == airOption) { continue; }
+        if (at < 0 || !libVISE_OptOn[at] || libVISE_OptReady[at]) { continue; }
+        type = libVISE_OptMaker[at];
+        if (libVISE_gf_ArmyHas(player, type, count) == 0 && libVISE_OptStruct[at] != 0) {
             missing = true;
             libVISE_gf_TechDo(player, libVISE_OptStruct[at], -1, -1, libVISE_ROLE_Factory, keep, count, false);
             continue;
         }
         u = -1;
         for (k = 0; k < count; k += 1) {
-            if (libVISE_port_UnitType(libVISE_port_UnitAt(player, k)) != libVISE_OptMaker[at] || !libVISE_port_UnitReady(libVISE_port_UnitAt(player, k))) { continue; }
-            if (libVISE_port_UnitHasAddon(libVISE_port_UnitAt(player, k))) { u = libVISE_port_UnitAt(player, k); break; }
-            if ((u < 0 || libVISE_UnitNoAttach[u]) && libVISE_port_UnitQueue(libVISE_port_UnitAt(player, k)) == 0) { u = libVISE_port_UnitAt(player, k); }
+            candidate = libVISE_port_UnitAt(player, k);
+            if (libVISE_port_UnitType(candidate) != type || !libVISE_port_UnitReady(candidate)) { continue; }
+            if (libVISE_port_UnitHasAddon(candidate)) { u = candidate; break; }
+            if ((u < 0 || libVISE_UnitNoAttach[u]) && libVISE_port_UnitQueue(candidate) == 0) { u = candidate; }
         }
         // No maker free (all at work, no larva just now): what the player as a whole lacks is
         // still got; only what hangs on the maker itself (an add-on, a buff) waits for one.
-        if (libVISE_gf_TechDo(player, libVISE_OptMaker[at], libVISE_OptEntry[at], u, libVISE_ROLE_Tech, keep, count, false)) { missing = true; }
+        if (libVISE_gf_TechDo(player, type, libVISE_OptEntry[at], u, libVISE_ROLE_Tech, keep, count, false)) { missing = true; }
+    }
+    // A core that deploys into a maker of the army and stands idle is put down where it stands: a CABAL offense crawler trained
+    // for a second maker stood idle from 820 s to the end, the maker it was for long forgotten, with 3000 minerals unspent (26.11.2026).
+    for (k = 0; k < count; k += 1) {
+        u = libVISE_port_UnitAt(player, k);
+        if (libVISE_port_TypeDeploysInto(libVISE_port_UnitType(u)) == 0 || !libVISE_port_UnitReady(u) || !libVISE_port_UnitIdle(u) || libVISE_UnitJob[u] != libVISE_JOB_None) { continue; }
+        for (i = 0; i < n; i += 1) {
+            if (libVISE_OptOn[player * 30 + i] && libVISE_OptStruct[player * 30 + i] == libVISE_port_TypeDeploysInto(libVISE_port_UnitType(u))) {
+                libVISE_port_OrderDeploy(u, libVISE_port_UnitX(u), libVISE_port_UnitY(u));
+                break;
+            }
+        }
     }
     // One more maker of a kind all of which are busy, out of what a chain under way does not
     // need, one every thirty seconds; with nothing missing, upgrades after that.
@@ -1616,13 +2072,27 @@ void libVISE_gf_ArmyProduce(int player, int count) {
         makers = 0;
         idle = 0;
         coming = 0;
+        alternateIdle = false;
+        spawnedMaker = libVISE_OptMaker[at] != libVISE_OptStruct[at];
         for (k = 0; k < count; k += 1) {
             u = libVISE_port_UnitAt(player, k);
-            if (libVISE_port_UnitType(u) != libVISE_OptStruct[at]) { continue; }
+            type = libVISE_port_UnitType(u);
+            if (type != libVISE_OptStruct[at]) {
+                if (alternateIdle || libVISE_gf_ArmyRecipe(player, u, at, type) < 0 ||
+                    !libVISE_port_UnitReady(u) || !libVISE_port_UnitIdle(u) ||
+                    libVISE_port_UnitQueue(u) > 0 || now < libVISE_UnitRestUntil[u]) { continue; }
+                if (spawnedMaker && type == libVISE_OptMaker[at]) { idle += 1; }
+                else { alternateIdle = true; }
+                continue;
+            }
             makers += 1;
             if (!libVISE_port_UnitReady(u)) { coming += 1; }
-            else if (libVISE_port_UnitQueue(u) == 0 && libVISE_port_UnitIdle(u) && now >= libVISE_UnitRestUntil[u]) { idle += 1; }
+            else if (!spawnedMaker && libVISE_port_UnitQueue(u) == 0 && libVISE_port_UnitIdle(u) && now >= libVISE_UnitRestUntil[u]) { idle += 1; }
         }
+        // Use the available alternate before buying a preferred factory for this product.
+        if (makers == 0 && alternateIdle) { continue; }
+        // An idle host does not imply an idle spawned producer. Use the producers already available.
+        if (spawnedMaker && (idle > 0 || alternateIdle)) { continue; }
         // One going up holds the next back unless money piles up (a Protoss with 1300 minerals had
         // two gateways at 5:00: each new one waited for the last to finish).
         // Makers of a kind by the share of its unit in the army (as weighed last step): eight barracks
@@ -1636,17 +2106,17 @@ void libVISE_gf_ArmyProduce(int player, int count) {
         // Minerals piling up: two more makers a hall, and up to 12 in all.
         k = libVISE_ARMY_MaxFactories;
         if (libVISE_port_Stock(player, 0) > libVISE_ARMY_Surplus) { share += 2 * libVISE_EcoHalls[player]; k += 4; }
-        libVISE_DbgMk[0] += 1;
-        if (makers >= k) { libVISE_DbgMk[1] += 1; }
-        if (makers >= share) { libVISE_DbgMk[2] += 1; }
-        if (idle > 0 && money <= libVISE_ARMY_Spare) { libVISE_DbgMk[3] += 1; }
-        if (coming > 0 && money < libVISE_ARMY_Spare) { libVISE_DbgMk[4] += 1; }
-        if (money - weight < 2 * libVISE_OptCostA[at]) { libVISE_DbgMk[5] += 1; }
+        libVISE_DbgMk[0] = libVISE_DbgMk[0] + 1;
+        if (makers >= k) { libVISE_DbgMk[1] = libVISE_DbgMk[1] + 1; }
+        if (makers >= share) { libVISE_DbgMk[2] = libVISE_DbgMk[2] + 1; }
+        if (idle > 0 && money <= libVISE_ARMY_Spare) { libVISE_DbgMk[3] = libVISE_DbgMk[3] + 1; }
+        if (coming > 0 && money < libVISE_ARMY_Spare) { libVISE_DbgMk[4] = libVISE_DbgMk[4] + 1; }
+        if (money - weight < 2 * libVISE_OptCostA[at]) { libVISE_DbgMk[5] = libVISE_DbgMk[5] + 1; }
         // Behind the enemy: a maker more a hall, at once.
         if (libVISE_EcoArmyFirst[player]) { share += libVISE_EcoHalls[player]; }
         // A maker standing idle while money lies over (it waits for an add-on, or has nothing it may train) no longer holds the next one back (TvP ob17: 700 minerals at 7:00, one barracks, one factory).
         if ((idle > 0 && money <= libVISE_ARMY_Spare) || (coming > 0 && money < libVISE_ARMY_Spare) || makers >= k || makers >= share || money - weight < 2 * libVISE_OptCostA[at]) { continue; }
-        libVISE_DbgMk[6] += 1;
+        libVISE_DbgMk[6] = libVISE_DbgMk[6] + 1;
         libVISE_gf_TechDo(player, libVISE_OptStruct[at], -1, -1, libVISE_ROLE_Factory, keep + weight + 2 * libVISE_OptCostA[at], count, true);
         // With more bases the money comes faster: a maker more every ten seconds while it piles up.
         libVISE_ArmyMakerAt[player] = now + 30;
@@ -1655,7 +2125,10 @@ void libVISE_gf_ArmyProduce(int player, int count) {
     }
     libVISE_TechWantA[player] = weight;
     libVISE_TechWantB[player] = total;
-    if (!missing && money > libVISE_ARMY_Spare) { libVISE_gf_TechSpend(player, keep, count); }
+    // No army yet, the workers are many, and the first army structure is only a little money away: the economy leaves that money alone.
+    libVISE_EcoArmyWant[player] = 0;
+    if (libVISE_ArmyCount[player] == 0 && now >= 100 && libVISE_EcoWorkers[player] >= 16 && libVISE_TechWantA[player] > 0) { libVISE_EcoArmyWant[player] = libVISE_TechWantA[player]; }
+    if (!libVISE_TechManagedResearch && !missing && money > libVISE_ARMY_Spare) { libVISE_gf_TechSpend(player, keep, count); }
     // Gas left over: the gas units in use stand behind an add-on most makers lack (the tech lab of
     // a barracks). One maker without it is held back from training until it has one.
     k = libVISE_ArmyHoldUnit[player] - 1;
@@ -1697,6 +2170,8 @@ void libVISE_gf_ArmyProduce(int player, int count) {
         money -= libVISE_TechWantA[player];
         gas -= libVISE_TechWantB[player];
     }
+    airWeight = 0;
+    airReady = -1;
     for (i = 0; i < n; i += 1) {
         at = player * 30 + i;
         libVISE_OptWeight[at] = 0;
@@ -1725,7 +2200,17 @@ void libVISE_gf_ArmyProduce(int player, int count) {
         }
         libVISE_OptWeight[at] = weight;
         total += weight;
+        if (libVISE_OptReady[at] && now >= libVISE_OptBlocked[at] && (libVISE_OptHits[at] / 2) % 2 == 1 &&
+            weight > 0 && libVISE_OptCostA[at] <= money && (libVISE_OptCostB[at] == 0 || libVISE_OptCostB[at] <= gas)) {
+            airWeight += weight;
+            if (airReady < 0 || weight > libVISE_OptWeight[airReady]) { airReady = at; }
+        }
         if (libVISE_OptCostB[at] > 0) { libVISE_EcoGasNeed[player] = true; }
+    }
+    if (airReady >= 0) {
+        airExtra = libVISE_gf_ArmyAirExtraWeight(libVISE_FoeAirWorth[player], libVISE_FoeValue[player], total, airWeight);
+        libVISE_OptWeight[airReady] = libVISE_OptWeight[airReady] + airExtra;
+        total += airExtra;
     }
     room = libVISE_port_SupplyCap(player) - libVISE_port_SupplyUsed(player);
     rate = 0;
@@ -1747,7 +2232,7 @@ void libVISE_gf_ArmyProduce(int player, int count) {
             // up to ARMY_OrderConfirm seconds, then taken as dropped.
             // Started also when the maker is no longer what it was (a larva that became an egg shows no queue: its
             // zergling orders were all taken as dropped, 7 in 7 minutes, and the kind set aside again and again).
-            if (libVISE_port_UnitQueue(u) > 0 || libVISE_port_UnitType(u) != libVISE_OptMaker[at]) {
+            if (libVISE_port_TrainStarted(u) || libVISE_port_UnitType(u) != libVISE_UnitAskedMaker[u]) {
                 libVISE_ArmyStarted[player] = libVISE_ArmyStarted[player] + 1;
                 libVISE_OptFails[at] = 0;
                 libVISE_UnitAsked[u] = 0;
@@ -1756,8 +2241,12 @@ void libVISE_gf_ArmyProduce(int player, int count) {
             else {
                 libVISE_UnitAsked[u] = 0;
                 libVISE_UnitRestUntil[u] = now + 15;
+                libVISE_OptDrops[at] = libVISE_OptDrops[at] + 1000;
+                if (libVISE_UnitAskedMaker[u] != libVISE_OptMaker[at] || libVISE_UnitAskedEntry[u] != libVISE_OptEntry[at]) {
+                    libVISE_ArmyWhy[player * 10] = libVISE_ArmyWhy[player * 10] + 1;
+                    continue;
+                }
                 libVISE_OptBlocked[at] = now + 15;
-                libVISE_OptDrops[at] += 1000;
                 if (libVISE_DbgDrops < 4) {
                     libVISE_DbgDrop[libVISE_DbgDrops * 2] = now * 100 + (at - player * 30);
                     libVISE_DbgDrop[libVISE_DbgDrops * 2 + 1] = libVISE_port_Stock(player, 0) * 1000 + MinI(MaxI(libVISE_port_SupplyCap(player) - libVISE_port_SupplyUsed(player), 0), 999);
@@ -1782,63 +2271,83 @@ void libVISE_gf_ArmyProduce(int player, int count) {
         if (!libVISE_port_UnitReady(u)) { continue; }
         type = libVISE_port_UnitType(u);
         k = -1;
+        makerRate = 0;
+        workerYield = false;
         for (at = player * 30; at < player * 30 + n; at += 1) {
-            if (libVISE_OptOn[at] && libVISE_OptMaker[at] == type && libVISE_OptReady[at]) { k = at; }
+            if (!libVISE_OptOn[at] || !libVISE_OptReady[at] || now < libVISE_OptBlocked[at]) { continue; }
+            if (libVISE_FxSupport[player] && libVISE_gf_ConfigIsSupport(player, libVISE_OptType[at])) { continue; }
+            recipe = libVISE_gf_ArmyRecipe(player, u, at, type);
+            if (recipe < 0) { continue; }
+            k = at;
+            if (libVISE_OptCostB[at] > 0 && gas < libVISE_OptCostB[at]) { continue; }
+            recipeRate = libVISE_OptSupply[at] * 1000 / MaxI(libVISE_port_MakeTime(type, recipe), 1);
+            makerRate = MaxI(makerRate, recipeRate);
+            if (money >= libVISE_OptCostA[at]) { workerYield = true; }
         }
         if (k < 0) { continue; }
         // The supply the army will take, for the economy's forecast: per 1000 seconds.
-        rate += libVISE_OptSupply[k] * 1000 / libVISE_OptTime[k];
+        if (makerRate > 0) { rate += makerRate * libVISE_port_TrainLanes(u); }
         // Makers the workers come from too (larvae): the army takes its turn at them while it
         // is less than a quarter of the workers in supply.
-        if (libVISE_gf_ModelIsMaker(player, libVISE_ROLE_Worker, type) && supply * 4 < libVISE_EcoWorkers[player]) { libVISE_EcoYield[player] = true; }
+        // ... and only for a unit it can pay now: a Keiron citadel yielded for units that wanted gas there was none of, and no worker was
+        // trained after the first (13 workers at the 15th minute, the gas structures empty).
+        if (workerYield && libVISE_gf_ModelIsMaker(player, libVISE_ROLE_Worker, type) && supply * 4 < libVISE_EcoWorkers[player]) { libVISE_EcoYield[player] = true; }
         // Making something, or busy with an order of its own (turning into its other shape:
         // eight gateways turning into warp gates dropped every order given meanwhile).
-        if (libVISE_port_UnitQueue(u) > 0 || !libVISE_port_UnitIdle(u)) {
+        if (!libVISE_port_TrainOpen(u)) {
             libVISE_ArmyWhy[player * 10 + 2] = libVISE_ArmyWhy[player * 10 + 2] + 1;
             continue;
         }
-        libVISE_DbgPass[0] += 1;
-        if (type == libVISE_TechHold[player] || u == libVISE_ArmyHoldUnit[player] - 1 || now < libVISE_UnitRestUntil[u]) { libVISE_DbgPass[1] += 1; continue; }
+        libVISE_DbgPass[0] = libVISE_DbgPass[0] + 1;
+        if (type == libVISE_TechHold[player] || u == libVISE_ArmyHoldUnit[player] - 1 || now < libVISE_UnitRestUntil[u]) { libVISE_DbgPass[1] = libVISE_DbgPass[1] + 1; continue; }
         // The option furthest below its share that this maker can train; when the maker will not
         // take it, that option is left alone for a while and the next one is tried.
         for (weight = 0; weight < 3; weight += 1) {
             best = -1;
             bestShare = 0;
-            for (at = player * 30; at < player * 30 + n; at += 1) {
-                if (!libVISE_OptOn[at] || libVISE_OptMaker[at] != type || libVISE_OptWeight[at] == 0) { continue; }
-                // Support units a faction module looks after are made by it (the Zerg queens).
-                if (libVISE_FxSupport[player] && libVISE_gf_ConfigIsSupport(player, libVISE_OptType[at])) { continue; }
-                if (now < libVISE_OptBlocked[at]) { libVISE_ArmyWhy[player * 10 + 3] = libVISE_ArmyWhy[player * 10 + 3] + 1; continue; }
-                if (money < libVISE_OptCostA[at]) { libVISE_ArmyWhy[player * 10 + 4] = libVISE_ArmyWhy[player * 10 + 4] + 1; continue; }
-                // The gas kept for a step of the tech chain is no reason to refuse a kind that costs none (gas went negative: a Scrin's
-                // seven portals made nothing for twelve minutes with 15000 minerals).
-                if (libVISE_OptCostB[at] > 0 && gas < libVISE_OptCostB[at]) { libVISE_ArmyWhy[player * 10 + 5] = libVISE_ArmyWhy[player * 10 + 5] + 1; continue; }
-                if (room < libVISE_OptSupply[at]) { libVISE_ArmyWhy[player * 10 + 6] = libVISE_ArmyWhy[player * 10 + 6] + 1; continue; }
-                if (!libVISE_gf_TechCan(player, u, type, libVISE_OptEntry[at])) { libVISE_ArmyWhy[player * 10 + 7] = libVISE_ArmyWhy[player * 10 + 7] + 1; continue; }
-                share = libVISE_OptWeight[at] * 1000 / total;
-                if (supply > 0) { share -= libVISE_OptHave[at] * libVISE_OptSupply[at] * 1000 / supply; }
-                if (best < 0 || share > bestShare) { best = at; bestShare = share; }
-            }
-            // Nothing in use it can train (a barracks without the add-on its kinds ask for) while
-            // money lies unspent: the cheapest thing it can train, so that no maker stands idle.
-            // Kinds out of use hold a quarter of the supply limit at most: past it the room is kept for the kinds in
-            // use (a2_GDI: 56 riflemen and 56 missile troopers, both long out of use, held the army at 200/200 with
-            // 15000 "no supply" refusals for its tanks and aircraft).
-            if (best < 0 && money > libVISE_ARMY_Spare && off * 4 < libVISE_port_SupplyMax(player)) {
+            bestRecipe = -1;
+            // Use the least fulfilled share first. With surplus, a second pass may buy
+            // the cheapest inactive option, leaving at least three quarters of supply for the plan.
+            for (pass = 0; pass < 2 && best < 0; pass += 1) {
+                if (pass == 1 && (money <= libVISE_ARMY_Spare || off * 4 >= libVISE_port_SupplyMax(player))) { break; }
                 for (at = player * 30; at < player * 30 + n; at += 1) {
-                    if (libVISE_OptOn[at] || libVISE_OptMaker[at] != type || libVISE_OptFails[at] >= 3 || now < libVISE_OptBlocked[at]) { continue; }
+                    if (libVISE_OptOn[at] != (pass == 0)) { continue; }
+                    if (pass == 0 && libVISE_OptWeight[at] == 0) { continue; }
+                    if (pass == 1 && libVISE_OptFails[at] >= 3) { continue; }
+                    if (!libVISE_gf_ArmyAirSpecialistAllowed(player, at, supply)) { continue; }
                     if (libVISE_FxSupport[player] && libVISE_gf_ConfigIsSupport(player, libVISE_OptType[at])) { continue; }
-                    if (money < libVISE_OptCostA[at] || (libVISE_OptCostB[at] > 0 && gas < libVISE_OptCostB[at]) || room < libVISE_OptSupply[at]) { continue; }
-                    if (!libVISE_gf_TechCan(player, u, type, libVISE_OptEntry[at])) { continue; }
-                    if (best < 0 || libVISE_OptCostA[at] + 2 * libVISE_OptCostB[at] < libVISE_OptCostA[best] + 2 * libVISE_OptCostB[best]) { best = at; }
+                    candidate = 0;
+                    if (now < libVISE_OptBlocked[at]) { candidate = 3; }
+                    else if (money < libVISE_OptCostA[at]) { candidate = 4; }
+                    else if (libVISE_OptCostB[at] > 0 && gas < libVISE_OptCostB[at]) { candidate = 5; }
+                    else if (room < libVISE_OptSupply[at]) { candidate = 6; }
+                    if (candidate > 0) {
+                        if (pass == 0) { libVISE_ArmyWhy[player * 10 + candidate] = libVISE_ArmyWhy[player * 10 + candidate] + 1; }
+                        continue;
+                    }
+                    recipe = libVISE_gf_ArmyRecipe(player, u, at, type);
+                    if (recipe < 0) {
+                        if (pass == 0 && recipe == -2) { libVISE_ArmyWhy[player * 10 + 7] = libVISE_ArmyWhy[player * 10 + 7] + 1; }
+                        continue;
+                    }
+                    if (pass == 0) {
+                        share = libVISE_OptWeight[at] * 1000 / total;
+                        if (supply > 0) { share -= libVISE_OptHave[at] * libVISE_OptSupply[at] * 1000 / supply; }
+                    } else {
+                        if (!libVISE_port_TypeAttacks(libVISE_OptType[at]) &&
+                            libVISE_OptHave[at] * libVISE_ARMY_SupportRatio >= libVISE_ArmyCount[player]) { continue; }
+                        share = 0 - libVISE_OptCostA[at] - 2 * libVISE_OptCostB[at];
+                    }
+                    if (best < 0 || share > bestShare) { best = at; bestShare = share; bestRecipe = recipe; }
                 }
             }
-            if (best < 0) { libVISE_DbgPass[2] += 1; break; }
-            if (!libVISE_port_OrderTrain(u, libVISE_OptType[best])) {
-                libVISE_DbgPass[3] += 1;
-                libVISE_OptBlocked[best] = now + 20;
-                libVISE_OptDrops[best] += 1;
+            if (best < 0) { libVISE_DbgPass[2] = libVISE_DbgPass[2] + 1; break; }
+            if (!libVISE_port_OrderTrainRecipe(u, libVISE_OptType[best], type, bestRecipe)) {
+                libVISE_DbgPass[3] = libVISE_DbgPass[3] + 1;
+                libVISE_OptDrops[best] = libVISE_OptDrops[best] + 1;
                 libVISE_ArmyWhy[player * 10 + 8] = libVISE_ArmyWhy[player * 10 + 8] + 1;
+                if (type != libVISE_OptMaker[best] || bestRecipe != libVISE_OptEntry[best]) { libVISE_UnitRestUntil[u] = now + 15; break; }
+                libVISE_OptBlocked[best] = now + 20;
                 continue;
             }
             libVISE_ArmyWhy[player * 10 + 9] = libVISE_ArmyWhy[player * 10 + 9] + 1;
@@ -1850,6 +2359,10 @@ void libVISE_gf_ArmyProduce(int player, int count) {
             libVISE_OptHave[best] = libVISE_OptHave[best] + 1;
             libVISE_UnitAsked[u] = best + 1;
             libVISE_UnitAskedAt[u] = now;
+            libVISE_UnitAskedMaker[u] = type;
+            libVISE_UnitAskedEntry[u] = bestRecipe;
+            if (type != libVISE_OptMaker[best]) { libVISE_ArmyAltOrders[player] = libVISE_ArmyAltOrders[player] + 1; }
+            else if (bestRecipe != libVISE_OptEntry[best]) { libVISE_ArmyAltCommandOrders[player] = libVISE_ArmyAltCommandOrders[player] + 1; }
             break;
         }
     }
@@ -1860,6 +2373,10 @@ void libVISE_gf_ArmyRally(int player, fixed hx, fixed hy) {
     int i;
     int n;
     fixed d;
+    fixed previousX;
+    fixed previousY;
+    previousX = libVISE_ArmyEnemyX[player];
+    previousY = libVISE_ArmyEnemyY[player];
     libVISE_ArmyEnemyX[player] = hx;
     libVISE_ArmyEnemyY[player] = hy;
     for (i = 1; i <= 15; i += 1) {
@@ -1868,6 +2385,9 @@ void libVISE_gf_ArmyRally(int player, fixed hx, fixed hy) {
         libVISE_ArmyEnemyX[player] = libVISE_port_StartX(i);
         libVISE_ArmyEnemyY[player] = libVISE_port_StartY(i);
         break;
+    }
+    if (libVISE_ArmyEnemyX[player] != previousX || libVISE_ArmyEnemyY[player] != previousY) {
+        libVISE_ArmyStartCleared[player] = false;
     }
     libVISE_ArmyRallyX[player] = hx;
     libVISE_ArmyRallyY[player] = hy;
@@ -1899,101 +2419,281 @@ int libVISE_gf_ArmyValue(int type) {
 void libVISE_gf_PowerAdd(int player, int slot, int type, int n, bool flies) {
     int s;
     int hits;
+    int t;
+    int i;
+    int plane;
     fixed dpsG;
     fixed dpsA;
-    fixed dps;
     fixed life;
     fixed hit;
+    fixed groundScale;
+    fixed airScale;
+    fixed units;
     s = player * 8 + slot;
+    t = s * 4;
     if (type <= 0) {
         libVISE_PwDpsG[s] = 0.0;
         libVISE_PwDpsA[s] = 0.0;
-        libVISE_PwBonusArm[s] = 0.0;
-        libVISE_PwBonusLight[s] = 0.0;
+        for (i = t; i < t + 4; i += 1) {
+            libVISE_PwBonus[i] = 0.0;
+            libVISE_PwTraitLife[i] = 0.0;
+        }
         libVISE_PwLifeG[s] = 0.0;
         libVISE_PwLifeA[s] = 0.0;
-        libVISE_PwLifeArm[s] = 0.0;
-        libVISE_PwLifeLight[s] = 0.0;
         libVISE_PwHitsG[s] = 0.0;
         libVISE_PwHitsA[s] = 0.0;
         libVISE_PwArmor[s] = 0.0;
         return;
     }
     if (n <= 0) { return; }
+    units = IntToFixed(n);
     hits = libVISE_port_TypeHits(type);
     dpsG = IntToFixed(libVISE_port_TypeFight(type, 0)) / 10.0;
     dpsA = IntToFixed(libVISE_port_TypeFight(type, 1)) / 10.0;
     life = IntToFixed(libVISE_port_TypeFight(type, 2)) / 100.0;
     hit = IntToFixed(libVISE_port_TypeFight(type, 5)) / 10.0;
+    groundScale = 1.0;
+    airScale = 1.0;
     if (life > 0.0 && IntToFixed(libVISE_port_TypeFight(type, 3)) / 10.0 < libVISE_ARMY_MeleeReach) {
-        dpsG = dpsG * libVISE_ARMY_MeleeShare;
-        dpsA = dpsA * libVISE_ARMY_MeleeShare;
+        groundScale = libVISE_ARMY_MeleeShare;
+        airScale = libVISE_ARMY_MeleeShare;
     }
     if (hit > 0.0) {
-        libVISE_PwHitsG[s] = libVISE_PwHitsG[s] + dpsG / hit * IntToFixed(n);
-        libVISE_PwHitsA[s] = libVISE_PwHitsA[s] + dpsA / hit * IntToFixed(n);
+        libVISE_PwHitsG[s] = libVISE_PwHitsG[s] + dpsG * groundScale / hit * units;
+        libVISE_PwHitsA[s] = libVISE_PwHitsA[s] + dpsA * airScale / hit * units;
     }
-    libVISE_PwArmor[s] = libVISE_PwArmor[s] + IntToFixed(libVISE_port_TypeFight(type, 4)) / 10.0 * life * IntToFixed(n);
+    libVISE_PwArmor[s] = libVISE_PwArmor[s] + IntToFixed(libVISE_port_TypeFight(type, 4)) / 10.0 * life * units;
     if (dpsG == 0.0 && dpsA == 0.0 && life == 0.0) {
         life = IntToFixed(libVISE_gf_ArmyValue(type)) / 100.0;
         if (hits % 2 == 1 || hits == 0) { dpsG = life; }
         if ((hits / 2) % 2 == 1) { dpsA = life; }
     }
     // Splash: worth more against a crowd.
-    if ((hits / 16) % 2 == 1) { dpsG = dpsG * 1.3; }
-    dps = dpsG;
-    if (dpsA > dps) { dps = dpsA; }
-    libVISE_PwDpsG[s] = libVISE_PwDpsG[s] + dpsG * IntToFixed(n);
-    libVISE_PwDpsA[s] = libVISE_PwDpsA[s] + dpsA * IntToFixed(n);
-    if ((hits / 4) % 2 == 1) { libVISE_PwBonusArm[s] = libVISE_PwBonusArm[s] + dps * IntToFixed(n); }
-    if ((hits / 8) % 2 == 1) { libVISE_PwBonusLight[s] = libVISE_PwBonusLight[s] + dps * IntToFixed(n); }
-    if (flies) { libVISE_PwLifeA[s] = libVISE_PwLifeA[s] + life * IntToFixed(n); }
-    else { libVISE_PwLifeG[s] = libVISE_PwLifeG[s] + life * IntToFixed(n); }
-    if ((hits / 32) % 2 == 1) { libVISE_PwLifeArm[s] = libVISE_PwLifeArm[s] + life * IntToFixed(n); }
-    if ((hits / 64) % 2 == 1) { libVISE_PwLifeLight[s] = libVISE_PwLifeLight[s] + life * IntToFixed(n); }
+    if ((hits / 16) % 2 == 1) {
+        if (libVISE_port_TypeFight(type, 10) > 0) { groundScale = groundScale * 1.3; }
+        if (libVISE_port_TypeFight(type, 11) > 0) { airScale = airScale * 1.3; }
+    }
+    libVISE_PwDpsG[s] = libVISE_PwDpsG[s] + dpsG * groundScale * units;
+    libVISE_PwDpsA[s] = libVISE_PwDpsA[s] + dpsA * airScale * units;
+    if ((hits / 4) % 2 == 1) {
+        libVISE_PwBonus[t] = libVISE_PwBonus[t] + IntToFixed(libVISE_port_TypeFight(type, 6)) / 10.0 * groundScale * units;
+        libVISE_PwBonus[t + 1] = libVISE_PwBonus[t + 1] + IntToFixed(libVISE_port_TypeFight(type, 7)) / 10.0 * airScale * units;
+    }
+    if ((hits / 8) % 2 == 1) {
+        libVISE_PwBonus[t + 2] = libVISE_PwBonus[t + 2] + IntToFixed(libVISE_port_TypeFight(type, 8)) / 10.0 * groundScale * units;
+        libVISE_PwBonus[t + 3] = libVISE_PwBonus[t + 3] + IntToFixed(libVISE_port_TypeFight(type, 9)) / 10.0 * airScale * units;
+    }
+    life = life * units;
+    plane = 0;
+    if (flies) {
+        plane = 1;
+        libVISE_PwLifeA[s] = libVISE_PwLifeA[s] + life;
+    }
+    else { libVISE_PwLifeG[s] = libVISE_PwLifeG[s] + life; }
+    if ((hits / 32) % 2 == 1) { libVISE_PwTraitLife[t + plane] = libVISE_PwTraitLife[t + plane] + life; }
+    if ((hits / 64) % 2 == 1) { libVISE_PwTraitLife[t + plane + 2] = libVISE_PwTraitLife[t + plane + 2] + life; }
 }
-// Side a against side b: the cost ratio that would mean the same, in percent (100: even; 1000 at
-// most: b cannot hurt a or has nothing; 0: a cannot hurt b or has nothing).
-int libVISE_gf_PowerVs(int player, int a, int b) {
+fixed libVISE_gf_PowerDamage(int attacker, int target, fixed life) {
     int i;
+    fixed ground;
+    fixed air;
+    fixed damage;
+    fixed armor;
+    ground = libVISE_PwLifeG[target] / life;
+    air = libVISE_PwLifeA[target] / life;
+    damage = libVISE_PwDpsG[attacker] * ground + libVISE_PwDpsA[attacker] * air;
+    for (i = 0; i < 4; i += 1) {
+        damage = damage + libVISE_PwBonus[attacker * 4 + i] * (libVISE_PwTraitLife[target * 4 + i] / life);
+    }
+    // Armour takes up to half the damage off each hit.
+    armor = (libVISE_PwHitsG[attacker] * ground + libVISE_PwHitsA[attacker] * air) * (libVISE_PwArmor[target] / life);
+    if (armor > damage / 2.0) { armor = damage / 2.0; }
+    return damage - armor;
+}
+// Normalize positive life and damage ratios by powers of four so their product fits in Galaxy fixed.
+// Restoring the scale after the square root needs only powers of two.
+int libVISE_gf_PowerRatio(fixed lifeA, fixed lifeB, fixed dealA, fixed dealB) {
+    int i;
+    int scale;
+    fixed r;
+    fixed q;
+    scale = 0;
+    while (dealA / 4.0 >= dealB) { dealA = dealA / 4.0; scale += 1; }
+    while (dealB / 4.0 >= dealA) { dealB = dealB / 4.0; scale -= 1; }
+    while (lifeA / 4.0 >= lifeB) { lifeA = lifeA / 4.0; scale += 1; }
+    while (lifeB / 4.0 >= lifeA) { lifeB = lifeB / 4.0; scale -= 1; }
+    r = (dealA / dealB) * (lifeA / lifeB);
+    q = 1.0 + r / 2.0;
+    for (i = 0; i < 8; i += 1) { q = (q + r / q) / 2.0; }
+    for (i = 0; i < scale && q < 10.0; i += 1) { q = q * 2.0; }
+    for (i = scale; i < 0 && q > 0.0; i += 1) { q = q / 2.0; }
+    if (q >= 10.0) { return 1000; }
+    return FloorI(q * 100.0 + 0.5);
+}
+// Side a against side b as a percentage. Mutual inability to damage is even.
+int libVISE_gf_PowerVs(int player, int a, int b) {
     int x;
     int y;
     fixed lifeA;
     fixed lifeB;
     fixed dealA;
     fixed dealB;
-    fixed r;
-    fixed q;
     x = player * 8 + a;
     y = player * 8 + b;
     lifeA = libVISE_PwLifeG[x] + libVISE_PwLifeA[x];
     lifeB = libVISE_PwLifeG[y] + libVISE_PwLifeA[y];
     if (lifeB <= 0.0) { return 1000; }
     if (lifeA <= 0.0) { return 0; }
-    // What each deals to the other, by what the other is made of (shares first: fixed numbers are small).
-    dealA = libVISE_PwDpsG[x] * (libVISE_PwLifeG[y] / lifeB) + libVISE_PwDpsA[x] * (libVISE_PwLifeA[y] / lifeB)
-        + 0.5 * (libVISE_PwBonusArm[x] * (libVISE_PwLifeArm[y] / lifeB) + libVISE_PwBonusLight[x] * (libVISE_PwLifeLight[y] / lifeB));
-    dealB = libVISE_PwDpsG[y] * (libVISE_PwLifeG[x] / lifeA) + libVISE_PwDpsA[y] * (libVISE_PwLifeA[x] / lifeA)
-        + 0.5 * (libVISE_PwBonusArm[y] * (libVISE_PwLifeArm[x] / lifeA) + libVISE_PwBonusLight[y] * (libVISE_PwLifeLight[x] / lifeA));
-    // Armour: every hit loses the other side's armour (not more than half of what it deals).
-    q = (libVISE_PwHitsG[x] * (libVISE_PwLifeG[y] / lifeB) + libVISE_PwHitsA[x] * (libVISE_PwLifeA[y] / lifeB)) * (libVISE_PwArmor[y] / lifeB);
-    if (q > dealA / 2.0) { q = dealA / 2.0; }
-    dealA = dealA - q;
-    q = (libVISE_PwHitsG[y] * (libVISE_PwLifeG[x] / lifeA) + libVISE_PwHitsA[y] * (libVISE_PwLifeA[x] / lifeA)) * (libVISE_PwArmor[x] / lifeA);
-    if (q > dealB / 2.0) { q = dealB / 2.0; }
-    dealB = dealB - q;
+    dealA = libVISE_gf_PowerDamage(x, y, lifeB);
+    dealB = libVISE_gf_PowerDamage(y, x, lifeA);
+    if (dealA <= 0.01 && dealB <= 0.01) { return 100; }
     if (dealB <= 0.01) { return 1000; }
     if (dealA <= 0.01) { return 0; }
-    r = (dealA / dealB) * (lifeA / lifeB);
-    if (r >= 100.0) { return 1000; }
-    // Its square root (Newton's steps; r is below 100).
-    q = 1.0 + r / 2.0;
-    for (i = 0; i < 8; i += 1) { q = (q + r / q) / 2.0; }
-    return FloorI(q * 100.0);
+    return libVISE_gf_PowerRatio(lifeA, lifeB, dealA, dealB);
 }
 // What the enemy is known to fight with: for every type of fighting unit seen, the most seen at
 // one time over the last ARMY_Memory seconds (a unit that walks out of sight is not lost, one seen
 // twice is not counted twice; what was killed drops out when the memory runs out).
+int libVISE_gf_FoeAdvanceHalf(int player, int half) {
+    int n;
+    int k;
+    int from;
+    int to;
+    int remembered;
+    int kept;
+    n = libVISE_FoeTypes[player];
+    if (half == libVISE_FoeHalf[player]) { return n; }
+    kept = 0;
+    if (half == libVISE_FoeHalf[player] + 1) {
+        for (k = 0; k < n; k += 1) {
+            from = player * 32 + k;
+            remembered = libVISE_FoePeak[from];
+            if (remembered <= 0) { continue; }
+            to = player * 32 + kept;
+            libVISE_FoeType[to] = libVISE_FoeType[from];
+            libVISE_FoeFlies[to] = libVISE_FoeFlies[from];
+            libVISE_FoePrev[to] = remembered;
+            libVISE_FoePeak[to] = 0;
+            kept += 1;
+        }
+    }
+    libVISE_FoeHalf[player] = half;
+    return kept;
+}
+void libVISE_gf_FoeAddTraits(int player, int traits, int worth, bool flies) {
+    int slot;
+    slot = player * 4;
+    if (flies) { slot += 1; }
+    if ((traits / 32) % 2 == 1) { libVISE_FoeTraitWorth[slot] = libVISE_FoeTraitWorth[slot] + worth; }
+    if ((traits / 64) % 2 == 1) { libVISE_FoeTraitWorth[slot + 2] = libVISE_FoeTraitWorth[slot + 2] + worth; }
+}
+void libVISE_gf_FoeAddSplash(int player, int type, int worth, bool flies) {
+    int plane;
+    int reach;
+    int target;
+    int source;
+    for (plane = 0; plane < 2; plane += 1) {
+        reach = libVISE_port_TypeFight(type, 10 + plane);
+        if (reach <= 0) { continue; }
+        target = player + 16 * plane;
+        source = target;
+        if (flies) { source += 32; }
+        libVISE_FoeSplash[target] += worth;
+        libVISE_FoeSplashRange[target] = MaxI(libVISE_FoeSplashRange[target], reach);
+        libVISE_FoeSplashFrom[source] += worth;
+        libVISE_FoeSplashReachFrom[source] = MaxI(libVISE_FoeSplashReachFrom[source], reach);
+    }
+}
+int libVISE_gf_ForecastMakers(int root) {
+    int head;
+    int tail;
+    int spawn;
+    int type;
+    if (root <= 0 || root >= 2048) { return 0; }
+    libVISE_ForeMakers[0] = root;
+    libVISE_ForeMarked[root] = true;
+    tail = 1;
+    for (head = 0; head < tail; head += 1) {
+        for (spawn = 0; true; spawn += 1) {
+            type = libVISE_port_TypeSpawned(libVISE_ForeMakers[head], spawn);
+            if (type == 0) { break; }
+            if (type < 0 || type >= 2048 || libVISE_ForeMarked[type]) { continue; }
+            libVISE_ForeMarked[type] = true;
+            libVISE_ForeMakers[tail] = type;
+            tail += 1;
+        }
+    }
+    for (head = 0; head < tail; head += 1) { libVISE_ForeMarked[libVISE_ForeMakers[head]] = false; }
+    return tail;
+}
+int libVISE_gf_ForecastProducts(int makers) {
+    int index;
+    int i;
+    int maker;
+    int entries;
+    int type;
+    int trains;
+    trains = 0;
+    for (index = 0; index < makers; index += 1) {
+        maker = libVISE_ForeMakers[index];
+        entries = libVISE_port_TypeMakes(maker);
+        for (i = 0; i < entries; i += 1) {
+            if (libVISE_port_MakeKind(maker, i) != libVISE_MAKE_Train) { continue; }
+            type = libVISE_port_MakeProduct(maker, i);
+            if (type <= 0 || type >= 2048 || libVISE_ForeMarked[type] || libVISE_port_TypeIsStructure(type) ||
+                libVISE_port_TypeGathers(type) || !libVISE_port_TypeCombatThreat(type)) { continue; }
+            libVISE_ForeMarked[type] = true;
+            trains += 1;
+        }
+    }
+    return trains;
+}
+void libVISE_gf_ForecastAssign(int player, int makers, int trains) {
+    int index;
+    int i;
+    int maker;
+    int entries;
+    int type;
+    int traits;
+    int worth;
+    for (index = 0; index < makers; index += 1) {
+        maker = libVISE_ForeMakers[index];
+        entries = libVISE_port_TypeMakes(maker);
+        for (i = 0; i < entries; i += 1) {
+            if (libVISE_port_MakeKind(maker, i) != libVISE_MAKE_Train) { continue; }
+            type = libVISE_port_MakeProduct(maker, i);
+            if (type <= 0 || type >= 2048 || !libVISE_ForeMarked[type]) { continue; }
+            // The building and its spawned producers share one forecast.
+            libVISE_ForeMarked[type] = false;
+            worth = libVISE_gf_ArmyValue(type) * libVISE_ARMY_ForeUnits / trains;
+            libVISE_ForeTotal[player] += worth;
+            traits = libVISE_port_TypeHits(type);
+            libVISE_gf_FoeAddTraits(player, traits, worth, (traits / 512) % 2 == 1);
+            if ((traits / 512) % 2 == 1) { libVISE_ForeAir[player] += worth; }
+            if ((traits / 2) % 2 == 1) { libVISE_ForeAntiAir[player] += worth; }
+            if ((traits / 32) % 2 == 1) { libVISE_ForeArmored[player] += worth; }
+            if ((traits / 64) % 2 == 1) { libVISE_ForeLight[player] += worth; }
+            if (libVISE_port_TypeFight(type, 0) > 0 && libVISE_port_TypeFight(type, 1) <= 0 &&
+                libVISE_port_TypeFight(type, 3) >= 70 && (traits / 512) % 2 == 0) { libVISE_ForeSiege[player] += worth; }
+        }
+    }
+}
+void libVISE_gf_FoeForecast(int player) {
+    int k;
+    int makers;
+    int trains;
+    libVISE_ForeTotal[player] = 0;
+    libVISE_ForeAir[player] = 0;
+    libVISE_ForeAntiAir[player] = 0;
+    libVISE_ForeArmored[player] = 0;
+    libVISE_ForeLight[player] = 0;
+    libVISE_ForeSiege[player] = 0;
+    for (k = 0; k < libVISE_KnownCount[player]; k += 1) {
+        makers = libVISE_gf_ForecastMakers(libVISE_KnownType[player * 64 + k]);
+        trains = libVISE_gf_ForecastProducts(makers);
+        if (trains > 0) { libVISE_gf_ForecastAssign(player, makers, trains); }
+    }
+}
 void libVISE_gf_FoeLearn(int player, int seen) {
     int i;
     int k;
@@ -2003,21 +2703,23 @@ void libVISE_gf_FoeLearn(int player, int seen) {
     int now;
     int count;
     int value;
-    int tn;
-    int trains;
     int m;
     int fv;
+    int worth;
+    int range;
+    bool flies;
     now = libVISE_port_Time();
-    n = libVISE_FoeTypes[player];
-    // How many of each type are in sight now.
+    n = libVISE_gf_FoeAdvanceHalf(player, now / (libVISE_ARMY_Memory / 2));
+    // Track each observed type and plane together for units that can change plane.
     for (k = 0; k < n; k += 1) { libVISE_FoeNow[player * 32 + k] = 0; }
     for (i = 0; i < seen; i += 1) {
         if (libVISE_port_SeenStructure(i)) { continue; }
         type = libVISE_port_SeenType(i);
-        if (type <= 0 || !libVISE_port_TypeAttacks(type) || libVISE_port_TypeGathers(type)) { continue; }
+        if (type <= 0 || !libVISE_port_TypeCombatThreat(type) || libVISE_port_TypeGathers(type)) { continue; }
+        flies = libVISE_port_SeenFlies(i);
         t = -1;
         for (k = 0; k < n; k += 1) {
-            if (libVISE_FoeType[player * 32 + k] == type) { t = k; break; }
+            if (libVISE_FoeType[player * 32 + k] == type && libVISE_FoeFlies[player * 32 + k] == flies) { t = k; break; }
         }
         if (t < 0 && n < 32) {
             t = n;
@@ -2025,28 +2727,12 @@ void libVISE_gf_FoeLearn(int player, int seen) {
             libVISE_FoeType[player * 32 + t] = type;
             libVISE_FoePeak[player * 32 + t] = 0;
             libVISE_FoePrev[player * 32 + t] = 0;
-            libVISE_FoeKilled[player * 32 + t] = 0;
             libVISE_FoeNow[player * 32 + t] = 0;
-            libVISE_FoeFlies[player * 32 + t] = libVISE_port_SeenFlies(i);
+            libVISE_FoeFlies[player * 32 + t] = flies;
         }
         if (t >= 0) { libVISE_FoeNow[player * 32 + t] = libVISE_FoeNow[player * 32 + t] + 1; }
     }
     libVISE_FoeTypes[player] = n;
-    // A new half of the memory: the current half becomes the previous one (an older one is gone).
-    i = now / (libVISE_ARMY_Memory / 2);
-    if (i != libVISE_FoeHalf[player]) {
-        for (k = 0; k < n; k += 1) {
-            t = player * 32 + k;
-            libVISE_FoePrev[t] = 0;
-            if (i == libVISE_FoeHalf[player] + 1) {
-                libVISE_FoePrev[t] = libVISE_FoePeak[t] - libVISE_FoeKilled[t];
-                if (libVISE_FoePrev[t] < 0) { libVISE_FoePrev[t] = 0; }
-            }
-            libVISE_FoePeak[t] = libVISE_FoeNow[t];
-            libVISE_FoeKilled[t] = 0;
-        }
-        libVISE_FoeHalf[player] = i;
-    }
     value = 0;
     count = 0;
     libVISE_FoeArmored[player] = 0;
@@ -2054,68 +2740,54 @@ void libVISE_gf_FoeLearn(int player, int seen) {
     libVISE_FoeAirWorth[player] = 0;
     libVISE_FoeAntiArmored[player] = 0;
     libVISE_FoeAntiLight[player] = 0;
+    for (i = player * 4; i < player * 4 + 4; i += 1) {
+        libVISE_FoeTraitWorth[i] = 0;
+        libVISE_FoeBonusWorth[i] = 0;
+    }
     libVISE_FoeAntiAir[player] = 0;
     libVISE_FoeSiege[player] = 0;
     libVISE_FoeSplash[player] = 0;
     libVISE_FoeSplashRange[player] = 0;
+    libVISE_FoeSplash[player + 16] = 0;
+    libVISE_FoeSplashRange[player + 16] = 0;
+    for (m = 0; m < 4; m += 1) {
+        libVISE_FoeSplashFrom[player + 16 * m] = 0;
+        libVISE_FoeSplashReachFrom[player + 16 * m] = 0;
+    }
     libVISE_gf_PowerAdd(player, libVISE_PW_FoeKnown, 0, 0, false);
     for (k = 0; k < n; k += 1) {
         t = player * 32 + k;
         if (libVISE_FoeNow[t] > libVISE_FoePeak[t]) { libVISE_FoePeak[t] = libVISE_FoeNow[t]; }
         i = libVISE_FoePeak[t];
         if (libVISE_FoePrev[t] > i) { i = libVISE_FoePrev[t]; }
-        // What was seen to die since is not there any more (what is in sight now still is).
-        i = i - libVISE_FoeKilled[t];
-        if (i < libVISE_FoeNow[t]) { i = libVISE_FoeNow[t]; }
-        type = i * libVISE_gf_ArmyValue(libVISE_FoeType[t]);
-        value += type;
+        type = libVISE_FoeType[t];
+        worth = i * libVISE_gf_ArmyValue(type);
+        flies = libVISE_FoeFlies[t];
+        value += worth;
         count += i;
-        libVISE_gf_PowerAdd(player, libVISE_PW_FoeKnown, libVISE_FoeType[t], i, libVISE_FoeFlies[t]);
-        i = libVISE_port_TypeHits(libVISE_FoeType[t]);
-        if ((i / 32) % 2 == 1) { libVISE_FoeArmored[player] = libVISE_FoeArmored[player] + type; }
-        if ((i / 64) % 2 == 1) { libVISE_FoeLight[player] = libVISE_FoeLight[player] + type; }
-        if ((i / 4) % 2 == 1) { libVISE_FoeAntiArmored[player] = libVISE_FoeAntiArmored[player] + type; }
-        if ((i / 8) % 2 == 1) { libVISE_FoeAntiLight[player] = libVISE_FoeAntiLight[player] + type; }
-        if ((i / 2) % 2 == 1) { libVISE_FoeAntiAir[player] = libVISE_FoeAntiAir[player] + type; }
-        if (libVISE_port_TypeFight(libVISE_FoeType[t], 0) > 0 && libVISE_port_TypeFight(libVISE_FoeType[t], 1) <= 0 && IntToFixed(libVISE_port_TypeFight(libVISE_FoeType[t], 3)) >= libVISE_ARMY_SiegeRange * 10.0 && !libVISE_FoeFlies[t]) { libVISE_FoeSiege[player] = libVISE_FoeSiege[player] + type; }
-        if (libVISE_FoeFlies[t]) { libVISE_FoeAirWorth[player] = libVISE_FoeAirWorth[player] + type; }
-        // (A splash weapon is found in the catalog's effects, which misses some: a colossus was never found. A
-        // ranged ground-hitting unit with a bonus against light units counts as one too; a colossus is counted a
-        // flier by the plane flags, so fliers are not left out.)
-        if (((libVISE_port_TypeHits(libVISE_FoeType[t]) / 16) % 2 == 1 || ((libVISE_port_TypeHits(libVISE_FoeType[t]) / 8) % 2 == 1 && libVISE_port_TypeFight(libVISE_FoeType[t], 3) >= 60)) && libVISE_port_TypeFight(libVISE_FoeType[t], 0) > 0) {
-            libVISE_FoeSplash[player] = libVISE_FoeSplash[player] + type;
-            if (libVISE_port_TypeFight(libVISE_FoeType[t], 3) > libVISE_FoeSplashRange[player]) { libVISE_FoeSplashRange[player] = libVISE_port_TypeFight(libVISE_FoeType[t], 3); }
+        libVISE_gf_PowerAdd(player, libVISE_PW_FoeKnown, type, i, flies);
+        i = libVISE_port_TypeHits(type);
+        if ((i / 32) % 2 == 1) { libVISE_FoeArmored[player] = libVISE_FoeArmored[player] + worth; }
+        if ((i / 64) % 2 == 1) { libVISE_FoeLight[player] = libVISE_FoeLight[player] + worth; }
+        if ((i / 4) % 2 == 1) { libVISE_FoeAntiArmored[player] = libVISE_FoeAntiArmored[player] + worth; }
+        if ((i / 8) % 2 == 1) { libVISE_FoeAntiLight[player] = libVISE_FoeAntiLight[player] + worth; }
+        libVISE_gf_FoeAddTraits(player, i, worth, flies);
+        if ((i / 4) % 2 == 1 || (i / 8) % 2 == 1) {
+            for (m = 0; m < 4; m += 1) {
+                if (libVISE_port_TypeFight(type, 6 + m) > 0) {
+                    fv = player * 4 + m;
+                    libVISE_FoeBonusWorth[fv] = libVISE_FoeBonusWorth[fv] + worth;
+                }
+            }
         }
+        if ((i / 2) % 2 == 1) { libVISE_FoeAntiAir[player] = libVISE_FoeAntiAir[player] + worth; }
+        range = libVISE_port_TypeFight(type, 3);
+        if (libVISE_port_TypeFight(type, 0) > 0 && libVISE_port_TypeFight(type, 1) <= 0 && IntToFixed(range) >= libVISE_ARMY_SiegeRange * 10.0 && !flies) { libVISE_FoeSiege[player] = libVISE_FoeSiege[player] + worth; }
+        if (flies) { libVISE_FoeAirWorth[player] = libVISE_FoeAirWorth[player] + worth; }
+        if ((i / 16) % 2 == 1) { libVISE_gf_FoeAddSplash(player, type, worth, flies); }
     }
     libVISE_FoeValue[player] = value;
-    // Tech intel: what the structures known make.
-    libVISE_ForeTotal[player] = 0;
-    libVISE_ForeAir[player] = 0;
-    libVISE_ForeAntiAir[player] = 0;
-    libVISE_ForeArmored[player] = 0;
-    libVISE_ForeLight[player] = 0;
-    libVISE_ForeSiege[player] = 0;
-    for (k = 0; k < libVISE_KnownCount[player] && k < 32; k += 1) {
-        t = libVISE_KnownType[player * 64 + k];
-        tn = libVISE_port_TypeMakes(t);
-        trains = 0;
-        for (i = 0; i < tn; i += 1) {
-            if (libVISE_port_MakeKind(t, i) == libVISE_MAKE_Train && libVISE_port_MakeProduct(t, i) > 0 && !libVISE_port_TypeGathers(libVISE_port_MakeProduct(t, i))) { trains += 1; }
-        }
-        if (trains == 0) { continue; }
-        for (i = 0; i < tn; i += 1) {
-            type = libVISE_port_MakeProduct(t, i);
-            if (libVISE_port_MakeKind(t, i) != libVISE_MAKE_Train || type <= 0 || libVISE_port_TypeGathers(type) || !libVISE_port_TypeAttacks(type)) { continue; }
-            fv = libVISE_gf_ArmyValue(type) * libVISE_ARMY_ForeUnits / trains;
-            libVISE_ForeTotal[player] = libVISE_ForeTotal[player] + fv;
-            m = libVISE_port_TypeHits(type);
-            if ((m / 512) % 2 == 1) { libVISE_ForeAir[player] = libVISE_ForeAir[player] + fv; }
-            if ((m / 2) % 2 == 1) { libVISE_ForeAntiAir[player] = libVISE_ForeAntiAir[player] + fv; }
-            if ((m / 32) % 2 == 1) { libVISE_ForeArmored[player] = libVISE_ForeArmored[player] + fv; }
-            if ((m / 64) % 2 == 1) { libVISE_ForeLight[player] = libVISE_ForeLight[player] + fv; }
-            if (libVISE_port_TypeFight(type, 0) > 0 && libVISE_port_TypeFight(type, 1) <= 0 && libVISE_port_TypeFight(type, 3) >= 70 && (m / 512) % 2 == 0) { libVISE_ForeSiege[player] = libVISE_ForeSiege[player] + fv; }
-        }
-    }
+    libVISE_gf_FoeForecast(player);
     libVISE_FoeCount[player] = count;
     if (count > 0 && libVISE_FoeFirstAt[player] == 0) { libVISE_FoeFirstAt[player] = now; }
     for (k = 0; k < n; k += 1) {
@@ -2161,7 +2833,7 @@ void libVISE_gf_DzAdd(int p, fixed x, fixed y) {
     libVISE_DzX[k] = x;
     libVISE_DzY[k] = y;
     libVISE_DzAt[k] = libVISE_port_Time();
-    libVISE_DzNext[p] += 1;
+    libVISE_DzNext[p] = libVISE_DzNext[p] + 1;
 }
 // Is a place within r of a recent danger zone.
 bool libVISE_gf_DzNear(int p, fixed x, fixed y, fixed r) {
@@ -2190,7 +2862,7 @@ bool libVISE_gf_Detour(int p, fixed fx, fixed fy, fixed tx, fixed ty) {
     dy = ty - fy;
     len2 = dx * dx + dy * dy;
     if (len2 < 100.0) { return false; }
-    len = SquareRoot(len2);
+    len = libVISE_port_Distance(fx, fy, tx, ty);
     for (i = 0; i < 8; i += 1) {
         k = p * 8 + i;
         if (libVISE_DzAt[k] <= 0 || libVISE_port_Time() - libVISE_DzAt[k] >= libVISE_DZ_Keep) { continue; }
@@ -2203,7 +2875,7 @@ bool libVISE_gf_Detour(int p, fixed fx, fixed fy, fixed tx, fixed ty) {
         if (libVISE_port_Distance(px, py, libVISE_DzX[k], libVISE_DzY[k]) >= libVISE_DZ_Pass) { continue; }
         sign = 1.0;
         if (libVISE_DzRoute[p] % 2 == 1) { sign = -1.0; }
-        libVISE_DzRoute[p] += 1;
+        libVISE_DzRoute[p] = libVISE_DzRoute[p] + 1;
         libVISE_WpX = libVISE_DzX[k] + sign * (0.0 - dy) / len * 36.0;
         libVISE_WpY = libVISE_DzY[k] + sign * dx / len * 36.0;
         return true;
@@ -2212,11 +2884,8 @@ bool libVISE_gf_Detour(int p, fixed fx, fixed fy, fixed tx, fixed ty) {
 }
 // A scout (unit index) to a place, round the danger zones its way passes.
 void libVISE_gf_ScoutGo(int p, int u, fixed x, fixed y) {
-    unit w;
     if (libVISE_gf_Detour(p, libVISE_port_UnitX(u), libVISE_port_UnitY(u), x, y)) {
-        libVISE_port_OrderMove(u, libVISE_WpX, libVISE_WpY);
-        w = libVISE_port_UnitBy(u);
-        if (w != null) { UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand("move", 0), Point(x, y)), c_orderQueueAddToEnd); }
+        libVISE_port_OrderRoute(u, libVISE_WpX, libVISE_WpY, x, y, false);
         return;
     }
     libVISE_port_OrderMove(u, x, y);
@@ -2267,14 +2936,21 @@ void libVISE_gf_CellsSee(int p) {
 bool libVISE_gf_Hunting(int p) {
     return libVISE_KnownCount[p] == 0 && libVISE_port_Time() >= 300 && libVISE_CellsMade;
 }
-// The point seen longest ago other than `except` (-1 none); in HuntX / HuntY.
-int libVISE_gf_StalestCell(int p, int except) {
+// The oldest scouting point, excluding the last target and cells a ground scout cannot reach.
+// Pass -1 for the walker when a flying scout can go there.
+int libVISE_gf_StalestCell(int p, int except, int walker) {
     int c;
     int best;
+    fixed x;
+    fixed y;
+    x = 0.0;
+    y = 0.0;
+    if (walker >= 0) { x = libVISE_port_UnitX(walker); y = libVISE_port_UnitY(walker); }
     best = -1;
     for (c = 0; c < libVISE_CELLS; c += 1) {
-        if (c == except) { continue; }
-        if (best < 0 || libVISE_CellAt[p * 32 + c] < libVISE_CellAt[p * 32 + best]) { best = c; }
+        if (c == except || (best >= 0 && libVISE_CellAt[p * 32 + c] >= libVISE_CellAt[p * 32 + best])) { continue; }
+        if (walker >= 0 && libVISE_port_PathCost(x, y, libVISE_gf_CellX(c), libVISE_gf_CellY(c)) < 0) { continue; }
+        best = c;
     }
     if (best >= 0) {
         libVISE_HuntX = libVISE_gf_CellX(best);
@@ -2285,11 +2961,8 @@ int libVISE_gf_StalestCell(int p, int except) {
 // A unit (index) to a place to attack there, round the danger zones its way passes (the waypoint first, the
 // attack-move queued after it).
 void libVISE_gf_AttackGo(int p, int u, fixed x, fixed y) {
-    unit w;
     if (libVISE_gf_Detour(p, libVISE_port_UnitX(u), libVISE_port_UnitY(u), x, y)) {
-        libVISE_port_OrderMove(u, libVISE_WpX, libVISE_WpY);
-        w = libVISE_port_UnitBy(u);
-        if (w != null) { UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand("attack", 0), Point(x, y)), c_orderQueueAddToEnd); }
+        libVISE_port_OrderRoute(u, libVISE_WpX, libVISE_WpY, x, y, true);
         return;
     }
     libVISE_port_OrderAttackTo(u, x, y);
@@ -2332,8 +3005,7 @@ void libVISE_gf_SiteBans(int player) {
             h = libVISE_port_Ground(libVISE_SiteX[s], libVISE_SiteY[s]);
             up = 0;
             for (k = 0; k < 8; k += 1) {
-                a = IntToFixed(k * 45);
-                if (libVISE_port_Ground(libVISE_SiteX[s] + 16.0 * Cos(a), libVISE_SiteY[s] + 16.0 * Sin(a)) - h > 0.8) { up += 1; }
+                if (libVISE_port_GroundAround(libVISE_SiteX[s], libVISE_SiteY[s], k) - h > 0.8) { up += 1; }
             }
             if (up >= 6) { hard = 1; }
         }
@@ -2377,6 +3049,27 @@ bool libVISE_gf_OwnWithin(int player, fixed x, fixed y, fixed r) {
     }
     return false;
 }
+int libVISE_gf_ArmySweepWalker(int p, fixed x, fixed y) {
+    int i;
+    int u;
+    int best;
+    int count;
+    fixed d;
+    fixed bestD;
+    count = libVISE_port_UnitCount(p);
+    best = -1;
+    bestD = 0.0;
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (!libVISE_port_UnitReady(u) || libVISE_UnitJob[u] == libVISE_JOB_Away ||
+            libVISE_gf_ArmyOptionOf(p, libVISE_port_UnitType(u)) < 0 ||
+            (libVISE_port_TypeHits(libVISE_port_UnitExactType(u)) / 512) % 2 == 1) { continue; }
+        d = libVISE_port_Distance(x, y, libVISE_port_UnitX(u), libVISE_port_UnitY(u));
+        if (best < 0 || d < bestD) { best = u; bestD = d; }
+    }
+    return best;
+}
+
 int libVISE_gf_ArmyAim(int player, int seen) {
     int i;
     int k;
@@ -2384,6 +3077,7 @@ int libVISE_gf_ArmyAim(int player, int seen) {
     int best;
     int type;
     int marks;
+    int walker;
     fixed d;
     fixed bestD;
     libVISE_ArmyAimX[player] = libVISE_ArmyEnemyX[player];
@@ -2399,7 +3093,7 @@ int libVISE_gf_ArmyAim(int player, int seen) {
     marks = 0;
     for (i = 0; i < seen && marks < 24; i += 1) {
         type = libVISE_port_SeenType(i);
-        if (libVISE_port_SeenStructure(i) || type <= 0 || !libVISE_port_TypeAttacks(type) || libVISE_port_TypeGathers(type)) { continue; }
+        if (libVISE_port_SeenStructure(i) || type <= 0 || !libVISE_port_TypeCombatThreat(type) || libVISE_port_TypeGathers(type)) { continue; }
         libVISE_gf_ThreatAdd(player, libVISE_port_SeenX(i), libVISE_port_SeenY(i), 8.0, IntToFixed(libVISE_gf_ArmyValue(type)) / 20.0);
         marks += 1;
     }
@@ -2419,12 +3113,28 @@ int libVISE_gf_ArmyAim(int player, int seen) {
         libVISE_ArmyAimX[player] = libVISE_KnownX[player * 64 + best];
         libVISE_ArmyAimY[player] = libVISE_KnownY[player * 64 + best];
     }
-    // The start counts as empty only when one of the army stands by it: the game said "visible" for a start that no unit had seen
-    // (Nod against a lone command center: the army swept the map for 25 minutes, 0 kills).
-    else if (libVISE_gf_Hunting(player) && libVISE_port_Visible(player, libVISE_ArmyEnemyX[player], libVISE_ArmyEnemyY[player]) && libVISE_gf_OwnWithin(player, libVISE_ArmyEnemyX[player], libVISE_ArmyEnemyY[player], 5.0) && libVISE_gf_StalestCell(player, -1) >= 0) {
-        // Nothing known and the enemy's start empty: the army sweeps the map, the point seen longest ago first.
-        libVISE_ArmyAimX[player] = libVISE_HuntX;
-        libVISE_ArmyAimY[player] = libVISE_HuntY;
+    else {
+        // A sight flag alone does not confirm that the start was checked by the army.
+        if (!libVISE_ArmyStartCleared[player] &&
+            libVISE_port_Visible(player, libVISE_ArmyEnemyX[player], libVISE_ArmyEnemyY[player]) &&
+            libVISE_gf_OwnWithin(player, libVISE_ArmyEnemyX[player], libVISE_ArmyEnemyY[player], 5.0)) {
+            libVISE_ArmyStartCleared[player] = true;
+        }
+        // Keep searching after the last unit leaves the checked start. Newly spotted structures
+        // still take priority and can send the army back if the enemy rebuilds there.
+        if (libVISE_ArmyStartCleared[player] && libVISE_gf_Hunting(player)) {
+            libVISE_ArmyAimX[player] = libVISE_ArmyRallyX[player];
+            libVISE_ArmyAimY[player] = libVISE_ArmyRallyY[player];
+            if (libVISE_ArmyGroupSet[player]) {
+                libVISE_ArmyAimX[player] = libVISE_ArmyGroupX[player];
+                libVISE_ArmyAimY[player] = libVISE_ArmyGroupY[player];
+            }
+            walker = libVISE_gf_ArmySweepWalker(player, libVISE_ArmyAimX[player], libVISE_ArmyAimY[player]);
+            if (libVISE_gf_StalestCell(player, -1, walker) >= 0) {
+                libVISE_ArmyAimX[player] = libVISE_HuntX;
+                libVISE_ArmyAimY[player] = libVISE_HuntY;
+            }
+        }
     }
     return best;
 }
@@ -2544,9 +3254,7 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
     int type;
     int site;
     int n;
-    int best;
     int stamp;
-    int known;
     int now;
     int own;
     int near;
@@ -2554,7 +3262,6 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
     int support;
     bool changed;
     bool threat;
-    bool standing;
     bool helper;
     bool final;
     bool engaged;
@@ -2586,8 +3293,6 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
     if (!libVISE_ArmyRallySet[player]) { libVISE_gf_ArmyRally(player, libVISE_SiteX[site], libVISE_SiteY[site]); }
     // An enemy by one of the bases: the nearest such to its base is where the army goes.
     threat = false;
-    standing = false;
-    known = -1;
     bestD = 0.0;
     tx = 0.0;
     ty = 0.0;
@@ -2597,7 +3302,7 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
     libVISE_gf_PowerAdd(player, libVISE_PW_Threat, 0, 0, false);
     for (i = 0; i < seen; i += 1) {
         type = libVISE_port_SeenType(i);
-        if (type <= 0 || !libVISE_port_TypeAttacks(type) || libVISE_port_TypeGathers(type)) { continue; }
+        if (type <= 0 || !libVISE_port_TypeCombatThreat(type) || libVISE_port_TypeGathers(type)) { continue; }
         for (k = 0; k < libVISE_SiteCount; k += 1) {
             if (libVISE_SiteOwner[k] != player + 1) { continue; }
             d = libVISE_port_Distance(libVISE_port_SeenX(i), libVISE_port_SeenY(i), libVISE_SiteX[k], libVISE_SiteY[k]);
@@ -2626,7 +3331,7 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
         libVISE_gf_PowerAdd(player, libVISE_PW_Guard, 0, 0, false);
         for (i = 0; i < seen; i += 1) {
             type = libVISE_port_SeenType(i);
-            if (type <= 0 || libVISE_port_SeenStructure(i) || !libVISE_port_TypeAttacks(type) || libVISE_port_TypeGathers(type)) { continue; }
+            if (type <= 0 || libVISE_port_SeenStructure(i) || !libVISE_port_TypeCombatThreat(type) || libVISE_port_TypeGathers(type)) { continue; }
             if (libVISE_port_Distance(libVISE_port_SeenX(i), libVISE_port_SeenY(i), libVISE_SiteX[k], libVISE_SiteY[k]) > libVISE_ARMY_DangerRange) { continue; }
             danger += libVISE_gf_ArmyValue(type);
             libVISE_gf_PowerAdd(player, libVISE_PW_Danger, type, 1, libVISE_port_SeenFlies(i));
@@ -2661,7 +3366,7 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
     if (libVISE_ArmyCount[player] > 0) {
         for (i = 0; i < seen; i += 1) {
             type = libVISE_port_SeenType(i);
-            if (type <= 0 || !libVISE_port_TypeAttacks(type) || (!libVISE_port_SeenStructure(i) && libVISE_port_TypeGathers(type))) { continue; }
+            if (type <= 0 || !libVISE_port_TypeCombatThreat(type) || (!libVISE_port_SeenStructure(i) && libVISE_port_TypeGathers(type))) { continue; }
             if (libVISE_port_Distance(libVISE_port_SeenX(i), libVISE_port_SeenY(i), libVISE_ArmyMidX[player], libVISE_ArmyMidY[player]) > libVISE_ARMY_Around) { continue; }
             foes += libVISE_gf_ArmyValue(type);
             libVISE_gf_PowerAdd(player, libVISE_PW_FoeLocal, type, 1, !libVISE_port_SeenStructure(i) && libVISE_port_SeenFlies(i));
@@ -2683,11 +3388,13 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
         // 118 and 4160 minerals unspent, and the army stood by its hall: the user), so it goes unless clearly outmatched.
         else if (libVISE_ArmyPowerKnown[player] < libVISE_ARMY_Edge && !(libVISE_port_Stock(player, 0) > libVISE_ARMY_Surplus && libVISE_ArmyPowerKnown[player] >= libVISE_ARMY_EdgeRich) && !((libVISE_port_SupplyUsed(player) >= 170 || libVISE_port_Stock(player, 0) > 3000) && libVISE_ArmyPowerKnown[player] >= 60)) { libVISE_ArmyWhyNot[player] = libVISE_WAIT_Weaker; }
         else if (now < libVISE_ArmyCalmUntil[player]) { libVISE_ArmyWhyNot[player] = libVISE_WAIT_Calm; }
+        else if (libVISE_ArmyBackOwn[player] > 0 && libVISE_OwnValue[player] * 100 < libVISE_ArmyBackOwn[player] * libVISE_ARMY_BackGrowth && libVISE_port_SupplyUsed(player) < 170) { libVISE_ArmyWhyNot[player] = libVISE_WAIT_Calm; }
         else if (!libVISE_gf_ArmyLooked(player, count, true)) { libVISE_ArmyWhyNot[player] = libVISE_WAIT_Scouting; }
         else {
             libVISE_ArmyPlan[player] = libVISE_ARMY_Attack;
             libVISE_ArmyGroupSet[player] = false;
             libVISE_ArmyWhyNot[player] = libVISE_WAIT_Going;
+            libVISE_ArmyBackOwn[player] = 0;
             libVISE_ArmyAttacks[player] = libVISE_ArmyAttacks[player] + 1;
             libVISE_gf_ArmyNote(player, libVISE_WAIT_Going, libVISE_FoeValue[player]);
             if (libVISE_ArmyFirstAttack[player] == 0) { libVISE_ArmyFirstAttack[player] = now; }
@@ -2696,11 +3403,18 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
     else if (libVISE_ArmyPlan[player] == libVISE_ARMY_Attack) {
         near = libVISE_ArmyNearValue[player];
         if (libVISE_ArmyCount[player] < libVISE_ARMY_RetreatAt) { libVISE_ArmyWhyNot[player] = libVISE_WAIT_Lost; }
-        else if (foes >= libVISE_ARMY_Worth && libVISE_gf_PowerVs(player, libVISE_PW_OwnNear, libVISE_PW_FoeLocal) * libVISE_ARMY_RetreatEdge < 10000) { libVISE_ArmyWhyNot[player] = libVISE_WAIT_Outmatched; }
+        // The wave that went is gone while what was made since waits at the rally: the attack is over, the army gathers and goes again
+        // as one (Blue: twenty waiting at home for 400 s, sent in by sixes, after the wave of 419 s had died, 25.11.2026).
+        else if (libVISE_ArmyGroupSet[player] && libVISE_ArmyMainValue[player] == 0) { libVISE_ArmyWhyNot[player] = libVISE_WAIT_Lost; }
+        // Outmatched where the front is, and by the whole army too: the head of a strung-out column turned back the whole attack
+        // (Allied, 3175 of army against 200 by the front, 25.11.2026); the rest coming up is waited for, not given up.
+        else if (foes >= libVISE_ARMY_Worth && libVISE_gf_PowerVs(player, libVISE_PW_OwnNear, libVISE_PW_FoeLocal) * libVISE_ARMY_RetreatEdge < 10000
+            && libVISE_gf_PowerVs(player, libVISE_PW_OwnAll, libVISE_PW_FoeLocal) * libVISE_ARMY_RetreatEdge < 10000) { libVISE_ArmyWhyNot[player] = libVISE_WAIT_Outmatched; }
         if (libVISE_ArmyWhyNot[player] == libVISE_WAIT_Lost || libVISE_ArmyWhyNot[player] == libVISE_WAIT_Outmatched) {
             libVISE_ArmyPlan[player] = libVISE_ARMY_Gather;
             libVISE_ArmyRetreats[player] = libVISE_ArmyRetreats[player] + 1;
             libVISE_gf_ArmyNote(player, libVISE_ArmyWhyNot[player], foes);
+            if (libVISE_ArmyWhyNot[player] == libVISE_WAIT_Outmatched) { libVISE_ArmyBackOwn[player] = libVISE_OwnValue[player]; }
             libVISE_ArmyCalmUntil[player] = now + libVISE_ARMY_Calm;
             libVISE_ArmyRetreatUntil[player] = now + libVISE_ARMY_RetreatTime;
             if (libVISE_ArmyFirstRetreat[player] == 0) { libVISE_ArmyFirstRetreat[player] = now; }
@@ -2753,7 +3467,7 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
     }
     else if (libVISE_ArmyMode[player] == libVISE_ARMY_Attack) {
         // The enemy structure known nearest to where the army stands, else the enemy's start.
-        best = libVISE_gf_ArmyAim(player, seen);
+        libVISE_gf_ArmyAim(player, seen);
         tx = libVISE_ArmyAimX[player];
         ty = libVISE_ArmyAimY[player];
         // Workers before the hall: the enemy workers seen by the target draw the army to the
@@ -2771,13 +3485,6 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
         if (fd > 0.0) { libVISE_ArmyAimWorkers[player] = libVISE_ArmyAimWorkers[player] + 1; }
         tx = sx;
         ty = sy;
-        if (best >= 0) {
-            known = best;
-            for (i = 0; i < seen; i += 1) {
-                // At the structure's own place, not where the army goes (its workers).
-                if (libVISE_port_SeenStructure(i) && libVISE_port_Distance(libVISE_port_SeenX(i), libVISE_port_SeenY(i), libVISE_KnownX[player * 64 + best], libVISE_KnownY[player * 64 + best]) < 3.0) { standing = true; break; }
-            }
-        }
     }
     else {
         tx = libVISE_ArmyRallyX[player];
@@ -2792,12 +3499,16 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
     joining = false;
     batchMoved = false;
     if (libVISE_ArmyMode[player] == libVISE_ARMY_Attack) {
+        // Many waiting at the rally for long (a batch stuck on its way lets no other go): the wave starts again from the rally with all of
+        // them (HyperWar Undead: 80 of 92 stood at home for 500 s of an attack, 25.11.2026).
+        if (libVISE_ArmyGroupSet[player] && libVISE_ArmyWaiting[player] >= 2 * libVISE_ARMY_Batch && now - libVISE_ArmyWaitingSince[player] >= 60) { libVISE_ArmyGroupSet[player] = false; }
         if (!libVISE_ArmyGroupSet[player]) {
             // The army that goes now is one wave; whatever is made from now on waits for a batch.
             libVISE_ArmyGroupX[player] = libVISE_ArmyRallyX[player];
             libVISE_ArmyGroupY[player] = libVISE_ArmyRallyY[player];
             libVISE_ArmyGroupSet[player] = true;
             libVISE_ArmyGroupAt[player] = now;
+            libVISE_ArmyGatheredAt[player] = now;
             libVISE_ArmyGathered[player] = 0;
             libVISE_ArmyWaveNext[player] = libVISE_ArmyWaveNext[player] + 1;
             libVISE_ArmyWaveMain[player] = libVISE_ArmyWaveNext[player];
@@ -2809,7 +3520,7 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
         // The batch on its way: joins the army near its point, else moves on like the army does.
         if (libVISE_ArmyBatchWave[player] != 0) {
             if (libVISE_port_Distance(libVISE_ArmyBatchX[player], libVISE_ArmyBatchY[player], libVISE_ArmyGroupX[player], libVISE_ArmyGroupY[player]) <= libVISE_ARMY_Final || libVISE_ArmyBatchValue[player] == 0) { joining = true; }
-            else if (libVISE_ArmyBatchGathered[player] * 100 >= libVISE_ArmyBatchValue[player] * libVISE_ARMY_Gathered || now - libVISE_ArmyBatchAt[player] >= libVISE_ARMY_Patience) {
+            else if (libVISE_ArmyBatchGathered[player] * 100 >= libVISE_ArmyBatchValue[player] * libVISE_ARMY_Gathered || now - libVISE_ArmyBatchAt[player] >= libVISE_gf_GroupPatience(player)) {
                 libVISE_gf_ArmyAdvance(player, libVISE_ArmyBatchX[player], libVISE_ArmyBatchY[player], libVISE_ArmyGroupX[player], libVISE_ArmyGroupY[player]);
                 libVISE_ArmyBatchX[player] = libVISE_ArmyStepX;
                 libVISE_ArmyBatchY[player] = libVISE_ArmyStepY;
@@ -2829,6 +3540,13 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
             batchMoved = true;
         }
         final = libVISE_port_Distance(libVISE_ArmyGroupX[player], libVISE_ArmyGroupY[player], tx, ty) <= libVISE_ARMY_Final;
+        if (libVISE_ArmyLocal[player] >= libVISE_ARMY_Worth || (libVISE_ArmyMainValue[player] > 0 && libVISE_ArmyGathered[player] * 100 >= libVISE_ArmyMainValue[player] * libVISE_ARMY_Gathered)) { libVISE_ArmyGatheredAt[player] = now; }
+        // A point stuck just short of the target (13 from an empty Terran start for 400 s, HWHuman): in at the end, so someone gets there.
+        // Counted from the last time the army stood gathered at its point, not from the point's last step: the point kept stepping every
+        // patience, 22 from a target that had changed, while the army it waited for stood at home for 500 s (HWUndead, 25.11.2026). An army
+        // that never gathers at all goes in too, at last.
+        if (!final && now - libVISE_ArmyGatheredAt[player] >= 3 * libVISE_gf_GroupPatience(player)
+            && (libVISE_port_Distance(libVISE_ArmyGroupX[player], libVISE_ArmyGroupY[player], tx, ty) <= 30.0 || now - libVISE_ArmyGatheredAt[player] >= 6 * libVISE_gf_GroupPatience(player))) { final = true; }
         engaged = libVISE_ArmyLocal[player] >= libVISE_ARMY_Worth;
         // The enemy met: the point goes to the nearest of it, and everybody with it.
         if (engaged && !final && libVISE_port_Distance(libVISE_ArmyGroupX[player], libVISE_ArmyGroupY[player], libVISE_ArmyFoeX[player], libVISE_ArmyFoeY[player]) > 3.0) {
@@ -2838,7 +3556,7 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
             moved = true;
         }
         if (!final && !engaged && !moved) {
-            if (libVISE_ArmyGathered[player] * 100 >= libVISE_ArmyMainValue[player] * libVISE_ARMY_Gathered || now - libVISE_ArmyGroupAt[player] >= libVISE_ARMY_Patience) {
+            if (libVISE_ArmyGathered[player] * 100 >= libVISE_ArmyMainValue[player] * libVISE_ARMY_Gathered || now - libVISE_ArmyGroupAt[player] >= libVISE_gf_GroupPatience(player)) {
                 libVISE_gf_ArmyAdvance(player, libVISE_ArmyGroupX[player], libVISE_ArmyGroupY[player], tx, ty);
                 libVISE_ArmyGroupX[player] = libVISE_ArmyStepX;
                 libVISE_ArmyGroupY[player] = libVISE_ArmyStepY;
@@ -2868,7 +3586,6 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
     libVISE_ArmyTargetX[player] = tx;
     libVISE_ArmyTargetY[player] = ty;
     n = 0;
-    best = 0;
     own = 0;
     near = 0;
     support = 0;
@@ -2888,7 +3605,16 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
         type = libVISE_port_UnitType(u);
         // Only the army's own units (its options) are commanded: other things that can fight are not its to move
         // (the Dragons' production structures can walk and fight, and walked off to the rally).
-        if (libVISE_gf_ArmyOptionOf(player, type) < 0 || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u)) { continue; }
+        if ((libVISE_gf_ArmyOptionOf(player, type) < 0 && !libVISE_gf_ArmyFighter(player, type)) || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u)) { continue; }
+        // The gas taker that is not the worker is the economy's (acolytes taken to the attack left the haunted mines, 25.11.2026).
+        if (type == libVISE_gf_EcoGasWorker(player)) { continue; }
+        // A form that cannot move is turned back, and is no part of the wave meanwhile: seven gargoyles of stone and a dozen burrowed
+        // fiends at home kept the wave from ever counting as gathered, and its point crept on by the clock (HyperWar Undead, 25.11.2026).
+        if (libVISE_port_TypeStill(type)) {
+            // Not a form that makes units or is a structure: the CABAL crawlers deployed are its factories (26.11.2026).
+            if (libVISE_port_UnitIdle(u) && libVISE_port_TypeMakes(type) == 0 && !libVISE_port_TypeIsStructure(type)) { libVISE_port_OrderUnmorph(u); }
+            continue;
+        }
         helper = libVISE_gf_ConfigIsSupport(player, type);
         if (helper) {
             // Support stays by the bases: at the rally, or with the defence.
@@ -2916,7 +3642,6 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
             libVISE_gf_PowerAdd(player, libVISE_PW_OwnNear, type, 1, (libVISE_port_TypeHits(type) / 512) % 2 == 1);
         }
         d = libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), tx, ty);
-        if (d < 5.0) { best += 1; }
         if (libVISE_ArmyMode[player] == libVISE_ARMY_Gather) {
             if (now < libVISE_ArmyRetreatUntil[player] && d > libVISE_ARMY_RetreatSafe) {
                 // Falling back: moving, out of the fight, until near the rally.
@@ -2999,17 +3724,6 @@ void libVISE_gf_ArmyCommand(int player, int count, int seen) {
     else if (n > 0) {
         libVISE_ArmyMidX[player] = sx;
         libVISE_ArmyMidY[player] = sy;
-    }
-    // A known structure's own place is in sight and no structure stands there: it is gone. (Before:
-    // three units near the army's point - by then the workers' place, 6-10 from a hall still
-    // standing - struck the hall off.)
-    if (known >= 0 && !standing && libVISE_port_Visible(player, libVISE_KnownX[player * 64 + known], libVISE_KnownY[player * 64 + known])) {
-        libVISE_DbgKnown[1] += 1;
-        n = libVISE_KnownCount[player] - 1;
-        libVISE_KnownX[player * 64 + known] = libVISE_KnownX[player * 64 + n];
-        libVISE_KnownY[player * 64 + known] = libVISE_KnownY[player * 64 + n];
-        libVISE_KnownType[player * 64 + known] = libVISE_KnownType[player * 64 + n];
-        libVISE_KnownCount[player] = n;
     }
 }
 // Where the scout goes next: the two bases nearest home, then the enemy's start, then the rest
@@ -3349,7 +4063,7 @@ void libVISE_gf_WatchStep(int player, int count, int seen) {
         worth = 0;
         for (i = 0; i < seen; i += 1) {
             type = libVISE_port_SeenType(i);
-            if (libVISE_port_SeenStructure(i) || type <= 0 || !libVISE_port_TypeAttacks(type) || libVISE_port_TypeGathers(type)) { continue; }
+            if (libVISE_port_SeenStructure(i) || type <= 0 || !libVISE_port_TypeCombatThreat(type) || libVISE_port_TypeGathers(type)) { continue; }
             if (libVISE_port_Distance(libVISE_port_SeenX(i), libVISE_port_SeenY(i), libVISE_WatchX[player * 8 + p], libVISE_WatchY[player * 8 + p]) > 12.0) { continue; }
             worth += libVISE_gf_ArmyValue(type);
         }
@@ -3550,6 +4264,9 @@ void libVISE_gf_StrategyStep(int player, int count) {
         want = 1;
     }
     if (libVISE_StratDefType[player] > 0 && want > 0 && libVISE_gf_EcoPendingCount(player, libVISE_ROLE_Tech) == 0) {
+        // The defence's other shapes are counted as it (a CABAL viper turret burrows into another type: not read, 32 turrets and
+        // 8 pods were built, 4400 minerals, and the army structure never had the money, 24.11.2026): its abilities are read once.
+        libVISE_port_TypeMakes(libVISE_StratDefType[player]);
         have = 0;
         for (i = 0; i < count; i += 1) {
             u = libVISE_port_UnitAt(player, i);
@@ -3672,14 +4389,10 @@ int libVISE_WallOrdFail;
 void libVISE_gf_WallGo(int u, int node) {
     fixed nx;
     fixed ny;
-    fixed dx;
-    fixed dy;
     fixed d;
     nx = libVISE_SiteResourceX[node];
     ny = libVISE_SiteResourceY[node];
-    dx = libVISE_port_UnitX(u) - nx;
-    dy = libVISE_port_UnitY(u) - ny;
-    d = SquareRoot(dx * dx + dy * dy);
+    d = libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), nx, ny);
     libVISE_WallLast = FloorI(d) * 10;
     if (d > 5.0) {
         libVISE_WallLast += 1;
@@ -3693,20 +4406,6 @@ void libVISE_gf_WallGo(int u, int node) {
 // load home the engine sends a worker on to a field by the hall: H1, the miners mined the wall once and then stood at the
 // main's minerals), or its move stands by the wall field itself (a move onto the field's footprint was seen to hang there).
 // Carrying its load home (aimed at a hall: no resources in it) and a field of the wall beside it are left alone.
-bool libVISE_gf_WallElsewhere(int u, int node) {
-    unit w;
-    unit t;
-    order o;
-    w = libVISE_port_UnitBy(u);
-    if (w == null || UnitOrderCount(w) == 0) { return false; }
-    o = UnitOrder(w, 0);
-    t = OrderGetTargetUnit(o);
-    if (t == null) {
-        return AbilityCommandGetAbility(OrderGetAbilityCommand(o)) == "move" && libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_SiteResourceX[node], libVISE_SiteResourceY[node]) <= 4.0;
-    }
-    if (libVISE_port_Distance(PointGetX(UnitGetPosition(t)), PointGetY(UnitGetPosition(t)), libVISE_SiteResourceX[node], libVISE_SiteResourceY[node]) <= 6.0) { return false; }
-    return UnitGetPropertyInt(t, c_unitPropResources, true) > 0;
-}
 void libVISE_gf_WallStep(int player, int count, fixed hx, fixed hy, fixed ex, fixed ey) {
     int i;
     int k;
@@ -3780,7 +4479,7 @@ void libVISE_gf_WallStep(int player, int count, fixed hx, fixed hy, fixed ex, fi
             }
             // Idle, or gathering some other field (the engine sends a worker on to a field by a hall: H1, the miners stood
             // at the main's minerals with a gather order and never reached the wall): sent to the wall again.
-            else if (libVISE_port_UnitIdle(u) || libVISE_gf_WallElsewhere(u, node)) { libVISE_gf_WallGo(u, node); }
+            else if (libVISE_port_UnitIdle(u) || libVISE_port_WallElsewhere(u, libVISE_SiteResourceX[node], libVISE_SiteResourceY[node])) { libVISE_gf_WallGo(u, node); }
         }
     }
 }
@@ -3985,33 +4684,52 @@ void libVISE_gf_ArmyBuilders(int player, int count) {
 }
 // Charges to warp in (Keiron: a citadel's materialize waits on charges an edifice, a sanctum, a foundry gives): a unit in
 // use whose warp was held back for want of them in the last 30 seconds gets a structure that fills them (port
-// SuppliesCharge, looked for once among the types the race gets to; ArmyChargeFrom: that type + 1, -1 none), one more at a
+// SuppliesCharge checks the selected command against reachable buildings), one more at a
 // time up to ARMY_ChargeSources of it, every 15 seconds. k3 Keiron: 92 warps asked with no charge, 25000 minerals unspent.
 const int libVISE_ARMY_ChargeSources = 4;
-int[2048] libVISE_ArmyChargeFrom;
 int[16] libVISE_ArmyChargeAt;
+// Telemetry: the charge source found (+1, -1 none), times it was asked of the tech chain, times taken.
+int[16] libVISE_ArmyChargeSeen;
+int[16] libVISE_ArmyChargeAsked;
+int[16] libVISE_ArmyChargeTaken;
 void libVISE_gf_ArmyChargeSuppliers(int player, int count) {
     int i;
     int k;
     int t;
     int b;
     int now;
+    int slot;
+    int maker;
+    int entry;
     now = libVISE_port_Time();
     if (now < libVISE_ArmyChargeAt[player]) { return; }
     libVISE_ArmyChargeAt[player] = now + 15;
-    for (i = 0; i < libVISE_OptCount[player]; i += 1) {
-        t = libVISE_OptType[player * 30 + i];
-        if (t <= 0 || t >= 2048 || libVISE_port_WarpStarvedAt[t] == 0 || now - (libVISE_port_WarpStarvedAt[t] - 1) > 30) { continue; }
-        if (libVISE_ArmyChargeFrom[t] == 0) {
-            libVISE_ArmyChargeFrom[t] = -1;
-            for (k = 0; k < libVISE_TechKnownCount[player] && libVISE_ArmyChargeFrom[t] < 0; k += 1) {
-                b = libVISE_TechKnown[player * 64 + k];
-                if (libVISE_port_SuppliesCharge(b, libVISE_port_WarpStarvedAbil[t], libVISE_port_WarpStarvedEntry[t])) { libVISE_ArmyChargeFrom[t] = b + 1; }
-            }
+    // The army type first (the options may be empty while it is set), then the options; a warp-in that spends charges
+    // waits on them from the start.
+    for (i = -1; i < libVISE_OptCount[player]; i += 1) {
+        if (i < 0) {
+            t = libVISE_ArmyType[player];
+            maker = libVISE_ArmyMaker[player];
+            entry = -1;
         }
-        b = libVISE_ArmyChargeFrom[t] - 1;
-        if (b <= 0 || libVISE_gf_ArmyHas(player, b, count) >= libVISE_ARMY_ChargeSources) { continue; }
-        if (libVISE_gf_TechDo(player, b, -1, -1, libVISE_ROLE_Tech, libVISE_ArmyKeep[player], count, libVISE_gf_ArmyHas(player, b, count) > 0)) { return; }
+        else {
+            slot = player * 30 + i;
+            if (!libVISE_OptOn[slot]) { continue; }
+            t = libVISE_OptType[slot];
+            maker = libVISE_OptMaker[slot];
+            entry = libVISE_OptEntry[slot];
+        }
+        if (!libVISE_port_WarpChargeRecipe(player, maker, t, entry)) { continue; }
+        libVISE_ArmyChargeSeen[player] = -1;
+        for (k = 0; k < libVISE_TechKnownCount[player]; k += 1) {
+            b = libVISE_TechKnown[player * 64 + k];
+            if (!libVISE_port_ChargeSupplier(player, b)) { continue; }
+            libVISE_ArmyChargeSeen[player] = b + 1;
+            if (libVISE_gf_ArmyHas(player, b, count) >= libVISE_ARMY_ChargeSources) { break; }
+            libVISE_ArmyChargeAsked[player] = libVISE_ArmyChargeAsked[player] + 1;
+            if (libVISE_gf_TechDo(player, b, -1, -1, libVISE_ROLE_Tech, libVISE_ArmyKeep[player], count, libVISE_gf_ArmyHas(player, b, count) > 0)) { libVISE_ArmyChargeTaken[player] = libVISE_ArmyChargeTaken[player] + 1; return; }
+            break;
+        }
     }
 }
 void libVISE_gf_ArmyStep(int player) {

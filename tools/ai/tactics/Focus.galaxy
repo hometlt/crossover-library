@@ -6,11 +6,11 @@
 //     first), when that is clearly better (fc_Better) than what it shoots now;
 //   - a dear structure (worth fc_Dear or more: a command center) in sight that what of ours stands
 //     within fc_Near can finish in fc_Finish seconds (their damage a second against the ground) is
-//     finished: those units attack it and stay on it (JOB_Away, so a retreat of the army does not
+//     finished: enough units attack it and stay on it (JOB_Away, so a retreat of the army does not
 //     take them), even when the enemy's army comes to save it (the user: the AI let a command
 //     center live that it had nearly killed).
 // Price and life from the catalog (port ArmyValue, TypeFight); nothing named.
-// ponytail: no look at overkill (several units on one nearly dead target), nor at kiting.
+// Predicted damage only influences target reassignment within the current pass.
 
 const fixed libCCAI_fc_Slack = 0.5;
 const int libCCAI_fc_Better = 150;
@@ -20,19 +20,79 @@ const int libCCAI_fc_Finish = 6;
 const fixed libCCAI_fc_Look = 14.0;
 trigger libCCAI_fc_Tick;
 int[4096] libCCAI_fc_Until;
+unit[4096] libCCAI_fc_Holder;
 int[16] libCCAI_fc_Retargets;
 int[16] libCCAI_fc_Finishes;
+int libCCAI_fc_Pass;
+int[64] libCCAI_fc_PressurePass;
+unit[64] libCCAI_fc_PressureTarget;
+fixed[64] libCCAI_fc_PressureDamage;
 
+fixed libCCAI_fc_Health(unit target) {
+    return UnitGetPropertyFixed(target, c_unitPropLife, c_unitPropCurrent) +
+        UnitGetPropertyFixed(target, c_unitPropShields, c_unitPropCurrent);
+}
 // How much a target is worth killing now: its worth per point of life and shields left.
 int libCCAI_fc_Worth(unit e) {
     int t;
     fixed left;
     t = libCCAI_port_TypeOf(UnitGetType(e));
     if (t <= 0) { return 0; }
-    left = UnitGetPropertyFixed(e, c_unitPropLife, c_unitPropCurrent) + UnitGetPropertyFixed(e, c_unitPropShields, c_unitPropCurrent);
+    left = libCCAI_fc_Health(e);
     if (left < 1.0) { left = 1.0; }
     return FixedToInt(IntToFixed(libCCAI_gf_ArmyValue(t) + 25) * 100.0 / left);
 }
+bool libCCAI_fc_CanAttack(unit attacker, unit target, int type, abilcmd attack, bool finishing) {
+    int plane;
+    int hits;
+    fixed reach;
+    if (attack == null || target == null || !UnitIsAlive(target)) { return false; }
+    plane = 0;
+    hits = libCCAI_port_TypeHits(type);
+    if (UnitTestPlane(target, c_planeAir)) {
+        if ((hits / 2) % 2 == 0) { return false; }
+        plane = 1;
+    }
+    else if (hits % 2 == 0) { return false; }
+    if (finishing) { reach = libCCAI_port_DpsReach(type, plane); }
+    else { reach = libCCAI_port_ThreatReach(type, plane); }
+    reach = MaxF(1.5, reach + libCCAI_fc_Slack);
+    if (DistanceBetweenPoints(UnitGetPosition(attacker), UnitGetPosition(target)) >
+        reach + UnitGetPropertyFixed(target, c_unitPropRadius, c_unitPropCurrent)) { return false; }
+    return UnitOrderIsValid(attacker, OrderTargetingUnit(attack, target));
+}
+
+int libCCAI_fc_PressureSlot(unit target) {
+    return (UnitGetTag(target) % 64 + 64) % 64;
+}
+bool libCCAI_fc_Covered(unit target) {
+    int slot;
+    if (target == null) { return false; }
+    slot = libCCAI_fc_PressureSlot(target);
+    return libCCAI_fc_PressurePass[slot] == libCCAI_fc_Pass && libCCAI_fc_PressureTarget[slot] == target &&
+        libCCAI_fc_PressureDamage[slot] >= libCCAI_fc_Health(target);
+}
+void libCCAI_fc_Commit(unit attacker, unit target, int type, abilcmd attack) {
+    int slot;
+    int plane;
+    int armor;
+    fixed estimate;
+    if (!libCCAI_fc_CanAttack(attacker, target, type, attack, true)) { return; }
+    plane = 0;
+    if (UnitTestPlane(target, c_planeAir)) { plane = 1; }
+    armor = libCCAI_port_TypeFight(libCCAI_port_TypeOf(UnitGetType(target)), 4);
+    // Reserve half a second of baseline DPS, allowing for armor and uncertain shot timing.
+    estimate = MaxF(0.0, IntToFixed(libCCAI_port_TypeFight(type, plane) - armor) / 20.0);
+    if (estimate == 0.0) { return; }
+    slot = libCCAI_fc_PressureSlot(target);
+    if (libCCAI_fc_PressurePass[slot] != libCCAI_fc_Pass) {
+        libCCAI_fc_PressurePass[slot] = libCCAI_fc_Pass;
+        libCCAI_fc_PressureTarget[slot] = target;
+        libCCAI_fc_PressureDamage[slot] = 0.0;
+    }
+    if (libCCAI_fc_PressureTarget[slot] == target) { libCCAI_fc_PressureDamage[slot] += estimate; }
+}
+
 void libCCAI_fc_Player(int p) {
     int i;
     int j;
@@ -41,78 +101,111 @@ void libCCAI_fc_Player(int p) {
     int count;
     int now;
     int w;
+    int candidate;
+    int plane;
     int best;
     int here;
     fixed dps;
-    fixed left;
-    fixed reach;
+    fixed needed;
     unit m;
     unit e;
     unit pick;
     unit cur;
     unit dear;
     unitgroup foes;
+    abilcmd attack;
     now = libCCAI_port_Time();
+    libCCAI_fc_Pass += 1;
     count = libCCAI_port_UnitCount(p);
     // Units kept on a structure being finished: back to the army when their time is up.
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
-        if (u >= 0 && u < 4096 && libCCAI_fc_Until[u] > 0 && now >= libCCAI_fc_Until[u]) {
-            libCCAI_fc_Until[u] = 0;
-            if (libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
-        }
+        if (u < 0 || u >= 4096 || libCCAI_fc_Until[u] == 0) { continue; }
+        m = libCCAI_port_UnitBy(u);
+        if (now < libCCAI_fc_Until[u] && m == libCCAI_fc_Holder[u]) { continue; }
+        if (m == libCCAI_fc_Holder[u] && libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
+        libCCAI_fc_Until[u] = 0;
+        libCCAI_fc_Holder[u] = null;
     }
     // A dear structure in sight nearly done for: can what of ours stands by it finish it in time?
     dear = null;
+    needed = 0.0;
+    plane = 0;
     foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionEntireMap(), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterStructure), 0, 0, 1 << (c_targetFilterDead - 32)), 0);
     for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll) && dear == null; j += 1) {
         e = UnitGroupUnit(foes, j);
         if (libCCAI_gf_ArmyValue(libCCAI_port_TypeOf(UnitGetType(e))) < libCCAI_fc_Dear) { continue; }
-        left = UnitGetPropertyFixed(e, c_unitPropLife, c_unitPropCurrent) + UnitGetPropertyFixed(e, c_unitPropShields, c_unitPropCurrent);
+        needed = (UnitGetPropertyFixed(e, c_unitPropLife, c_unitPropCurrent) +
+            UnitGetPropertyFixed(e, c_unitPropShields, c_unitPropCurrent)) / IntToFixed(libCCAI_fc_Finish);
         dps = 0.0;
-        for (w = 0; w < count; w += 1) {
-            if (libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(libCCAI_port_UnitAt(p, w))) < 0) { continue; }
-            if (libCCAI_port_Distance(libCCAI_port_UnitX(libCCAI_port_UnitAt(p, w)), libCCAI_port_UnitY(libCCAI_port_UnitAt(p, w)), PointGetX(UnitGetPosition(e)), PointGetY(UnitGetPosition(e))) > libCCAI_fc_Near) { continue; }
-            dps += IntToFixed(libCCAI_port_TypeFight(libCCAI_port_UnitType(libCCAI_port_UnitAt(p, w)), 0)) / 10.0;
+        plane = 0;
+        if (UnitTestPlane(e, c_planeAir)) { plane = 1; }
+        for (w = 0; w < count && dps < needed; w += 1) {
+            candidate = libCCAI_port_UnitAt(p, w);
+            if (candidate < 0 || candidate >= 4096 || !libCCAI_port_UnitReady(candidate)) { continue; }
+            if (libCCAI_UnitJob[candidate] == libCCAI_JOB_Away && libCCAI_fc_Until[candidate] == 0) { continue; }
+            if (libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(candidate)) < 0) { continue; }
+            t = libCCAI_port_UnitExactType(candidate);
+            if (libCCAI_port_TypeFight(t, plane) <= 0) { continue; }
+            m = libCCAI_port_UnitBy(candidate);
+            if (m == null || libCCAI_port_TacticalBusy(candidate, m) || DistanceBetweenPoints(UnitGetPosition(m), UnitGetPosition(e)) > libCCAI_fc_Near) { continue; }
+            attack = libCCAI_port_AttackCommand(t);
+            if (libCCAI_fc_CanAttack(m, e, t, attack, true)) {
+                dps += IntToFixed(libCCAI_port_TypeFight(t, plane)) / 10.0;
+            }
         }
-        if (dps > 0.0 && left <= dps * IntToFixed(libCCAI_fc_Finish)) { dear = e; }
+        if (needed > 0.0 && dps >= needed) { dear = e; }
     }
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
-        t = libCCAI_port_UnitType(u);
-        if (u < 0 || u >= 4096 || libCCAI_gf_ArmyOptionOf(p, t) < 0 || !libCCAI_port_UnitReady(u) || !libCCAI_port_TypeAttacks(t)) { continue; }
+        if (u < 0 || u >= 4096 || !libCCAI_port_UnitReady(u) ||
+            libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(u)) < 0) { continue; }
+        t = libCCAI_port_UnitExactType(u);
+        if (!libCCAI_port_TypeAttacks(t)) { continue; }
         if (libCCAI_UnitJob[u] == libCCAI_JOB_Away && libCCAI_fc_Until[u] == 0) { continue; }
         m = libCCAI_port_UnitBy(u);
-        if (m == null) { continue; }
-        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(m), libCCAI_fc_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
-        if (UnitGroupCount(foes, c_unitCountAll) == 0) { continue; }
-        if (dear != null && DistanceBetweenPoints(UnitGetPosition(dear), UnitGetPosition(m)) <= libCCAI_fc_Near) {
-            cur = null;
-            if (UnitOrderCount(m) > 0) { cur = OrderGetTargetUnit(UnitOrder(m, 0)); }
-            if (cur != dear && UnitIssueOrder(m, OrderTargetingUnit(AbilityCommand("attack", 0), dear), c_orderQueueReplace)) {
-                if (libCCAI_fc_Until[u] == 0) { libCCAI_fc_Finishes[p] += 1; }
-            }
-            libCCAI_UnitJob[u] = libCCAI_JOB_Away;
-            libCCAI_fc_Until[u] = now + 3;
-            continue;
+        if (m == null || libCCAI_port_TacticalBusy(u, m)) { continue; }
+        attack = libCCAI_port_AttackCommand(t);
+        if (attack == null) { continue; }
+        cur = null;
+        if (UnitOrderCount(m) > 0 && OrderGetAbilityCommand(UnitOrder(m, 0)) == attack) {
+            cur = OrderGetTargetUnit(UnitOrder(m, 0));
         }
-        // Else: the target in reach worth most to kill.
-        reach = IntToFixed(libCCAI_port_TypeFight(t, 3)) / 10.0 + libCCAI_fc_Slack;
-        if (reach < 1.5) { reach = 1.5; }
+        if (dear != null && needed > 0.0 && libCCAI_port_TypeFight(t, plane) > 0 &&
+            DistanceBetweenPoints(UnitGetPosition(dear), UnitGetPosition(m)) <= libCCAI_fc_Near &&
+            libCCAI_fc_CanAttack(m, dear, t, attack, true)) {
+            if (cur == dear || UnitIssueOrder(m, OrderTargetingUnit(attack, dear), c_orderQueueReplace)) {
+                if (libCCAI_fc_Until[u] == 0) { libCCAI_fc_Finishes[p] += 1; }
+                libCCAI_UnitJob[u] = libCCAI_JOB_Away;
+                libCCAI_fc_Until[u] = now + 3;
+                libCCAI_fc_Holder[u] = m;
+                needed -= IntToFixed(libCCAI_port_TypeFight(t, plane)) / 10.0;
+                continue;
+            }
+        }
+        if (libCCAI_fc_Until[u] > 0) {
+            libCCAI_fc_Until[u] = 0;
+            libCCAI_fc_Holder[u] = null;
+            if (libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
+        }
+        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(m), libCCAI_fc_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
         pick = null;
         best = 0;
         for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
             e = UnitGroupUnit(foes, j);
-            if (DistanceBetweenPoints(UnitGetPosition(e), UnitGetPosition(m)) > reach + UnitGetPropertyFixed(e, c_unitPropRadius, c_unitPropCurrent)) { continue; }
+            if (e == dear || libCCAI_fc_Covered(e) || !libCCAI_fc_CanAttack(m, e, t, attack, false)) { continue; }
             here = libCCAI_fc_Worth(e);
             if (here > best) { best = here; pick = e; }
         }
-        if (pick == null) { continue; }
-        cur = null;
-        if (UnitOrderCount(m) > 0) { cur = OrderGetTargetUnit(UnitOrder(m, 0)); }
-        if (cur == pick) { continue; }
-        if (cur != null && best * 100 < libCCAI_fc_Worth(cur) * libCCAI_fc_Better) { continue; }
-        if (UnitIssueOrder(m, OrderTargetingUnit(AbilityCommand("attack", 0), pick), c_orderQueueReplace)) { libCCAI_fc_Retargets[p] += 1; }
+        if (pick == null || cur == pick || (cur != dear && !libCCAI_fc_Covered(cur) &&
+            libCCAI_fc_CanAttack(m, cur, t, attack, false) && best * 100 < libCCAI_fc_Worth(cur) * libCCAI_fc_Better)) {
+            libCCAI_fc_Commit(m, cur, t, attack);
+            continue;
+        }
+        if (UnitIssueOrder(m, OrderTargetingUnit(attack, pick), c_orderQueueReplace)) {
+            libCCAI_fc_Retargets[p] += 1;
+            libCCAI_fc_Commit(m, pick, t, attack);
+        }
     }
 }
 bool libCCAI_fc_Tick_Func(bool testConds, bool runActions) {
@@ -123,7 +216,93 @@ bool libCCAI_fc_Tick_Func(bool testConds, bool runActions) {
     }
     return true;
 }
+// A visible, active Purification Nova is different from a caster that could launch one.
+trigger libCCAI_fc_NovaTick;
+int[16] libCCAI_fc_NovaMoves;
+
+bool libCCAI_fc_NovaDodge(int player, int uid, unit fighter, point novaAt, fixed radius) {
+    int type;
+    int side;
+    int turn;
+    int cost;
+    int swing;
+    fixed facing;
+    point at;
+    point exit;
+    abilcmd move;
+    if (uid < 0 || uid >= 4096 || fighter == null || !UnitIsAlive(fighter) || UnitTestPlane(fighter, c_planeAir) ||
+        UnitTestState(fighter, c_unitStateHidden) || UnitTestState(fighter, c_unitStateInsideTransport) ||
+        libCCAI_port_TacticalBusy(uid, fighter)) { return false; }
+    at = UnitGetPosition(fighter);
+    if (DistanceBetweenPoints(at, novaAt) > radius + 3.0 ||
+        CliffLevel(at) != CliffLevel(novaAt)) { return false; }
+    type = libCCAI_port_UnitExactType(uid);
+    if (!libCCAI_port_UnitReady(uid) || !libCCAI_port_TypeAttacks(type) ||
+        libCCAI_gf_ArmyOptionOf(player, libCCAI_port_UnitType(uid)) < 0 ||
+        libCCAI_UnitJob[uid] == libCCAI_JOB_Away || libCCAI_UnitJob[uid] == libCCAI_JOB_Build) { return false; }
+    move = libCCAI_port_MoveCommand(type);
+    if (move == null) { return false; }
+    facing = AngleBetweenPoints(novaAt, at);
+    side = 1;
+    if (UnitGetTag(fighter) % 2 == 0) { side = -1; }
+    for (turn = 0; turn < 3; turn += 1) {
+        // Spread nearby fighters to both sides first. Try the direct exit last.
+        swing = side * 60;
+        if (turn == 1) { swing = -swing; }
+        if (turn == 2) { swing = 0; }
+        exit = PointWithOffsetPolar(at, 4.0, facing + IntToFixed(swing));
+        if (DistanceBetweenPoints(exit, novaAt) <= radius + 0.5 || !PointPathingPassable(exit)) { continue; }
+        cost = libCCAI_port_PathCost(PointGetX(at), PointGetY(at), PointGetX(exit), PointGetY(exit));
+        if (cost < 0 || cost > 6) { continue; }
+        if (libCCAI_port_TryTacticalOrder(uid, fighter, OrderTargetingPoint(move, exit), libCCAI_port_Time())) {
+            libCCAI_fc_NovaMoves[player] = libCCAI_fc_NovaMoves[player] + 1;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool libCCAI_fc_NovaTick_Func(bool testConds, bool runActions) {
+    int i;
+    int j;
+    int p;
+    int owner;
+    int uid;
+    int count;
+    int novaCount;
+    fixed radius;
+    point at;
+    unit nova;
+    unitfilter visible;
+    unitgroup novas;
+    if (!runActions) { return true; }
+    novas = UnitGroup("DisruptorPhased", c_playerAny, RegionEntireMap(),
+        UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    novaCount = UnitGroupCount(novas, c_unitCountAll);
+    if (novaCount == 0) { return true; }
+    visible = UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32));
+    for (i = 1; i <= novaCount; i += 1) {
+        nova = UnitGroupUnit(novas, i);
+        owner = UnitGetOwner(nova);
+        at = UnitGetPosition(nova);
+        radius = StringToFixed(CatalogFieldValueGet(c_gameCatalogEffect, "PurificationNovaSearch", "AreaArray[0].Radius", owner));
+        if (radius <= 0.0) { continue; }
+        for (p = 1; p <= 15; p += 1) {
+            if (!libCCAI_EcoActive[p] || p == owner || PlayerGetAlliance(p, c_allianceIdPassive, owner) ||
+                !libCCAI_port_EnemyVisible(p, nova, visible)) { continue; }
+            count = libCCAI_port_UnitCount(p);
+            for (j = 0; j < count; j += 1) {
+                uid = libCCAI_port_UnitAt(p, j);
+                libCCAI_fc_NovaDodge(p, uid, libCCAI_port_UnitBy(uid), at, radius);
+            }
+        }
+    }
+    return true;
+}
+
 void libCCAI_fc_Init() {
     libCCAI_fc_Tick = TriggerCreate("libCCAI_fc_Tick_Func");
     TriggerAddEventTimePeriodic(libCCAI_fc_Tick, 1.0, c_timeGame);
+    libCCAI_fc_NovaTick = TriggerCreate("libCCAI_fc_NovaTick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_fc_NovaTick, 0.25, c_timeGame);
 }

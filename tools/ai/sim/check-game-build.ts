@@ -8,28 +8,66 @@
  * Run from C:/MODDING/modkit-extensions-blizzard/starcraft2:
  *   node_modules/.bin/tsx <this file> [<TriggerLibs dir>] [--with=<more.galaxy> ...]
  * --with adds a file after the build, e.g. the map script of the engine port check.
+ * --dependency loads an external library or header for name and type resolution.
+ * --stock-catalog=<resolved stock dump> and repeatable --faction-catalog=<resolved faction dump>
+ * add a package audit when used with --vise. Include VoidMulti in the stock dump for ladder data.
  * Exit code 1 when anything is found.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const GALAXY = 'C:/MODDING/modkit-extensions-blizzard/starcraft2/modules/galaxy/'
 const here = fileURLToPath(new URL('.', import.meta.url))
 const libs = process.argv.slice(2).find(argument => !argument.startsWith('--')) ?? 'C:/MODDING/references/SC2GameData/mods/core.sc2mod/base.sc2data/TriggerLibs'
 const more = process.argv.slice(2).filter(argument => argument.startsWith('--with=')).map(argument => argument.slice('--with='.length))
+const external = process.argv.slice(2).filter(argument => argument.startsWith('--dependency=')).map(argument => argument.slice('--dependency='.length))
+const stockCatalog = process.argv.slice(2).find(argument => argument.startsWith('--stock-catalog='))?.slice('--stock-catalog='.length)
+const factionCatalogs = process.argv.slice(2).filter(argument => argument.startsWith('--faction-catalog=')).map(argument => argument.slice('--faction-catalog='.length))
+const stockRaces = ['Terr', 'Zerg', 'Prot']
+const callbacks = ['AIMelee', 'DebugCallback', 'AINewUnit', 'AIGetScout', 'AIEarlyDefScout', 'AIWaveThink']
+
+function catalogIds(file: string) {
+  const { entities } = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/u, '')) as {
+    entities?: { namespace: string; entityId: string; fields?: { AttributeId?: string } }[]
+  }
+  if (!Array.isArray(entities) || entities.length === 0) throw new Error(`Missing catalog entities in ${file}`)
+  const ids = new Set<string>()
+  for (const entity of entities) {
+    if (!['Race', 'Unit', 'Abil', 'Behavior', 'Upgrade'].includes(entity.namespace)) continue
+    if (entity.entityId) ids.add(entity.entityId.toLowerCase())
+    if (entity.namespace === 'Race' && entity.fields?.AttributeId) ids.add(entity.fields.AttributeId.toLowerCase())
+  }
+  return ids
+}
+
+function galaxyFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const file = join(directory, entry.name)
+    if (entry.isDirectory()) return galaxyFiles(file)
+    return entry.isFile() && entry.name.toLowerCase().endsWith('.galaxy') ? [file] : []
+  })
+}
 // The order the game build includes them in.
-const BUILD = ['PortRoles.galaxy', 'EnginePortSC2.galaxy', 'MapSites.galaxy', 'MapAreas.galaxy', 'MapRoutes.galaxy', 'UnitModel.galaxy', 'Economy.galaxy', 'Army.galaxy', 'RaceConfig.galaxy', 'races/zerg/units/ZergQueens.galaxy', 'races/zerg/units/ZergCreep.galaxy', 'races/zerg/units/ZergOverlords.galaxy', 'races/protoss/units/ProtossWarp.galaxy', 'races/protoss/units/ProxyPylon.galaxy', 'races/terran/units/StructureLift.galaxy', 'races/terran/units/OrbitalCommand.galaxy', 'races/terran/units/Stimpack.galaxy', 'races/terran/units/Repairers.galaxy', 'races/terran/units/Defences.galaxy', 'tactics/WorkerDefence.galaxy', 'tactics/Upgrades.galaxy', 'tactics/Forms.galaxy', 'tactics/Casters.galaxy', 'tactics/Addons.galaxy', 'tactics/Strike.galaxy', 'tactics/Raids.galaxy', 'tactics/Focus.galaxy', 'tactics/HighGround.galaxy', 'tactics/Drops.galaxy', 'tactics/Ferry.galaxy', 'tactics/Surrender.galaxy', 'tactics/Cloak.galaxy', 'tactics/Hold.galaxy', 'tactics/Siege.galaxy', 'tactics/Unflag.galaxy', 'tactics/Overlay.galaxy', 'tactics/Turrets.galaxy', 'tactics/Paths.galaxy', 'races/Races.galaxy']
+const BUILD = ['PortRoles.galaxy', 'CapabilityRuntime.galaxy', 'EnginePortSC2.galaxy', 'MapSites.galaxy', 'MapAreas.galaxy', 'MapRoutes.galaxy', 'UnitModel.galaxy', 'Economy.galaxy', 'Army.galaxy', 'RaceConfig.galaxy', 'tactics/Opening.galaxy', 'races/zerg/units/ZergQueens.galaxy', 'races/zerg/units/ZergCreep.galaxy', 'races/zerg/units/ZergOverlords.galaxy', 'races/protoss/units/ProtossWarp.galaxy', 'races/protoss/units/ProxyPylon.galaxy', 'races/terran/units/StructureLift.galaxy', 'races/terran/units/OrbitalCommand.galaxy', 'races/terran/units/Stimpack.galaxy', 'races/terran/units/Repairers.galaxy', 'races/terran/units/Defences.galaxy', 'tactics/WorkerDefence.galaxy', 'tactics/Upgrades.galaxy', 'tactics/Forms.galaxy', 'tactics/Casters.galaxy', 'tactics/Addons.galaxy', 'tactics/Strike.galaxy', 'tactics/Raids.galaxy', 'tactics/Focus.galaxy', 'tactics/HighGround.galaxy', 'tactics/Drops.galaxy', 'tactics/Ferry.galaxy', 'tactics/Surrender.galaxy', 'tactics/Cloak.galaxy', 'tactics/Hold.galaxy', 'tactics/Siege.galaxy', 'tactics/Unflag.galaxy', 'tactics/Overlay.galaxy', 'tactics/Turrets.galaxy', 'tactics/Paths.galaxy', 'races/Races.galaxy']
 
 async function main() {
-  const { Parser } = await import(pathToFileURL(`${GALAXY}language-core/index.js`).href)
+  const { Parser, Scanner } = await import(pathToFileURL(`${GALAXY}language-core/index.js`).href)
+  const { SyntaxKind } = await import(pathToFileURL(`${GALAXY}language-core/types.ts`).href)
   const { checkSourceFile } = await import(pathToFileURL(`${GALAXY}services/analysis/galaxy-checker.ts`).href)
   const { checkGalaxyScripts } = await import(pathToFileURL(`${GALAXY}services/analysis/galaxy-check.ts`).href)
 
   if (!existsSync(join(libs, 'natives.galaxy'))) { console.error(`no natives.galaxy in ${libs}`); process.exit(2) }
-  const dependencies = [join(libs, 'natives.galaxy'), join(libs, 'AI.galaxy'), ...readdirSync(join(libs, 'GameData')).filter(name => name.endsWith('.galaxy')).map(name => join(libs, 'GameData', name))]
+  const declarations = ['natives.galaxy', 'natives_missing.galaxy'].map(name => join(libs, name)).filter(existsSync)
+  const dependencies = [...declarations, join(libs, 'AI.galaxy'),
+    ...readdirSync(join(libs, 'GameData')).filter(name => name.endsWith('.galaxy')).map(name => join(libs, 'GameData', name)),
+    ...external]
   // --vise=<TriggerLibs/Vise dir of ViseAI.SC2Mod>: check the generated mod (libVISE_, in the order of its Vise.galaxy) instead of the sources.
   const viseDir = process.argv.slice(2).find(argument => argument.startsWith('--vise='))?.slice('--vise='.length)
+  const auditPackage = stockCatalog !== undefined || factionCatalogs.length > 0
+  if (auditPackage && (!stockCatalog || factionCatalogs.length === 0 || !viseDir)) {
+    throw new Error('Package audit requires --vise, --stock-catalog and at least one --faction-catalog')
+  }
   const viseFiles = viseDir === undefined ? [] : [...readFileSync(join(viseDir, 'Vise.galaxy'), 'utf8').matchAll(/include "TriggerLibs\/Vise\/([^"]+)"/gu)].map(match => join(viseDir, `${match[1]}.galaxy`))
   const targets = [...(viseDir === undefined ? BUILD.map(name => join(here, '..', name)) : viseFiles), ...more]
 
@@ -57,22 +95,68 @@ async function main() {
   // 3. Order. The engine reads a script once, top to bottom: a function or a global used above
   // its own definition makes it drop the whole script without a word (seen: every game of a batch
   // reported "script did not run"). The checker above does not mind, so it is checked here.
-  const own = parts.slice(dependencies.length).map(part => part.text.replace(/\/\/[^\n]*/gu, match => ' '.repeat(match.length))).join('\n')
+  const text = parts.slice(dependencies.length).map(part => part.text).join('\n')
+  const own = text.replace(/\/\/[^\n]*/gu, match => ' '.repeat(match.length))
   const defined = new Map<string, number>()
-  for (const match of own.matchAll(/^(?:const |static )?[a-z]+(?:\[\d+\])? ((?:libCCAI|ck)_\w+)\s*(?:\(|;|=)/gmu)) if (!defined.has(match[1]!)) defined.set(match[1]!, match.index!)
-  for (const [name, at] of defined) {
-    const first = new RegExp('(?<![A-Za-z0-9_])' + name + '(?![A-Za-z0-9_])', 'u').exec(own)
-    if (first !== null && first.index < at - 60) findings.push(`order: ${name} is used (line ${own.slice(0, first.index).split('\n').length} of the joined build) above its definition`)
+  for (const match of own.matchAll(/^(?:const |static )?[a-z]+(?:\[\d+\])? ((?:libCCAI|libVISE|ck)_\w+)\s*(?:\(|;|=)/gmu)) {
+    const name = match[1]!
+    if (!defined.has(name)) defined.set(name, match.index! + match[0].indexOf(name))
+  }
+  const scanner = new Scanner()
+  scanner.setText(text)
+  for (let token = scanner.scan(); token !== SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    if (token !== SyntaxKind.Identifier) continue
+    const name = scanner.getTokenValue()
+    if (name === null || !defined.has(name)) continue
+    const first = scanner.getTokenPos()
+    if (first < defined.get(name)!) findings.push(`order: ${name} is used (line ${text.slice(0, first).split('\n').length} of the joined build) above its declaration`)
+    defined.delete(name)
   }
   // 4. A name defined twice (a function named like a global, two globals): the engine drops the
   // whole script (seen 14.11.2026: libCCAI_port_TypePower, an array and a function). Prototypes
   // (a function head ending in ';') are not definitions.
   const count = new Map<string, number>()
-  for (const match of own.matchAll(/^(?:const |static )?[a-z]+(?:\[\d+\])? ((?:libCCAI|ck)_\w+)\s*(\(|;|=)[^\n]*$/gmu)) {
+  for (const match of own.matchAll(/^(?:const |static )?[a-z]+(?:\[\d+\])? ((?:libCCAI|libVISE|ck)_\w+)\s*(\(|;|=)[^\n]*$/gmu)) {
     if (match[2] === '(' && match[0].trimEnd().endsWith(';')) continue
     count.set(match[1]!, (count.get(match[1]!) ?? 0) + 1)
   }
   for (const [name, n] of count) if (n > 1) findings.push(`name: ${name} is defined ${n} times`)
+
+  // 5. Check the shipped scripts, including files outside the Vise include list.
+  if (auditPackage) {
+    const stock = catalogIds(stockCatalog!)
+    stock.add('$null')
+    const customIds = new Set(factionCatalogs.flatMap(file => [...catalogIds(file)].filter(id => !stock.has(id))))
+    if (customIds.size === 0) throw new Error('Faction catalogs contain no IDs outside the stock catalog')
+    const triggerLibs = dirname(viseDir!)
+    const files = galaxyFiles(triggerLibs)
+    const expected = new Set(callbacks.flatMap(name => ['', ...stockRaces].map(race => name + race)))
+    const prefix = new RegExp(`^(?:VISE START |${callbacks.join('|')})`, 'u')
+    const definitions = new RegExp(`^\\s*(?:void|unit)\\s+((?:${callbacks.join('|')})\\w*)\\s*\\([^)]*\\)\\s*\\{`, 'gmu')
+    const source = readFileSync(join(triggerLibs, 'switch.galaxy'), 'utf8')
+    const switchCode = source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, '')
+    for (const [, name] of switchCode.matchAll(definitions)) {
+      if (!expected.delete(name!)) findings.push(`isolation: unexpected or duplicate switch callback ${name}`)
+    }
+    for (const name of expected) findings.push(`isolation: missing switch callback ${name}`)
+    for (const file of files) {
+      const input = readFileSync(file, 'utf8')
+      scanner.setText(input)
+      for (let token = scanner.scan(); token !== SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+        if (token !== SyntaxKind.Identifier && token !== SyntaxKind.StringLiteral) continue
+        const value = scanner.getTokenValue()
+        if (value === null) continue
+        // Local variables such as "node" can coincide with unrelated catalog IDs.
+        // An identifier carries a race ID here only as an engine callback suffix.
+        const suffix = value.replace(prefix, '')
+        const catalogLiteral = token === SyntaxKind.StringLiteral && customIds.has(value.toLowerCase())
+        if (!catalogLiteral && !(suffix !== value && customIds.has(suffix.toLowerCase()))) continue
+        const line = input.slice(0, scanner.getTokenPos()).split('\n').length
+        findings.push(`isolation: ${relative(triggerLibs, file)}:${line}: faction catalog ID ${value}`)
+      }
+    }
+    console.log(`Package audit: ${files.length} Galaxy files, ${customIds.size} faction IDs, ${factionCatalogs.length} faction catalogs`)
+  }
   for (const finding of findings) console.log(finding)
   console.log(`${targets.length} files of the game build against ${dependencies.length} library files: ${findings.length} findings`)
   process.exitCode = findings.length > 0 ? 1 : 0

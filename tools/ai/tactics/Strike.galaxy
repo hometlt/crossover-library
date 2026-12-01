@@ -86,18 +86,21 @@ const int libCCAI_sk_WorkersWorth = 150;
 bool libCCAI_sk_IsHall(int type) {
     return type > 0 && libCCAI_port_TypeDropOff(type);
 }
+int libCCAI_sk_FoeWorth(int type) {
+    if (type <= 0 || !libCCAI_port_TypeCombatThreat(type) || libCCAI_port_TypeGathers(type)) { return 0; }
+    return libCCAI_gf_ArmyValue(type);
+}
 // The defence of a site: the fighters seen there, the defence structures known by it; at least
 // sk_Unknown when its ground has not been in sight for a while.
 int libCCAI_sk_Defence(int p, int site) {
     int k;
     int d;
-    int type;
+    int value;
     d = 0;
     if (libCCAI_sk_FightersAt[p * 64 + site] > 0) { d = libCCAI_sk_Fighters[p * 64 + site]; }
     for (k = 0; k < libCCAI_KnownCount[p]; k += 1) {
-        type = libCCAI_KnownType[p * 64 + k];
-        if (!libCCAI_port_TypeAttacks(type) || libCCAI_port_TypeGathers(type)) { continue; }
-        if (libCCAI_port_Distance(libCCAI_KnownX[p * 64 + k], libCCAI_KnownY[p * 64 + k], libCCAI_SiteX[site], libCCAI_SiteY[site]) <= 14.0) { d += libCCAI_gf_ArmyValue(type); }
+        value = libCCAI_sk_FoeWorth(libCCAI_KnownType[p * 64 + k]);
+        if (value > 0 && libCCAI_port_Distance(libCCAI_KnownX[p * 64 + k], libCCAI_KnownY[p * 64 + k], libCCAI_SiteX[site], libCCAI_SiteY[site]) <= 14.0) { d += value; }
     }
     if (libCCAI_port_Time() - libCCAI_sk_SightAt[p * 64 + site] > libCCAI_sk_Stale && d < libCCAI_sk_Unknown) { d = libCCAI_sk_Unknown; }
     return d;
@@ -152,7 +155,7 @@ void libCCAI_sk_Intel(int p) {
     unitgroup halls;
     libCCAI_gf_CellsSee(p);
     // Enemy halls going up, in sight: marked by the site.
-    halls = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionEntireMap(), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterStructure), 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    halls = libCCAI_port_VisibleEnemies(p, RegionEntireMap(), 1 << c_targetFilterStructure, 0);
     for (i = 1; i <= UnitGroupCount(halls, c_unitCountAll); i += 1) {
         e = UnitGroupUnit(halls, i);
         if (!UnitTestState(e, c_unitStateUnderConstruction) || !libCCAI_sk_IsHall(libCCAI_port_TypeOf(UnitGetType(e)))) { continue; }
@@ -188,8 +191,9 @@ void libCCAI_sk_Intel(int p) {
                 if (libCCAI_port_Distance(libCCAI_port_SeenX(i), libCCAI_port_SeenY(i), libCCAI_SiteX[s], libCCAI_SiteY[s]) <= 14.0) { libCCAI_sk_WorkersAt[p * 64 + s] = libCCAI_port_Time(); }
             }
         }
-        if (type <= 0 || libCCAI_port_SeenStructure(i) || !libCCAI_port_TypeAttacks(type) || libCCAI_port_TypeGathers(type)) { continue; }
-        k = libCCAI_gf_ArmyValue(type);
+        if (libCCAI_port_SeenStructure(i)) { continue; }
+        k = libCCAI_sk_FoeWorth(type);
+        if (k <= 0) { continue; }
         worth += k;
         ax += libCCAI_port_SeenX(i);
         ay += libCCAI_port_SeenY(i);
@@ -235,16 +239,28 @@ void libCCAI_sk_Release(int p, int q) {
     libCCAI_sk_ProgAt[q] = 0;
     libCCAI_sk_RestUntil[q] = libCCAI_port_Time() + libCCAI_sk_Rest;
 }
-// The enemy hall site with the least defence other than `except`, -1 none. A site that is an
-// enemy hall site (a hall known by it).
-int libCCAI_sk_Weakest(int p, int except) {
+bool libCCAI_sk_HallBuilding(int p, int site) {
+    int seen;
+    seen = libCCAI_sk_BuildAt[p * 64 + site];
+    return seen > 0 && libCCAI_port_Time() - seen <= libCCAI_sk_BuildFresh;
+}
+int libCCAI_sk_Required(int defence, bool building, bool continuing) {
+    if (continuing) { return defence * 3 / 2 + 1; }
+    if (building) { return defence * 3 / 2 + 100; }
+    return defence * 3 / 2 + libCCAI_sk_Margin;
+}
+// Require enough force for the defence before prioritizing a hall under construction.
+int libCCAI_sk_Weakest(int p, int except, int budget, bool continuing) {
     int s;
     int d;
     int best;
     int bestD;
     int t;
+    bool building;
+    bool bestBuilding;
     best = -1;
     bestD = 0;
+    bestBuilding = false;
     for (s = 0; s < libCCAI_SiteCount && s < 64; s += 1) {
         if (s == except || libCCAI_SiteOwner[s] == p + 1 || libCCAI_port_Time() < libCCAI_sk_Skip[p * 64 + s]) { continue; }
         d = 0;
@@ -254,10 +270,15 @@ int libCCAI_sk_Weakest(int p, int except) {
         if (d == 1) { continue; }
         if (libCCAI_sk_HallAt(p, s) < 0) { continue; }
         d = libCCAI_sk_Defence(p, s);
-        if (libCCAI_port_Time() - libCCAI_sk_BuildAt[p * 64 + s] <= libCCAI_sk_BuildFresh && libCCAI_sk_BuildAt[p * 64 + s] > 0) { return s; }
+        building = libCCAI_sk_HallBuilding(p, s);
+        if (libCCAI_sk_Required(d, building, continuing) > budget) { continue; }
         // Enemy workers seen there lately: worth a stronger hand (the defence counts for less).
         if (libCCAI_port_Time() - libCCAI_sk_WorkersAt[p * 64 + s] <= libCCAI_sk_WorkersFresh && libCCAI_sk_WorkersAt[p * 64 + s] > 0) { d -= libCCAI_sk_WorkersWorth; if (d < 0) { d = 0; } }
-        if (best < 0 || d < bestD) { best = s; bestD = d; }
+        if (best < 0 || (building && !bestBuilding) || (building == bestBuilding && d < bestD)) {
+            best = s;
+            bestD = d;
+            bestBuilding = building;
+        }
     }
     return best;
 }
@@ -266,10 +287,14 @@ void libCCAI_sk_Slot(int p, int q) {
     int k;
     int u;
     int t;
+    int exact;
+    int hits;
     int now;
     int count;
     int site;
     int need;
+    int budget;
+    int value;
     int have;
     int sum;
     int own;
@@ -334,12 +359,12 @@ void libCCAI_sk_Slot(int p, int q) {
         }
         site = libCCAI_sk_Site[q];
         // The enemy by the detachment.
-        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(Point(cx, cy), 18.0), UnitFilter(1 << c_targetFilterVisible, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0);
+        foes = libCCAI_port_VisibleEnemies(p, RegionCircle(Point(cx, cy), 18.0), 0, 1 << c_targetFilterStructure);
         foe = 0;
         for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
             e = UnitGroupUnit(foes, i);
             t = libCCAI_port_TypeOf(UnitGetType(e));
-            if (t > 0 && libCCAI_port_TypeAttacks(t) && !libCCAI_port_TypeGathers(t)) { foe += libCCAI_gf_ArmyValue(t); }
+            foe += libCCAI_sk_FoeWorth(t);
         }
         // Back: outmatched, mostly lost, or the time is up (the place is marked with what drove it off).
         if (foe * 100 > own * libCCAI_sk_Outmatched || own * 100 < libCCAI_sk_Start[q] * 35 || now - libCCAI_sk_Since[q] > libCCAI_sk_Time || libCCAI_ArmyMode[p] == libCCAI_ARMY_Defend) {
@@ -363,8 +388,9 @@ void libCCAI_sk_Slot(int p, int q) {
         }
         if (site < 0 || libCCAI_sk_HallAt(p, site) < 0) {
             if (libCCAI_sk_Real[q]) { libCCAI_sk_Taken[p] += 1; }
-            n = libCCAI_sk_Weakest(p, site);
-            if (n >= 0 && own * 100 >= libCCAI_sk_Start[q] * libCCAI_sk_Keep && own * 100 > libCCAI_sk_Defence(p, n) * 150) {
+            n = -1;
+            if (own * 100 >= libCCAI_sk_Start[q] * libCCAI_sk_Keep) { n = libCCAI_sk_Weakest(p, site, own, true); }
+            if (n >= 0) {
                 libCCAI_sk_Site[q] = n;
                 site = n;
                 libCCAI_sk_Real[q] = libCCAI_sk_HallAt(p, n) >= 0;
@@ -392,13 +418,6 @@ void libCCAI_sk_Slot(int p, int q) {
     // None out: when to send one.
     // (Also while the army attacks, from the units nearest the place: the rest still has to match the enemy's army.)
     if (now < libCCAI_sk_From || now < libCCAI_sk_RestUntil[q] || libCCAI_ArmyMode[p] == libCCAI_ARMY_Defend || now < libCCAI_EcoRushUntil[p] || !libCCAI_ArmyRallySet[p]) { return; }
-    site = libCCAI_sk_Weakest(p, -1);
-    if (site < 0) { return; }
-    need = libCCAI_sk_Defence(p, site) * 3 / 2 + libCCAI_sk_Margin;
-    if (libCCAI_port_Time() - libCCAI_sk_BuildAt[p * 64 + site] <= libCCAI_sk_BuildFresh && libCCAI_sk_BuildAt[p * 64 + site] > 0) { need = libCCAI_sk_Defence(p, site) * 3 / 2 + 100; }
-    // Behind the enemy only a small harassing party goes (the user: weak spots are looked for whatever the balance of forces).
-    if (libCCAI_EcoArmyFirst[p] && need > 450) { return; }
-    libCCAI_sk_Need[q] = need;
     // At rest by the rally: the army units, their worth, nearest first.
     sum = 0;
     have = 0;
@@ -410,8 +429,14 @@ void libCCAI_sk_Slot(int p, int q) {
         sum += libCCAI_gf_ArmyValue(t);
         have += 1;
     }
-    // What stays behind still has to match the enemy's army (known worth, in hundredths).
-    if (have < 2 || sum < need || (sum - need) * 100 < libCCAI_FoeValue[p] * libCCAI_sk_Home) { return; }
+    if (have < 2) { return; }
+    // Keep the home reserve when selecting a target and when adding the final fighter.
+    budget = sum - (libCCAI_FoeValue[p] * libCCAI_sk_Home + 99) / 100;
+    if (libCCAI_EcoArmyFirst[p]) { budget = MinI(budget, 450); }
+    site = libCCAI_sk_Weakest(p, -1, budget, false);
+    if (site < 0) { return; }
+    need = libCCAI_sk_Required(libCCAI_sk_Defence(p, site), libCCAI_sk_HallBuilding(p, site), false);
+    libCCAI_sk_Need[q] = need;
     // The units: those that get there first (the user: the fastest, by the way they would take: a flier flies
     // straight, a walker walks the way the engine finds, none that cannot walk there), until the worth is enough.
     for (k = 0; k < 24; k += 1) { libCCAI_sk_Unit[q * 24 + k] = 0; }
@@ -421,10 +446,14 @@ void libCCAI_sk_Slot(int p, int q) {
         t = libCCAI_port_UnitType(u);
         if (libCCAI_gf_ArmyOptionOf(p, t) < 0 || libCCAI_gf_ConfigIsSupport(p, t) || !libCCAI_port_TypeAttacks(t) || libCCAI_UnitJob[u] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(u)) { continue; }
         if (libCCAI_ArmyMode[p] == libCCAI_ARMY_Gather && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]) > 25.0) { continue; }
-        speed = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[t], "Speed", c_playerAny));
+        // A strike must hit ground structures in its current form. Leave air-only fighters with the army.
+        exact = libCCAI_port_UnitExactType(u);
+        hits = libCCAI_port_TypeHits(exact);
+        if (hits % 2 == 0 || !libCCAI_port_TypeAttacks(exact)) { continue; }
+        speed = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[exact], "Speed", c_playerAny));
         if (speed < 0.5) { speed = 0.5; }
         way = libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_SiteX[site], libCCAI_SiteY[site]);
-        if ((libCCAI_port_TypeHits(t) / 512) % 2 == 0) {
+        if ((hits / 512) % 2 == 0) {
             way = IntToFixed(libCCAI_port_PathCost(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_SiteX[site], libCCAI_SiteY[site]));
             if (way < 0.0) { continue; }
         }
@@ -443,14 +472,15 @@ void libCCAI_sk_Slot(int p, int q) {
         if (best < 0) { break; }
         u = libCCAI_sk_CandU[best];
         libCCAI_sk_CandU[best] = -1;
+        value = libCCAI_gf_ArmyValue(libCCAI_port_UnitType(u));
+        if (sum + value > budget) { continue; }
         libCCAI_sk_Unit[q * 24 + n] = u + 1;
-        libCCAI_UnitJob[u] = libCCAI_JOB_Away;
-        sum += libCCAI_gf_ArmyValue(libCCAI_port_UnitType(u));
+        sum += value;
         n += 1;
     }
     if (n == 0 || sum < need) {
-        // Not enough that can get there: nothing goes (those taken are let go).
-        for (k = 0; k < n; k += 1) { libCCAI_UnitJob[libCCAI_sk_Unit[q * 24 + k] - 1] = libCCAI_JOB_None; libCCAI_sk_Unit[q * 24 + k] = 0; }
+        // Nothing was reserved. Leave the candidate units on their current jobs.
+        for (k = 0; k < n; k += 1) { libCCAI_sk_Unit[q * 24 + k] = 0; }
         libCCAI_sk_Skip[p * 64 + site] = now + 120;
         return;
     }
@@ -459,7 +489,11 @@ void libCCAI_sk_Slot(int p, int q) {
     hy = libCCAI_SiteY[site];
     if (k >= 0) { hx = libCCAI_KnownX[p * 64 + k]; hy = libCCAI_KnownY[p * 64 + k]; }
     libCCAI_sk_Real[q] = k >= 0;
-    for (k = 0; k < n; k += 1) { libCCAI_gf_AttackGo(p, libCCAI_sk_Unit[q * 24 + k] - 1, hx, hy); }
+    for (k = 0; k < n; k += 1) {
+        u = libCCAI_sk_Unit[q * 24 + k] - 1;
+        libCCAI_UnitJob[u] = libCCAI_JOB_Away;
+        libCCAI_gf_AttackGo(p, u, hx, hy);
+    }
     libCCAI_sk_State[q] = 1;
     libCCAI_sk_ProgX[q] = libCCAI_ArmyRallyX[p];
     libCCAI_sk_ProgY[q] = libCCAI_ArmyRallyY[p];
@@ -474,22 +508,20 @@ void libCCAI_sk_Player(int p) {
     libCCAI_sk_Intel(p);
     for (t = 0; t < libCCAI_sk_Slots; t += 1) { libCCAI_sk_Slot(p, p + 16 * t); }
 }
-// An enemy fighting unit dies in sight of a player: counted off what the memory holds of its type (FoeKilled).
 bool libCCAI_sk_Died_Func(bool testConds, bool runActions) {
     unit u;
     int p;
     int t;
-    int k;
+    bool flies;
     if (!runActions) { return true; }
     u = EventUnit();
     t = libCCAI_port_TypeOf(UnitGetType(u));
-    if (t <= 0 || libCCAI_port_TypeIsStructure(t) || !libCCAI_port_TypeAttacks(t) || libCCAI_port_TypeGathers(t)) { return true; }
+    if (t <= 0 || libCCAI_port_TypeIsStructure(t) || !libCCAI_port_TypeCombatThreat(t) || libCCAI_port_TypeGathers(t)) { return true; }
+    flies = libCCAI_port_SightFlies(u, t);
     for (p = 1; p <= 15; p += 1) {
         if (!libCCAI_EcoActive[p] || UnitGetOwner(u) == p || PlayerGetAlliance(p, c_allianceIdPassive, UnitGetOwner(u))) { continue; }
         if (!libCCAI_port_Visible(p, PointGetX(UnitGetPosition(u)), PointGetY(UnitGetPosition(u)))) { continue; }
-        for (k = 0; k < libCCAI_FoeTypes[p]; k += 1) {
-            if (libCCAI_FoeType[p * 32 + k] == t) { libCCAI_FoeKilled[p * 32 + k] += 1; break; }
-        }
+        libCCAI_gf_FoeRecordLoss(p, t, flies);
     }
     return true;
 }

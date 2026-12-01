@@ -24,6 +24,7 @@ trigger libCCAI_sr_Tick;
 int[16] libCCAI_sr_Since;
 int[16] libCCAI_sr_MostWorkers;
 bool[16] libCCAI_sr_Gone;
+bool libCCAI_sr_ExternalResult;
 
 void libCCAI_sr_Player(int p) {
     int k;
@@ -48,7 +49,7 @@ void libCCAI_sr_Player(int p) {
     if (now - libCCAI_sr_Since[p] < libCCAI_sr_Hold) { return; }
     libCCAI_sr_Gone[p] = true;
     UIDisplayMessage(PlayerGroupAll(), c_messageAreaChat, StringToText("gg"));
-    GameOver(p, c_gameOverDefeat, true, true);
+    if (!libCCAI_sr_ExternalResult) { GameOver(p, c_gameOverDefeat, true, true); }
 }
 bool libCCAI_sr_Tick_Func(bool testConds, bool runActions) {
     int p;

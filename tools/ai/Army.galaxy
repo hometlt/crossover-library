@@ -24,7 +24,7 @@ const int libCCAI_ARMY_RetreatAt = 4;
 // It goes when it is worth this many hundredths of what the enemy is known to have; it comes back
 // when the enemy in sight within ARMY_Around of its middle is worth more than this many hundredths
 // of what of it stands there or is coming up (twice as far); then it waits ARMY_Calm seconds. What the enemy showed is kept for
-// ARMY_Memory seconds.
+// up to ARMY_Memory seconds.
 const int libCCAI_ARMY_Edge = 120;
 const int libCCAI_ARMY_Outmatched = 130;
 // An attack turns back only when what of the enemy is near is stronger (ours below about 90 %): an
@@ -39,6 +39,7 @@ const int libCCAI_ARMY_RetreatEdge = 110;
 const int libCCAI_ARMY_Hopeless = 170;
 const int libCCAI_ARMY_Calm = 25;
 const int libCCAI_ARMY_Memory = 240;
+const int libCCAI_ARMY_MemoryBuckets = 8;
 const fixed libCCAI_ARMY_Around = 14.0;
 // Less than this in sight is no reason to come back (a worker, a lone unit).
 const int libCCAI_ARMY_Worth = 200;
@@ -213,6 +214,12 @@ int[16] libCCAI_OptCount;
 int[16] libCCAI_ArmyOn;
 int[480] libCCAI_OptType;
 int[480] libCCAI_OptMaker;
+const int libCCAI_ARMY_AlternateRecipes = 4;
+int[480] libCCAI_OptAltCount;
+int[1920] libCCAI_OptAltMaker;
+int[1920] libCCAI_OptAltEntry;
+int[16] libCCAI_ArmyAltOrders;
+int[16] libCCAI_ArmyAltCommandOrders;
 int[480] libCCAI_OptStruct;
 int[480] libCCAI_OptEntry;
 int[480] libCCAI_OptCostA;
@@ -224,6 +231,7 @@ int[480] libCCAI_OptScore;
 bool[480] libCCAI_OptOn;
 int[480] libCCAI_OptHave;
 bool[480] libCCAI_OptReady;
+bool[480] libCCAI_OptOpen;
 int[480] libCCAI_OptWeight;
 // Until when an option is left alone after its maker would not train it (something the model
 // does not know stands in the way: a research, a limit).
@@ -244,16 +252,31 @@ int[16] libCCAI_DbgTrail;
 int libCCAI_DbgDrops;
 int[4096] libCCAI_UnitAsked;
 int[4096] libCCAI_UnitAskedAt;
+int[4096] libCCAI_UnitAskedMaker;
+int[4096] libCCAI_UnitAskedEntry;
 // The types a player has or can get to by building (64 a player), and a queue for walking what
 // entries ask for; add-ons and researches ordered so far; when the next of a few things is due.
 int[1024] libCCAI_TechKnown;
 int[16] libCCAI_TechKnownCount;
-int[16] libCCAI_TechQueueType;
-int[16] libCCAI_TechQueueEntry;
+const int libCCAI_TECH_PathNodes = 64;
+const int libCCAI_TECH_PathEdges = 512;
+int[64] libCCAI_TechQueueType;
+int[64] libCCAI_TechQueueEntry;
+int[64] libCCAI_TechQueueDegree;
+int[65] libCCAI_TechEdgeFirst;
+int[512] libCCAI_TechEdgeTo;
+int[64] libCCAI_TechWalk;
+int[64] libCCAI_TechPathForms;
 int libCCAI_TechQueueTail;
+int libCCAI_TechEdgeTail;
+int libCCAI_TechPathFormCount;
+int libCCAI_TechPathCost;
+int[16] libCCAI_TechPathCycles;
+int[16] libCCAI_TechPathLimits;
 int[16] libCCAI_TechAttached;
 int[16] libCCAI_TechResearched;
 int[16] libCCAI_TechSpendAt;
+bool libCCAI_TechManagedResearch;
 // What the next step of a chain costs when the money for it is not there yet: held back from
 // the training of units, so that the cheap unit does not eat what the dearer way needs.
 // For looking at a game: what TechDo last ordered, and a thing it found no maker for; why the
@@ -268,8 +291,11 @@ int[4096] libCCAI_UnitAttachAt;
 // or it builds an add-on (it can train nothing meanwhile, and an order given then is dropped).
 int[4096] libCCAI_UnitRestUntil;
 bool[4096] libCCAI_UnitNoAttach;
-// Times a unit was told to change shape for a condition; past twenty the condition is let be.
+// Accepted and rejected structure morphs, with a short wait for native queue confirmation.
 int[16] libCCAI_TechMorphs;
+int[16] libCCAI_TechMorphAt;
+int[16] libCCAI_TechMorphPendingForm;
+int[16] libCCAI_TechMorphRejected;
 // A type of maker the training leaves alone for now: one of them has to be free to change shape.
 int[16] libCCAI_TechHold;
 // The maker held back for an add-on (uid + 1, 0 none), since when, for which option; when the next may be.
@@ -287,6 +313,7 @@ int[16] libCCAI_ArmyGasAddons;
 int[16] libCCAI_ArmyMakerAt;
 int[16] libCCAI_TechWantA;
 int[16] libCCAI_TechWantB;
+int[16] libCCAI_TechBlockedGas;
 // An option that gave way to a dearer one: not taken back, unless as something against air.
 bool[480] libCCAI_OptRetired;
 int[16] libCCAI_ArmyGrowAt;
@@ -294,16 +321,9 @@ int[16] libCCAI_ArmyGrowAt;
 // seen at one time and when; their worth and number. The army's worth, the worth of what of it
 // stands around its middle, its middle, the enemy worth around it; support units by the bases.
 int[512] libCCAI_FoeType;
-int[512] libCCAI_FoePeak;
-// The most of a type seen at once in the previous half of the memory (ARMY_Memory / 2 seconds);
-// with FoePeak (the current half) a sliding window: a type seen 2 s before the old peak would
-// have expired no longer drops to what is in sight now (often nothing).
-int[512] libCCAI_FoePrev;
-// Enemy fighting units seen to die, by type (as FoeType), since the memory last turned over (the user: after a
-// fight, count what was destroyed, so that the enemy's army is known to be weaker). Filled by the Strike script's
-// death trigger; taken off what the memory holds.
-int[512] libCCAI_FoeKilled;
-int[16] libCCAI_FoeHalf;
+// Peak observed count in each time bucket, from oldest to newest.
+int[4096] libCCAI_FoeHistory;
+int[16] libCCAI_FoeEpoch;
 int[512] libCCAI_FoeNow;
 bool[512] libCCAI_FoeFlies;
 // The worth of what the enemy is known to have that is armoured, light, flies, has a bonus
@@ -313,6 +333,9 @@ int[16] libCCAI_FoeLight;
 int[16] libCCAI_FoeAirWorth;
 int[16] libCCAI_FoeAntiArmored;
 int[16] libCCAI_FoeAntiLight;
+// Same four target categories as TypeFight 6-9. Target worth includes production forecasts.
+int[64] libCCAI_FoeTraitWorth;
+int[64] libCCAI_FoeBonusWorth;
 // The worth of the enemy's units known that hit the air.
 int[16] libCCAI_FoeAntiAir;
 // The worth of the enemy's units known that hit the ground from afar and nothing in the air (siege
@@ -320,18 +343,23 @@ int[16] libCCAI_FoeAntiAir;
 // them and fliers that hit the ground do not (the user: mass ground units died to tanks, the
 // counter was air).
 int[16] libCCAI_FoeSiege;
+// Remembered defenses around the current objective inform production without changing army strength.
+int[16] libCCAI_FoeFortWorth;
+int[16] libCCAI_FoeFortReach;
+int[16] libCCAI_FoeFortAirReach;
 // No ground way from home to the enemy's base (TECH_COVERAGE_TESTS.md J2: a start on an island, an enemy on one),
 // looked at every 30 seconds: the army is made of fliers then (ArmyFit), what walks would only stand at home.
 bool[16] libCCAI_ArmyNoGround;
 int[16] libCCAI_ArmyNoGroundAt;
-// The enemy known's ground units that hit an area (a colossus, a disruptor, a tank, a baneling): their worth and
-// the longest range among them. Units that outrange them (a tank, a viking, a liberator) fit against
-// them, short-ranged light ones do not (the user: mass colossi killed 90 marines and ghosts a fight).
-int[16] libCCAI_FoeSplash;
-int[16] libCCAI_FoeSplashRange;
+// Ground targets at player, air targets at player + 16. Map telemetry keeps the ground slots.
+int[32] libCCAI_FoeSplash;
+int[32] libCCAI_FoeSplashRange;
+// The same target slots split by source plane: add 32 for airborne sources.
+int[64] libCCAI_FoeSplashFrom;
+int[64] libCCAI_FoeSplashReachFrom;
 // What the enemy's structures known can make (tech intel, the user: many factories - tanks, many
-// barracks - infantry, many starports - air): per known structure that trains, ARMY_ForeUnits of each
-// of its units, by worth, and of those what hits air / flies / is armoured / light / is siege-like.
+// barracks - infantry, many starports - air): divide ARMY_ForeUnits across the distinct mobile
+// combat products of each known structure, including threats that rely on abilities.
 // Counted with what is seen in the fit of a unit (ArmyFit), not in the strength estimate.
 const int libCCAI_ARMY_ForeUnits = 3;
 int[16] libCCAI_ForeTotal;
@@ -340,6 +368,8 @@ int[16] libCCAI_ForeAntiAir;
 int[16] libCCAI_ForeArmored;
 int[16] libCCAI_ForeLight;
 int[16] libCCAI_ForeSiege;
+bool[2048] libCCAI_ForeMarked;
+int[2048] libCCAI_ForeMakers;
 const fixed libCCAI_ARMY_SiegeRange = 7.0;
 int[16] libCCAI_FoeTypes;
 int[16] libCCAI_FoeValue;
@@ -358,11 +388,11 @@ int[16] libCCAI_ArmyRetreats;
 int[16] libCCAI_ArmyFirstAttack;
 int[16] libCCAI_ArmyFirstRetreat;
 int[16] libCCAI_ArmyCalmUntil;
-// What the army was worth when it last turned back outmatched (0: not since it last went): it goes again only a third
-// stronger, or near the supply cap (HWHuman against Terran Hard: five attacks, four back outmatched by the same siege
-// tanks and bunker 25 s after each other, the army spent piecemeal while it was worth six times what the enemy showed).
+// What the army was worth when it last retreated outmatched. Give reinforcements time to gather.
+// After the recovery window the full advantage and scouting checks can release the attack.
 int[16] libCCAI_ArmyBackOwn;
 const int libCCAI_ARMY_BackGrowth = 130;
+const int libCCAI_ARMY_BackWait = 120;
 // The group's point and when it last moved; the worth of the army that stood by it; how often it
 // moved on and how often it waited. Where an attack goes. When an enemy fighting unit was last
 // seen; the unit sent to look before an attack, since when, when the last look ended, how many.
@@ -377,6 +407,11 @@ int[16] libCCAI_ArmyAdvances;
 int[16] libCCAI_ArmyWaits;
 fixed[16] libCCAI_ArmyAimX;
 fixed[16] libCCAI_ArmyAimY;
+bool[16] libCCAI_ArmyStartCleared;
+int[16] libCCAI_ArmyIslandTarget; // Known structure index plus one.
+int[16] libCCAI_ArmyIslandAirUntil;
+fixed[16] libCCAI_ArmyIslandAirX;
+fixed[16] libCCAI_ArmyIslandAirY;
 int[16] libCCAI_FoeSeenAt;
 int[16] libCCAI_ArmyLookUnit;
 int[16] libCCAI_ArmyLookSince;
@@ -429,6 +464,8 @@ int[128] libCCAI_ArmyLogFoe;
 int[16] libCCAI_ArmyLogged;
 // The most enemy units seen at one time that fly, and that do not.
 int[16] libCCAI_EnemyAir;
+int[16] libCCAI_ArmyAirCounter;
+int[16] libCCAI_ArmyAirStarts;
 int[16] libCCAI_EnemyGround;
 // The army now: units, what it is doing, where it stands and where it is sent.
 int[16] libCCAI_ArmyCount;
@@ -462,6 +499,7 @@ fixed[16] libCCAI_ArmyEnemyY;
 // Enemy structures the player has seen, 64 a player (index player * 64 + k).
 int[16] libCCAI_KnownCount;
 fixed[1024] libCCAI_KnownX;
+bool[64] libCCAI_KnownSeen;
 fixed[1024] libCCAI_KnownY;
 int[1024] libCCAI_KnownType;
 // The scout: its unit (number + 1; 0 none), where it is going (site + 1; -1 the enemy's start;
@@ -500,7 +538,8 @@ int[16] libCCAI_StratFront;
 bool[16] libCCAI_StratHeld;
 int[16] libCCAI_StratExpandAt;
 int[16] libCCAI_StratDefType;
-bool[16] libCCAI_StratDefAir;
+int[32] libCCAI_StratDefOption;
+int[16] libCCAI_ArmyAirDefSite;
 int[16] libCCAI_StratExpansions;
 int[16] libCCAI_StratDefences;
 int[16] libCCAI_StratRecalls;
@@ -573,12 +612,11 @@ const fixed libCCAI_ARMY_MeleeShare = 0.6;
 const fixed libCCAI_ARMY_JoinRange = 6.0;
 fixed[128] libCCAI_PwDpsG;
 fixed[128] libCCAI_PwDpsA;
-fixed[128] libCCAI_PwBonusArm;
-fixed[128] libCCAI_PwBonusLight;
+// Slots per side: ground armored, air armored, ground light, air light.
+fixed[512] libCCAI_PwBonus;
+fixed[512] libCCAI_PwTraitLife;
 fixed[128] libCCAI_PwLifeG;
 fixed[128] libCCAI_PwLifeA;
-fixed[128] libCCAI_PwLifeArm;
-fixed[128] libCCAI_PwLifeLight;
 // Hits a second against ground and air, and armour times life (the side's armour, weighted).
 fixed[128] libCCAI_PwHitsG;
 fixed[128] libCCAI_PwHitsA;
@@ -665,12 +703,71 @@ bool libCCAI_gf_TechGiven(int player, int type) {
     }
     return false;
 }
-void libCCAI_gf_TechPush(int type, int entry) {
-    if (libCCAI_TechQueueTail >= 16) { return; }
-    libCCAI_TechQueueType[libCCAI_TechQueueTail] = type;
-    libCCAI_TechQueueEntry[libCCAI_TechQueueTail] = entry;
-    libCCAI_TechQueueTail += 1;
+// Build a graph of unique maker/entry pairs. Edges for a node are contiguous because
+// TechPath expands one recipe at a time. Price a shared prerequisite only on discovery.
+bool libCCAI_gf_TechPathAdd(int parent, int type, int entry, int price) {
+    int node;
+    int edge;
+    for (node = 0; node < libCCAI_TechQueueTail; node += 1) {
+        if (libCCAI_TechQueueType[node] == type && libCCAI_TechQueueEntry[node] == entry) { break; }
+    }
+    if (node == libCCAI_TechQueueTail) {
+        if (node >= libCCAI_TECH_PathNodes) { return false; }
+        libCCAI_TechQueueType[node] = type;
+        libCCAI_TechQueueEntry[node] = entry;
+        libCCAI_TechQueueDegree[node] = 0;
+        libCCAI_TechQueueTail += 1;
+        libCCAI_TechPathCost += price;
+    }
+    if (parent < 0) { return true; }
+    for (edge = libCCAI_TechEdgeFirst[parent]; edge < libCCAI_TechEdgeTail; edge += 1) {
+        if (libCCAI_TechEdgeTo[edge] == node) { return true; }
+    }
+    if (libCCAI_TechEdgeTail >= libCCAI_TECH_PathEdges) { return false; }
+    libCCAI_TechEdgeTo[libCCAI_TechEdgeTail] = node;
+    libCCAI_TechQueueDegree[node] = libCCAI_TechQueueDegree[node] + 1;
+    libCCAI_TechEdgeTail += 1;
+    return true;
 }
+
+bool libCCAI_gf_TechPathAcyclic() {
+    int head;
+    int tail;
+    int node;
+    int edge;
+    int next;
+    tail = 0;
+    for (node = 0; node < libCCAI_TechQueueTail; node += 1) {
+        if (libCCAI_TechQueueDegree[node] != 0) { continue; }
+        libCCAI_TechWalk[tail] = node;
+        tail += 1;
+    }
+    for (head = 0; head < tail; head += 1) {
+        node = libCCAI_TechWalk[head];
+        for (edge = libCCAI_TechEdgeFirst[node]; edge < libCCAI_TechEdgeFirst[node + 1]; edge += 1) {
+            next = libCCAI_TechEdgeTo[edge];
+            libCCAI_TechQueueDegree[next] = libCCAI_TechQueueDegree[next] - 1;
+            if (libCCAI_TechQueueDegree[next] == 0) {
+                libCCAI_TechWalk[tail] = next;
+                tail += 1;
+            }
+        }
+    }
+    return tail == libCCAI_TechQueueTail;
+}
+
+bool libCCAI_gf_TechPathAddForm(int base, int form) {
+    int i;
+    for (i = 0; i < libCCAI_TechPathFormCount; i += 1) {
+        if (libCCAI_TechPathForms[i] == form) { return true; }
+    }
+    if (i >= libCCAI_TECH_PathNodes) { return false; }
+    libCCAI_TechPathForms[i] = form;
+    libCCAI_TechPathFormCount += 1;
+    libCCAI_TechPathCost += libCCAI_port_MorphCost(base, form, 0) + 10 * libCCAI_port_MorphCost(base, form, 1);
+    return true;
+}
+
 // What it takes to make an entry usable: the price of everything it asks for, down the chain of
 // what those ask for (minerals + 10 * gas); -1 when something on the way cannot be got (nobody
 // the player can get to makes it, or it is a kind of condition nothing is known to answer).
@@ -684,34 +781,39 @@ int libCCAI_gf_TechPath(int player, int type, int entry) {
     int kind;
     int what;
     int maker;
-    int cost;
-    cost = 0;
+    int price;
     head = 0;
     libCCAI_TechQueueTail = 0;
-    libCCAI_gf_TechPush(type, entry);
+    libCCAI_TechEdgeTail = 0;
+    libCCAI_TechPathFormCount = 0;
+    libCCAI_TechPathCost = 0;
+    libCCAI_gf_TechPathAdd(-1, type, entry, 0);
     while (head < libCCAI_TechQueueTail) {
+        libCCAI_TechEdgeFirst[head] = libCCAI_TechEdgeTail;
         t = libCCAI_TechQueueType[head];
         e = libCCAI_TechQueueEntry[head];
-        head += 1;
         n = libCCAI_port_MakeConds(t, e);
         for (i = 0; i < n; i += 1) {
+            // A player-wide requirement already met, including through an alternative,
+            // needs no further prerequisite path. Per-maker conditions still need a plan.
+            if (libCCAI_port_CondMet(player, -1, t, e, i)) { continue; }
             kind = libCCAI_port_MakeCondKind(t, e, i);
-            what = libCCAI_port_MakeCondWhat(t, e, i);
+            what = libCCAI_port_MakeCondWhat(player, t, e, i);
             if (what == 0) { return -1; }
             if (kind == libCCAI_COND_Behavior) {
                 // A buff: the structure that gives it, which the maker builds itself or anyone does.
                 mk = libCCAI_gf_TechEntryOf(t, what, libCCAI_MAKE_Build);
                 if (mk >= 0) {
-                    cost += (libCCAI_port_TypeCost(what, 0) + 10 * libCCAI_port_TypeCost(what, 1));
-                    libCCAI_gf_TechPush(t, mk);
+                    price = libCCAI_port_TypeCost(what, 0) + 10 * libCCAI_port_TypeCost(what, 1);
+                    if (!libCCAI_gf_TechPathAdd(head, t, mk, price)) { libCCAI_TechPathLimits[player] = libCCAI_TechPathLimits[player] + 1; return -1; }
                     continue;
                 }
             }
             if (kind == libCCAI_COND_Attached) {
                 mk = libCCAI_gf_TechEntryOf(t, what, libCCAI_MAKE_Attach);
                 if (mk < 0) { return -1; }
-                cost += (libCCAI_port_TypeCost(what, 0) + 10 * libCCAI_port_TypeCost(what, 1));
-                libCCAI_gf_TechPush(t, mk);
+                price = libCCAI_port_TypeCost(what, 0) + 10 * libCCAI_port_TypeCost(what, 1);
+                if (!libCCAI_gf_TechPathAdd(head, t, mk, price)) { libCCAI_TechPathLimits[player] = libCCAI_TechPathLimits[player] + 1; return -1; }
                 continue;
             }
             maker = what;
@@ -719,25 +821,64 @@ int libCCAI_gf_TechPath(int player, int type, int entry) {
                 mk = libCCAI_gf_TechMakerOf(player, what, libCCAI_MAKE_Research);
                 if (mk < 0) { return -1; }
                 maker = libCCAI_TechKnown[player * 64 + mk / 256];
-                cost += libCCAI_port_MakeCost(maker, mk - (mk / 256) * 256, 0) + 10 * libCCAI_port_MakeCost(maker, mk - (mk / 256) * 256, 1);
-                libCCAI_gf_TechPush(maker, mk - (mk / 256) * 256);
+                mk = mk % 256;
+                price = libCCAI_port_MakeCost(maker, mk, 0) + 10 * libCCAI_port_MakeCost(maker, mk, 1);
+                if (!libCCAI_gf_TechPathAdd(head, maker, mk, price)) { libCCAI_TechPathLimits[player] = libCCAI_TechPathLimits[player] + 1; return -1; }
             }
             // A type to have (asked for outright, or the one that does the research); a dearer
             // shape of it (a Lair of a Hatchery) is paid for on top.
             if (kind == libCCAI_COND_Have && libCCAI_port_MakeCondForm(t, e, i) != what) {
                 mk = libCCAI_port_MakeCondForm(t, e, i);
-                cost += libCCAI_port_MorphCost(what, mk, 0) + 10 * libCCAI_port_MorphCost(what, mk, 1);
+                if (!libCCAI_gf_TechPathAddForm(what, mk)) { libCCAI_TechPathLimits[player] = libCCAI_TechPathLimits[player] + 1; return -1; }
             }
             if (libCCAI_gf_TechGiven(player, maker)) { continue; }
             mk = libCCAI_gf_TechMakerOf(player, maker, libCCAI_MAKE_Build);
             if (mk < 0) { mk = libCCAI_gf_TechMakerOf(player, maker, libCCAI_MAKE_Attach); }
             if (mk < 0) { return -1; }
-            cost += (libCCAI_port_TypeCost(maker, 0) + 10 * libCCAI_port_TypeCost(maker, 1));
-            libCCAI_gf_TechPush(libCCAI_TechKnown[player * 64 + mk / 256], mk - (mk / 256) * 256);
+            price = libCCAI_port_TypeCost(maker, 0) + 10 * libCCAI_port_TypeCost(maker, 1);
+            if (!libCCAI_gf_TechPathAdd(head, libCCAI_TechKnown[player * 64 + mk / 256], mk % 256, price)) { libCCAI_TechPathLimits[player] = libCCAI_TechPathLimits[player] + 1; return -1; }
         }
+        head += 1;
     }
-    return cost;
+    libCCAI_TechEdgeFirst[head] = libCCAI_TechEdgeTail;
+    if (!libCCAI_gf_TechPathAcyclic()) { libCCAI_TechPathCycles[player] = libCCAI_TechPathCycles[player] + 1; return -1; }
+    return libCCAI_TechPathCost;
 }
+// One composition option can use multiple producer types and commands.
+void libCCAI_gf_ArmyRememberMaker(int at, int maker, int entry) {
+    int i;
+    int slot;
+    for (i = 0; i < libCCAI_OptAltCount[at]; i += 1) {
+        slot = at * libCCAI_ARMY_AlternateRecipes + i;
+        if (libCCAI_OptAltMaker[slot] == maker && libCCAI_OptAltEntry[slot] == entry) { return; }
+    }
+    if (i >= libCCAI_ARMY_AlternateRecipes) { return; }
+    slot = at * libCCAI_ARMY_AlternateRecipes + i;
+    libCCAI_OptAltMaker[slot] = maker;
+    libCCAI_OptAltEntry[slot] = entry;
+    libCCAI_OptAltCount[at] = libCCAI_OptAltCount[at] + 1;
+}
+
+void libCCAI_gf_ArmyPromoteMaker(int at, int maker, int entry) {
+    int i;
+    int slot;
+    for (i = 0; i < libCCAI_OptAltCount[at]; i += 1) {
+        slot = at * libCCAI_ARMY_AlternateRecipes + i;
+        if (libCCAI_OptAltMaker[slot] != maker || libCCAI_OptAltEntry[slot] != entry) { continue; }
+        libCCAI_OptAltMaker[slot] = libCCAI_OptMaker[at];
+        libCCAI_OptAltEntry[slot] = libCCAI_OptEntry[at];
+        return;
+    }
+    if (libCCAI_OptAltCount[at] < libCCAI_ARMY_AlternateRecipes) {
+        libCCAI_gf_ArmyRememberMaker(at, libCCAI_OptMaker[at], libCCAI_OptEntry[at]);
+        return;
+    }
+    // The old preferred route was cheaper than any cached alternate.
+    slot = at * libCCAI_ARMY_AlternateRecipes + libCCAI_ARMY_AlternateRecipes - 1;
+    libCCAI_OptAltMaker[slot] = libCCAI_OptMaker[at];
+    libCCAI_OptAltEntry[slot] = libCCAI_OptEntry[at];
+}
+
 // A fighting unit the player can get to, put on its list of options: trained by maker (entry),
 // which is a starting type (structure 0) or a structure that builder builds (builderEntry).
 // Whatever its entries ask for has to be gettable; what that costs is part of how dear it is.
@@ -747,6 +888,7 @@ void libCCAI_gf_ArmyOffer(int player, int type, int maker, int entry, int struct
     int path;
     int score;
     int count;
+    bool existing;
     if (type == 0 || type == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker] || type == libCCAI_gf_EcoGasWorker(player)) { return; }
     // A support unit that does not hit itself counts too when it casts spells (a medivac heals, a
     // sentry shields, a high templar storms: TypeHits 1024 / 2048).
@@ -761,13 +903,21 @@ void libCCAI_gf_ArmyOffer(int player, int type, int maker, int entry, int struct
         path += i + (libCCAI_port_TypeCost(structure, 0) + 10 * libCCAI_port_TypeCost(structure, 1));
     }
     score = 2 * libCCAI_port_TypeCost(type, 0) + 10 * libCCAI_port_TypeCost(type, 1) + path;
-    // The same unit by a dearer way is not listed twice; a full list gives up its dearest.
+    // Keep one option per product. Prefer the cheapest route when building fresh capacity.
     count = libCCAI_OptCount[player];
     at = -1;
     for (i = 0; i < count; i += 1) {
         if (libCCAI_OptType[player * 30 + i] == type) { at = i; }
     }
-    if (at >= 0 && score >= libCCAI_OptScore[player * 30 + at]) { return; }
+    existing = at >= 0;
+    if (existing) {
+        i = player * 30 + at;
+        if (score >= libCCAI_OptScore[i]) {
+            if (libCCAI_OptMaker[i] != maker || libCCAI_OptEntry[i] != entry) { libCCAI_gf_ArmyRememberMaker(i, maker, entry); }
+            return;
+        }
+        if (libCCAI_OptMaker[i] != maker || libCCAI_OptEntry[i] != entry) { libCCAI_gf_ArmyPromoteMaker(i, maker, entry); }
+    }
     if (at < 0 && count < libCCAI_ARMY_Options) {
         at = count;
         libCCAI_OptCount[player] = count + 1;
@@ -780,6 +930,7 @@ void libCCAI_gf_ArmyOffer(int player, int type, int maker, int entry, int struct
         if (score >= libCCAI_OptScore[player * 30 + at]) { return; }
     }
     at = player * 30 + at;
+    if (!existing) { libCCAI_OptAltCount[at] = 0; }
     libCCAI_OptType[at] = type;
     libCCAI_OptMaker[at] = maker;
     libCCAI_OptEntry[at] = entry;
@@ -818,41 +969,83 @@ int libCCAI_gf_ArmyOptionOf(int player, int type) {
 // against many light units, hitting what flies when the enemy flies, being of a kind the enemy's
 // bonuses do not hit; a unit that cannot hit the enemy's ground or air loses that share.
 // 0 while nothing of the enemy is known.
-int libCCAI_gf_ArmyFit(int player, int traits) {
+int libCCAI_gf_ArmyFitBase(int player, int traits, int total) {
     int fit;
-    int total;
     int air;
-    // What is seen and what the known structures can make (tech intel).
-    total = libCCAI_FoeValue[player] + libCCAI_ForeTotal[player];
+    int siege;
+    bool flies;
     // No ground way to the enemy: fliers, the rest only for the defence (whatever is known of the enemy).
     fit = 0;
+    flies = (traits / 512) % 2 == 1;
     if (libCCAI_ArmyNoGround[player]) {
-        if ((traits / 512) % 2 == 1) { fit = 60; }
+        if (flies) { fit = 60; }
         else { fit = -60; }
     }
     if (total <= 0) { return fit; }
     air = 30 * (libCCAI_FoeAirWorth[player] + libCCAI_ForeAir[player]) / total;
-    if ((traits / 4) % 2 == 1) { fit += 30 * (libCCAI_FoeArmored[player] + libCCAI_ForeArmored[player]) / total; }
-    if ((traits / 8) % 2 == 1) { fit += 30 * (libCCAI_FoeLight[player] + libCCAI_ForeLight[player]) / total; }
-    if ((traits / 16) % 2 == 1 && libCCAI_FoeCount[player] >= libCCAI_ARMY_Many) { fit += 5 + 20 * (libCCAI_FoeLight[player] + libCCAI_ForeLight[player]) / total; }
     if ((traits / 2) % 2 == 1) { fit += air; }
     else { fit -= air; }
     if (traits % 2 == 0) { fit -= 30 - air; }
-    if ((traits / 32) % 2 == 1) { fit -= 30 * libCCAI_FoeAntiArmored[player] / total; }
-    if ((traits / 64) % 2 == 1) { fit -= 45 * libCCAI_FoeAntiLight[player] / total; }
     // A flier against an enemy that hits little in the air (siege tanks, marauders, hellbats).
-    if ((traits / 512) % 2 == 1) { fit += 30 * (total - libCCAI_FoeAntiAir[player] - libCCAI_ForeAntiAir[player]) / total - 10; }
+    if (flies) { fit += 30 * (total - libCCAI_FoeAntiAir[player] - libCCAI_ForeAntiAir[player]) / total - 10; }
     // The enemy's siege units known: a flier that hits the ground counts for much, a ground unit
     // against them for little (and the more of them the stronger).
-    if (libCCAI_FoeSiege[player] + libCCAI_ForeSiege[player] > 0) {
-        if ((traits / 512) % 2 == 1 && traits % 2 == 1) { fit += 60 * (libCCAI_FoeSiege[player] + libCCAI_ForeSiege[player]) / total; }
-        else if ((traits / 512) % 2 == 0) { fit -= 40 * (libCCAI_FoeSiege[player] + libCCAI_ForeSiege[player]) / total; }
+    siege = libCCAI_FoeSiege[player] + libCCAI_ForeSiege[player];
+    if (siege > 0) {
+        if (flies && traits % 2 == 1) { fit += 60 * siege / total; }
+        else if (!flies) { fit -= 40 * siege / total; }
     }
     return fit;
 }
+int libCCAI_gf_ArmyFitUnit(int player, int type, int traits) {
+    int fit;
+    int total;
+    int i;
+    int slot;
+    int plane;
+    int air;
+    int light;
+    bool splashGround;
+    bool splashAir;
+    total = libCCAI_FoeValue[player] + libCCAI_ForeTotal[player];
+    fit = libCCAI_gf_ArmyFitBase(player, traits, total);
+    if (total <= 0) { return fit; }
+    slot = player * 4;
+    plane = (traits / 512) % 2;
+    for (i = 0; i < 4; i += 1) {
+        if (libCCAI_FoeTraitWorth[slot + i] > 0 && libCCAI_port_TypeFight(type, 6 + i) > 0) {
+            fit += 30 * libCCAI_FoeTraitWorth[slot + i] / total;
+        }
+    }
+    if ((traits / 32) % 2 == 1) { fit -= 30 * libCCAI_FoeBonusWorth[slot + plane] / total; }
+    if ((traits / 64) % 2 == 1) { fit -= 45 * libCCAI_FoeBonusWorth[slot + plane + 2] / total; }
+    if ((traits / 16) % 2 == 1 && libCCAI_FoeCount[player] >= libCCAI_ARMY_Many) {
+        air = libCCAI_FoeAirWorth[player] + libCCAI_ForeAir[player];
+        splashGround = total > air && libCCAI_port_TypeFight(type, 10) > 0;
+        splashAir = air > 0 && libCCAI_port_TypeFight(type, 11) > 0;
+        light = 0;
+        if (splashGround) { light += libCCAI_FoeTraitWorth[slot + 2]; }
+        if (splashAir) { light += libCCAI_FoeTraitWorth[slot + 3]; }
+        if (splashGround || splashAir) { fit += 5 + 20 * light / total; }
+    }
+    return fit;
+}
+// Older map telemetry has only traits, so it uses the aggregate estimate.
+int libCCAI_gf_ArmyFit(int player, int traits) {
+    int fit;
+    int total;
+    total = libCCAI_FoeValue[player] + libCCAI_ForeTotal[player];
+    fit = libCCAI_gf_ArmyFitBase(player, traits, total);
+    if (total <= 0) { return fit; }
+    if ((traits / 4) % 2 == 1) { fit += 30 * (libCCAI_FoeArmored[player] + libCCAI_ForeArmored[player]) / total; }
+    if ((traits / 8) % 2 == 1) { fit += 30 * (libCCAI_FoeLight[player] + libCCAI_ForeLight[player]) / total; }
+    if ((traits / 16) % 2 == 1 && libCCAI_FoeCount[player] >= libCCAI_ARMY_Many) { fit += 5 + 20 * (libCCAI_FoeLight[player] + libCCAI_ForeLight[player]) / total; }
+    if ((traits / 32) % 2 == 1) { fit -= 30 * libCCAI_FoeAntiArmored[player] / total; }
+    if ((traits / 64) % 2 == 1) { fit -= 45 * libCCAI_FoeAntiLight[player] / total; }
+    return fit;
+}
 // Take one more option into use: the one that suits the enemy best, else whose way is cheapest,
-// among those not in use (and not given up); a point of fit outweighs 10 of OptScore (about 5
-// minerals). With air true only one that can hit air. False when there is none.
+// among those not in use (and not given up). False when there is none.
 // From ARMY_TechFrom seconds on the dearer way counts for an option, not against it: the army
 // moves on to tech (tanks, immortals, colossi) instead of more of the cheapest (40-77 reapers a
 // Terran game, zerglings and zealots, while Elite went to tanks and immortals: matrix x2).
@@ -869,23 +1062,43 @@ const int libCCAI_ARMY_TechOpen = 100;
 // minerals + 2 gas (measured in the game: a marine 6, a tank 8, a hellbat 17, a ghost 2:
 // a dear unit whose strength is its abilities, which the army rarely uses). 99 where the twin
 // knows nothing of fights (the Runtime sim).
-// The fit of one option: the fit of its traits, and against an enemy of area-hitting ground units (as
-// much of what is known as FoeSplash is; the longest of their ranges, FoeSplashRange, in tenths) a
-// unit that outranges them by a step counts for much (up to +60), a light one of shorter range against
-// them for less (down to -30).
+// Compare each splash source with the option's weapon against that source's plane.
+int libCCAI_gf_ArmyFitFort(int player, int type, int traits, int mobileWorth) {
+    int reach;
+    int fortWorth;
+    int guardReach;
+    if (libCCAI_FoeFortReach[player] <= 0 || libCCAI_ArmyMode[player] == libCCAI_ARMY_Defend) { return 0; }
+    guardReach = libCCAI_FoeFortReach[player];
+    if ((traits / 512) % 2 == 1) { guardReach = libCCAI_FoeFortAirReach[player]; }
+    reach = libCCAI_port_TypeSiegeReach(type);
+    if (reach <= 0 || (guardReach > 0 && reach < guardReach + 10)) { return 0; }
+    fortWorth = libCCAI_FoeFortWorth[player];
+    return 35 * fortWorth / (fortWorth + MaxI(300, mobileWorth));
+}
+
 int libCCAI_gf_ArmyFitOpt(int player, int at) {
     int fit;
     int share;
     int range;
     int total;
-    fit = libCCAI_gf_ArmyFit(player, libCCAI_OptHits[at]);
+    int splash;
+    int reach;
+    int plane;
+    int slot;
+    splash = player + 16 * ((libCCAI_OptHits[at] / 512) % 2);
+    fit = libCCAI_gf_ArmyFitUnit(player, libCCAI_OptType[at], libCCAI_OptHits[at]);
     total = libCCAI_FoeValue[player] + libCCAI_ForeTotal[player];
-    if (libCCAI_FoeSplash[player] <= 0 || total <= 0 || libCCAI_FoeSplashRange[player] <= 0) { return fit; }
-    share = 100 * libCCAI_FoeSplash[player] / total;
-    if (share > 100) { share = 100; }
-    range = libCCAI_port_TypeFight(libCCAI_OptType[at], 3);
-    if (range >= libCCAI_FoeSplashRange[player] + 10) { return fit + share * 60 / 100; }
-    if ((libCCAI_OptHits[at] / 64) % 2 == 1 && range <= libCCAI_FoeSplashRange[player] - 20) { return fit - share * 30 / 100; }
+    fit += libCCAI_gf_ArmyFitFort(player, libCCAI_OptType[at], libCCAI_OptHits[at], total);
+    if (total <= 0) { return fit; }
+    for (plane = 0; plane < 2; plane += 1) {
+        slot = splash + 32 * plane;
+        reach = libCCAI_FoeSplashReachFrom[slot];
+        if (reach <= 0) { continue; }
+        share = MinI(100, 100 * libCCAI_FoeSplashFrom[slot] / total);
+        range = libCCAI_port_TypeFight(libCCAI_OptType[at], 12 + plane);
+        if (range >= reach + 10) { fit += share * 60 / 100; }
+        else if ((libCCAI_OptHits[at] / 64) % 2 == 1 && range <= reach - 20) { fit -= share * 30 / 100; }
+    }
     return fit;
 }
 int libCCAI_gf_ArmyEff(int type) {
@@ -927,7 +1140,7 @@ int libCCAI_gf_ArmyOnOfStruct(int player, int maker) {
 // left one factory and one starport all game (TvP ob11: 76 marines, 32 ghosts, no tanks, lost to
 // colossi). It is taken in only when nothing else is left (a Zerg's larvae train everything).
 const int libCCAI_ARMY_KindsPerStruct = 2;
-bool libCCAI_gf_ArmyTurnOn(int player, bool air) {
+bool libCCAI_gf_ArmyTurnOn(int player) {
     int i;
     int best;
     int pass;
@@ -935,11 +1148,10 @@ bool libCCAI_gf_ArmyTurnOn(int player, bool air) {
     for (pass = 0; pass < 2 && best < 0; pass += 1) {
         for (i = 0; i < libCCAI_OptCount[player]; i += 1) {
             if (libCCAI_OptOn[player * 30 + i] || libCCAI_OptFails[player * 30 + i] >= 3 || libCCAI_port_Time() < libCCAI_OptBlocked[player * 30 + i]) { continue; }
-            if (air && (libCCAI_OptHits[player * 30 + i] / 2) % 2 == 0) { continue; }
             if (!libCCAI_port_TypeAttacks(libCCAI_OptType[player * 30 + i])) { continue; }
-            if (!air && libCCAI_OptRetired[player * 30 + i]) { continue; }
-            if (!air && libCCAI_port_Time() < libCCAI_ARMY_TechDeep && libCCAI_OptScore[player * 30 + i] - 2 * libCCAI_OptCostA[player * 30 + i] - 10 * libCCAI_OptCostB[player * 30 + i] > libCCAI_ARMY_EarlyPath) { continue; }
-            if (pass == 0 && !air && libCCAI_OptStruct[player * 30 + i] != 0 && libCCAI_gf_ArmyOnOfStruct(player, libCCAI_OptStruct[player * 30 + i]) >= libCCAI_ARMY_KindsPerStruct) { continue; }
+            if (libCCAI_OptRetired[player * 30 + i]) { continue; }
+            if (libCCAI_port_Time() < libCCAI_ARMY_TechDeep && libCCAI_OptScore[player * 30 + i] - 2 * libCCAI_OptCostA[player * 30 + i] - 10 * libCCAI_OptCostB[player * 30 + i] > libCCAI_ARMY_EarlyPath) { continue; }
+            if (pass == 0 && libCCAI_OptStruct[player * 30 + i] != 0 && libCCAI_gf_ArmyOnOfStruct(player, libCCAI_OptStruct[player * 30 + i]) >= libCCAI_ARMY_KindsPerStruct) { continue; }
             if (best < 0 || libCCAI_gf_ArmyTurnScore(player, player * 30 + i) > libCCAI_gf_ArmyTurnScore(player, player * 30 + best)) { best = i; }
         }
     }
@@ -963,6 +1175,8 @@ void libCCAI_gf_ArmyModel(int player) {
     int t;
     int p;
     libCCAI_ArmyType[player] = 0;
+    libCCAI_ArmyAltOrders[player] = 0;
+    libCCAI_ArmyAltCommandOrders[player] = 0;
     libCCAI_OptCount[player] = 0;
     libCCAI_ArmyOn[player] = 0;
     libCCAI_gf_TechKnow(player);
@@ -997,7 +1211,7 @@ void libCCAI_gf_ArmyModel(int player) {
             }
         }
     }
-    if (!libCCAI_gf_ArmyTurnOn(player, false)) { return; }
+    if (!libCCAI_gf_ArmyTurnOn(player)) { return; }
     for (i = 0; i < libCCAI_OptCount[player]; i += 1) {
         if (!libCCAI_OptOn[player * 30 + i]) { continue; }
         libCCAI_ArmyType[player] = libCCAI_OptType[player * 30 + i];
@@ -1016,8 +1230,13 @@ void libCCAI_gf_ArmyBegin(int player) {
     libCCAI_ArmyMode[player] = libCCAI_ARMY_Gather;
     libCCAI_ArmyStamp[player] = -1;
     libCCAI_ArmyRallySet[player] = false;
+    libCCAI_ArmyStartCleared[player] = false;
+    libCCAI_ArmyIslandTarget[player] = 0;
+    libCCAI_ArmyIslandAirUntil[player] = 0;
     libCCAI_KnownCount[player] = 0;
     libCCAI_EnemyAir[player] = 0;
+    libCCAI_ArmyAirCounter[player] = 0;
+    libCCAI_ArmyAirStarts[player] = 0;
     libCCAI_EnemyGround[player] = 0;
     libCCAI_FoeTypes[player] = 0;
     libCCAI_FoeValue[player] = 0;
@@ -1062,9 +1281,13 @@ void libCCAI_gf_ArmyBegin(int player) {
     libCCAI_TechSpendAt[player] = 0;
     libCCAI_TechWantA[player] = 0;
     libCCAI_TechWantB[player] = 0;
+    libCCAI_TechBlockedGas[player] = 0;
     libCCAI_TechLast[player] = 0;
     libCCAI_TechStuck[player] = 0;
     libCCAI_TechMorphs[player] = 0;
+    libCCAI_TechMorphAt[player] = 0;
+    libCCAI_TechMorphPendingForm[player] = 0;
+    libCCAI_TechMorphRejected[player] = 0;
     libCCAI_TechHold[player] = 0;
     libCCAI_ArmyHoldUnit[player] = 0;
     libCCAI_ArmyHoldAt[player] = 0;
@@ -1090,7 +1313,9 @@ void libCCAI_gf_ArmyBegin(int player) {
     libCCAI_StratFront[player] = -1;
     libCCAI_StratExpandAt[player] = 0;
     libCCAI_StratDefType[player] = 0;
-    libCCAI_StratDefAir[player] = false;
+    libCCAI_StratDefOption[player * 2] = 0;
+    libCCAI_StratDefOption[player * 2 + 1] = 0;
+    libCCAI_ArmyAirDefSite[player] = -1;
     libCCAI_StratExpansions[player] = 0;
     libCCAI_StratDefences[player] = 0;
     libCCAI_StratRecalls[player] = 0;
@@ -1129,48 +1354,72 @@ bool libCCAI_gf_ArmyReady(int player, int type, int count) {
     }
     return false;
 }
-// Remember the enemy structures in sight, and how much of what the enemy shows flies.
+// Refresh structure intelligence before using it for production and routes.
 void libCCAI_gf_ArmyKnow(int player, int seen) {
     int i;
     int k;
     int n;
     int air;
     int ground;
-    bool known;
+    int type;
+    int first;
+    int end;
+    fixed x;
+    fixed y;
     air = 0;
     ground = 0;
+    first = player * 64;
+    end = first + libCCAI_KnownCount[player];
+    for (k = first; k < end; k += 1) { libCCAI_KnownSeen[k - first] = false; }
     for (i = 0; i < seen; i += 1) {
-        if (libCCAI_port_SeenStructure(i)) { continue; }
-        if (libCCAI_port_SeenFlies(i)) { air += 1; }
-        else { ground += 1; }
+        if (!libCCAI_port_SeenStructure(i)) {
+            if (libCCAI_port_SeenFlies(i)) { air += 1; }
+            else { ground += 1; }
+            continue;
+        }
+        type = libCCAI_port_SeenType(i);
+        if (type <= 0) { continue; }
+        x = libCCAI_port_SeenX(i);
+        y = libCCAI_port_SeenY(i);
+        for (k = first; k < end; k += 1) {
+            if (libCCAI_port_Distance(libCCAI_KnownX[k], libCCAI_KnownY[k], x, y) < 2.0) { break; }
+        }
+        // Important structures can replace a plain one without dropping the rest of the list.
+        if (k == end) {
+            if (end == first + 64) {
+                if (!libCCAI_port_TypeDropOff(type) && !libCCAI_port_TypeAttacks(type) && libCCAI_port_TypeMakes(type) == 0) { continue; }
+                for (k = first; k < end; k += 1) {
+                    n = libCCAI_KnownType[k];
+                    if (!libCCAI_port_TypeDropOff(n) && !libCCAI_port_TypeAttacks(n) && libCCAI_port_TypeMakes(n) == 0) { break; }
+                }
+                if (k == end) { continue; }
+                if (libCCAI_ArmyIslandTarget[player] == k - first + 1) { libCCAI_ArmyIslandTarget[player] = 0; }
+            }
+            else { end += 1; }
+            libCCAI_DbgKnown[0] = libCCAI_DbgKnown[0] + 1;
+        }
+        libCCAI_KnownX[k] = x;
+        libCCAI_KnownY[k] = y;
+        libCCAI_KnownType[k] = type;
+        libCCAI_KnownSeen[k - first] = true;
     }
     if (air > libCCAI_EnemyAir[player]) { libCCAI_EnemyAir[player] = air; }
     if (ground > libCCAI_EnemyGround[player]) { libCCAI_EnemyGround[player] = ground; }
-    for (i = 0; i < seen; i += 1) {
-        if (!libCCAI_port_SeenStructure(i)) { continue; }
-        n = libCCAI_KnownCount[player];
-        known = false;
-        for (k = 0; k < n; k += 1) {
-            if (libCCAI_port_Distance(libCCAI_KnownX[player * 64 + k], libCCAI_KnownY[player * 64 + k], libCCAI_port_SeenX(i), libCCAI_port_SeenY(i)) < 2.0) { known = true; break; }
+    // A saturated snapshot can omit visible structures. Only a complete snapshot
+    // and vision of the remembered position can disprove an existing contact.
+    if (seen < 128) {
+        for (k = end - 1; k >= first; k -= 1) {
+            if (libCCAI_KnownSeen[k - first] || !libCCAI_port_Visible(player, libCCAI_KnownX[k], libCCAI_KnownY[k])) { continue; }
+            end -= 1;
+            if (libCCAI_ArmyIslandTarget[player] == k - first + 1) { libCCAI_ArmyIslandTarget[player] = 0; }
+            else if (libCCAI_ArmyIslandTarget[player] == end - first + 1) { libCCAI_ArmyIslandTarget[player] = k - first + 1; }
+            libCCAI_KnownX[k] = libCCAI_KnownX[end];
+            libCCAI_KnownY[k] = libCCAI_KnownY[end];
+            libCCAI_KnownType[k] = libCCAI_KnownType[end];
+            libCCAI_DbgKnown[1] = libCCAI_DbgKnown[1] + 1;
         }
-        if (known) { continue; }
-        // The list full (64): a hall or a defence takes the place of a plain structure (pylons and
-        // gateways filled it, and the enemy's later bases were never remembered: ob19).
-        if (n >= 64) {
-            if (!libCCAI_port_TypeDropOff(libCCAI_port_SeenType(i)) && !libCCAI_port_TypeAttacks(libCCAI_port_SeenType(i))) { continue; }
-            n = -1;
-            for (k = 0; k < 64; k += 1) {
-                if (!libCCAI_port_TypeDropOff(libCCAI_KnownType[player * 64 + k]) && !libCCAI_port_TypeAttacks(libCCAI_KnownType[player * 64 + k])) { n = k; break; }
-            }
-            if (n < 0) { continue; }
-            libCCAI_KnownCount[player] = 63;
-        }
-        libCCAI_KnownX[player * 64 + n] = libCCAI_port_SeenX(i);
-        libCCAI_KnownY[player * 64 + n] = libCCAI_port_SeenY(i);
-        libCCAI_KnownType[player * 64 + n] = libCCAI_port_SeenType(i);
-        libCCAI_KnownCount[player] = n + 1;
-        libCCAI_DbgKnown[0] += 1;
     }
+    libCCAI_KnownCount[player] = end - first;
 }
 // The money the army may spend: what is there less what the economy holds back and what the
 // structures already ordered will cost.
@@ -1195,13 +1444,14 @@ bool libCCAI_gf_StructTrains(int type) {
 }
 // Have a structure built through one of the army's two model slots (the slot is pointed at the
 // structure; never while something else ordered through it is still on its way).
-void libCCAI_gf_ArmyStructure(int player, int role, int builder, int entry, int keep) {
+bool libCCAI_gf_ArmyStructure(int player, int role, int builder, int entry, int keep) {
     int site;
     int i;
     int have;
     int product;
     int k;
-    if (libCCAI_gf_EcoPendingCount(player, role) > 0) { return; }
+    bool placed;
+    if (libCCAI_gf_EcoPendingCount(player, role) > 0) { return true; }
     // A structure that trains units is built at most ARMY_MakersPerHall to a hall (and 2 at least):
     // six barracks stood by five minutes on two halls whatever the other caps said (TvT seed 9,
     // run t1), and the factory came at 5:08.
@@ -1216,37 +1466,20 @@ void libCCAI_gf_ArmyStructure(int player, int role, int builder, int entry, int 
         // Money piling up past 2000 and 3000: two more to a hall for each (a Yuri with 2300 minerals and four barracks).
         if (libCCAI_port_Stock(player, 0) > 2 * libCCAI_ARMY_Surplus) { k += 2 * libCCAI_EcoHalls[player]; }
         if (libCCAI_port_Stock(player, 0) > 3 * libCCAI_ARMY_Surplus) { k += 2 * libCCAI_EcoHalls[player]; }
-        if (have >= 2 && have >= k) { return; }
+        if (have >= 2 && have >= k) { return false; }
     }
     libCCAI_gf_ModelPoint(player, role, builder, entry);
-    if (!libCCAI_port_CoreStands(player, builder, product) && !libCCAI_gf_EcoAfford(player, role, keep)) { return; }
+    if (!libCCAI_port_CoreStands(player, builder, entry) && !libCCAI_gf_EcoAfford(player, role, keep)) { return false; }
     // At home, or where the strategy asks (defences at the front base).
-    site = libCCAI_EcoHome[player] - 1;
-    if (libCCAI_ArmyPlaceSite[player] >= 0) { site = libCCAI_ArmyPlaceSite[player]; }
-    if (libCCAI_gf_EcoPlace(player, role, site)) { libCCAI_EcoYardFull[player] = 0; libCCAI_gf_EcoBuild(player, role, libCCAI_EcoPlaceX, libCCAI_EcoPlaceY, -1); }
-    else {
-        libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoPlace);
-        
-        if (libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0) { libCCAI_EcoYardFull[player] += 1; }
+    site = libCCAI_ArmyPlaceSite[player];
+    if (site < 0) { placed = libCCAI_gf_EcoPlaceNearBases(player, role); }
+    else { placed = libCCAI_gf_EcoPlace(player, role, site); }
+    if (placed) {
+        libCCAI_EcoYardFull[player] = 0;
+        return libCCAI_gf_EcoBuildRecipe(player, role, libCCAI_EcoPlaceX, libCCAI_EcoPlaceY, -1, builder, entry);
     }
-}
-// A finished unit of a type that is making nothing (with bare: one without an add-on); -1 none.
-int libCCAI_gf_TechUnitOf(int player, int type, bool bare, int count) {
-    int i;
-    int u;
-    for (i = 0; i < count; i += 1) {
-        u = libCCAI_port_UnitAt(player, i);
-        if (libCCAI_port_UnitType(u) != type || !libCCAI_port_UnitReady(u) || libCCAI_port_UnitQueue(u) > 0) { continue; }
-        if (bare && (libCCAI_port_UnitHasAddon(u) || libCCAI_UnitNoAttach[u])) { continue; }
-        return u;
-    }
-    return -1;
-}
-bool libCCAI_gf_TechHasReady(int player, int type, int count) {
-    int i;
-    for (i = 0; i < count; i += 1) {
-        if (libCCAI_port_UnitType(libCCAI_port_UnitAt(player, i)) == type && libCCAI_port_UnitReady(libCCAI_port_UnitAt(player, i))) { return true; }
-    }
+    libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoPlace);
+    if (libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0) { libCCAI_EcoYardFull[player] = libCCAI_EcoYardFull[player] + 1; }
     return false;
 }
 // Is everything an entry asks for there, for this maker.
@@ -1259,6 +1492,212 @@ bool libCCAI_gf_TechCan(int player, int uid, int type, int entry) {
     }
     return true;
 }
+// Research conditions apply to the recipe exposed by the producer's actual form.
+int libCCAI_gf_TechResearchEntry(int player, int uid, int type, int entry, int exactType, bool checkConditions) {
+    int exactEntry;
+    int upgrade;
+    int makes;
+    if (exactType == type) {
+        if (checkConditions && !libCCAI_gf_TechCan(player, uid, type, entry)) { return -1; }
+        return entry;
+    }
+    upgrade = libCCAI_port_MakeProduct(type, entry);
+    makes = libCCAI_port_TypeMakes(exactType);
+    for (exactEntry = 0; exactEntry < makes; exactEntry += 1) {
+        if (libCCAI_port_MakeKind(exactType, exactEntry) != libCCAI_MAKE_Research ||
+            libCCAI_port_MakeProduct(exactType, exactEntry) != upgrade) { continue; }
+        if (!checkConditions || libCCAI_gf_TechCan(player, uid, exactType, exactEntry)) { return exactEntry; }
+    }
+    return -1;
+}
+int libCCAI_gf_TechUnitForEntry(int player, int type, int entry, bool bare, int count, bool checkConditions) {
+    int i;
+    int u;
+    bool research;
+    research = entry >= 0 && libCCAI_port_MakeKind(type, entry) == libCCAI_MAKE_Research;
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(player, i);
+        if (libCCAI_port_UnitType(u) != type || !libCCAI_port_UnitReady(u) || libCCAI_port_UnitQueue(u) > 0) { continue; }
+        if (bare && (libCCAI_port_UnitHasAddon(u) || libCCAI_UnitNoAttach[u])) { continue; }
+        if (research) {
+            if (libCCAI_gf_TechResearchEntry(player, u, type, entry, libCCAI_port_UnitExactType(u), checkConditions) < 0) { continue; }
+        }
+        else if (entry >= 0 && checkConditions && !libCCAI_gf_TechCan(player, u, type, entry)) { continue; }
+        return u;
+    }
+    return -1;
+}
+int libCCAI_gf_TechUnitOf(int player, int type, bool bare, int count) {
+    return libCCAI_gf_TechUnitForEntry(player, type, -1, bare, count, false);
+}
+bool libCCAI_gf_TechHasReady(int player, int type, int count) {
+    int i;
+    for (i = 0; i < count; i += 1) {
+        if (libCCAI_port_UnitType(libCCAI_port_UnitAt(player, i)) == type && libCCAI_port_UnitReady(libCCAI_port_UnitAt(player, i))) { return true; }
+    }
+    return false;
+}
+// Prefer a recipe this player can use now. Keep the planned path when no producer is ready.
+int libCCAI_gf_TechPreferReadyMaker(int player, int product, int kind, int count) {
+    int i;
+    int entry;
+    int maker;
+    int fallback;
+    fallback = libCCAI_gf_TechMakerOf(player, product, kind);
+    if (fallback < 0) { return -1; }
+    for (i = fallback / 256; i < libCCAI_TechKnownCount[player]; i += 1) {
+        maker = libCCAI_TechKnown[player * 64 + i];
+        entry = libCCAI_gf_TechEntryOf(maker, product, kind);
+        if (entry < 0) { continue; }
+        for (; entry < libCCAI_port_TypeMakes(maker); entry += 1) {
+            if (libCCAI_port_MakeKind(maker, entry) != kind || libCCAI_port_MakeProduct(maker, entry) != product) { continue; }
+            if (libCCAI_gf_TechUnitForEntry(player, maker, entry, kind == libCCAI_MAKE_Attach, count, true) >= 0) { return i * 256 + entry; }
+        }
+    }
+    return fallback;
+}
+// Gas that hardly comes in (a tenth of the minerals gathered or less, after four minutes: a race whose gas is slow to
+// gather) - what the army can do without it, it does.
+bool libCCAI_gf_GasStarved(int player) {
+    return libCCAI_port_Time() > 240 && libCCAI_port_Gathered(player, 1) * 10 < libCCAI_port_Gathered(player, 0);
+}
+// A gas-starved player must keep its mineral economy and production moving. An
+// unavailable tech step can be tried again when enough gas is in stock.
+bool libCCAI_gf_TechGasUnavailable(int player, int cost) {
+    int missingGas;
+    missingGas = cost - libCCAI_port_Stock(player, 1);
+    if (missingGas <= 0 || !libCCAI_gf_GasStarved(player)) { return false; }
+    libCCAI_TechBlockedGas[player] = MaxI(libCCAI_TechBlockedGas[player], missingGas);
+    return true;
+}
+
+bool libCCAI_gf_TechIssueStructureMorph(int player, int maker, int form) {
+    if (libCCAI_EcoMorphMaker[player] == maker + 1) { libCCAI_EcoMorphUntil[player] = 0; }
+    if (libCCAI_port_OrderMorph(maker, form)) { return true; }
+    libCCAI_TechMorphRejected[player] = libCCAI_TechMorphRejected[player] + 1;
+    return false;
+}
+
+// 0 means no morph route, -1 means handled or waiting, and a positive result is a
+// prerequisite unit to pass to the current tech walk.
+int libCCAI_gf_TechStructureMorphGoal(int player, int goal, int keep, int count, bool additional) {
+    int i;
+    int u;
+    int type;
+    int next;
+    int maker;
+    int from;
+    int form;
+    int hold;
+    int busy;
+    int busyFrom;
+    int busyForm;
+    int now;
+    int need;
+    int minerals;
+    int gas;
+    bool submitted;
+    if (!libCCAI_port_TypeIsStructure(goal)) { return 0; }
+    if ((additional && libCCAI_port_MorphPending(player, goal)) ||
+        (!additional && libCCAI_port_MorphBegun(player, goal))) { return -1; }
+    maker = -1;
+    from = 0;
+    form = 0;
+    hold = 0;
+    busy = -1;
+    busyFrom = 0;
+    busyForm = 0;
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(player, i);
+        type = libCCAI_port_UnitExactType(u);
+        if (!libCCAI_port_TypeIsStructure(type) || type == goal) { continue; }
+        next = libCCAI_port_StructureMorphNext(type, goal);
+        if (next == 0) { continue; }
+        if (hold == 0 || next == goal) { hold = libCCAI_port_UnitType(u); }
+        if (!libCCAI_port_UnitReady(u)) { continue; }
+        if (libCCAI_port_UnitBusy(u)) {
+            if (busy < 0 || (next == goal && busyForm != goal)) {
+                busy = u;
+                busyFrom = type;
+                busyForm = next;
+            }
+            continue;
+        }
+        if (maker < 0 || next == goal) { maker = u; from = type; form = next; }
+        if (next == goal) { break; }
+    }
+    if (maker < 0 && busy >= 0) {
+        maker = busy;
+        from = busyFrom;
+        form = busyForm;
+    }
+    if (maker < 0) {
+        if (hold != 0) {
+            libCCAI_TechHold[player] = hold;
+            return -1;
+        }
+        // Start the normal build chain for a missing origin of the requested form.
+        for (i = 0; i < libCCAI_TechKnownCount[player]; i += 1) {
+            type = libCCAI_TechKnown[player * 64 + i];
+            if (libCCAI_port_StructureMorphNext(type, goal) > 0 &&
+                libCCAI_gf_TechMakerOf(player, type, libCCAI_MAKE_Build) >= 0) { return type; }
+        }
+        return 0;
+    }
+    if ((additional && libCCAI_port_MorphPending(player, form)) ||
+        (!additional && libCCAI_port_MorphBegun(player, form))) {
+        libCCAI_TechHold[player] = hold;
+        return -1;
+    }
+    need = libCCAI_port_StructureMorphGate(player, from, form);
+    if (need < 0 || need == goal || need == form) { return 0; }
+    if (need > 0) { return need; }
+    minerals = libCCAI_port_MorphCost(from, form, 0);
+    gas = libCCAI_port_MorphCost(from, form, 1);
+    if (libCCAI_gf_TechGasUnavailable(player, gas)) { return 0; }
+    if (libCCAI_gf_ArmyMoney(player, keep) < minerals || libCCAI_port_Stock(player, 1) < gas) {
+        libCCAI_TechWantA[player] = minerals;
+        libCCAI_TechWantB[player] = gas;
+        return -1;
+    }
+    now = libCCAI_port_Time();
+    if (maker == busy) {
+        if (now >= libCCAI_EcoMorphUntil[player] || libCCAI_EcoMorphMaker[player] == maker + 1) {
+            libCCAI_EcoMorphMaker[player] = maker + 1;
+            libCCAI_EcoMorphBorn[player] = libCCAI_port_UnitBorn[maker];
+            libCCAI_EcoMorphUntil[player] = now + 2;
+        }
+        libCCAI_TechHold[player] = libCCAI_port_UnitType(maker);
+        return -1;
+    }
+    if (now < libCCAI_TechMorphAt[player]) {
+        if (libCCAI_TechMorphPendingForm[player] == form) { return -1; }
+        return 0;
+    }
+    libCCAI_TechMorphAt[player] = now + 5;
+    submitted = libCCAI_gf_TechIssueStructureMorph(player, maker, form);
+    // The catalog gate and costs are shared by buildings of this exact form.
+    // An order refusal can be specific to the first instance.
+    for (i = 0; !submitted && i < count; i += 1) {
+        u = libCCAI_port_UnitAt(player, i);
+        if (u == maker || libCCAI_port_UnitExactType(u) != from ||
+            !libCCAI_port_UnitReady(u) || libCCAI_port_UnitBusy(u)) { continue; }
+        submitted = libCCAI_gf_TechIssueStructureMorph(player, u, form);
+    }
+    if (!submitted) {
+        libCCAI_TechMorphPendingForm[player] = 0;
+        return 0;
+    }
+    libCCAI_TechMorphPendingForm[player] = form;
+    libCCAI_TechMorphs[player] = libCCAI_TechMorphs[player] + 1;
+    libCCAI_TechLast[player] = form;
+    return -1;
+}
+
+int libCCAI_gf_TechStructureMorph(int player, int goal, int keep, int count) {
+    return libCCAI_gf_TechStructureMorphGoal(player, goal, keep, count, false);
+}
+
 // Get on with what stands between the player and a thing. The thing is either the use of an
 // entry by a maker (entry >= 0: everything the entry asks for, for that unit), or a unit of a
 // type (entry < 0). One step a call: the first thing missing is followed down - a structure to
@@ -1278,8 +1717,12 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
     int product;
     int maker;
     int found;
+    int morph;
+    int minerals;
+    int gas;
     bool missing;
     bool attach;
+    bool checkRecipe;
     want = 0;
     action = libCCAI_TECH_None;
     product = 0;
@@ -1288,17 +1731,21 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
         if (want != 0) {
             if (!(more && level == 0) && libCCAI_gf_ArmyHas(player, want, count) > 0) { return true; }
             attach = false;
-            mk = libCCAI_gf_TechMakerOf(player, want, libCCAI_MAKE_Build);
+            mk = libCCAI_gf_TechPreferReadyMaker(player, want, libCCAI_MAKE_Build, count);
             if (mk < 0) {
-                mk = libCCAI_gf_TechMakerOf(player, want, libCCAI_MAKE_Attach);
+                mk = libCCAI_gf_TechPreferReadyMaker(player, want, libCCAI_MAKE_Attach, count);
                 attach = true;
             }
             if (mk < 0) {
+                morph = libCCAI_gf_TechStructureMorph(player, want, keep, count);
+                if (morph < 0) { return true; }
+                if (morph > 0 && morph != want) { want = morph; continue; }
                 libCCAI_TechStuck[player] = want;
                 return false;
             }
             maker = libCCAI_TechKnown[player * 64 + mk / 256];
-            found = libCCAI_gf_TechUnitOf(player, maker, attach, count);
+            found = libCCAI_gf_TechUnitForEntry(player, maker, mk % 256, attach, count, true);
+            if (found < 0) { found = libCCAI_gf_TechUnitOf(player, maker, attach, count); }
             if (found < 0 && attach) {
                 // An add-on needs its maker free: one that is busy will be, one that is not there is got first.
                 if (libCCAI_gf_ArmyHas(player, maker, count) > 0) { return true; }
@@ -1324,31 +1771,23 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
         for (i = 0; i < n && !missing; i += 1) {
             if (libCCAI_port_CondMet(player, uid, type, entry, i)) { continue; }
             kind = libCCAI_port_MakeCondKind(type, entry, i);
-            what = libCCAI_port_MakeCondWhat(type, entry, i);
+            what = libCCAI_port_MakeCondWhat(player, type, entry, i);
             if (what == 0) { return false; }
             // Read as missing while a finished one stands there: the reading is off (a count, a
             // branch of an "or"); the engine has the last word when the order is given.
-            if (kind == libCCAI_COND_Have && libCCAI_gf_TechHasReady(player, what, count)) {
-                mk = libCCAI_port_MakeCondForm(type, entry, i);
-                if (mk == what || libCCAI_TechMorphs[player] > 20 || libCCAI_port_MorphCost(what, mk, 0) + libCCAI_port_MorphCost(what, mk, 1) <= 0) { continue; }
-                // A dearer shape of what the player has (a Lair of a Hatchery): one is told to change.
-                if (libCCAI_port_MorphBegun(player, mk)) { return true; }
-                if (libCCAI_gf_ArmyMoney(player, keep) < libCCAI_port_MorphCost(what, mk, 0) || libCCAI_port_Stock(player, 1) < libCCAI_port_MorphCost(what, mk, 1)) {
-                    libCCAI_TechWantA[player] = libCCAI_port_MorphCost(what, mk, 0);
-                    libCCAI_TechWantB[player] = libCCAI_port_MorphCost(what, mk, 1);
-                    return true;
-                }
-                found = libCCAI_gf_TechUnitOf(player, what, false, count);
-                if (found < 0) { libCCAI_TechHold[player] = what; }
-                if (found >= 0) {
-                    libCCAI_port_OrderMorph(found, mk);
-                    libCCAI_TechMorphs[player] = libCCAI_TechMorphs[player] + 1;
-                    libCCAI_TechLast[player] = mk;
-                }
-                return true;
-            }
             missing = true;
-            if (kind == libCCAI_COND_Have) { want = what; }
+            if (kind == libCCAI_COND_Have) {
+                mk = libCCAI_port_MakeCondForm(type, entry, i);
+                if (mk > 0 && mk != what) {
+                    morph = libCCAI_gf_TechStructureMorph(player, mk, keep, count);
+                    if (morph < 0) { return true; }
+                    if (morph > 0) { want = morph; continue; }
+                }
+                // An exact count or alias can be stricter than the planner's base-type census.
+                // Leave those cases to the engine without hiding later prerequisites.
+                if (libCCAI_gf_TechHasReady(player, what, count)) { missing = false; continue; }
+                want = what;
+            }
             else if (kind == libCCAI_COND_Behavior) {
                 // A buff from a structure beside the maker. The maker builds it itself: one a
                 // maker, next to itself. Anyone else builds it: one is got like any structure.
@@ -1368,8 +1807,15 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
                 if (uid < 0) { return false; }
                 mk = libCCAI_gf_TechEntryOf(type, what, libCCAI_MAKE_Attach);
                 if (mk < 0) { return false; }
-                // An add-on going up, or the maker at work: wait.
-                if (libCCAI_port_UnitHasAddon(uid) || libCCAI_port_UnitQueue(uid) > 0) { return true; }
+                if (libCCAI_port_UnitHasAddon(uid)) {
+                    if (level != 0 || action != libCCAI_TECH_None || libCCAI_port_AttachPending(uid, type, entry, i)) { return true; }
+                    found = libCCAI_gf_TechUnitOf(player, type, true, count);
+                    if (found < 0) { return false; }
+                    // Check the original recipe again with the free maker's local conditions.
+                    uid = found;
+                    break;
+                }
+                if (libCCAI_port_UnitQueue(uid) > 0) { return true; }
                 if (libCCAI_UnitNoAttach[uid]) { return false; }
                 entry = mk;
                 product = what;
@@ -1377,17 +1823,19 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
             }
             else {
                 if (libCCAI_port_UpgradeBegun(player, what)) { return true; }
-                mk = libCCAI_gf_TechMakerOf(player, what, libCCAI_MAKE_Research);
+                mk = libCCAI_gf_TechPreferReadyMaker(player, what, libCCAI_MAKE_Research, count);
                 if (mk < 0) { return false; }
                 maker = libCCAI_TechKnown[player * 64 + mk / 256];
-                found = libCCAI_gf_TechUnitOf(player, maker, false, count);
+                found = libCCAI_gf_TechUnitForEntry(player, maker, mk % 256, false, count, true);
+                checkRecipe = found >= 0;
+                if (!checkRecipe) { found = libCCAI_gf_TechUnitForEntry(player, maker, mk % 256, false, count, false); }
                 if (found < 0) {
                     if (libCCAI_gf_ArmyHas(player, maker, count) > 0) { return true; }
                     want = maker;
                 }
                 else {
-                    type = maker;
-                    entry = mk - (mk / 256) * 256;
+                    type = libCCAI_port_UnitExactType(found);
+                    entry = libCCAI_gf_TechResearchEntry(player, found, maker, mk % 256, type, checkRecipe);
                     uid = found;
                     product = what;
                     action = libCCAI_TECH_Research;
@@ -1397,15 +1845,20 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
         if (missing) { continue; }
         if (action == libCCAI_TECH_None) { return false; }
         // A carrier core that already stands deploys for nothing: its price was paid when it was trained.
-        if (!(action == libCCAI_TECH_Build && libCCAI_port_CoreStands(player, type, libCCAI_port_MakeProduct(type, entry))) && (libCCAI_gf_ArmyMoney(player, keep) < libCCAI_port_MakeCost(type, entry, 0) || libCCAI_port_Stock(player, 1) < libCCAI_port_MakeCost(type, entry, 1))) {
-            libCCAI_TechWantA[player] = libCCAI_port_MakeCost(type, entry, 0);
-            libCCAI_TechWantB[player] = libCCAI_port_MakeCost(type, entry, 1);
-            if (action == libCCAI_TECH_Build) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoMoney); }
-            return true;
+        if (action != libCCAI_TECH_Build || !libCCAI_port_CoreStands(player, type, entry)) {
+            minerals = libCCAI_port_MakeCost(type, entry, 0);
+            gas = libCCAI_port_MakeCost(type, entry, 1);
+            if (libCCAI_gf_TechGasUnavailable(player, gas)) { return false; }
+            if (libCCAI_gf_ArmyMoney(player, keep) < minerals || libCCAI_port_Stock(player, 1) < gas) {
+                libCCAI_TechWantA[player] = minerals;
+                libCCAI_TechWantB[player] = gas;
+                if (action == libCCAI_TECH_Build) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoMoney); }
+                return true;
+            }
         }
-        libCCAI_TechLast[player] = product;
         if (action == libCCAI_TECH_Build) {
-            libCCAI_gf_ArmyStructure(player, role, type, entry, keep);
+            if (!libCCAI_gf_ArmyStructure(player, role, type, entry, keep)) { return false; }
+            libCCAI_TechLast[player] = product;
             return true;
         }
         if (action == libCCAI_TECH_Attach) {
@@ -1416,19 +1869,21 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
                 libCCAI_UnitNoAttach[uid] = true;
                 return false;
             }
-            if (libCCAI_port_OrderAttach(uid, product)) {
-                libCCAI_TechAttached[player] = libCCAI_TechAttached[player] + 1;
-                libCCAI_UnitAttachAt[uid] = libCCAI_port_Time();
-                libCCAI_UnitRestUntil[uid] = libCCAI_port_Time() + libCCAI_port_MakeTime(type, entry) + 3;
-            }
+            if (!libCCAI_port_OrderAttachRecipe(uid, product, type, entry)) { return false; }
+            libCCAI_TechAttached[player] = libCCAI_TechAttached[player] + 1;
+            libCCAI_UnitAttachAt[uid] = libCCAI_port_Time();
+            libCCAI_UnitRestUntil[uid] = libCCAI_port_Time() + libCCAI_port_MakeTime(type, entry) + 3;
         }
-        else if (libCCAI_port_OrderResearch(uid, product)) { libCCAI_TechResearched[player] = libCCAI_TechResearched[player] + 1; }
+        else {
+            if (!libCCAI_port_OrderResearchRecipe(uid, type, entry)) { return false; }
+            libCCAI_TechResearched[player] = libCCAI_TechResearched[player] + 1;
+        }
+        libCCAI_TechLast[player] = product;
         return true;
     }
     return false;
 }
-// Money left over goes into upgrades: any research a free structure of the player offers, that
-// is not begun and whose conditions stand. One every five seconds.
+// Fallback for hosts without the upgrades tactic: one surplus research every five seconds.
 void libCCAI_gf_TechSpend(int player, int keep, int count) {
     int i;
     int e;
@@ -1440,20 +1895,31 @@ void libCCAI_gf_TechSpend(int player, int keep, int count) {
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(player, i);
         if (!libCCAI_port_UnitReady(u) || libCCAI_port_UnitQueue(u) > 0) { continue; }
-        type = libCCAI_port_UnitType(u);
+        type = libCCAI_port_UnitExactType(u);
         makes = libCCAI_port_TypeMakes(type);
         for (e = 0; e < makes; e += 1) {
             if (libCCAI_port_MakeKind(type, e) != libCCAI_MAKE_Research) { continue; }
             upgrade = libCCAI_port_MakeProduct(type, e);
             if (libCCAI_port_UpgradeBegun(player, upgrade) || !libCCAI_gf_TechCan(player, u, type, e)) { continue; }
             if (libCCAI_gf_ArmyMoney(player, keep) < libCCAI_port_MakeCost(type, e, 0) || libCCAI_port_Stock(player, 1) < libCCAI_port_MakeCost(type, e, 1)) { continue; }
-            if (!libCCAI_port_OrderResearch(u, upgrade)) { continue; }
+            if (!libCCAI_port_OrderResearchRecipe(u, type, e)) { continue; }
             libCCAI_TechResearched[player] = libCCAI_TechResearched[player] + 1;
             libCCAI_TechSpendAt[player] = libCCAI_port_Time() + 5;
             return;
         }
     }
 }
+// Keep a small reserve of air-only fighters and allow more while reconnaissance calls for them.
+bool libCCAI_gf_ArmyAirSpecialistAllowed(int player, int at, int supply) {
+    int air;
+    int total;
+    if (libCCAI_OptHits[at] % 4 != 2 || libCCAI_OptHave[at] < 2) { return true; }
+    air = libCCAI_FoeAirWorth[player] + libCCAI_ForeAir[player];
+    total = libCCAI_FoeValue[player] + libCCAI_ForeTotal[player];
+    return air > 0 && (air * 2 >= total ||
+        libCCAI_OptHave[at] * libCCAI_OptSupply[at] * total < supply * air);
+}
+
 // What the army needs built, then its units from every maker that is free.
 // The mix: every option in use gets an equal share of the army's supply, an option that can hit
 // air a larger one the more of what the enemy showed flies; a free maker trains the option
@@ -1464,16 +1930,185 @@ void libCCAI_gf_TechSpend(int player, int keep, int count) {
 // structure, an add-on, a research, as deep as that goes), then more makers, then upgrades.
 // ponytail: air against ground is the only matching of the enemy so far; armour, range and
 // splash, and what the enemy's structures promise, when the knowledge of the enemy holds them.
-// Gas that hardly comes in (a tenth of the minerals gathered or less, after four minutes: a race whose gas is slow to
-// gather) - what the army can do without it, it does.
-bool libCCAI_gf_GasStarved(int player) {
-    return libCCAI_port_Time() > 240 && libCCAI_port_Gathered(player, 1) * 10 < libCCAI_port_Gathered(player, 0);
+// Against observed combat aircraft, prefer an available answer. If it needs technology,
+// use the cheapest eligible path instead of waiting behind unrelated tech in the option list.
+int libCCAI_gf_ArmyAirOption(int player, int now, int money, int gas, int supply, int room) {
+    int at;
+    int best;
+    int rank;
+    int bestRank;
+    bool starved;
+    best = -1;
+    bestRank = -1;
+    if (libCCAI_FoeAirWorth[player] <= 0) { return best; }
+    starved = libCCAI_gf_GasStarved(player);
+    for (at = player * 30; at < player * 30 + libCCAI_OptCount[player]; at += 1) {
+        if ((libCCAI_OptHits[at] / 2) % 2 == 0 || libCCAI_OptFails[at] >= 3 || now < libCCAI_OptBlocked[at]) { continue; }
+        if (!libCCAI_gf_ArmyAirSpecialistAllowed(player, at, supply)) { continue; }
+        rank = 0;
+        if (!starved || libCCAI_OptCostB[at] <= gas) { rank = 1; }
+        if (libCCAI_OptReady[at] && (libCCAI_OptCostB[at] == 0 || libCCAI_OptCostB[at] <= gas)) {
+            rank = 2;
+            if (libCCAI_OptOn[at]) { rank = 3; }
+            // A ready recipe may still lack the minerals or supply to answer the aircraft now.
+            if (libCCAI_OptCostA[at] <= money && libCCAI_OptSupply[at] <= room) {
+                rank += 2;
+                if (libCCAI_OptOpen[at]) { rank += 2; }
+            }
+        }
+        if (rank > bestRank || (rank == bestRank && libCCAI_OptScore[at] < libCCAI_OptScore[best])) {
+            best = at;
+            bestRank = rank;
+        }
+    }
+    return best;
 }
+
+int libCCAI_gf_ArmyAirExtraWeight(int air, int foe, int total, int antiAir) {
+    int target;
+    int deficit;
+    int gap;
+    if (air <= 0 || foe <= 0 || total <= 0) { return 0; }
+    // A confirmed all-air army calls for at least 80 percent, leaving room for an army on the ground.
+    target = 80 * MinI(air, foe) / foe;
+    gap = 100 - target;
+    deficit = target * total - 100 * antiAir;
+    if (deficit <= 0) { return 0; }
+    return (deficit + gap - 1) / gap;
+}
+
+int libCCAI_gf_ArmyRecipe(int player, int uid, int at, int maker) {
+    int i;
+    int slot;
+    int entry;
+    bool hasRecipe;
+    hasRecipe = maker == libCCAI_OptMaker[at];
+    if (hasRecipe && libCCAI_gf_TechCan(player, uid, maker, libCCAI_OptEntry[at]) &&
+        libCCAI_port_TrainRecipeReady(uid, maker, libCCAI_OptEntry[at])) { return libCCAI_OptEntry[at]; }
+    for (i = 0; i < libCCAI_OptAltCount[at]; i += 1) {
+        slot = at * libCCAI_ARMY_AlternateRecipes + i;
+        if (libCCAI_OptAltMaker[slot] != maker) { continue; }
+        hasRecipe = true;
+        entry = libCCAI_OptAltEntry[slot];
+        if (libCCAI_gf_TechCan(player, uid, maker, entry) && libCCAI_port_TrainRecipeReady(uid, maker, entry)) { return entry; }
+    }
+    if (hasRecipe) { return -2; }
+    return -1;
+}
+
+bool libCCAI_gf_ArmyOtherProducer(int player, int failed, int at, int count) {
+    int i;
+    int uid;
+    for (i = 0; i < count; i += 1) {
+        uid = libCCAI_port_UnitAt(player, i);
+        if (uid < 0 || uid == failed || !libCCAI_port_UnitReady(uid)) { continue; }
+        // A busy or temporarily gated producer can still use the recipe later.
+        if (libCCAI_gf_ArmyRecipe(player, uid, at, libCCAI_port_UnitType(uid)) != -1) { return true; }
+    }
+    return false;
+}
+
+// The aircraft can complete a ground objective using its own attack order.
+bool libCCAI_gf_ArmyIslandFlier(int type) {
+    return type > 0 && (libCCAI_port_TypeHits(type) / 512) % 2 == 1 &&
+        libCCAI_port_TypeAttacks(type) && libCCAI_port_TypeFight(type, 0) > 0 &&
+        !libCCAI_port_TypeIsStructure(type) && !libCCAI_port_TypeStill(type);
+}
+
+int libCCAI_gf_ArmyIslandOption(int player, int count, int now, int gas) {
+    int at;
+    int i;
+    int u;
+    int type;
+    int pending;
+    int best;
+    int rank;
+    int bestRank;
+    int target;
+    bool hasFlier;
+    bool starved;
+    if (libCCAI_ArmyMode[player] != libCCAI_ARMY_Attack ||
+        libCCAI_ArmyIslandTarget[player] <= 0 || libCCAI_ArmyIslandTarget[player] > libCCAI_KnownCount[player]) { return -1; }
+    target = player * 64 + libCCAI_ArmyIslandTarget[player] - 1;
+    hasFlier = false;
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(player, i);
+        type = libCCAI_port_UnitExactType(u);
+        if (libCCAI_gf_ArmyIslandFlier(type)) {
+            type = libCCAI_port_TypeBase(type);
+            if (libCCAI_gf_ArmyOptionOf(player, type) >= 0 && !libCCAI_gf_ConfigIsSupport(player, type)) { hasFlier = true; }
+        }
+        pending = libCCAI_UnitAsked[u] - 1;
+        if (pending >= 0 && now - libCCAI_UnitAskedAt[u] <= libCCAI_ARMY_OrderConfirm &&
+            libCCAI_gf_ArmyIslandFlier(libCCAI_OptType[pending]) && !libCCAI_gf_ConfigIsSupport(player, libCCAI_OptType[pending])) { return -1; }
+    }
+    if (hasFlier && (now >= libCCAI_ArmyIslandAirUntil[player] ||
+        libCCAI_port_Distance(libCCAI_KnownX[target], libCCAI_KnownY[target],
+            libCCAI_ArmyIslandAirX[player], libCCAI_ArmyIslandAirY[player]) >= 2.0)) { return -1; }
+    best = -1;
+    bestRank = -1;
+    starved = libCCAI_gf_GasStarved(player);
+    for (at = player * 30; at < player * 30 + libCCAI_OptCount[player]; at += 1) {
+        type = libCCAI_OptType[at];
+        if (!libCCAI_gf_ArmyIslandFlier(type) || libCCAI_gf_ConfigIsSupport(player, type)) { continue; }
+        for (i = 0; i < count; i += 1) {
+            u = libCCAI_port_UnitAt(player, i);
+            if (libCCAI_port_UnitQueue(u) > 0 && libCCAI_port_TrainHas(u, type)) { return -1; }
+        }
+        if (libCCAI_OptFails[at] >= 3 || now < libCCAI_OptBlocked[at]) { continue; }
+        rank = 0;
+        if (!starved || libCCAI_OptCostB[at] <= gas) { rank = 1; }
+        if (libCCAI_OptReady[at] && libCCAI_OptCostB[at] <= gas) { rank = 2; }
+        if (rank > bestRank || (rank == bestRank && libCCAI_OptScore[at] < libCCAI_OptScore[best])) {
+            best = at;
+            bestRank = rank;
+        }
+    }
+    return best;
+}
+
+void libCCAI_gf_ArmyRecordOrder(int player, int uid, int at, int maker, int recipe, int now) {
+    libCCAI_ArmyWhy[player * 10 + 9] = libCCAI_ArmyWhy[player * 10 + 9] + 1;
+    libCCAI_OptHave[at] = libCCAI_OptHave[at] + 1;
+    libCCAI_UnitAsked[uid] = at + 1;
+    libCCAI_UnitAskedAt[uid] = now;
+    libCCAI_UnitAskedMaker[uid] = maker;
+    libCCAI_UnitAskedEntry[uid] = recipe;
+    if (maker != libCCAI_OptMaker[at]) { libCCAI_ArmyAltOrders[player] = libCCAI_ArmyAltOrders[player] + 1; }
+    else if (recipe != libCCAI_OptEntry[at]) { libCCAI_ArmyAltCommandOrders[player] = libCCAI_ArmyAltCommandOrders[player] + 1; }
+}
+
+int libCCAI_gf_ArmyIslandOrder(int player, int count, int at, int money, int gas, int room, int now) {
+    int i;
+    int u;
+    int maker;
+    int recipe;
+    if (at < 0 || !libCCAI_OptReady[at] || money < libCCAI_OptCostA[at] ||
+        gas < libCCAI_OptCostB[at] || room < libCCAI_OptSupply[at]) { return -1; }
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(player, i);
+        if (libCCAI_UnitAsked[u] != 0 || now < libCCAI_UnitRestUntil[u] ||
+            u == libCCAI_ArmyHoldUnit[player] - 1 || !libCCAI_port_UnitReady(u) || !libCCAI_port_TrainOpen(u)) { continue; }
+        maker = libCCAI_port_UnitType(u);
+        if (maker == libCCAI_TechHold[player]) { continue; }
+        recipe = libCCAI_gf_ArmyRecipe(player, u, at, maker);
+        if (recipe < 0) { continue; }
+        if (!libCCAI_port_OrderTrainRecipe(u, libCCAI_OptType[at], maker, recipe)) {
+            libCCAI_UnitRestUntil[u] = now + 15;
+            continue;
+        }
+        libCCAI_gf_ArmyRecordOrder(player, u, at, maker, recipe, now);
+        return u;
+    }
+    return -1;
+}
+
 void libCCAI_gf_ArmyProduce(int player, int count) {
     int coming;
     int i;
     int k;
     int u;
+    int candidate;
     int n;
     int at;
     int now;
@@ -1489,12 +2124,38 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
     int weight;
     int total;
     int best;
+    int pass;
     int share;
     int bestShare;
+    int bestRecipe;
+    int firstRefusal;
+    int secondRefusal;
+    int recipe;
     int rate;
+    int makerRate;
+    int recipeRate;
     int off;
+    int airOption;
+    int airWeight;
+    int airExtra;
+    int airReady;
+    int airRoom;
+    int islandOption;
+    int islandMaker;
+    int spareLimit;
+    bool islandDemand;
     bool air;
     bool missing;
+    bool alternateIdle;
+    bool spawnedMaker;
+    bool workerYield;
+    bool spareBudget;
+    bool onPlan;
+    bool ordered;
+    bool checkedOpen;
+    bool makerOpen;
+    libCCAI_ArmyAirCounter[player] = 0;
+    libCCAI_EcoIslandSupply[player] = 0;
     n = libCCAI_OptCount[player];
     if (n == 0 || libCCAI_ArmyOn[player] == 0 || libCCAI_EcoHome[player] == 0) { return; }
     off = 0;
@@ -1516,11 +2177,13 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         keep += libCCAI_ModelCostA[player * 8 + libCCAI_ROLE_Worker] * libCCAI_gf_EcoWorkerPriority(player) / 100;
     }
     libCCAI_ArmyKeep[player] = keep;
+    islandDemand = libCCAI_ArmyMode[player] == libCCAI_ARMY_Attack && libCCAI_ArmyIslandTarget[player] > 0;
     // What there is of every option, and whether some maker can train it now.
     supply = 0;
     for (i = 0; i < n; i += 1) {
         libCCAI_OptHave[player * 30 + i] = 0;
         libCCAI_OptReady[player * 30 + i] = false;
+        libCCAI_OptOpen[player * 30 + i] = false;
     }
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(player, i);
@@ -1532,8 +2195,24 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
             if (!libCCAI_OptOn[player * 30 + k]) { off += libCCAI_OptSupply[player * 30 + k]; }
         }
         if (!libCCAI_port_UnitReady(u)) { continue; }
+        checkedOpen = false;
+        makerOpen = false;
         for (at = player * 30; at < player * 30 + n; at += 1) {
-            if (libCCAI_OptOn[at] && !libCCAI_OptReady[at] && libCCAI_OptMaker[at] == type && libCCAI_gf_TechCan(player, u, type, libCCAI_OptEntry[at])) { libCCAI_OptReady[at] = true; }
+            air = libCCAI_FoeAirWorth[player] > 0 && (libCCAI_OptHits[at] / 2) % 2 == 1;
+            if (!libCCAI_OptOn[at] && !air &&
+                (!islandDemand || !libCCAI_gf_ArmyIslandFlier(libCCAI_OptType[at]))) { continue; }
+            if (libCCAI_OptReady[at] && (!air || libCCAI_OptOpen[at] || (checkedOpen && !makerOpen))) { continue; }
+            recipe = libCCAI_gf_ArmyRecipe(player, u, at, type);
+            if (recipe < 0) { continue; }
+            libCCAI_OptReady[at] = true;
+            if (air) {
+                if (!checkedOpen) {
+                    checkedOpen = true;
+                    makerOpen = libCCAI_UnitAsked[u] == 0 && now >= libCCAI_UnitRestUntil[u] &&
+                        u != libCCAI_ArmyHoldUnit[player] - 1 && libCCAI_port_TrainOpen(u);
+                }
+                if (makerOpen) { libCCAI_OptOpen[at] = true; }
+            }
         }
     }
     money = libCCAI_gf_ArmyMoney(player, keep);
@@ -1544,7 +2223,7 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         // enough to go or the game is past its opening: a Protoss started a stargate, a robotics
         // facility and a forge at 4:17-5:00 with five units, and an Elite attack came at 5:20.
         if (libCCAI_ArmyOn[player] < libCCAI_ARMY_MaxOn && ((now >= libCCAI_ARMY_TechOpen && libCCAI_ArmyOn[player] < 2 && money > 100) || libCCAI_ArmyCount[player] >= libCCAI_ArmyOn[player] * libCCAI_ARMY_OnEvery || (money > libCCAI_ARMY_Spare && (libCCAI_ArmyCount[player] >= libCCAI_ARMY_AttackAt || now > libCCAI_STRAT_ArmyUntil)))) {
-            if (libCCAI_gf_ArmyTurnOn(player, false)) { libCCAI_ArmyGrowAt[player] = now + 20; }
+            if (libCCAI_gf_ArmyTurnOn(player)) { libCCAI_ArmyGrowAt[player] = now + 20; }
         }
         else if (libCCAI_ArmyOn[player] >= libCCAI_ARMY_MaxOn && money > libCCAI_ARMY_Spare && gas > 100) {
             // The unit in use that suits the enemy worst (the cheapest among equals) gives way,
@@ -1563,7 +2242,7 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
             }
             if (!air && best >= 0 && k > libCCAI_gf_ArmyTurnScore(player, best) + libCCAI_ARMY_Better) {
                 libCCAI_OptRetired[best] = true;
-                if (libCCAI_gf_ArmyTurnOn(player, false)) {
+                if (libCCAI_gf_ArmyTurnOn(player)) {
                     libCCAI_OptOn[best] = false;
                     libCCAI_ArmyOn[player] = libCCAI_ArmyOn[player] - 1;
                 }
@@ -1572,12 +2251,17 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
             }
         }
     }
-    if (libCCAI_EnemyAir[player] > 0) {
-        air = false;
-        for (i = 0; i < n; i += 1) {
-            if (libCCAI_OptOn[player * 30 + i] && (libCCAI_OptHits[player * 30 + i] / 2) % 2 == 1) { air = true; }
+    room = libCCAI_port_SupplyCap(player) - libCCAI_port_SupplyUsed(player);
+    airOption = libCCAI_gf_ArmyAirOption(player, now, money, gas, supply, room);
+    if (airOption >= 0) {
+        libCCAI_ArmyAirCounter[player] = libCCAI_OptType[airOption] * 10;
+        if (libCCAI_OptReady[airOption]) { libCCAI_ArmyAirCounter[player] = libCCAI_ArmyAirCounter[player] + 1; }
+        if (!libCCAI_OptOn[airOption]) {
+            libCCAI_OptOn[airOption] = true;
+            libCCAI_OptRetired[airOption] = false;
+            libCCAI_ArmyOn[player] = libCCAI_ArmyOn[player] + 1;
+            libCCAI_ArmyAirStarts[player] = libCCAI_ArmyAirStarts[player] + 1;
         }
-        if (!air) { libCCAI_gf_ArmyTurnOn(player, true); }
     }
     // Minerals piling up while gas is short: the cheapest unit that costs no gas comes (back) into
     // use, even as a fifth kind; the minerals have nothing else to go into. One already in use
@@ -1614,25 +2298,34 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
     // what its entry asks for (for a maker that has an add-on going up, else a free one).
     libCCAI_TechWantA[player] = 0;
     libCCAI_TechWantB[player] = 0;
+    libCCAI_TechBlockedGas[player] = 0;
     libCCAI_TechHold[player] = 0;
     missing = false;
-    for (i = 0; i < n && !missing; i += 1) {
+    islandOption = -1;
+    if (airOption < 0 || libCCAI_FoeAirWorth[player] * 2 < libCCAI_FoeValue[player]) {
+        islandOption = libCCAI_gf_ArmyIslandOption(player, count, now, gas);
+    }
+    for (i = -2; i < n && !missing; i += 1) {
         at = player * 30 + i;
-        if (!libCCAI_OptOn[at] || libCCAI_OptReady[at]) { continue; }
-        if (libCCAI_gf_ArmyHas(player, libCCAI_OptMaker[at], count) == 0 && libCCAI_OptStruct[at] != 0) {
-            missing = true;
-            libCCAI_gf_TechDo(player, libCCAI_OptStruct[at], -1, -1, libCCAI_ROLE_Factory, keep, count, false);
+        if (i == -2) { at = airOption; }
+        else if (i == -1) { at = islandOption; }
+        else if (at == airOption || at == islandOption) { continue; }
+        if (at < 0 || (!libCCAI_OptOn[at] && at != islandOption) || libCCAI_OptReady[at]) { continue; }
+        type = libCCAI_OptMaker[at];
+        if (libCCAI_gf_ArmyHas(player, type, count) == 0 && libCCAI_OptStruct[at] != 0) {
+            missing = libCCAI_gf_TechDo(player, libCCAI_OptStruct[at], -1, -1, libCCAI_ROLE_Factory, keep, count, false);
             continue;
         }
         u = -1;
         for (k = 0; k < count; k += 1) {
-            if (libCCAI_port_UnitType(libCCAI_port_UnitAt(player, k)) != libCCAI_OptMaker[at] || !libCCAI_port_UnitReady(libCCAI_port_UnitAt(player, k))) { continue; }
-            if (libCCAI_port_UnitHasAddon(libCCAI_port_UnitAt(player, k))) { u = libCCAI_port_UnitAt(player, k); break; }
-            if ((u < 0 || libCCAI_UnitNoAttach[u]) && libCCAI_port_UnitQueue(libCCAI_port_UnitAt(player, k)) == 0) { u = libCCAI_port_UnitAt(player, k); }
+            candidate = libCCAI_port_UnitAt(player, k);
+            if (libCCAI_port_UnitType(candidate) != type || !libCCAI_port_UnitReady(candidate)) { continue; }
+            if (libCCAI_port_UnitHasAddon(candidate)) { u = candidate; break; }
+            if ((u < 0 || libCCAI_UnitNoAttach[u]) && libCCAI_port_UnitQueue(candidate) == 0) { u = candidate; }
         }
         // No maker free (all at work, no larva just now): what the player as a whole lacks is
         // still got; only what hangs on the maker itself (an add-on, a buff) waits for one.
-        if (libCCAI_gf_TechDo(player, libCCAI_OptMaker[at], libCCAI_OptEntry[at], u, libCCAI_ROLE_Tech, keep, count, false)) { missing = true; }
+        if (libCCAI_gf_TechDo(player, type, libCCAI_OptEntry[at], u, libCCAI_ROLE_Tech, keep, count, false)) { missing = true; }
     }
     // A core that deploys into a maker of the army and stands idle is put down where it stands: a CABAL offense crawler trained
     // for a second maker stood idle from 820 s to the end, the maker it was for long forgotten, with 3000 minerals unspent (26.11.2026).
@@ -1640,7 +2333,7 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         u = libCCAI_port_UnitAt(player, k);
         if (libCCAI_port_TypeDeploysInto(libCCAI_port_UnitType(u)) == 0 || !libCCAI_port_UnitReady(u) || !libCCAI_port_UnitIdle(u) || libCCAI_UnitJob[u] != libCCAI_JOB_None) { continue; }
         for (i = 0; i < n; i += 1) {
-            if (libCCAI_OptOn[player * 30 + i] && libCCAI_OptStruct[player * 30 + i] == libCCAI_port_TypeDeploysInto(libCCAI_port_UnitType(u))) {
+            if ((libCCAI_OptOn[player * 30 + i] || player * 30 + i == islandOption) && libCCAI_OptStruct[player * 30 + i] == libCCAI_port_TypeDeploysInto(libCCAI_port_UnitType(u))) {
                 libCCAI_port_OrderDeploy(u, libCCAI_port_UnitX(u), libCCAI_port_UnitY(u));
                 break;
             }
@@ -1659,13 +2352,27 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         makers = 0;
         idle = 0;
         coming = 0;
+        alternateIdle = false;
+        spawnedMaker = libCCAI_OptMaker[at] != libCCAI_OptStruct[at];
         for (k = 0; k < count; k += 1) {
             u = libCCAI_port_UnitAt(player, k);
-            if (libCCAI_port_UnitType(u) != libCCAI_OptStruct[at]) { continue; }
+            type = libCCAI_port_UnitType(u);
+            if (type != libCCAI_OptStruct[at]) {
+                if (alternateIdle || libCCAI_gf_ArmyRecipe(player, u, at, type) < 0 ||
+                    !libCCAI_port_UnitReady(u) || !libCCAI_port_UnitIdle(u) ||
+                    libCCAI_port_UnitQueue(u) > 0 || now < libCCAI_UnitRestUntil[u]) { continue; }
+                if (spawnedMaker && type == libCCAI_OptMaker[at]) { idle += 1; }
+                else { alternateIdle = true; }
+                continue;
+            }
             makers += 1;
             if (!libCCAI_port_UnitReady(u)) { coming += 1; }
-            else if (libCCAI_port_UnitQueue(u) == 0 && libCCAI_port_UnitIdle(u) && now >= libCCAI_UnitRestUntil[u]) { idle += 1; }
+            else if (!spawnedMaker && libCCAI_port_UnitQueue(u) == 0 && libCCAI_port_UnitIdle(u) && now >= libCCAI_UnitRestUntil[u]) { idle += 1; }
         }
+        // Use the available alternate before buying a preferred factory for this product.
+        if (makers == 0 && alternateIdle) { continue; }
+        // An idle host does not imply an idle spawned producer. Use the producers already available.
+        if (spawnedMaker && (idle > 0 || alternateIdle)) { continue; }
         // One going up holds the next back unless money piles up (a Protoss with 1300 minerals had
         // two gateways at 5:00: each new one waited for the last to finish).
         // Makers of a kind by the share of its unit in the army (as weighed last step): eight barracks
@@ -1679,17 +2386,17 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         // Minerals piling up: two more makers a hall, and up to 12 in all.
         k = libCCAI_ARMY_MaxFactories;
         if (libCCAI_port_Stock(player, 0) > libCCAI_ARMY_Surplus) { share += 2 * libCCAI_EcoHalls[player]; k += 4; }
-        libCCAI_DbgMk[0] += 1;
-        if (makers >= k) { libCCAI_DbgMk[1] += 1; }
-        if (makers >= share) { libCCAI_DbgMk[2] += 1; }
-        if (idle > 0 && money <= libCCAI_ARMY_Spare) { libCCAI_DbgMk[3] += 1; }
-        if (coming > 0 && money < libCCAI_ARMY_Spare) { libCCAI_DbgMk[4] += 1; }
-        if (money - weight < 2 * libCCAI_OptCostA[at]) { libCCAI_DbgMk[5] += 1; }
+        libCCAI_DbgMk[0] = libCCAI_DbgMk[0] + 1;
+        if (makers >= k) { libCCAI_DbgMk[1] = libCCAI_DbgMk[1] + 1; }
+        if (makers >= share) { libCCAI_DbgMk[2] = libCCAI_DbgMk[2] + 1; }
+        if (idle > 0 && money <= libCCAI_ARMY_Spare) { libCCAI_DbgMk[3] = libCCAI_DbgMk[3] + 1; }
+        if (coming > 0 && money < libCCAI_ARMY_Spare) { libCCAI_DbgMk[4] = libCCAI_DbgMk[4] + 1; }
+        if (money - weight < 2 * libCCAI_OptCostA[at]) { libCCAI_DbgMk[5] = libCCAI_DbgMk[5] + 1; }
         // Behind the enemy: a maker more a hall, at once.
         if (libCCAI_EcoArmyFirst[player]) { share += libCCAI_EcoHalls[player]; }
         // A maker standing idle while money lies over (it waits for an add-on, or has nothing it may train) no longer holds the next one back (TvP ob17: 700 minerals at 7:00, one barracks, one factory).
         if ((idle > 0 && money <= libCCAI_ARMY_Spare) || (coming > 0 && money < libCCAI_ARMY_Spare) || makers >= k || makers >= share || money - weight < 2 * libCCAI_OptCostA[at]) { continue; }
-        libCCAI_DbgMk[6] += 1;
+        libCCAI_DbgMk[6] = libCCAI_DbgMk[6] + 1;
         libCCAI_gf_TechDo(player, libCCAI_OptStruct[at], -1, -1, libCCAI_ROLE_Factory, keep + weight + 2 * libCCAI_OptCostA[at], count, true);
         // With more bases the money comes faster: a maker more every ten seconds while it piles up.
         libCCAI_ArmyMakerAt[player] = now + 30;
@@ -1701,7 +2408,7 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
     // No army yet, the workers are many, and the first army structure is only a little money away: the economy leaves that money alone.
     libCCAI_EcoArmyWant[player] = 0;
     if (libCCAI_ArmyCount[player] == 0 && now >= 100 && libCCAI_EcoWorkers[player] >= 16 && libCCAI_TechWantA[player] > 0) { libCCAI_EcoArmyWant[player] = libCCAI_TechWantA[player]; }
-    if (!missing && money > libCCAI_ARMY_Spare) { libCCAI_gf_TechSpend(player, keep, count); }
+    if (!libCCAI_TechManagedResearch && !missing && money > libCCAI_ARMY_Spare) { libCCAI_gf_TechSpend(player, keep, count); }
     // Gas left over: the gas units in use stand behind an add-on most makers lack (the tech lab of
     // a barracks). One maker without it is held back from training until it has one.
     k = libCCAI_ArmyHoldUnit[player] - 1;
@@ -1743,10 +2450,17 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         money -= libCCAI_TechWantA[player];
         gas -= libCCAI_TechWantB[player];
     }
+    room = libCCAI_port_SupplyCap(player) - libCCAI_port_SupplyUsed(player);
+    airRoom = room;
+    if (islandOption >= 0 && room > 0) { airRoom = MaxI(0, room - libCCAI_OptSupply[islandOption]); }
+    airWeight = 0;
+    airReady = -1;
     for (i = 0; i < n; i += 1) {
         at = player * 30 + i;
         libCCAI_OptWeight[at] = 0;
-        if (!libCCAI_OptOn[at]) { continue; }
+        // Research and production capacity also read these shares. Leave out options
+        // that the current army and enemy mix prevent us from producing.
+        if (!libCCAI_OptOn[at] || !libCCAI_gf_ArmyAirSpecialistAllowed(player, at, supply)) { continue; }
         weight = 10;
         // A larger share the better it suits what the enemy fights with (air against air included).
         weight += libCCAI_gf_ArmyFitOpt(player, at);
@@ -1771,29 +2485,48 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         }
         libCCAI_OptWeight[at] = weight;
         total += weight;
+        if (libCCAI_OptReady[at] && now >= libCCAI_OptBlocked[at] && (libCCAI_OptHits[at] / 2) % 2 == 1 &&
+            weight > 0 && libCCAI_OptSupply[at] <= airRoom && libCCAI_OptCostA[at] <= money &&
+            (libCCAI_OptCostB[at] == 0 || libCCAI_OptCostB[at] <= gas)) {
+            airWeight += weight;
+            if (airReady < 0 || (libCCAI_OptOpen[at] && !libCCAI_OptOpen[airReady]) ||
+                (libCCAI_OptOpen[at] == libCCAI_OptOpen[airReady] && weight > libCCAI_OptWeight[airReady])) { airReady = at; }
+        }
         if (libCCAI_OptCostB[at] > 0) { libCCAI_EcoGasNeed[player] = true; }
     }
-    room = libCCAI_port_SupplyCap(player) - libCCAI_port_SupplyUsed(player);
+    if (airReady >= 0) {
+        airExtra = libCCAI_gf_ArmyAirExtraWeight(libCCAI_FoeAirWorth[player], libCCAI_FoeValue[player], total, airWeight);
+        libCCAI_OptWeight[airReady] = libCCAI_OptWeight[airReady] + airExtra;
+        total += airExtra;
+    }
+    islandMaker = libCCAI_gf_ArmyIslandOrder(player, count, islandOption, money, gas, room, now);
+    if (islandMaker >= 0) {
+        money -= libCCAI_OptCostA[islandOption];
+        gas -= libCCAI_OptCostB[islandOption];
+        room -= libCCAI_OptSupply[islandOption];
+        supply += libCCAI_OptSupply[islandOption];
+        if (!libCCAI_OptOn[islandOption]) { off += libCCAI_OptSupply[islandOption]; }
+    }
+    else if (islandOption >= 0) {
+        // Keep the first aircraft's food open while its recipe is unavailable.
+        libCCAI_EcoIslandSupply[player] = libCCAI_OptSupply[islandOption];
+        if (room > 0) { room = MaxI(0, room - libCCAI_EcoIslandSupply[player]); }
+    }
     rate = 0;
+    spareLimit = libCCAI_port_SupplyMax(player) / 4;
     libCCAI_EcoYield[player] = false;
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(player, i);
         // An order given here before is settled first, whatever the maker has become since (a
         // larva is an egg by now, of no maker type: its order was never settled, nor counted).
-        if (libCCAI_UnitAsked[u] != 0) {
+        if (u != islandMaker && libCCAI_UnitAsked[u] != 0) {
             // Told to train a moment ago and training nothing: that order was dropped.
             at = libCCAI_UnitAsked[u] - 1;
-            // The maker rests a little (it may be busy with something that is no training: an
-            // add-on, a lift); the kind is left alone a little; three drops in a row set the kind
-            // aside for three minutes. A taken order wipes the count. (Before: 60 s, and three
-            // drops put a kind out for good - with add-ons going up, marines went out that way and
-            // barracks stood idle with minerals piling up.)
-            // Started: it shows in the queue. Dropped: the maker is free and shows nothing. Busy
-            // with an order of its own (preparing it, say): not known yet, asked again next step,
-            // up to ARMY_OrderConfirm seconds, then taken as dropped.
+            // A queue that is taking shape can be confirmed on a later step.
+            // Only the producer rests unless the primary recipe has no other live producer.
             // Started also when the maker is no longer what it was (a larva that became an egg shows no queue: its
             // zergling orders were all taken as dropped, 7 in 7 minutes, and the kind set aside again and again).
-            if (libCCAI_port_UnitQueue(u) > 0 || libCCAI_port_UnitType(u) != libCCAI_OptMaker[at]) {
+            if (libCCAI_port_TrainStarted(u) || libCCAI_port_UnitType(u) != libCCAI_UnitAskedMaker[u]) {
                 libCCAI_ArmyStarted[player] = libCCAI_ArmyStarted[player] + 1;
                 libCCAI_OptFails[at] = 0;
                 libCCAI_UnitAsked[u] = 0;
@@ -1802,18 +2535,24 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
             else {
                 libCCAI_UnitAsked[u] = 0;
                 libCCAI_UnitRestUntil[u] = now + 15;
-                libCCAI_OptBlocked[at] = now + 15;
-                libCCAI_OptDrops[at] += 1000;
+                libCCAI_OptDrops[at] = libCCAI_OptDrops[at] + 1000;
+                if (libCCAI_UnitAskedMaker[u] != libCCAI_OptMaker[at] || libCCAI_UnitAskedEntry[u] != libCCAI_OptEntry[at]) {
+                    libCCAI_ArmyWhy[player * 10] = libCCAI_ArmyWhy[player * 10] + 1;
+                    continue;
+                }
                 if (libCCAI_DbgDrops < 4) {
                     libCCAI_DbgDrop[libCCAI_DbgDrops * 2] = now * 100 + (at - player * 30);
                     libCCAI_DbgDrop[libCCAI_DbgDrops * 2 + 1] = libCCAI_port_Stock(player, 0) * 1000 + MinI(MaxI(libCCAI_port_SupplyCap(player) - libCCAI_port_SupplyUsed(player), 0), 999);
                     libCCAI_DbgDrops += 1;
                 }
                 libCCAI_ArmyWhy[player * 10] = libCCAI_ArmyWhy[player * 10] + 1;
-                // Dropped for want of minerals, gas or supply at that moment (the money went to something else in the
-                // same step): the kind is not at fault and is not counted against (three counts took the kind out of
-                // use for three minutes: a Zerg's zerglings, 7 drops in 7 minutes, and larvae stood idle).
-                if (libCCAI_port_Stock(player, 0) >= libCCAI_OptCostA[at] && libCCAI_port_Stock(player, 1) >= libCCAI_OptCostB[at] && libCCAI_port_SupplyCap(player) - libCCAI_port_SupplyUsed(player) >= libCCAI_OptSupply[at]) { libCCAI_OptFails[at] = libCCAI_OptFails[at] + 1; }
+                // Temporary budget pressure and a single maker's problem leave other production available.
+                if (libCCAI_port_Stock(player, 0) < libCCAI_OptCostA[at] ||
+                    libCCAI_port_Stock(player, 1) < libCCAI_OptCostB[at] ||
+                    libCCAI_port_SupplyCap(player) - libCCAI_port_SupplyUsed(player) < libCCAI_OptSupply[at] ||
+                    libCCAI_gf_ArmyOtherProducer(player, u, at, count)) { continue; }
+                libCCAI_OptBlocked[at] = now + 15;
+                libCCAI_OptFails[at] = libCCAI_OptFails[at] + 1;
                 if (libCCAI_OptFails[at] >= 3) {
                     libCCAI_OptFails[at] = 0;
                     libCCAI_OptBlocked[at] = now + 180;
@@ -1828,81 +2567,106 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         if (!libCCAI_port_UnitReady(u)) { continue; }
         type = libCCAI_port_UnitType(u);
         k = -1;
+        makerRate = 0;
+        workerYield = false;
+        spareBudget = money > libCCAI_ARMY_Spare && off < spareLimit;
         for (at = player * 30; at < player * 30 + n; at += 1) {
-            if (libCCAI_OptOn[at] && libCCAI_OptMaker[at] == type && libCCAI_OptReady[at]) { k = at; }
+            onPlan = libCCAI_OptOn[at];
+            if (now < libCCAI_OptBlocked[at] || (onPlan && !libCCAI_OptReady[at])) { continue; }
+            // A separate idle factory can spend surplus on a recipe outside the current mix.
+            if (!onPlan && (k >= 0 || !spareBudget || libCCAI_OptFails[at] >= 3 ||
+                money < libCCAI_OptCostA[at] || (libCCAI_OptCostB[at] > 0 && gas < libCCAI_OptCostB[at]) ||
+                room < libCCAI_OptSupply[at] || off + libCCAI_OptSupply[at] > spareLimit)) { continue; }
+            if (libCCAI_FxSupport[player] && libCCAI_gf_ConfigIsSupport(player, libCCAI_OptType[at])) { continue; }
+            recipe = libCCAI_gf_ArmyRecipe(player, u, at, type);
+            if (recipe < 0) { continue; }
+            k = at;
+            if (!onPlan) { continue; }
+            if (libCCAI_OptCostB[at] > 0 && gas < libCCAI_OptCostB[at]) { continue; }
+            recipeRate = libCCAI_OptSupply[at] * 1000 / MaxI(libCCAI_port_MakeTime(type, recipe), 1);
+            makerRate = MaxI(makerRate, recipeRate);
+            if (money >= libCCAI_OptCostA[at]) { workerYield = true; }
         }
         if (k < 0) { continue; }
         // The supply the army will take, for the economy's forecast: per 1000 seconds.
-        rate += libCCAI_OptSupply[k] * 1000 / libCCAI_OptTime[k];
+        if (makerRate > 0) { rate += makerRate * libCCAI_port_TrainLanes(u); }
         // Makers the workers come from too (larvae): the army takes its turn at them while it
         // is less than a quarter of the workers in supply.
         // ... and only for a unit it can pay now: a Keiron citadel yielded for units that wanted gas there was none of, and no worker was
         // trained after the first (13 workers at the 15th minute, the gas structures empty).
-        if (libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Worker, type) && supply * 4 < libCCAI_EcoWorkers[player] && libCCAI_port_Stock(player, 0) >= libCCAI_OptCostA[k] && libCCAI_port_Stock(player, 1) >= libCCAI_OptCostB[k]) { libCCAI_EcoYield[player] = true; }
+        if (workerYield && libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Worker, type) && supply * 4 < libCCAI_EcoWorkers[player]) { libCCAI_EcoYield[player] = true; }
         // Making something, or busy with an order of its own (turning into its other shape:
         // eight gateways turning into warp gates dropped every order given meanwhile).
-        if (libCCAI_port_UnitQueue(u) > 0 || !libCCAI_port_UnitIdle(u)) {
+        if (u == islandMaker) { continue; }
+        if (!libCCAI_port_TrainOpen(u)) {
             libCCAI_ArmyWhy[player * 10 + 2] = libCCAI_ArmyWhy[player * 10 + 2] + 1;
             continue;
         }
-        libCCAI_DbgPass[0] += 1;
-        if (type == libCCAI_TechHold[player] || u == libCCAI_ArmyHoldUnit[player] - 1 || now < libCCAI_UnitRestUntil[u]) { libCCAI_DbgPass[1] += 1; continue; }
-        // The option furthest below its share that this maker can train; when the maker will not
-        // take it, that option is left alone for a while and the next one is tried.
+        libCCAI_DbgPass[0] = libCCAI_DbgPass[0] + 1;
+        if (type == libCCAI_TechHold[player] || u == libCCAI_ArmyHoldUnit[player] - 1 || now < libCCAI_UnitRestUntil[u]) { libCCAI_DbgPass[1] = libCCAI_DbgPass[1] + 1; continue; }
+        // An immediate refusal only rules out this option on this producer.
+        firstRefusal = -1;
+        secondRefusal = -1;
+        ordered = false;
         for (weight = 0; weight < 3; weight += 1) {
             best = -1;
             bestShare = 0;
-            for (at = player * 30; at < player * 30 + n; at += 1) {
-                if (!libCCAI_OptOn[at] || libCCAI_OptMaker[at] != type || libCCAI_OptWeight[at] == 0) { continue; }
-                // Support units a faction module looks after are made by it (the Zerg queens).
-                if (libCCAI_FxSupport[player] && libCCAI_gf_ConfigIsSupport(player, libCCAI_OptType[at])) { continue; }
-                if (now < libCCAI_OptBlocked[at]) { libCCAI_ArmyWhy[player * 10 + 3] = libCCAI_ArmyWhy[player * 10 + 3] + 1; continue; }
-                if (money < libCCAI_OptCostA[at]) { libCCAI_ArmyWhy[player * 10 + 4] = libCCAI_ArmyWhy[player * 10 + 4] + 1; continue; }
-                // The gas kept for a step of the tech chain is no reason to refuse a kind that costs none (gas went negative: a Scrin's
-                // seven portals made nothing for twelve minutes with 15000 minerals).
-                if (libCCAI_OptCostB[at] > 0 && gas < libCCAI_OptCostB[at]) { libCCAI_ArmyWhy[player * 10 + 5] = libCCAI_ArmyWhy[player * 10 + 5] + 1; continue; }
-                if (room < libCCAI_OptSupply[at]) { libCCAI_ArmyWhy[player * 10 + 6] = libCCAI_ArmyWhy[player * 10 + 6] + 1; continue; }
-                if (!libCCAI_gf_TechCan(player, u, type, libCCAI_OptEntry[at])) { libCCAI_ArmyWhy[player * 10 + 7] = libCCAI_ArmyWhy[player * 10 + 7] + 1; continue; }
-                share = libCCAI_OptWeight[at] * 1000 / total;
-                if (supply > 0) { share -= libCCAI_OptHave[at] * libCCAI_OptSupply[at] * 1000 / supply; }
-                if (best < 0 || share > bestShare) { best = at; bestShare = share; }
-            }
-            // Nothing in use it can train (a barracks without the add-on its kinds ask for) while
-            // money lies unspent: the cheapest thing it can train, so that no maker stands idle.
-            // Kinds out of use hold a quarter of the supply limit at most: past it the room is kept for the kinds in
-            // use (a2_GDI: 56 riflemen and 56 missile troopers, both long out of use, held the army at 200/200 with
-            // 15000 "no supply" refusals for its tanks and aircraft).
-            if (best < 0 && money > libCCAI_ARMY_Spare && off * 4 < libCCAI_port_SupplyMax(player)) {
+            bestRecipe = -1;
+            // Use the least fulfilled share first. With surplus, a second pass may buy
+            // the cheapest inactive option, leaving at least three quarters of supply for the plan.
+            for (pass = 0; pass < 2 && best < 0; pass += 1) {
+                if (pass == 1 && !spareBudget) { break; }
                 for (at = player * 30; at < player * 30 + n; at += 1) {
-                    if (libCCAI_OptOn[at] || libCCAI_OptMaker[at] != type || libCCAI_OptFails[at] >= 3 || now < libCCAI_OptBlocked[at]) { continue; }
+                    if (at == firstRefusal || at == secondRefusal || libCCAI_OptOn[at] != (pass == 0)) { continue; }
+                    if (pass == 0 && libCCAI_OptWeight[at] == 0) { continue; }
+                    if (pass == 1 && (libCCAI_OptFails[at] >= 3 || off + libCCAI_OptSupply[at] > spareLimit)) { continue; }
+                    if (!libCCAI_gf_ArmyAirSpecialistAllowed(player, at, supply)) { continue; }
                     if (libCCAI_FxSupport[player] && libCCAI_gf_ConfigIsSupport(player, libCCAI_OptType[at])) { continue; }
-                    // A unit that does not hit is support and keeps its ratio here too (Nod against Terran Hard: 36 repair drones,
-                    // the cheapest thing its makers had, beside some forty fighters at 25 minutes, 24.11.2026).
-                    if (!libCCAI_port_TypeAttacks(libCCAI_OptType[at]) && libCCAI_OptHave[at] * libCCAI_ARMY_SupportRatio >= libCCAI_ArmyCount[player]) { continue; }
-                    if (money < libCCAI_OptCostA[at] || (libCCAI_OptCostB[at] > 0 && gas < libCCAI_OptCostB[at]) || room < libCCAI_OptSupply[at]) { continue; }
-                    if (!libCCAI_gf_TechCan(player, u, type, libCCAI_OptEntry[at])) { continue; }
-                    if (best < 0 || libCCAI_OptCostA[at] + 2 * libCCAI_OptCostB[at] < libCCAI_OptCostA[best] + 2 * libCCAI_OptCostB[best]) { best = at; }
+                    candidate = 0;
+                    if (now < libCCAI_OptBlocked[at]) { candidate = 3; }
+                    else if (money < libCCAI_OptCostA[at]) { candidate = 4; }
+                    else if (libCCAI_OptCostB[at] > 0 && gas < libCCAI_OptCostB[at]) { candidate = 5; }
+                    else if (room < libCCAI_OptSupply[at]) { candidate = 6; }
+                    if (candidate > 0) {
+                        if (pass == 0) { libCCAI_ArmyWhy[player * 10 + candidate] = libCCAI_ArmyWhy[player * 10 + candidate] + 1; }
+                        continue;
+                    }
+                    recipe = libCCAI_gf_ArmyRecipe(player, u, at, type);
+                    if (recipe < 0) {
+                        if (pass == 0 && recipe == -2) { libCCAI_ArmyWhy[player * 10 + 7] = libCCAI_ArmyWhy[player * 10 + 7] + 1; }
+                        continue;
+                    }
+                    if (pass == 0) {
+                        share = libCCAI_OptWeight[at] * 1000 / total;
+                        if (supply > 0) { share -= libCCAI_OptHave[at] * libCCAI_OptSupply[at] * 1000 / supply; }
+                    } else {
+                        if (!libCCAI_port_TypeAttacks(libCCAI_OptType[at]) &&
+                            libCCAI_OptHave[at] * libCCAI_ARMY_SupportRatio >= libCCAI_ArmyCount[player]) { continue; }
+                        share = 0 - libCCAI_OptCostA[at] - 2 * libCCAI_OptCostB[at];
+                    }
+                    if (best < 0 || share > bestShare) { best = at; bestShare = share; bestRecipe = recipe; }
                 }
             }
-            if (best < 0) { libCCAI_DbgPass[2] += 1; break; }
-            if (!libCCAI_port_OrderTrain(u, libCCAI_OptType[best])) {
-                libCCAI_DbgPass[3] += 1;
-                libCCAI_OptBlocked[best] = now + 20;
-                libCCAI_OptDrops[best] += 1;
+            if (best < 0) { libCCAI_DbgPass[2] = libCCAI_DbgPass[2] + 1; break; }
+            if (!libCCAI_port_OrderTrainRecipe(u, libCCAI_OptType[best], type, bestRecipe)) {
+                libCCAI_DbgPass[3] = libCCAI_DbgPass[3] + 1;
+                libCCAI_OptDrops[best] = libCCAI_OptDrops[best] + 1;
                 libCCAI_ArmyWhy[player * 10 + 8] = libCCAI_ArmyWhy[player * 10 + 8] + 1;
+                if (firstRefusal < 0) { firstRefusal = best; }
+                else { secondRefusal = best; }
+                if (!libCCAI_port_TrainOpen(u)) { break; }
                 continue;
             }
-            libCCAI_ArmyWhy[player * 10 + 9] = libCCAI_ArmyWhy[player * 10 + 9] + 1;
+            ordered = true;
+            libCCAI_gf_ArmyRecordOrder(player, u, best, type, bestRecipe, now);
             if (!libCCAI_OptOn[best]) { off += libCCAI_OptSupply[best]; }
             money -= libCCAI_OptCostA[best];
             gas -= libCCAI_OptCostB[best];
             room -= libCCAI_OptSupply[best];
             supply += libCCAI_OptSupply[best];
-            libCCAI_OptHave[best] = libCCAI_OptHave[best] + 1;
-            libCCAI_UnitAsked[u] = best + 1;
-            libCCAI_UnitAskedAt[u] = now;
             break;
         }
+        if (firstRefusal >= 0 && !ordered) { libCCAI_UnitRestUntil[u] = now + 5; }
     }
     libCCAI_EcoSupplyRate[player] = rate;
 }
@@ -1911,6 +2675,10 @@ void libCCAI_gf_ArmyRally(int player, fixed hx, fixed hy) {
     int i;
     int n;
     fixed d;
+    fixed previousX;
+    fixed previousY;
+    previousX = libCCAI_ArmyEnemyX[player];
+    previousY = libCCAI_ArmyEnemyY[player];
     libCCAI_ArmyEnemyX[player] = hx;
     libCCAI_ArmyEnemyY[player] = hy;
     for (i = 1; i <= 15; i += 1) {
@@ -1919,6 +2687,9 @@ void libCCAI_gf_ArmyRally(int player, fixed hx, fixed hy) {
         libCCAI_ArmyEnemyX[player] = libCCAI_port_StartX(i);
         libCCAI_ArmyEnemyY[player] = libCCAI_port_StartY(i);
         break;
+    }
+    if (libCCAI_ArmyEnemyX[player] != previousX || libCCAI_ArmyEnemyY[player] != previousY) {
+        libCCAI_ArmyStartCleared[player] = false;
     }
     libCCAI_ArmyRallyX[player] = hx;
     libCCAI_ArmyRallyY[player] = hy;
@@ -1950,101 +2721,356 @@ int libCCAI_gf_ArmyValue(int type) {
 void libCCAI_gf_PowerAdd(int player, int slot, int type, int n, bool flies) {
     int s;
     int hits;
+    int t;
+    int i;
+    int plane;
     fixed dpsG;
     fixed dpsA;
-    fixed dps;
     fixed life;
     fixed hit;
+    fixed groundScale;
+    fixed airScale;
+    fixed units;
     s = player * 8 + slot;
+    t = s * 4;
     if (type <= 0) {
         libCCAI_PwDpsG[s] = 0.0;
         libCCAI_PwDpsA[s] = 0.0;
-        libCCAI_PwBonusArm[s] = 0.0;
-        libCCAI_PwBonusLight[s] = 0.0;
+        for (i = t; i < t + 4; i += 1) {
+            libCCAI_PwBonus[i] = 0.0;
+            libCCAI_PwTraitLife[i] = 0.0;
+        }
         libCCAI_PwLifeG[s] = 0.0;
         libCCAI_PwLifeA[s] = 0.0;
-        libCCAI_PwLifeArm[s] = 0.0;
-        libCCAI_PwLifeLight[s] = 0.0;
         libCCAI_PwHitsG[s] = 0.0;
         libCCAI_PwHitsA[s] = 0.0;
         libCCAI_PwArmor[s] = 0.0;
         return;
     }
     if (n <= 0) { return; }
+    units = IntToFixed(n);
     hits = libCCAI_port_TypeHits(type);
     dpsG = IntToFixed(libCCAI_port_TypeFight(type, 0)) / 10.0;
     dpsA = IntToFixed(libCCAI_port_TypeFight(type, 1)) / 10.0;
     life = IntToFixed(libCCAI_port_TypeFight(type, 2)) / 100.0;
     hit = IntToFixed(libCCAI_port_TypeFight(type, 5)) / 10.0;
+    groundScale = 1.0;
+    airScale = 1.0;
     if (life > 0.0 && IntToFixed(libCCAI_port_TypeFight(type, 3)) / 10.0 < libCCAI_ARMY_MeleeReach) {
-        dpsG = dpsG * libCCAI_ARMY_MeleeShare;
-        dpsA = dpsA * libCCAI_ARMY_MeleeShare;
+        groundScale = libCCAI_ARMY_MeleeShare;
+        airScale = libCCAI_ARMY_MeleeShare;
     }
     if (hit > 0.0) {
-        libCCAI_PwHitsG[s] = libCCAI_PwHitsG[s] + dpsG / hit * IntToFixed(n);
-        libCCAI_PwHitsA[s] = libCCAI_PwHitsA[s] + dpsA / hit * IntToFixed(n);
+        libCCAI_PwHitsG[s] = libCCAI_PwHitsG[s] + dpsG * groundScale / hit * units;
+        libCCAI_PwHitsA[s] = libCCAI_PwHitsA[s] + dpsA * airScale / hit * units;
     }
-    libCCAI_PwArmor[s] = libCCAI_PwArmor[s] + IntToFixed(libCCAI_port_TypeFight(type, 4)) / 10.0 * life * IntToFixed(n);
+    libCCAI_PwArmor[s] = libCCAI_PwArmor[s] + IntToFixed(libCCAI_port_TypeFight(type, 4)) / 10.0 * life * units;
     if (dpsG == 0.0 && dpsA == 0.0 && life == 0.0) {
         life = IntToFixed(libCCAI_gf_ArmyValue(type)) / 100.0;
         if (hits % 2 == 1 || hits == 0) { dpsG = life; }
         if ((hits / 2) % 2 == 1) { dpsA = life; }
     }
     // Splash: worth more against a crowd.
-    if ((hits / 16) % 2 == 1) { dpsG = dpsG * 1.3; }
-    dps = dpsG;
-    if (dpsA > dps) { dps = dpsA; }
-    libCCAI_PwDpsG[s] = libCCAI_PwDpsG[s] + dpsG * IntToFixed(n);
-    libCCAI_PwDpsA[s] = libCCAI_PwDpsA[s] + dpsA * IntToFixed(n);
-    if ((hits / 4) % 2 == 1) { libCCAI_PwBonusArm[s] = libCCAI_PwBonusArm[s] + dps * IntToFixed(n); }
-    if ((hits / 8) % 2 == 1) { libCCAI_PwBonusLight[s] = libCCAI_PwBonusLight[s] + dps * IntToFixed(n); }
-    if (flies) { libCCAI_PwLifeA[s] = libCCAI_PwLifeA[s] + life * IntToFixed(n); }
-    else { libCCAI_PwLifeG[s] = libCCAI_PwLifeG[s] + life * IntToFixed(n); }
-    if ((hits / 32) % 2 == 1) { libCCAI_PwLifeArm[s] = libCCAI_PwLifeArm[s] + life * IntToFixed(n); }
-    if ((hits / 64) % 2 == 1) { libCCAI_PwLifeLight[s] = libCCAI_PwLifeLight[s] + life * IntToFixed(n); }
+    if ((hits / 16) % 2 == 1) {
+        if (libCCAI_port_TypeFight(type, 10) > 0) { groundScale = groundScale * 1.3; }
+        if (libCCAI_port_TypeFight(type, 11) > 0) { airScale = airScale * 1.3; }
+    }
+    libCCAI_PwDpsG[s] = libCCAI_PwDpsG[s] + dpsG * groundScale * units;
+    libCCAI_PwDpsA[s] = libCCAI_PwDpsA[s] + dpsA * airScale * units;
+    if ((hits / 4) % 2 == 1) {
+        libCCAI_PwBonus[t] = libCCAI_PwBonus[t] + IntToFixed(libCCAI_port_TypeFight(type, 6)) / 10.0 * groundScale * units;
+        libCCAI_PwBonus[t + 1] = libCCAI_PwBonus[t + 1] + IntToFixed(libCCAI_port_TypeFight(type, 7)) / 10.0 * airScale * units;
+    }
+    if ((hits / 8) % 2 == 1) {
+        libCCAI_PwBonus[t + 2] = libCCAI_PwBonus[t + 2] + IntToFixed(libCCAI_port_TypeFight(type, 8)) / 10.0 * groundScale * units;
+        libCCAI_PwBonus[t + 3] = libCCAI_PwBonus[t + 3] + IntToFixed(libCCAI_port_TypeFight(type, 9)) / 10.0 * airScale * units;
+    }
+    life = life * units;
+    plane = 0;
+    if (flies) {
+        plane = 1;
+        libCCAI_PwLifeA[s] = libCCAI_PwLifeA[s] + life;
+    }
+    else { libCCAI_PwLifeG[s] = libCCAI_PwLifeG[s] + life; }
+    if ((hits / 32) % 2 == 1) { libCCAI_PwTraitLife[t + plane] = libCCAI_PwTraitLife[t + plane] + life; }
+    if ((hits / 64) % 2 == 1) { libCCAI_PwTraitLife[t + plane + 2] = libCCAI_PwTraitLife[t + plane + 2] + life; }
 }
-// Side a against side b: the cost ratio that would mean the same, in percent (100: even; 1000 at
-// most: b cannot hurt a or has nothing; 0: a cannot hurt b or has nothing).
-int libCCAI_gf_PowerVs(int player, int a, int b) {
+fixed libCCAI_gf_PowerDamage(int attacker, int target, fixed life) {
     int i;
+    fixed ground;
+    fixed air;
+    fixed damage;
+    fixed armor;
+    ground = libCCAI_PwLifeG[target] / life;
+    air = libCCAI_PwLifeA[target] / life;
+    damage = libCCAI_PwDpsG[attacker] * ground + libCCAI_PwDpsA[attacker] * air;
+    for (i = 0; i < 4; i += 1) {
+        damage = damage + libCCAI_PwBonus[attacker * 4 + i] * (libCCAI_PwTraitLife[target * 4 + i] / life);
+    }
+    // Armour takes up to half the damage off each hit.
+    armor = (libCCAI_PwHitsG[attacker] * ground + libCCAI_PwHitsA[attacker] * air) * (libCCAI_PwArmor[target] / life);
+    if (armor > damage / 2.0) { armor = damage / 2.0; }
+    return damage - armor;
+}
+// Normalize positive life and damage ratios by powers of four so their product fits in Galaxy fixed.
+// Restoring the scale after the square root needs only powers of two.
+int libCCAI_gf_PowerRatio(fixed lifeA, fixed lifeB, fixed dealA, fixed dealB) {
+    int i;
+    int scale;
+    fixed r;
+    fixed q;
+    scale = 0;
+    while (dealA / 4.0 >= dealB) { dealA = dealA / 4.0; scale += 1; }
+    while (dealB / 4.0 >= dealA) { dealB = dealB / 4.0; scale -= 1; }
+    while (lifeA / 4.0 >= lifeB) { lifeA = lifeA / 4.0; scale += 1; }
+    while (lifeB / 4.0 >= lifeA) { lifeB = lifeB / 4.0; scale -= 1; }
+    r = (dealA / dealB) * (lifeA / lifeB);
+    q = 1.0 + r / 2.0;
+    for (i = 0; i < 8; i += 1) { q = (q + r / q) / 2.0; }
+    for (i = 0; i < scale && q < 10.0; i += 1) { q = q * 2.0; }
+    for (i = scale; i < 0 && q > 0.0; i += 1) { q = q / 2.0; }
+    if (q >= 10.0) { return 1000; }
+    return FloorI(q * 100.0 + 0.5);
+}
+// Side a against side b as a percentage. Mutual inability to damage is even.
+int libCCAI_gf_PowerVs(int player, int a, int b) {
     int x;
     int y;
     fixed lifeA;
     fixed lifeB;
     fixed dealA;
     fixed dealB;
-    fixed r;
-    fixed q;
     x = player * 8 + a;
     y = player * 8 + b;
     lifeA = libCCAI_PwLifeG[x] + libCCAI_PwLifeA[x];
     lifeB = libCCAI_PwLifeG[y] + libCCAI_PwLifeA[y];
     if (lifeB <= 0.0) { return 1000; }
     if (lifeA <= 0.0) { return 0; }
-    // What each deals to the other, by what the other is made of (shares first: fixed numbers are small).
-    dealA = libCCAI_PwDpsG[x] * (libCCAI_PwLifeG[y] / lifeB) + libCCAI_PwDpsA[x] * (libCCAI_PwLifeA[y] / lifeB)
-        + 0.5 * (libCCAI_PwBonusArm[x] * (libCCAI_PwLifeArm[y] / lifeB) + libCCAI_PwBonusLight[x] * (libCCAI_PwLifeLight[y] / lifeB));
-    dealB = libCCAI_PwDpsG[y] * (libCCAI_PwLifeG[x] / lifeA) + libCCAI_PwDpsA[y] * (libCCAI_PwLifeA[x] / lifeA)
-        + 0.5 * (libCCAI_PwBonusArm[y] * (libCCAI_PwLifeArm[x] / lifeA) + libCCAI_PwBonusLight[y] * (libCCAI_PwLifeLight[x] / lifeA));
-    // Armour: every hit loses the other side's armour (not more than half of what it deals).
-    q = (libCCAI_PwHitsG[x] * (libCCAI_PwLifeG[y] / lifeB) + libCCAI_PwHitsA[x] * (libCCAI_PwLifeA[y] / lifeB)) * (libCCAI_PwArmor[y] / lifeB);
-    if (q > dealA / 2.0) { q = dealA / 2.0; }
-    dealA = dealA - q;
-    q = (libCCAI_PwHitsG[y] * (libCCAI_PwLifeG[x] / lifeA) + libCCAI_PwHitsA[y] * (libCCAI_PwLifeA[x] / lifeA)) * (libCCAI_PwArmor[x] / lifeA);
-    if (q > dealB / 2.0) { q = dealB / 2.0; }
-    dealB = dealB - q;
+    dealA = libCCAI_gf_PowerDamage(x, y, lifeB);
+    dealB = libCCAI_gf_PowerDamage(y, x, lifeA);
+    if (dealA <= 0.01 && dealB <= 0.01) { return 100; }
     if (dealB <= 0.01) { return 1000; }
     if (dealA <= 0.01) { return 0; }
-    r = (dealA / dealB) * (lifeA / lifeB);
-    if (r >= 100.0) { return 1000; }
-    // Its square root (Newton's steps; r is below 100).
-    q = 1.0 + r / 2.0;
-    for (i = 0; i < 8; i += 1) { q = (q + r / q) / 2.0; }
-    return FloorI(q * 100.0);
+    return libCCAI_gf_PowerRatio(lifeA, lifeB, dealA, dealB);
 }
-// What the enemy is known to fight with: for every type of fighting unit seen, the most seen at
-// one time over the last ARMY_Memory seconds (a unit that walks out of sight is not lost, one seen
-// twice is not counted twice; what was killed drops out when the memory runs out).
+// Advance the time buckets and compact entries that still contain an observation.
+int libCCAI_gf_FoeAdvanceMemory(int player, int epoch) {
+    int n;
+    int k;
+    int from;
+    int to;
+    int bucket;
+    int elapsed;
+    int remembered;
+    int kept;
+    bool hasHistory;
+    n = libCCAI_FoeTypes[player];
+    elapsed = epoch - libCCAI_FoeEpoch[player];
+    if (elapsed == 0) { return n; }
+    libCCAI_FoeEpoch[player] = epoch;
+    if (elapsed < 0 || elapsed >= libCCAI_ARMY_MemoryBuckets) { return 0; }
+    kept = 0;
+    for (k = 0; k < n; k += 1) {
+        from = player * 32 + k;
+        to = player * 32 + kept;
+        hasHistory = false;
+        for (bucket = 0; bucket < libCCAI_ARMY_MemoryBuckets; bucket += 1) {
+            remembered = 0;
+            if (bucket + elapsed < libCCAI_ARMY_MemoryBuckets) {
+                remembered = libCCAI_FoeHistory[from * libCCAI_ARMY_MemoryBuckets + bucket + elapsed];
+            }
+            libCCAI_FoeHistory[to * libCCAI_ARMY_MemoryBuckets + bucket] = remembered;
+            if (remembered > 0) { hasHistory = true; }
+        }
+        if (!hasHistory) { continue; }
+        libCCAI_FoeType[to] = libCCAI_FoeType[from];
+        libCCAI_FoeFlies[to] = libCCAI_FoeFlies[from];
+        kept += 1;
+    }
+    return kept;
+}
+
+int libCCAI_gf_FoeRemember(int slot, int seen) {
+    int bucket;
+    int first;
+    int last;
+    int remembered;
+    first = slot * libCCAI_ARMY_MemoryBuckets;
+    last = first + libCCAI_ARMY_MemoryBuckets - 1;
+    libCCAI_FoeHistory[last] = MaxI(libCCAI_FoeHistory[last], seen);
+    remembered = libCCAI_FoeHistory[last];
+    for (bucket = first; bucket < last; bucket += 1) { remembered = MaxI(remembered, libCCAI_FoeHistory[bucket]); }
+    return remembered;
+}
+
+void libCCAI_gf_FoeRecordLoss(int player, int type, bool flies) {
+    int slot;
+    int bucket;
+    int first;
+    for (slot = player * 32; slot < player * 32 + libCCAI_FoeTypes[player]; slot += 1) {
+        if (libCCAI_FoeType[slot] != type || libCCAI_FoeFlies[slot] != flies) { continue; }
+        first = slot * libCCAI_ARMY_MemoryBuckets;
+        for (bucket = first; bucket < first + libCCAI_ARMY_MemoryBuckets; bucket += 1) {
+            if (libCCAI_FoeHistory[bucket] > 0) { libCCAI_FoeHistory[bucket] = libCCAI_FoeHistory[bucket] - 1; }
+        }
+        return;
+    }
+}
+void libCCAI_gf_FoeAddTraits(int player, int traits, int worth, bool flies) {
+    int slot;
+    slot = player * 4;
+    if (flies) { slot += 1; }
+    if ((traits / 32) % 2 == 1) { libCCAI_FoeTraitWorth[slot] = libCCAI_FoeTraitWorth[slot] + worth; }
+    if ((traits / 64) % 2 == 1) { libCCAI_FoeTraitWorth[slot + 2] = libCCAI_FoeTraitWorth[slot + 2] + worth; }
+}
+void libCCAI_gf_FoeAddSplash(int player, int type, int worth, bool flies) {
+    int plane;
+    int reach;
+    int target;
+    int source;
+    for (plane = 0; plane < 2; plane += 1) {
+        reach = libCCAI_port_TypeFight(type, 10 + plane);
+        if (reach <= 0) { continue; }
+        target = player + 16 * plane;
+        source = target;
+        if (flies) { source += 32; }
+        libCCAI_FoeSplash[target] = libCCAI_FoeSplash[target] + worth;
+        libCCAI_FoeSplashRange[target] = MaxI(libCCAI_FoeSplashRange[target], reach);
+        libCCAI_FoeSplashFrom[source] = libCCAI_FoeSplashFrom[source] + worth;
+        libCCAI_FoeSplashReachFrom[source] = MaxI(libCCAI_FoeSplashReachFrom[source], reach);
+    }
+}
+int libCCAI_gf_ForecastMakers(int root) {
+    int head;
+    int tail;
+    int spawn;
+    int type;
+    if (root <= 0 || root >= 2048) { return 0; }
+    libCCAI_ForeMakers[0] = root;
+    libCCAI_ForeMarked[root] = true;
+    tail = 1;
+    for (head = 0; head < tail; head += 1) {
+        for (spawn = 0; true; spawn += 1) {
+            type = libCCAI_port_TypeSpawned(libCCAI_ForeMakers[head], spawn);
+            if (type == 0) { break; }
+            if (type < 0 || type >= 2048 || libCCAI_ForeMarked[type]) { continue; }
+            libCCAI_ForeMarked[type] = true;
+            libCCAI_ForeMakers[tail] = type;
+            tail += 1;
+        }
+    }
+    for (head = 0; head < tail; head += 1) { libCCAI_ForeMarked[libCCAI_ForeMakers[head]] = false; }
+    return tail;
+}
+int libCCAI_gf_ForecastProducts(int makers) {
+    int index;
+    int i;
+    int maker;
+    int entries;
+    int type;
+    int trains;
+    trains = 0;
+    for (index = 0; index < makers; index += 1) {
+        maker = libCCAI_ForeMakers[index];
+        entries = libCCAI_port_TypeMakes(maker);
+        for (i = 0; i < entries; i += 1) {
+            if (libCCAI_port_MakeKind(maker, i) != libCCAI_MAKE_Train) { continue; }
+            type = libCCAI_port_MakeProduct(maker, i);
+            if (type <= 0 || type >= 2048 || libCCAI_ForeMarked[type] || libCCAI_port_TypeIsStructure(type) ||
+                libCCAI_port_TypeGathers(type) || !libCCAI_port_TypeCombatThreat(type)) { continue; }
+            libCCAI_ForeMarked[type] = true;
+            trains += 1;
+        }
+    }
+    return trains;
+}
+void libCCAI_gf_ForecastAssign(int player, int makers, int trains) {
+    int index;
+    int i;
+    int maker;
+    int entries;
+    int type;
+    int traits;
+    int worth;
+    for (index = 0; index < makers; index += 1) {
+        maker = libCCAI_ForeMakers[index];
+        entries = libCCAI_port_TypeMakes(maker);
+        for (i = 0; i < entries; i += 1) {
+            if (libCCAI_port_MakeKind(maker, i) != libCCAI_MAKE_Train) { continue; }
+            type = libCCAI_port_MakeProduct(maker, i);
+            if (type <= 0 || type >= 2048 || !libCCAI_ForeMarked[type]) { continue; }
+            // The building and its spawned producers share one forecast.
+            libCCAI_ForeMarked[type] = false;
+            worth = libCCAI_gf_ArmyValue(type) * libCCAI_ARMY_ForeUnits / trains;
+            libCCAI_ForeTotal[player] = libCCAI_ForeTotal[player] + worth;
+            traits = libCCAI_port_TypeHits(type);
+            libCCAI_gf_FoeAddTraits(player, traits, worth, (traits / 512) % 2 == 1);
+            if ((traits / 512) % 2 == 1) { libCCAI_ForeAir[player] = libCCAI_ForeAir[player] + worth; }
+            if ((traits / 2) % 2 == 1) { libCCAI_ForeAntiAir[player] = libCCAI_ForeAntiAir[player] + worth; }
+            if ((traits / 32) % 2 == 1) { libCCAI_ForeArmored[player] = libCCAI_ForeArmored[player] + worth; }
+            if ((traits / 64) % 2 == 1) { libCCAI_ForeLight[player] = libCCAI_ForeLight[player] + worth; }
+            if (libCCAI_port_TypeFight(type, 0) > 0 && libCCAI_port_TypeFight(type, 1) <= 0 &&
+                libCCAI_port_TypeFight(type, 3) >= 70 && (traits / 512) % 2 == 0) { libCCAI_ForeSiege[player] = libCCAI_ForeSiege[player] + worth; }
+        }
+    }
+}
+void libCCAI_gf_FoeForecast(int player) {
+    int k;
+    int makers;
+    int trains;
+    int type;
+    int base;
+    libCCAI_ForeTotal[player] = 0;
+    libCCAI_ForeAir[player] = 0;
+    libCCAI_ForeAntiAir[player] = 0;
+    libCCAI_ForeArmored[player] = 0;
+    libCCAI_ForeLight[player] = 0;
+    libCCAI_ForeSiege[player] = 0;
+    for (k = 0; k < libCCAI_KnownCount[player]; k += 1) {
+        type = libCCAI_KnownType[player * 64 + k];
+        makers = libCCAI_gf_ForecastMakers(type);
+        trains = libCCAI_gf_ForecastProducts(makers);
+        if (trains == 0) {
+            // The visible form can share its production catalog with the base form.
+            base = libCCAI_port_TypeBase(type);
+            if (base != type && (libCCAI_port_TypeHits(type) / 512) % 2 == 0) {
+                makers = libCCAI_gf_ForecastMakers(base);
+                trains = libCCAI_gf_ForecastProducts(makers);
+            }
+        }
+        if (trains > 0) { libCCAI_gf_ForecastAssign(player, makers, trains); }
+    }
+}
+void libCCAI_gf_FoeFortLearn(int player) {
+    int k;
+    int type;
+    int reach;
+    fixed x;
+    fixed y;
+    libCCAI_FoeFortWorth[player] = 0;
+    libCCAI_FoeFortReach[player] = 0;
+    libCCAI_FoeFortAirReach[player] = 0;
+    if (!libCCAI_ArmyRallySet[player]) { return; }
+    x = libCCAI_ArmyEnemyX[player];
+    y = libCCAI_ArmyEnemyY[player];
+    if (libCCAI_ArmyMode[player] == libCCAI_ARMY_Attack && libCCAI_ArmyAimX[player] > 0.0) {
+        x = libCCAI_ArmyAimX[player];
+        y = libCCAI_ArmyAimY[player];
+    }
+    for (k = player * 64; k < player * 64 + libCCAI_KnownCount[player]; k += 1) {
+        type = libCCAI_KnownType[k];
+        if (!libCCAI_port_TypeAttacks(type) || libCCAI_port_Distance(x, y, libCCAI_KnownX[k], libCCAI_KnownY[k]) > 22.0) { continue; }
+        if (libCCAI_port_TypeFight(type, 1) > 0) {
+            libCCAI_FoeFortAirReach[player] = MaxI(libCCAI_FoeFortAirReach[player], libCCAI_port_TypeFight(type, 13));
+        }
+        if (libCCAI_port_TypeFight(type, 0) <= 0) { continue; }
+        reach = libCCAI_port_TypeFight(type, 12);
+        if (reach <= 0) { continue; }
+        libCCAI_FoeFortWorth[player] = libCCAI_FoeFortWorth[player] + libCCAI_gf_ArmyValue(type);
+        libCCAI_FoeFortReach[player] = MaxI(libCCAI_FoeFortReach[player], reach);
+    }
+}
+
 void libCCAI_gf_FoeLearn(int player, int seen) {
     int i;
     int k;
@@ -2054,50 +3080,37 @@ void libCCAI_gf_FoeLearn(int player, int seen) {
     int now;
     int count;
     int value;
-    int tn;
-    int trains;
     int m;
     int fv;
+    int worth;
+    int range;
+    bool flies;
     now = libCCAI_port_Time();
-    n = libCCAI_FoeTypes[player];
-    // How many of each type are in sight now.
+    n = libCCAI_gf_FoeAdvanceMemory(player, now / (libCCAI_ARMY_Memory / libCCAI_ARMY_MemoryBuckets));
+    // Track each observed type and plane together for units that can change plane.
     for (k = 0; k < n; k += 1) { libCCAI_FoeNow[player * 32 + k] = 0; }
     for (i = 0; i < seen; i += 1) {
         if (libCCAI_port_SeenStructure(i)) { continue; }
         type = libCCAI_port_SeenType(i);
-        if (type <= 0 || !libCCAI_port_TypeAttacks(type) || libCCAI_port_TypeGathers(type)) { continue; }
+        if (type <= 0 || !libCCAI_port_TypeCombatThreat(type) || libCCAI_port_TypeGathers(type)) { continue; }
+        flies = libCCAI_port_SeenFlies(i);
         t = -1;
         for (k = 0; k < n; k += 1) {
-            if (libCCAI_FoeType[player * 32 + k] == type) { t = k; break; }
+            if (libCCAI_FoeType[player * 32 + k] == type && libCCAI_FoeFlies[player * 32 + k] == flies) { t = k; break; }
         }
         if (t < 0 && n < 32) {
             t = n;
             n += 1;
             libCCAI_FoeType[player * 32 + t] = type;
-            libCCAI_FoePeak[player * 32 + t] = 0;
-            libCCAI_FoePrev[player * 32 + t] = 0;
-            libCCAI_FoeKilled[player * 32 + t] = 0;
+            for (m = 0; m < libCCAI_ARMY_MemoryBuckets; m += 1) {
+                libCCAI_FoeHistory[(player * 32 + t) * libCCAI_ARMY_MemoryBuckets + m] = 0;
+            }
             libCCAI_FoeNow[player * 32 + t] = 0;
-            libCCAI_FoeFlies[player * 32 + t] = libCCAI_port_SeenFlies(i);
+            libCCAI_FoeFlies[player * 32 + t] = flies;
         }
         if (t >= 0) { libCCAI_FoeNow[player * 32 + t] = libCCAI_FoeNow[player * 32 + t] + 1; }
     }
     libCCAI_FoeTypes[player] = n;
-    // A new half of the memory: the current half becomes the previous one (an older one is gone).
-    i = now / (libCCAI_ARMY_Memory / 2);
-    if (i != libCCAI_FoeHalf[player]) {
-        for (k = 0; k < n; k += 1) {
-            t = player * 32 + k;
-            libCCAI_FoePrev[t] = 0;
-            if (i == libCCAI_FoeHalf[player] + 1) {
-                libCCAI_FoePrev[t] = libCCAI_FoePeak[t] - libCCAI_FoeKilled[t];
-                if (libCCAI_FoePrev[t] < 0) { libCCAI_FoePrev[t] = 0; }
-            }
-            libCCAI_FoePeak[t] = libCCAI_FoeNow[t];
-            libCCAI_FoeKilled[t] = 0;
-        }
-        libCCAI_FoeHalf[player] = i;
-    }
     value = 0;
     count = 0;
     libCCAI_FoeArmored[player] = 0;
@@ -2105,68 +3118,53 @@ void libCCAI_gf_FoeLearn(int player, int seen) {
     libCCAI_FoeAirWorth[player] = 0;
     libCCAI_FoeAntiArmored[player] = 0;
     libCCAI_FoeAntiLight[player] = 0;
+    for (i = player * 4; i < player * 4 + 4; i += 1) {
+        libCCAI_FoeTraitWorth[i] = 0;
+        libCCAI_FoeBonusWorth[i] = 0;
+    }
     libCCAI_FoeAntiAir[player] = 0;
     libCCAI_FoeSiege[player] = 0;
     libCCAI_FoeSplash[player] = 0;
     libCCAI_FoeSplashRange[player] = 0;
+    libCCAI_FoeSplash[player + 16] = 0;
+    libCCAI_FoeSplashRange[player + 16] = 0;
+    for (m = 0; m < 4; m += 1) {
+        libCCAI_FoeSplashFrom[player + 16 * m] = 0;
+        libCCAI_FoeSplashReachFrom[player + 16 * m] = 0;
+    }
     libCCAI_gf_PowerAdd(player, libCCAI_PW_FoeKnown, 0, 0, false);
     for (k = 0; k < n; k += 1) {
         t = player * 32 + k;
-        if (libCCAI_FoeNow[t] > libCCAI_FoePeak[t]) { libCCAI_FoePeak[t] = libCCAI_FoeNow[t]; }
-        i = libCCAI_FoePeak[t];
-        if (libCCAI_FoePrev[t] > i) { i = libCCAI_FoePrev[t]; }
-        // What was seen to die since is not there any more (what is in sight now still is).
-        i = i - libCCAI_FoeKilled[t];
-        if (i < libCCAI_FoeNow[t]) { i = libCCAI_FoeNow[t]; }
-        type = i * libCCAI_gf_ArmyValue(libCCAI_FoeType[t]);
-        value += type;
+        i = libCCAI_gf_FoeRemember(t, libCCAI_FoeNow[t]);
+        type = libCCAI_FoeType[t];
+        worth = i * libCCAI_gf_ArmyValue(type);
+        flies = libCCAI_FoeFlies[t];
+        value += worth;
         count += i;
-        libCCAI_gf_PowerAdd(player, libCCAI_PW_FoeKnown, libCCAI_FoeType[t], i, libCCAI_FoeFlies[t]);
-        i = libCCAI_port_TypeHits(libCCAI_FoeType[t]);
-        if ((i / 32) % 2 == 1) { libCCAI_FoeArmored[player] = libCCAI_FoeArmored[player] + type; }
-        if ((i / 64) % 2 == 1) { libCCAI_FoeLight[player] = libCCAI_FoeLight[player] + type; }
-        if ((i / 4) % 2 == 1) { libCCAI_FoeAntiArmored[player] = libCCAI_FoeAntiArmored[player] + type; }
-        if ((i / 8) % 2 == 1) { libCCAI_FoeAntiLight[player] = libCCAI_FoeAntiLight[player] + type; }
-        if ((i / 2) % 2 == 1) { libCCAI_FoeAntiAir[player] = libCCAI_FoeAntiAir[player] + type; }
-        if (libCCAI_port_TypeFight(libCCAI_FoeType[t], 0) > 0 && libCCAI_port_TypeFight(libCCAI_FoeType[t], 1) <= 0 && IntToFixed(libCCAI_port_TypeFight(libCCAI_FoeType[t], 3)) >= libCCAI_ARMY_SiegeRange * 10.0 && !libCCAI_FoeFlies[t]) { libCCAI_FoeSiege[player] = libCCAI_FoeSiege[player] + type; }
-        if (libCCAI_FoeFlies[t]) { libCCAI_FoeAirWorth[player] = libCCAI_FoeAirWorth[player] + type; }
-        // (A splash weapon is found in the catalog's effects, which misses some: a colossus was never found. A
-        // ranged ground-hitting unit with a bonus against light units counts as one too; a colossus is counted a
-        // flier by the plane flags, so fliers are not left out.)
-        if (((libCCAI_port_TypeHits(libCCAI_FoeType[t]) / 16) % 2 == 1 || ((libCCAI_port_TypeHits(libCCAI_FoeType[t]) / 8) % 2 == 1 && libCCAI_port_TypeFight(libCCAI_FoeType[t], 3) >= 60)) && libCCAI_port_TypeFight(libCCAI_FoeType[t], 0) > 0) {
-            libCCAI_FoeSplash[player] = libCCAI_FoeSplash[player] + type;
-            if (libCCAI_port_TypeFight(libCCAI_FoeType[t], 3) > libCCAI_FoeSplashRange[player]) { libCCAI_FoeSplashRange[player] = libCCAI_port_TypeFight(libCCAI_FoeType[t], 3); }
+        libCCAI_gf_PowerAdd(player, libCCAI_PW_FoeKnown, type, i, flies);
+        i = libCCAI_port_TypeHits(type);
+        if ((i / 32) % 2 == 1) { libCCAI_FoeArmored[player] = libCCAI_FoeArmored[player] + worth; }
+        if ((i / 64) % 2 == 1) { libCCAI_FoeLight[player] = libCCAI_FoeLight[player] + worth; }
+        if ((i / 4) % 2 == 1) { libCCAI_FoeAntiArmored[player] = libCCAI_FoeAntiArmored[player] + worth; }
+        if ((i / 8) % 2 == 1) { libCCAI_FoeAntiLight[player] = libCCAI_FoeAntiLight[player] + worth; }
+        libCCAI_gf_FoeAddTraits(player, i, worth, flies);
+        if ((i / 4) % 2 == 1 || (i / 8) % 2 == 1) {
+            for (m = 0; m < 4; m += 1) {
+                if (libCCAI_port_TypeFight(type, 6 + m) > 0) {
+                    fv = player * 4 + m;
+                    libCCAI_FoeBonusWorth[fv] = libCCAI_FoeBonusWorth[fv] + worth;
+                }
+            }
         }
+        if ((i / 2) % 2 == 1) { libCCAI_FoeAntiAir[player] = libCCAI_FoeAntiAir[player] + worth; }
+        range = libCCAI_port_TypeFight(type, 3);
+        if (libCCAI_port_TypeFight(type, 0) > 0 && libCCAI_port_TypeFight(type, 1) <= 0 && IntToFixed(range) >= libCCAI_ARMY_SiegeRange * 10.0 && !flies) { libCCAI_FoeSiege[player] = libCCAI_FoeSiege[player] + worth; }
+        if (flies) { libCCAI_FoeAirWorth[player] = libCCAI_FoeAirWorth[player] + worth; }
+        if ((i / 16) % 2 == 1) { libCCAI_gf_FoeAddSplash(player, type, worth, flies); }
     }
     libCCAI_FoeValue[player] = value;
-    // Tech intel: what the structures known make.
-    libCCAI_ForeTotal[player] = 0;
-    libCCAI_ForeAir[player] = 0;
-    libCCAI_ForeAntiAir[player] = 0;
-    libCCAI_ForeArmored[player] = 0;
-    libCCAI_ForeLight[player] = 0;
-    libCCAI_ForeSiege[player] = 0;
-    for (k = 0; k < libCCAI_KnownCount[player] && k < 32; k += 1) {
-        t = libCCAI_KnownType[player * 64 + k];
-        tn = libCCAI_port_TypeMakes(t);
-        trains = 0;
-        for (i = 0; i < tn; i += 1) {
-            if (libCCAI_port_MakeKind(t, i) == libCCAI_MAKE_Train && libCCAI_port_MakeProduct(t, i) > 0 && !libCCAI_port_TypeGathers(libCCAI_port_MakeProduct(t, i))) { trains += 1; }
-        }
-        if (trains == 0) { continue; }
-        for (i = 0; i < tn; i += 1) {
-            type = libCCAI_port_MakeProduct(t, i);
-            if (libCCAI_port_MakeKind(t, i) != libCCAI_MAKE_Train || type <= 0 || libCCAI_port_TypeGathers(type) || !libCCAI_port_TypeAttacks(type)) { continue; }
-            fv = libCCAI_gf_ArmyValue(type) * libCCAI_ARMY_ForeUnits / trains;
-            libCCAI_ForeTotal[player] = libCCAI_ForeTotal[player] + fv;
-            m = libCCAI_port_TypeHits(type);
-            if ((m / 512) % 2 == 1) { libCCAI_ForeAir[player] = libCCAI_ForeAir[player] + fv; }
-            if ((m / 2) % 2 == 1) { libCCAI_ForeAntiAir[player] = libCCAI_ForeAntiAir[player] + fv; }
-            if ((m / 32) % 2 == 1) { libCCAI_ForeArmored[player] = libCCAI_ForeArmored[player] + fv; }
-            if ((m / 64) % 2 == 1) { libCCAI_ForeLight[player] = libCCAI_ForeLight[player] + fv; }
-            if (libCCAI_port_TypeFight(type, 0) > 0 && libCCAI_port_TypeFight(type, 1) <= 0 && libCCAI_port_TypeFight(type, 3) >= 70 && (m / 512) % 2 == 0) { libCCAI_ForeSiege[player] = libCCAI_ForeSiege[player] + fv; }
-        }
-    }
+    libCCAI_gf_FoeForecast(player);
+    libCCAI_gf_FoeFortLearn(player);
     libCCAI_FoeCount[player] = count;
     if (count > 0 && libCCAI_FoeFirstAt[player] == 0) { libCCAI_FoeFirstAt[player] = now; }
     for (k = 0; k < n; k += 1) {
@@ -2212,7 +3210,7 @@ void libCCAI_gf_DzAdd(int p, fixed x, fixed y) {
     libCCAI_DzX[k] = x;
     libCCAI_DzY[k] = y;
     libCCAI_DzAt[k] = libCCAI_port_Time();
-    libCCAI_DzNext[p] += 1;
+    libCCAI_DzNext[p] = libCCAI_DzNext[p] + 1;
 }
 // Is a place within r of a recent danger zone.
 bool libCCAI_gf_DzNear(int p, fixed x, fixed y, fixed r) {
@@ -2241,7 +3239,7 @@ bool libCCAI_gf_Detour(int p, fixed fx, fixed fy, fixed tx, fixed ty) {
     dy = ty - fy;
     len2 = dx * dx + dy * dy;
     if (len2 < 100.0) { return false; }
-    len = SquareRoot(len2);
+    len = libCCAI_port_Distance(fx, fy, tx, ty);
     for (i = 0; i < 8; i += 1) {
         k = p * 8 + i;
         if (libCCAI_DzAt[k] <= 0 || libCCAI_port_Time() - libCCAI_DzAt[k] >= libCCAI_DZ_Keep) { continue; }
@@ -2254,7 +3252,7 @@ bool libCCAI_gf_Detour(int p, fixed fx, fixed fy, fixed tx, fixed ty) {
         if (libCCAI_port_Distance(px, py, libCCAI_DzX[k], libCCAI_DzY[k]) >= libCCAI_DZ_Pass) { continue; }
         sign = 1.0;
         if (libCCAI_DzRoute[p] % 2 == 1) { sign = -1.0; }
-        libCCAI_DzRoute[p] += 1;
+        libCCAI_DzRoute[p] = libCCAI_DzRoute[p] + 1;
         libCCAI_WpX = libCCAI_DzX[k] + sign * (0.0 - dy) / len * 36.0;
         libCCAI_WpY = libCCAI_DzY[k] + sign * dx / len * 36.0;
         return true;
@@ -2263,11 +3261,8 @@ bool libCCAI_gf_Detour(int p, fixed fx, fixed fy, fixed tx, fixed ty) {
 }
 // A scout (unit index) to a place, round the danger zones its way passes.
 void libCCAI_gf_ScoutGo(int p, int u, fixed x, fixed y) {
-    unit w;
     if (libCCAI_gf_Detour(p, libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), x, y)) {
-        libCCAI_port_OrderMove(u, libCCAI_WpX, libCCAI_WpY);
-        w = libCCAI_port_UnitBy(u);
-        if (w != null) { UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand("move", 0), Point(x, y)), c_orderQueueAddToEnd); }
+        libCCAI_port_OrderRoute(u, libCCAI_WpX, libCCAI_WpY, x, y, false);
         return;
     }
     libCCAI_port_OrderMove(u, x, y);
@@ -2318,14 +3313,21 @@ void libCCAI_gf_CellsSee(int p) {
 bool libCCAI_gf_Hunting(int p) {
     return libCCAI_KnownCount[p] == 0 && libCCAI_port_Time() >= 300 && libCCAI_CellsMade;
 }
-// The point seen longest ago other than `except` (-1 none); in HuntX / HuntY.
-int libCCAI_gf_StalestCell(int p, int except) {
+// The oldest scouting point, excluding the last target and cells a ground scout cannot reach.
+// Pass -1 for the walker when a flying scout can go there.
+int libCCAI_gf_StalestCell(int p, int except, int walker) {
     int c;
     int best;
+    fixed x;
+    fixed y;
+    x = 0.0;
+    y = 0.0;
+    if (walker >= 0) { x = libCCAI_port_UnitX(walker); y = libCCAI_port_UnitY(walker); }
     best = -1;
     for (c = 0; c < libCCAI_CELLS; c += 1) {
-        if (c == except) { continue; }
-        if (best < 0 || libCCAI_CellAt[p * 32 + c] < libCCAI_CellAt[p * 32 + best]) { best = c; }
+        if (c == except || (best >= 0 && libCCAI_CellAt[p * 32 + c] >= libCCAI_CellAt[p * 32 + best])) { continue; }
+        if (walker >= 0 && libCCAI_port_PathCost(x, y, libCCAI_gf_CellX(c), libCCAI_gf_CellY(c)) < 0) { continue; }
+        best = c;
     }
     if (best >= 0) {
         libCCAI_HuntX = libCCAI_gf_CellX(best);
@@ -2336,11 +3338,8 @@ int libCCAI_gf_StalestCell(int p, int except) {
 // A unit (index) to a place to attack there, round the danger zones its way passes (the waypoint first, the
 // attack-move queued after it).
 void libCCAI_gf_AttackGo(int p, int u, fixed x, fixed y) {
-    unit w;
     if (libCCAI_gf_Detour(p, libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), x, y)) {
-        libCCAI_port_OrderMove(u, libCCAI_WpX, libCCAI_WpY);
-        w = libCCAI_port_UnitBy(u);
-        if (w != null) { UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand("attack", 0), Point(x, y)), c_orderQueueAddToEnd); }
+        libCCAI_port_OrderRoute(u, libCCAI_WpX, libCCAI_WpY, x, y, true);
         return;
     }
     libCCAI_port_OrderAttackTo(u, x, y);
@@ -2383,8 +3382,7 @@ void libCCAI_gf_SiteBans(int player) {
             h = libCCAI_port_Ground(libCCAI_SiteX[s], libCCAI_SiteY[s]);
             up = 0;
             for (k = 0; k < 8; k += 1) {
-                a = IntToFixed(k * 45);
-                if (libCCAI_port_Ground(libCCAI_SiteX[s] + 16.0 * Cos(a), libCCAI_SiteY[s] + 16.0 * Sin(a)) - h > 0.8) { up += 1; }
+                if (libCCAI_port_GroundAround(libCCAI_SiteX[s], libCCAI_SiteY[s], k) - h > 0.8) { up += 1; }
             }
             if (up >= 6) { hard = 1; }
         }
@@ -2410,7 +3408,8 @@ void libCCAI_gf_SiteBans(int player) {
 // Where an attack goes: the enemy structure known nearest to the rally, else the enemy's start.
 // Left in ArmyAimX / ArmyAimY; returns the known structure's place in the list, -1 for the start.
 // The target of an attack, and the danger on the way to it.
-// - Which: the known enemy structure nearest the rally, where a base (a structure that takes
+// - Which: prefer structures the ground force can approach. Rank them as before by distance from
+//   the rally, where a base (a structure that takes
 //   resources in) counts ARMY_AimHall nearer and every known enemy defence (a structure that
 //   fights) within 10 of it ARMY_AimGuard farther: an unguarded base comes first.
 // - The danger: every known enemy defence and every fighting enemy unit in sight is marked on the
@@ -2428,6 +3427,44 @@ bool libCCAI_gf_OwnWithin(int player, fixed x, fixed y, fixed r) {
     }
     return false;
 }
+int libCCAI_gf_ArmySweepWalker(int p, fixed x, fixed y) {
+    int i;
+    int u;
+    int best;
+    int count;
+    fixed d;
+    fixed bestD;
+    count = libCCAI_port_UnitCount(p);
+    best = -1;
+    bestD = 0.0;
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (!libCCAI_port_UnitReady(u) || libCCAI_UnitJob[u] == libCCAI_JOB_Away ||
+            libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(u)) < 0 ||
+            (libCCAI_port_TypeHits(libCCAI_port_UnitExactType(u)) / 512) % 2 == 1) { continue; }
+        d = libCCAI_port_Distance(x, y, libCCAI_port_UnitX(u), libCCAI_port_UnitY(u));
+        if (best < 0 || d < bestD) { best = u; bestD = d; }
+    }
+    return best;
+}
+
+// A structure can occupy its centre even when the ground around it is reachable.
+bool libCCAI_gf_ArmyAimReachable(fixed x, fixed y, int type, fixed tx, fixed ty) {
+    int dx;
+    int dy;
+    fixed edge;
+    if (libCCAI_port_Connected(x, y, tx, ty)) { return true; }
+    edge = libCCAI_port_AttachZone(type, 16) + 1.0;
+    if (edge < 2.0) { edge = 2.0; }
+    for (dy = -1; dy <= 1; dy += 1) {
+        for (dx = -1; dx <= 1; dx += 1) {
+            if (dx == 0 && dy == 0) { continue; }
+            if (libCCAI_port_Connected(x, y, tx + IntToFixed(dx) * edge, ty + IntToFixed(dy) * edge)) { return true; }
+        }
+    }
+    return false;
+}
+
 int libCCAI_gf_ArmyAim(int player, int seen) {
     int i;
     int k;
@@ -2435,13 +3472,35 @@ int libCCAI_gf_ArmyAim(int player, int seen) {
     int best;
     int type;
     int marks;
+    int walker;
+    int reachable;
     fixed d;
     fixed bestD;
+    fixed reachableD;
+    fixed walkerX;
+    fixed walkerY;
     libCCAI_ArmyAimX[player] = libCCAI_ArmyEnemyX[player];
     libCCAI_ArmyAimY[player] = libCCAI_ArmyEnemyY[player];
+    libCCAI_ArmyIslandTarget[player] = 0;
     best = -1;
     bestD = 0.0;
     n = libCCAI_KnownCount[player];
+    walker = -1;
+    walkerX = libCCAI_ArmyRallyX[player];
+    walkerY = libCCAI_ArmyRallyY[player];
+    if (n > 0) {
+        if (libCCAI_ArmyGroupSet[player]) {
+            walkerX = libCCAI_ArmyGroupX[player];
+            walkerY = libCCAI_ArmyGroupY[player];
+        }
+        walker = libCCAI_gf_ArmySweepWalker(player, walkerX, walkerY);
+        if (walker >= 0) {
+            walkerX = libCCAI_port_UnitX(walker);
+            walkerY = libCCAI_port_UnitY(walker);
+        }
+    }
+    reachable = -1;
+    reachableD = 0.0;
     libCCAI_gf_ThreatClear(player);
     for (k = 0; k < n; k += 1) {
         type = libCCAI_KnownType[player * 64 + k];
@@ -2450,7 +3509,7 @@ int libCCAI_gf_ArmyAim(int player, int seen) {
     marks = 0;
     for (i = 0; i < seen && marks < 24; i += 1) {
         type = libCCAI_port_SeenType(i);
-        if (libCCAI_port_SeenStructure(i) || type <= 0 || !libCCAI_port_TypeAttacks(type) || libCCAI_port_TypeGathers(type)) { continue; }
+        if (libCCAI_port_SeenStructure(i) || type <= 0 || !libCCAI_port_TypeCombatThreat(type) || libCCAI_port_TypeGathers(type)) { continue; }
         libCCAI_gf_ThreatAdd(player, libCCAI_port_SeenX(i), libCCAI_port_SeenY(i), 8.0, IntToFixed(libCCAI_gf_ArmyValue(type)) / 20.0);
         marks += 1;
     }
@@ -2465,17 +3524,92 @@ int libCCAI_gf_ArmyAim(int player, int seen) {
         if (libCCAI_WatchAlertAt[player] > 0 && libCCAI_port_Time() - libCCAI_WatchAlertAt[player] <= 90 && libCCAI_port_Distance(libCCAI_WatchAlertX[player], libCCAI_WatchAlertY[player], libCCAI_KnownX[player * 64 + k], libCCAI_KnownY[player * 64 + k]) > 45.0) { d -= 40.0; }
         if (libCCAI_FoeSeenAt[player] > 0 && libCCAI_port_Time() - libCCAI_FoeSeenAt[player] <= 60 && libCCAI_port_Distance(libCCAI_ArmyFoeX[player], libCCAI_ArmyFoeY[player], libCCAI_KnownX[player * 64 + k], libCCAI_KnownY[player * 64 + k]) > 45.0) { d -= 40.0; }
         if (best < 0 || d < bestD) { best = k; bestD = d; }
+        if (walker >= 0 && (reachable < 0 || d < reachableD) &&
+            libCCAI_gf_ArmyAimReachable(walkerX, walkerY, libCCAI_KnownType[player * 64 + k],
+                libCCAI_KnownX[player * 64 + k], libCCAI_KnownY[player * 64 + k])) {
+            reachable = k;
+            reachableD = d;
+        }
     }
+    if (best >= 0 && walker >= 0 && reachable < 0) {
+        // The raid can take the isolated structure while the ground army searches.
+        libCCAI_ArmyIslandTarget[player] = best + 1;
+        libCCAI_ArmyAimX[player] = walkerX;
+        libCCAI_ArmyAimY[player] = walkerY;
+        if (libCCAI_CellsMade && libCCAI_port_Time() >= 300 && libCCAI_gf_StalestCell(player, -1, walker) >= 0) {
+            libCCAI_ArmyAimX[player] = libCCAI_HuntX;
+            libCCAI_ArmyAimY[player] = libCCAI_HuntY;
+        }
+        return -1;
+    }
+    if (reachable >= 0) { best = reachable; }
     if (best >= 0) {
         libCCAI_ArmyAimX[player] = libCCAI_KnownX[player * 64 + best];
         libCCAI_ArmyAimY[player] = libCCAI_KnownY[player * 64 + best];
     }
-    // The start counts as empty only when one of the army stands by it: the game said "visible" for a start that no unit had seen
-    // (Nod against a lone command center: the army swept the map for 25 minutes, 0 kills).
-    else if (libCCAI_gf_Hunting(player) && libCCAI_port_Visible(player, libCCAI_ArmyEnemyX[player], libCCAI_ArmyEnemyY[player]) && libCCAI_gf_OwnWithin(player, libCCAI_ArmyEnemyX[player], libCCAI_ArmyEnemyY[player], 5.0) && libCCAI_gf_StalestCell(player, -1) >= 0) {
-        // Nothing known and the enemy's start empty: the army sweeps the map, the point seen longest ago first.
-        libCCAI_ArmyAimX[player] = libCCAI_HuntX;
-        libCCAI_ArmyAimY[player] = libCCAI_HuntY;
+    else {
+        // A sight flag alone does not confirm that the start was checked by the army.
+        if (!libCCAI_ArmyStartCleared[player] &&
+            libCCAI_port_Visible(player, libCCAI_ArmyEnemyX[player], libCCAI_ArmyEnemyY[player]) &&
+            libCCAI_gf_OwnWithin(player, libCCAI_ArmyEnemyX[player], libCCAI_ArmyEnemyY[player], 5.0)) {
+            libCCAI_ArmyStartCleared[player] = true;
+        }
+        // Keep searching after the last unit leaves the checked start. Newly spotted structures
+        // still take priority and can send the army back if the enemy rebuilds there.
+        if (libCCAI_ArmyStartCleared[player] && libCCAI_gf_Hunting(player)) {
+            libCCAI_ArmyAimX[player] = libCCAI_ArmyRallyX[player];
+            libCCAI_ArmyAimY[player] = libCCAI_ArmyRallyY[player];
+            if (libCCAI_ArmyGroupSet[player]) {
+                libCCAI_ArmyAimX[player] = libCCAI_ArmyGroupX[player];
+                libCCAI_ArmyAimY[player] = libCCAI_ArmyGroupY[player];
+            }
+            walker = libCCAI_gf_ArmySweepWalker(player, libCCAI_ArmyAimX[player], libCCAI_ArmyAimY[player]);
+            if (libCCAI_gf_StalestCell(player, -1, walker) >= 0) {
+                libCCAI_ArmyAimX[player] = libCCAI_HuntX;
+                libCCAI_ArmyAimY[player] = libCCAI_HuntY;
+            }
+        }
+    }
+    return best;
+}
+// A worker near the objective can draw the army only where its ground detachment can follow.
+int libCCAI_gf_ArmyWorkerAim(int player, int seen, fixed tx, fixed ty) {
+    int i;
+    int type;
+    int best;
+    int walker;
+    fixed gx;
+    fixed gy;
+    fixed wx;
+    fixed wy;
+    fixed x;
+    fixed y;
+    fixed distance;
+    fixed bestDistance;
+    if (libCCAI_ArmyIslandTarget[player] != 0) { return -1; }
+    gx = libCCAI_ArmyGroupX[player];
+    gy = libCCAI_ArmyGroupY[player];
+    best = -1;
+    walker = -2;
+    bestDistance = 0.0;
+    for (i = 0; i < seen; i += 1) {
+        type = libCCAI_port_SeenType(i);
+        if (libCCAI_port_SeenStructure(i) || type <= 0 || !libCCAI_port_TypeGathers(type)) { continue; }
+        x = libCCAI_port_SeenX(i);
+        y = libCCAI_port_SeenY(i);
+        if (libCCAI_port_Distance(x, y, tx, ty) > libCCAI_ARMY_Final) { continue; }
+        distance = libCCAI_port_Distance(x, y, gx, gy);
+        if (best >= 0 && distance >= bestDistance) { continue; }
+        if (walker == -2) {
+            walker = libCCAI_gf_ArmySweepWalker(player, gx, gy);
+            if (walker >= 0) {
+                wx = libCCAI_port_UnitX(walker);
+                wy = libCCAI_port_UnitY(walker);
+            }
+        }
+        if (walker >= 0 && !libCCAI_port_Connected(wx, wy, x, y)) { continue; }
+        best = i;
+        bestDistance = distance;
     }
     return best;
 }
@@ -2595,9 +3729,7 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     int type;
     int site;
     int n;
-    int best;
     int stamp;
-    int known;
     int now;
     int own;
     int near;
@@ -2605,7 +3737,6 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     int support;
     bool changed;
     bool threat;
-    bool standing;
     bool helper;
     bool final;
     bool engaged;
@@ -2622,6 +3753,9 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     int waiting;
     int retreating;
     int danger;
+    int dangerAir;
+    int bestDangerAir;
+    int worth;
     int guard;
     int dangerN;
     fixed fd;
@@ -2631,14 +3765,13 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     fixed ty;
     fixed sx;
     fixed sy;
+    libCCAI_ArmyAirDefSite[player] = -1;
     if (libCCAI_EcoHome[player] == 0) { return; }
     now = libCCAI_port_Time();
     site = libCCAI_EcoHome[player] - 1;
     if (!libCCAI_ArmyRallySet[player]) { libCCAI_gf_ArmyRally(player, libCCAI_SiteX[site], libCCAI_SiteY[site]); }
     // An enemy by one of the bases: the nearest such to its base is where the army goes.
     threat = false;
-    standing = false;
-    known = -1;
     bestD = 0.0;
     tx = 0.0;
     ty = 0.0;
@@ -2648,7 +3781,7 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     libCCAI_gf_PowerAdd(player, libCCAI_PW_Threat, 0, 0, false);
     for (i = 0; i < seen; i += 1) {
         type = libCCAI_port_SeenType(i);
-        if (type <= 0 || !libCCAI_port_TypeAttacks(type) || libCCAI_port_TypeGathers(type)) { continue; }
+        if (type <= 0 || !libCCAI_port_TypeCombatThreat(type) || libCCAI_port_TypeGathers(type)) { continue; }
         for (k = 0; k < libCCAI_SiteCount; k += 1) {
             if (libCCAI_SiteOwner[k] != player + 1) { continue; }
             d = libCCAI_port_Distance(libCCAI_port_SeenX(i), libCCAI_port_SeenY(i), libCCAI_SiteX[k], libCCAI_SiteY[k]);
@@ -2667,9 +3800,11 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     libCCAI_ArmyThreatWorth[player] = foes;
     // Bases in danger: the enemy fighters by a hall against what of ours fights there (units and
     // structures). Its workers go to gather at a safe base until it is over (Economy).
+    bestDangerAir = 0;
     for (k = 0; k < libCCAI_SiteCount; k += 1) {
         if (libCCAI_SiteOwner[k] != player + 1) { continue; }
         danger = 0;
+        dangerAir = 0;
         dangerN = 0;
         sx = 0.0;
         sy = 0.0;
@@ -2677,9 +3812,11 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
         libCCAI_gf_PowerAdd(player, libCCAI_PW_Guard, 0, 0, false);
         for (i = 0; i < seen; i += 1) {
             type = libCCAI_port_SeenType(i);
-            if (type <= 0 || libCCAI_port_SeenStructure(i) || !libCCAI_port_TypeAttacks(type) || libCCAI_port_TypeGathers(type)) { continue; }
+            if (type <= 0 || libCCAI_port_SeenStructure(i) || !libCCAI_port_TypeCombatThreat(type) || libCCAI_port_TypeGathers(type)) { continue; }
             if (libCCAI_port_Distance(libCCAI_port_SeenX(i), libCCAI_port_SeenY(i), libCCAI_SiteX[k], libCCAI_SiteY[k]) > libCCAI_ARMY_DangerRange) { continue; }
-            danger += libCCAI_gf_ArmyValue(type);
+            worth = libCCAI_gf_ArmyValue(type);
+            danger += worth;
+            if (libCCAI_port_SeenFlies(i) && libCCAI_port_TypeHits(type) % 2 == 1) { dangerAir += worth; }
             libCCAI_gf_PowerAdd(player, libCCAI_PW_Danger, type, 1, libCCAI_port_SeenFlies(i));
             dangerN += 1;
             sx += libCCAI_port_SeenX(i);
@@ -2703,6 +3840,10 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
         libCCAI_SiteDangerY[k] = sy / IntToFixed(dangerN);
         libCCAI_EcoHarassSite[player] = k;
         libCCAI_EcoHarassAt[player] = now;
+        if (dangerAir > bestDangerAir && dangerAir * 2 > danger) {
+            bestDangerAir = dangerAir;
+            libCCAI_ArmyAirDefSite[player] = k;
+        }
     }
     // The enemy in sight around the army's front (its unit nearest to where it goes, as last counted), fighting units and
     // structures that fight; and what of the army is there.
@@ -2712,7 +3853,7 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     if (libCCAI_ArmyCount[player] > 0) {
         for (i = 0; i < seen; i += 1) {
             type = libCCAI_port_SeenType(i);
-            if (type <= 0 || !libCCAI_port_TypeAttacks(type) || (!libCCAI_port_SeenStructure(i) && libCCAI_port_TypeGathers(type))) { continue; }
+            if (type <= 0 || !libCCAI_port_TypeCombatThreat(type) || (!libCCAI_port_SeenStructure(i) && libCCAI_port_TypeGathers(type))) { continue; }
             if (libCCAI_port_Distance(libCCAI_port_SeenX(i), libCCAI_port_SeenY(i), libCCAI_ArmyMidX[player], libCCAI_ArmyMidY[player]) > libCCAI_ARMY_Around) { continue; }
             foes += libCCAI_gf_ArmyValue(type);
             libCCAI_gf_PowerAdd(player, libCCAI_PW_FoeLocal, type, 1, !libCCAI_port_SeenStructure(i) && libCCAI_port_SeenFlies(i));
@@ -2734,7 +3875,9 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
         // 118 and 4160 minerals unspent, and the army stood by its hall: the user), so it goes unless clearly outmatched.
         else if (libCCAI_ArmyPowerKnown[player] < libCCAI_ARMY_Edge && !(libCCAI_port_Stock(player, 0) > libCCAI_ARMY_Surplus && libCCAI_ArmyPowerKnown[player] >= libCCAI_ARMY_EdgeRich) && !((libCCAI_port_SupplyUsed(player) >= 170 || libCCAI_port_Stock(player, 0) > 3000) && libCCAI_ArmyPowerKnown[player] >= 60)) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Weaker; }
         else if (now < libCCAI_ArmyCalmUntil[player]) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Calm; }
-        else if (libCCAI_ArmyBackOwn[player] > 0 && libCCAI_OwnValue[player] * 100 < libCCAI_ArmyBackOwn[player] * libCCAI_ARMY_BackGrowth && libCCAI_port_SupplyUsed(player) < 170) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Calm; }
+        else if (libCCAI_ArmyBackOwn[player] > 0 && libCCAI_OwnValue[player] * 100 < libCCAI_ArmyBackOwn[player] * libCCAI_ARMY_BackGrowth &&
+            libCCAI_port_SupplyUsed(player) < 170 && (now < libCCAI_ArmyCalmUntil[player] + libCCAI_ARMY_BackWait ||
+                libCCAI_ArmyPowerKnown[player] < libCCAI_ARMY_Edge)) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Calm; }
         else if (!libCCAI_gf_ArmyLooked(player, count, true)) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Scouting; }
         else {
             libCCAI_ArmyPlan[player] = libCCAI_ARMY_Attack;
@@ -2813,30 +3956,16 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     }
     else if (libCCAI_ArmyMode[player] == libCCAI_ARMY_Attack) {
         // The enemy structure known nearest to where the army stands, else the enemy's start.
-        best = libCCAI_gf_ArmyAim(player, seen);
+        libCCAI_gf_ArmyAim(player, seen);
         tx = libCCAI_ArmyAimX[player];
         ty = libCCAI_ArmyAimY[player];
         // Workers before the hall: the enemy workers seen by the target draw the army to the
         // nearest of them (it met the hall first and shot at it while the workers mined on).
-        fd = 0.0;
-        sx = tx;
-        sy = ty;
-        for (i = 0; i < seen; i += 1) {
-            type = libCCAI_port_SeenType(i);
-            if (libCCAI_port_SeenStructure(i) || type <= 0 || !libCCAI_port_TypeGathers(type)) { continue; }
-            if (libCCAI_port_Distance(libCCAI_port_SeenX(i), libCCAI_port_SeenY(i), tx, ty) > libCCAI_ARMY_Final) { continue; }
-            d = libCCAI_port_Distance(libCCAI_port_SeenX(i), libCCAI_port_SeenY(i), libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player]);
-            if (fd == 0.0 || d < fd) { fd = d + 0.01; sx = libCCAI_port_SeenX(i); sy = libCCAI_port_SeenY(i); }
-        }
-        if (fd > 0.0) { libCCAI_ArmyAimWorkers[player] = libCCAI_ArmyAimWorkers[player] + 1; }
-        tx = sx;
-        ty = sy;
-        if (best >= 0) {
-            known = best;
-            for (i = 0; i < seen; i += 1) {
-                // At the structure's own place, not where the army goes (its workers).
-                if (libCCAI_port_SeenStructure(i) && libCCAI_port_Distance(libCCAI_port_SeenX(i), libCCAI_port_SeenY(i), libCCAI_KnownX[player * 64 + best], libCCAI_KnownY[player * 64 + best]) < 3.0) { standing = true; break; }
-            }
+        i = libCCAI_gf_ArmyWorkerAim(player, seen, tx, ty);
+        if (i >= 0) {
+            libCCAI_ArmyAimWorkers[player] = libCCAI_ArmyAimWorkers[player] + 1;
+            tx = libCCAI_port_SeenX(i);
+            ty = libCCAI_port_SeenY(i);
         }
     }
     else {
@@ -2900,7 +4029,9 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
         // that never gathers at all goes in too, at last.
         if (!final && now - libCCAI_ArmyGatheredAt[player] >= 3 * libCCAI_gf_GroupPatience(player)
             && (libCCAI_port_Distance(libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player], tx, ty) <= 30.0 || now - libCCAI_ArmyGatheredAt[player] >= 6 * libCCAI_gf_GroupPatience(player))) { final = true; }
-        engaged = libCCAI_ArmyLocal[player] >= libCCAI_ARMY_Worth;
+        engaged = libCCAI_ArmyLocal[player] >= libCCAI_ARMY_Worth &&
+            (libCCAI_ArmyIslandTarget[player] == 0 || libCCAI_port_Connected(libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player],
+                libCCAI_ArmyFoeX[player], libCCAI_ArmyFoeY[player]));
         // The enemy met: the point goes to the nearest of it, and everybody with it.
         if (engaged && !final && libCCAI_port_Distance(libCCAI_ArmyGroupX[player], libCCAI_ArmyGroupY[player], libCCAI_ArmyFoeX[player], libCCAI_ArmyFoeY[player]) > 3.0) {
             libCCAI_ArmyGroupX[player] = libCCAI_ArmyFoeX[player];
@@ -2939,7 +4070,6 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     libCCAI_ArmyTargetX[player] = tx;
     libCCAI_ArmyTargetY[player] = ty;
     n = 0;
-    best = 0;
     own = 0;
     near = 0;
     support = 0;
@@ -2996,7 +4126,6 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
             libCCAI_gf_PowerAdd(player, libCCAI_PW_OwnNear, type, 1, (libCCAI_port_TypeHits(type) / 512) % 2 == 1);
         }
         d = libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), tx, ty);
-        if (d < 5.0) { best += 1; }
         if (libCCAI_ArmyMode[player] == libCCAI_ARMY_Gather) {
             if (now < libCCAI_ArmyRetreatUntil[player] && d > libCCAI_ARMY_RetreatSafe) {
                 // Falling back: moving, out of the fight, until near the rally.
@@ -3079,17 +4208,6 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
     else if (n > 0) {
         libCCAI_ArmyMidX[player] = sx;
         libCCAI_ArmyMidY[player] = sy;
-    }
-    // A known structure's own place is in sight and no structure stands there: it is gone. (Before:
-    // three units near the army's point - by then the workers' place, 6-10 from a hall still
-    // standing - struck the hall off.)
-    if (known >= 0 && !standing && libCCAI_port_Visible(player, libCCAI_KnownX[player * 64 + known], libCCAI_KnownY[player * 64 + known])) {
-        libCCAI_DbgKnown[1] += 1;
-        n = libCCAI_KnownCount[player] - 1;
-        libCCAI_KnownX[player * 64 + known] = libCCAI_KnownX[player * 64 + n];
-        libCCAI_KnownY[player * 64 + known] = libCCAI_KnownY[player * 64 + n];
-        libCCAI_KnownType[player * 64 + known] = libCCAI_KnownType[player * 64 + n];
-        libCCAI_KnownCount[player] = n;
     }
 }
 // Where the scout goes next: the two bases nearest home, then the enemy's start, then the rest
@@ -3429,7 +4547,7 @@ void libCCAI_gf_WatchStep(int player, int count, int seen) {
         worth = 0;
         for (i = 0; i < seen; i += 1) {
             type = libCCAI_port_SeenType(i);
-            if (libCCAI_port_SeenStructure(i) || type <= 0 || !libCCAI_port_TypeAttacks(type) || libCCAI_port_TypeGathers(type)) { continue; }
+            if (libCCAI_port_SeenStructure(i) || type <= 0 || !libCCAI_port_TypeCombatThreat(type) || libCCAI_port_TypeGathers(type)) { continue; }
             if (libCCAI_port_Distance(libCCAI_port_SeenX(i), libCCAI_port_SeenY(i), libCCAI_WatchX[player * 8 + p], libCCAI_WatchY[player * 8 + p]) > 12.0) { continue; }
             worth += libCCAI_gf_ArmyValue(type);
         }
@@ -3448,22 +4566,37 @@ void libCCAI_gf_WatchStep(int player, int count, int seen) {
     }
     libCCAI_WatchHalls[player] = n;
 }
-// The strategy, every five seconds: which base is the front, where the army stands, when to take
-// another base, when to build defences, when to call an attacking army back.
-// - The front base: the own base nearest the enemy's start. The army stands at the passage from it
-//   towards the enemy; when a newer base becomes the front, the rally moves there.
-// - Another base (four at most): when the workers fill the bases there are (or minerals pile up)
-//   and the army is worth at least STRAT_Safe hundredths of what the enemy is known to have, not
-//   while defending; then two minutes before the next.
-// - Defences: a structure that fights and that a type the player can get to builds (a spine
-//   crawler, a photon cannon; one that hits ground unless the enemy is mostly in the air), two at
-//   the front base while the enemy is known to be stronger or a watched place gave an alert in the
-//   last 90 seconds. Got like any structure, through what it asks for first.
-// - An attacking army goes back when a watched place sees an enemy force worth half the army or
-//   more nearer to the front base than to the army.
-// ponytail: one front, the base nearest the enemy's start; which side a base is attacked from
-// is the alert's place only for the recall. Several fronts and defences placed at the passage
-// itself when a map shows they matter.
+// The first reachable defence for this target plane, in catalog discovery order.
+int libCCAI_gf_StrategyDefenceType(int player, bool air) {
+    int slot;
+    int i;
+    int e;
+    int maker;
+    int product;
+    int makes;
+    int hits;
+    slot = player * 2;
+    if (air) { slot += 1; }
+    if (libCCAI_StratDefOption[slot] != 0) { return libCCAI_StratDefOption[slot]; }
+    for (i = 0; i < libCCAI_TechKnownCount[player]; i += 1) {
+        maker = libCCAI_TechKnown[player * 64 + i];
+        makes = libCCAI_port_TypeMakes(maker);
+        for (e = 0; e < makes; e += 1) {
+            product = libCCAI_port_MakeProduct(maker, e);
+            if (libCCAI_port_MakeKind(maker, e) != libCCAI_MAKE_Build || product == 0 ||
+                !libCCAI_port_TypeIsStructure(product) || !libCCAI_port_TypeAttacks(product)) { continue; }
+            hits = libCCAI_port_TypeHits(product);
+            if (air && (hits / 2) % 2 == 0) { continue; }
+            if (!air && hits % 2 == 0) { continue; }
+            libCCAI_StratDefOption[slot] = product;
+            return product;
+        }
+    }
+    libCCAI_StratDefOption[slot] = -1;
+    return -1;
+}
+
+// Choose the front base, expansion, static defence and army recalls every five seconds.
 void libCCAI_gf_StrategyStep(int player, int count) {
     int i;
     int k;
@@ -3473,6 +4606,7 @@ void libCCAI_gf_StrategyStep(int player, int count) {
     int u;
     int now;
     int front;
+    int airSite;
     int place;
     int have;
     int want;
@@ -3601,30 +4735,22 @@ void libCCAI_gf_StrategyStep(int player, int count) {
         if (libCCAI_port_Stock(player, 0) > 1000) { libCCAI_StratExpandAt[player] = now + 25; }
         libCCAI_StratExpansions[player] = libCCAI_StratExpansions[player] + 1;
     }
-    // The defence structure, found once: built by a type the player can get to, fights; hitting
-    // ground unless the enemy is mostly in the air.
-    if (libCCAI_StratDefType[player] == 0 || (libCCAI_FoeAirWorth[player] * 2 > libCCAI_FoeValue[player]) != libCCAI_StratDefAir[player]) {
-        libCCAI_StratDefAir[player] = libCCAI_FoeAirWorth[player] * 2 > libCCAI_FoeValue[player];
-        libCCAI_StratDefType[player] = -1;
-        for (i = 0; i < libCCAI_TechKnownCount[player] && libCCAI_StratDefType[player] < 0; i += 1) {
-            t = libCCAI_TechKnown[player * 64 + i];
-            makes = libCCAI_port_TypeMakes(t);
-            for (e = 0; e < makes; e += 1) {
-                p = libCCAI_port_MakeProduct(t, e);
-                if (libCCAI_port_MakeKind(t, e) != libCCAI_MAKE_Build || p == 0 || !libCCAI_port_TypeIsStructure(p) || !libCCAI_port_TypeAttacks(p)) { continue; }
-                hits = libCCAI_port_TypeHits(p);
-                if (libCCAI_StratDefAir[player] && (hits / 2) % 2 == 0) { continue; }
-                if (!libCCAI_StratDefAir[player] && hits % 2 == 0) { continue; }
-                libCCAI_StratDefType[player] = p;
-                break;
-            }
-        }
+    // A visible air raid at an under-defended base takes priority over the overall enemy mix.
+    airSite = libCCAI_ArmyAirDefSite[player];
+    if (airSite >= 0 && libCCAI_SiteOwner[airSite] != player + 1) { airSite = -1; }
+    if (airSite >= 0) {
+        libCCAI_StratDefType[player] = libCCAI_gf_StrategyDefenceType(player, true);
+        if (libCCAI_StratDefType[player] < 0) { airSite = -1; }
     }
-    // Defences at the front base while it is in danger; else one at the base last in danger (its
-    // workers had to leave it: a raid will come again).
+    if (airSite < 0) {
+        libCCAI_StratDefType[player] = libCCAI_gf_StrategyDefenceType(player,
+            libCCAI_FoeAirWorth[player] * 2 > libCCAI_FoeValue[player]);
+    }
+    // Defend the active air raid first, then the front or the base that was raided recently.
     want = 0;
     place = front;
-    if ((libCCAI_FoeValue[player] > 0 && libCCAI_ArmyPowerKnown[player] * 120 < 10000) || (libCCAI_WatchAlertAt[player] >= 0 && now - libCCAI_WatchAlertAt[player] <= 90) || now < libCCAI_EcoRushUntil[player]) { want = libCCAI_STRAT_Defences; }
+    if (airSite >= 0) { place = airSite; want = 1; }
+    else if ((libCCAI_FoeValue[player] > 0 && libCCAI_ArmyPowerKnown[player] * 120 < 10000) || (libCCAI_WatchAlertAt[player] >= 0 && now - libCCAI_WatchAlertAt[player] <= 90) || now < libCCAI_EcoRushUntil[player]) { want = libCCAI_STRAT_Defences; }
     else if (libCCAI_EcoHarassAt[player] > 0 && now - libCCAI_EcoHarassAt[player] <= libCCAI_ARMY_HarassMemory && libCCAI_EcoHarassSite[player] >= 0 && libCCAI_SiteOwner[libCCAI_EcoHarassSite[player]] == player + 1) {
         place = libCCAI_EcoHarassSite[player];
         want = 1;
@@ -3755,14 +4881,10 @@ int libCCAI_WallOrdFail;
 void libCCAI_gf_WallGo(int u, int node) {
     fixed nx;
     fixed ny;
-    fixed dx;
-    fixed dy;
     fixed d;
     nx = libCCAI_SiteResourceX[node];
     ny = libCCAI_SiteResourceY[node];
-    dx = libCCAI_port_UnitX(u) - nx;
-    dy = libCCAI_port_UnitY(u) - ny;
-    d = SquareRoot(dx * dx + dy * dy);
+    d = libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), nx, ny);
     libCCAI_WallLast = FloorI(d) * 10;
     if (d > 5.0) {
         libCCAI_WallLast += 1;
@@ -3776,20 +4898,6 @@ void libCCAI_gf_WallGo(int u, int node) {
 // load home the engine sends a worker on to a field by the hall: H1, the miners mined the wall once and then stood at the
 // main's minerals), or its move stands by the wall field itself (a move onto the field's footprint was seen to hang there).
 // Carrying its load home (aimed at a hall: no resources in it) and a field of the wall beside it are left alone.
-bool libCCAI_gf_WallElsewhere(int u, int node) {
-    unit w;
-    unit t;
-    order o;
-    w = libCCAI_port_UnitBy(u);
-    if (w == null || UnitOrderCount(w) == 0) { return false; }
-    o = UnitOrder(w, 0);
-    t = OrderGetTargetUnit(o);
-    if (t == null) {
-        return AbilityCommandGetAbility(OrderGetAbilityCommand(o)) == "move" && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_SiteResourceX[node], libCCAI_SiteResourceY[node]) <= 4.0;
-    }
-    if (libCCAI_port_Distance(PointGetX(UnitGetPosition(t)), PointGetY(UnitGetPosition(t)), libCCAI_SiteResourceX[node], libCCAI_SiteResourceY[node]) <= 6.0) { return false; }
-    return UnitGetPropertyInt(t, c_unitPropResources, true) > 0;
-}
 void libCCAI_gf_WallStep(int player, int count, fixed hx, fixed hy, fixed ex, fixed ey) {
     int i;
     int k;
@@ -3863,7 +4971,7 @@ void libCCAI_gf_WallStep(int player, int count, fixed hx, fixed hy, fixed ex, fi
             }
             // Idle, or gathering some other field (the engine sends a worker on to a field by a hall: H1, the miners stood
             // at the main's minerals with a gather order and never reached the wall): sent to the wall again.
-            else if (libCCAI_port_UnitIdle(u) || libCCAI_gf_WallElsewhere(u, node)) { libCCAI_gf_WallGo(u, node); }
+            else if (libCCAI_port_UnitIdle(u) || libCCAI_port_WallElsewhere(u, libCCAI_SiteResourceX[node], libCCAI_SiteResourceY[node])) { libCCAI_gf_WallGo(u, node); }
         }
     }
 }
@@ -4068,10 +5176,9 @@ void libCCAI_gf_ArmyBuilders(int player, int count) {
 }
 // Charges to warp in (Keiron: a citadel's materialize waits on charges an edifice, a sanctum, a foundry gives): a unit in
 // use whose warp was held back for want of them in the last 30 seconds gets a structure that fills them (port
-// SuppliesCharge, looked for once among the types the race gets to; ArmyChargeFrom: that type + 1, -1 none), one more at a
+// SuppliesCharge checks the selected command against reachable buildings), one more at a
 // time up to ARMY_ChargeSources of it, every 15 seconds. k3 Keiron: 92 warps asked with no charge, 25000 minerals unspent.
 const int libCCAI_ARMY_ChargeSources = 4;
-int[2048] libCCAI_ArmyChargeFrom;
 int[16] libCCAI_ArmyChargeAt;
 // Telemetry: the charge source found (+1, -1 none), times it was asked of the tech chain, times taken.
 int[16] libCCAI_ArmyChargeSeen;
@@ -4083,6 +5190,9 @@ void libCCAI_gf_ArmyChargeSuppliers(int player, int count) {
     int t;
     int b;
     int now;
+    int slot;
+    int maker;
+    int entry;
     now = libCCAI_port_Time();
     if (now < libCCAI_ArmyChargeAt[player]) { return; }
     libCCAI_ArmyChargeAt[player] = now + 15;
@@ -4091,25 +5201,26 @@ void libCCAI_gf_ArmyChargeSuppliers(int player, int count) {
     for (i = -1; i < libCCAI_OptCount[player]; i += 1) {
         if (i < 0) {
             t = libCCAI_ArmyType[player];
-            if (t > 0 && t < 2048) { libCCAI_port_WarpSpendsCharge(libCCAI_ArmyMaker[player], t); }
+            maker = libCCAI_ArmyMaker[player];
+            entry = -1;
         }
         else {
-            t = libCCAI_OptType[player * 30 + i];
-            if (t > 0 && t < 2048) { libCCAI_port_WarpSpendsCharge(libCCAI_OptMaker[player * 30 + i], t); }
+            slot = player * 30 + i;
+            if (!libCCAI_OptOn[slot]) { continue; }
+            t = libCCAI_OptType[slot];
+            maker = libCCAI_OptMaker[slot];
+            entry = libCCAI_OptEntry[slot];
         }
-        if (t <= 0 || t >= 2048 || libCCAI_port_WarpStarvedAt[t] == 0 || now - (libCCAI_port_WarpStarvedAt[t] - 1) > 30) { continue; }
-        if (libCCAI_ArmyChargeFrom[t] == 0) {
-            libCCAI_ArmyChargeFrom[t] = -1;
-            for (k = 0; k < libCCAI_TechKnownCount[player] && libCCAI_ArmyChargeFrom[t] < 0; k += 1) {
-                b = libCCAI_TechKnown[player * 64 + k];
-                if (libCCAI_port_SuppliesCharge(b, libCCAI_port_WarpStarvedAbil[t], libCCAI_port_WarpStarvedEntry[t])) { libCCAI_ArmyChargeFrom[t] = b + 1; }
-            }
+        if (!libCCAI_port_WarpChargeRecipe(player, maker, t, entry)) { continue; }
+        libCCAI_ArmyChargeSeen[player] = -1;
+        for (k = 0; k < libCCAI_TechKnownCount[player]; k += 1) {
+            b = libCCAI_TechKnown[player * 64 + k];
+            if (!libCCAI_port_ChargeSupplier(player, b)) { continue; }
+            libCCAI_ArmyChargeSeen[player] = b + 1;
+            if (libCCAI_gf_ArmyHas(player, b, count) >= libCCAI_ARMY_ChargeSources) { break; }
+            libCCAI_ArmyChargeAsked[player] = libCCAI_ArmyChargeAsked[player] + 1;
+            if (libCCAI_gf_TechDo(player, b, -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[player], count, libCCAI_gf_ArmyHas(player, b, count) > 0)) { libCCAI_ArmyChargeTaken[player] = libCCAI_ArmyChargeTaken[player] + 1; return; }
         }
-        b = libCCAI_ArmyChargeFrom[t] - 1;
-        libCCAI_ArmyChargeSeen[player] = libCCAI_ArmyChargeFrom[t];
-        if (b <= 0 || libCCAI_gf_ArmyHas(player, b, count) >= libCCAI_ARMY_ChargeSources) { continue; }
-        libCCAI_ArmyChargeAsked[player] += 1;
-        if (libCCAI_gf_TechDo(player, b, -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[player], count, libCCAI_gf_ArmyHas(player, b, count) > 0)) { libCCAI_ArmyChargeTaken[player] += 1; return; }
     }
 }
 void libCCAI_gf_ArmyStep(int player) {

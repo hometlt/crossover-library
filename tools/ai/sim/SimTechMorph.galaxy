@@ -1,0 +1,80 @@
+
+int[4] sim_Type;
+bool[4] sim_Busy;
+int[4] sim_Need;
+int sim_Time;
+int sim_Minerals;
+int sim_Gas;
+int sim_LastUID;
+int sim_LastForm;
+int sim_OrderCalls;
+bool sim_Refuse;
+int sim_RefuseMaker = -1;
+const int libCCAI_MAKE_Build = 2;
+int[16] libCCAI_TechKnownCount;
+int[1024] libCCAI_TechKnown;
+int[16] libCCAI_EcoMorphMaker;
+int[16] libCCAI_EcoMorphBorn;
+int[16] libCCAI_EcoMorphUntil;
+int[4] libCCAI_port_UnitBorn;
+int[16] libCCAI_TechHold;
+int[16] libCCAI_TechWantA;
+int[16] libCCAI_TechWantB;
+int[16] libCCAI_TechLast;
+int[16] libCCAI_TechMorphs;
+int[16] libCCAI_TechMorphAt;
+int[16] libCCAI_TechMorphPendingForm;
+int[16] libCCAI_TechMorphRejected;
+
+bool libCCAI_port_TypeIsStructure(int type) { return type > 0 && type <= 4; }
+bool libCCAI_port_MorphPending(int player, int form) { return false; }
+bool libCCAI_port_MorphBegun(int player, int form) {
+    int i;
+    for (i = 0; i < 4; i += 1) { if (sim_Type[i] == form) { return true; } }
+    return false;
+}
+int libCCAI_port_UnitAt(int player, int index) { return index; }
+int libCCAI_port_UnitExactType(int uid) { return sim_Type[uid]; }
+int libCCAI_port_UnitType(int uid) {
+    if (sim_Type[uid] == 2 || sim_Type[uid] == 3) { return 1; }
+    return sim_Type[uid];
+}
+int libCCAI_port_StructureMorphNext(int type, int goal) {
+    if (type == 1 && (goal == 2 || goal == 3)) { return 2; }
+    if (type == 2 && goal == 3) { return 3; }
+    return 0;
+}
+bool libCCAI_port_UnitReady(int uid) { return sim_Type[uid] > 0; }
+bool libCCAI_port_UnitBusy(int uid) { return sim_Busy[uid]; }
+int libCCAI_port_StructureMorphGate(int player, int from, int form) { return sim_Need[form]; }
+int libCCAI_port_MorphCost(int from, int form, int kind) {
+    if (kind == 0) { return 150; }
+    return 100;
+}
+int libCCAI_gf_ArmyMoney(int player, int keep) { return sim_Minerals - keep; }
+int libCCAI_port_Stock(int player, int kind) { return sim_Gas; }
+int libCCAI_port_Time() { return sim_Time; }
+int libCCAI_gf_TechMakerOf(int player, int product, int kind) { return -1; }
+bool libCCAI_gf_TechGasUnavailable(int player, int gas) { return false; }
+bool libCCAI_port_OrderMorph(int uid, int form) {
+    sim_OrderCalls += 1;
+    sim_LastUID = uid;
+    sim_LastForm = form;
+    return !sim_Refuse && sim_RefuseMaker != uid;
+}
+
+// INSERT ROUTINE
+
+void sim_SetUnit(int index, int type, bool busy) { sim_Type[index] = type; sim_Busy[index] = busy; }
+void sim_Resources(int minerals, int gas) { sim_Minerals = minerals; sim_Gas = gas; }
+void sim_Clock(int now) { sim_Time = now; }
+void sim_Gate(int form, int prerequisite) { sim_Need[form] = prerequisite; }
+void sim_SetRefused(bool refused) { sim_Refuse = refused; }
+void sim_RefuseUnit(int uid) { sim_RefuseMaker = uid; }
+int sim_Request() { return libCCAI_gf_TechStructureMorph(1, 3, 0, 4); }
+int sim_Accepted() { return libCCAI_TechMorphs[1]; }
+int sim_Rejected() { return libCCAI_TechMorphRejected[1]; }
+int sim_LastOrder() { return sim_LastUID * 10 + sim_LastForm; }
+int sim_Orders() { return sim_OrderCalls; }
+int sim_Want() { return libCCAI_TechWantA[1] * 1000 + libCCAI_TechWantB[1]; }
+int sim_Hold() { return libCCAI_TechHold[1]; }

@@ -1,0 +1,296 @@
+// Optional cumulative opening goals. The economy and tech planner still issue every order.
+const int libCCAI_BO_Rows = 24;
+const int libCCAI_BO_RowLimit = 150;
+const int libCCAI_BO_TotalLimit = 600;
+int[384] libCCAI_bo_Type;
+int[384] libCCAI_bo_Count;
+bool[384] libCCAI_bo_Exact;
+int[16] libCCAI_bo_Length;
+int[16] libCCAI_bo_Row;
+int[16] libCCAI_bo_Start;
+int[16] libCCAI_bo_RowStart;
+
+bool libCCAI_bo_Active(int player) {
+    return libCCAI_bo_Row[player] < libCCAI_bo_Length[player];
+}
+
+int libCCAI_bo_RoleType(int player, string role) {
+    int slot;
+    slot = player * 8;
+    if (role == "Worker") { return libCCAI_ModelType[slot + libCCAI_ROLE_Worker]; }
+    if (role == "Hall") { return libCCAI_ModelType[slot + libCCAI_ROLE_Hall]; }
+    if (role == "Supply") { return libCCAI_ModelType[slot + libCCAI_ROLE_Supply]; }
+    if (role == "Extractor") { return libCCAI_ModelType[slot + libCCAI_ROLE_Extractor]; }
+    if (role == "Maker") { return libCCAI_ArmyMaker[player]; }
+    if (role == "Army") { return libCCAI_ArmyType[player]; }
+    return 0;
+}
+
+void libCCAI_bo_Invalid(int player, int row) {
+    TriggerDebugOutput(1, StringToText("VISE OPEN invalid player=" + IntToString(player) +
+        " row=" + IntToString(row)), true);
+}
+
+void libCCAI_bo_Load(int player) {
+    string instance;
+    string id;
+    string role;
+    int i;
+    int count;
+    int type;
+    int length;
+    int slot;
+    libCCAI_bo_Length[player] = 0;
+    libCCAI_bo_Row[player] = 0;
+    instance = libCCAI_cfg_Instance[player];
+    if (instance == "" || libCCAI_cfg_FieldCount("OpeningCount", c_userTypeInt) == 0) { return; }
+    if (libCCAI_cfg_FieldCount("OpeningCount", c_userTypeInt) != libCCAI_BO_Rows ||
+        libCCAI_cfg_FieldCount("OpeningUnit", c_userTypeUnit) != libCCAI_BO_Rows ||
+        libCCAI_cfg_FieldCount("OpeningRole", c_userTypeString) != libCCAI_BO_Rows) { libCCAI_bo_Invalid(player, 0); return; }
+    length = 0;
+    for (i = 1; i <= libCCAI_BO_Rows; i += 1) {
+        count = UserDataGetInt("UniversalAI", instance, "OpeningCount", i);
+        id = libCCAI_cfg_UnitLink(instance, "OpeningUnit", i);
+        role = UserDataGetString("UniversalAI", instance, "OpeningRole", i);
+        if (count == 0 && libCCAI_cfg_EmptyLink(id) && (role == null || role == "")) { continue; }
+        if (i != length + 1 || count < 1 || count > 200) { libCCAI_bo_Invalid(player, i); return; }
+        type = 0;
+        if (role != null && role != "") {
+            if (libCCAI_cfg_EmptyLink(id)) { type = libCCAI_bo_RoleType(player, role); }
+        }
+        else if (!libCCAI_cfg_EmptyLink(id) && CatalogEntryIsValid(c_gameCatalogUnit, id)) {
+            type = libCCAI_port_TypeOf(id);
+        }
+        if (type <= 0) { libCCAI_bo_Invalid(player, i); return; }
+        slot = player * libCCAI_BO_Rows + length;
+        libCCAI_bo_Type[slot] = type;
+        libCCAI_bo_Count[slot] = count;
+        libCCAI_bo_Exact[slot] = role == null || role == "";
+        length += 1;
+    }
+    libCCAI_bo_Length[player] = length;
+    libCCAI_bo_Start[player] = libCCAI_port_Time();
+    libCCAI_bo_RowStart[player] = -1;
+}
+
+// Some producers are spawned by a structure and have no direct training recipe.
+bool libCCAI_bo_SpawnMaker(int player, int type, int target, int count) {
+    int i;
+    int j;
+    int source;
+    int candidate;
+    int spawned;
+    int base;
+    int limit;
+    int capacity;
+    int extra;
+    bool present;
+    bool direct;
+    bool extraDirect;
+    source = 0;
+    extra = 0;
+    capacity = 0;
+    present = false;
+    extraDirect = false;
+    base = libCCAI_port_TypeBase(type);
+    for (i = 0; i < libCCAI_TechKnownCount[player]; i += 1) {
+        candidate = libCCAI_TechKnown[player * 64 + i];
+        if (!libCCAI_port_TypeIsStructure(candidate)) { continue; }
+        for (j = 0; j < 4; j += 1) {
+            spawned = libCCAI_port_TypeSpawned(candidate, j);
+            if (spawned == 0) { break; }
+            if (libCCAI_port_TypeBase(spawned) != base) { continue; }
+            if (libCCAI_gf_ArmyHas(player, libCCAI_port_TypeBase(candidate), count) > 0) {
+                if (target == 1) { return true; }
+                present = true;
+            }
+            if (source == 0) { source = candidate; }
+            break;
+        }
+        if (target == 1) { continue; }
+        limit = libCCAI_port_TypeSpawnCapacity(candidate, base);
+        if (limit <= 0) { continue; }
+        for (j = 0; j < count; j += 1) {
+            // Count exact source forms once, including a source still under construction.
+            if (libCCAI_port_UnitExactType(libCCAI_port_UnitAt(player, j)) == candidate) {
+                capacity += MinI(limit, target);
+                if (capacity >= target) { return true; }
+            }
+        }
+        direct = libCCAI_gf_TechMakerOf(player, candidate, libCCAI_MAKE_Build) >= 0;
+        if (extra == 0 || (direct && !extraDirect)) { extra = candidate; extraDirect = direct; }
+    }
+    if (extra > 0) {
+        return libCCAI_gf_TechDo(player, extra, -1, -1, libCCAI_ROLE_Tech, 0, count,
+            libCCAI_gf_ArmyHas(player, extra, count) > 0);
+    }
+    if (present) { return true; }
+    return source > 0 && libCCAI_gf_TechDo(player, source, -1, -1, libCCAI_ROLE_Tech, 0, count, false);
+}
+
+// The army model also knows recipes on transient producers such as spawned units.
+bool libCCAI_bo_OrderArmyOption(int player, int type, int count) {
+    int option;
+    int at;
+    int i;
+    int uid;
+    int maker;
+    int entry;
+    option = libCCAI_gf_ArmyOptionOf(player, type);
+    if (option < 0) { return false; }
+    at = player * 30 + option;
+    for (i = 0; i < count; i += 1) {
+        if (libCCAI_port_UnitMaking(libCCAI_port_UnitAt(player, i)) == type) { return true; }
+    }
+    for (i = 0; i < count; i += 1) {
+        uid = libCCAI_port_UnitAt(player, i);
+        if (uid < 0 || !libCCAI_port_UnitReady(uid) || !libCCAI_port_TrainOpen(uid)) { continue; }
+        maker = libCCAI_port_UnitExactType(uid);
+        entry = libCCAI_gf_ArmyRecipe(player, uid, at, maker);
+        if (entry < 0 || libCCAI_gf_ArmyMoney(player, 0) < libCCAI_port_MakeCost(maker, entry, 0) ||
+            libCCAI_port_Stock(player, 1) < libCCAI_port_MakeCost(maker, entry, 1)) { continue; }
+        if (libCCAI_port_OrderTrainRecipe(uid, type, maker, entry)) { return true; }
+    }
+    maker = libCCAI_OptMaker[at];
+    entry = libCCAI_OptEntry[at];
+    uid = libCCAI_gf_TechUnitOf(player, maker, false, count);
+    if (uid >= 0) {
+        libCCAI_gf_TechDo(player, maker, entry, uid, libCCAI_ROLE_Tech, 0, count, false);
+    }
+    else if (libCCAI_OptStruct[at] > 0) {
+        libCCAI_gf_TechDo(player, libCCAI_OptStruct[at], -1, -1, libCCAI_ROLE_Tech, 0, count, false);
+    }
+    else {
+        libCCAI_bo_SpawnMaker(player, maker, 1, count);
+    }
+    return true;
+}
+
+void libCCAI_bo_Order(int player, int type, int target, int ready, int present, int count, bool exact) {
+    int slot;
+    int mk;
+    int maker;
+    int uid;
+    int supply;
+    int morph;
+    slot = player * 8;
+    supply = libCCAI_ModelType[slot + libCCAI_ROLE_Supply];
+    if (type != supply && libCCAI_port_SupplyUsed(player) - MinI(0, libCCAI_port_TypeFood(type)) > libCCAI_port_SupplyCap(player)) {
+        libCCAI_gf_EcoSupply(player);
+        return;
+    }
+    if (type == libCCAI_ModelType[slot + libCCAI_ROLE_Worker]) {
+        if (libCCAI_EcoQueued[player] + ready < target && libCCAI_gf_EcoAfford(player, libCCAI_ROLE_Worker, 0)) {
+            libCCAI_gf_EcoTrainOne(player, libCCAI_ROLE_Worker);
+        }
+        return;
+    }
+    if (type == supply) {
+        if (libCCAI_EcoSupplyComing[player] > 0 || libCCAI_gf_EcoPendingCount(player, libCCAI_ROLE_Supply) > 0 ||
+            !libCCAI_gf_EcoAfford(player, libCCAI_ROLE_Supply, 0)) { return; }
+        if (libCCAI_ModelKind[slot + libCCAI_ROLE_Supply] == libCCAI_MAKE_Train) { libCCAI_gf_EcoTrainOne(player, libCCAI_ROLE_Supply); }
+        else if (libCCAI_gf_EcoPlaceNearBases(player, libCCAI_ROLE_Supply)) {
+            libCCAI_gf_EcoBuild(player, libCCAI_ROLE_Supply, libCCAI_EcoPlaceX, libCCAI_EcoPlaceY, -1);
+        }
+        return;
+    }
+    if (type == libCCAI_ModelType[slot + libCCAI_ROLE_Extractor]) {
+        libCCAI_EcoGasWanted[player] = MaxI(libCCAI_EcoGasWanted[player], target);
+        libCCAI_gf_EcoGas(player);
+        return;
+    }
+    if (type == libCCAI_ModelType[slot + libCCAI_ROLE_Hall]) { libCCAI_gf_EcoExpand(player); return; }
+    if (libCCAI_port_TypeIsStructure(type)) {
+        if (present > ready) { return; }
+        if (exact && libCCAI_gf_TechMakerOf(player, type, libCCAI_MAKE_Build) < 0 &&
+            libCCAI_gf_TechMakerOf(player, type, libCCAI_MAKE_Attach) < 0) {
+            morph = libCCAI_gf_TechStructureMorphGoal(player, type, 0, count, true);
+            if (morph > 0) {
+                // A completed alternate form may count as the base in the ordinary tech census.
+                libCCAI_gf_TechDo(player, morph, -1, -1, libCCAI_ROLE_Tech, 0, count,
+                    libCCAI_port_StructureMorphNext(morph, type) > 0);
+            }
+            return;
+        }
+        libCCAI_gf_TechDo(player, type, -1, -1, libCCAI_ROLE_Tech, 0, count, exact || ready > 0);
+        return;
+    }
+    if (libCCAI_gf_ArmyMakeUnit(player, type, count)) { return; }
+    mk = libCCAI_gf_TechMakerOf(player, type, libCCAI_MAKE_Train);
+    if (mk < 0) {
+        if (!libCCAI_bo_OrderArmyOption(player, type, count)) { libCCAI_bo_SpawnMaker(player, type, target, count); }
+        return;
+    }
+    maker = libCCAI_TechKnown[player * 64 + mk / 256];
+    uid = libCCAI_gf_TechUnitOf(player, maker, false, count);
+    if (uid < 0) { libCCAI_gf_TechDo(player, maker, -1, -1, libCCAI_ROLE_Tech, 0, count, false); }
+    else { libCCAI_gf_TechDo(player, maker, mk % 256, uid, libCCAI_ROLE_Tech, 0, count, false); }
+}
+
+bool libCCAI_bo_Step(int player) {
+    int row;
+    int slot;
+    int type;
+    int base;
+    int target;
+    int ready;
+    int present;
+    int count;
+    int i;
+    int uid;
+    int now;
+    int reserve;
+    int actual;
+    bool exact;
+    if (!libCCAI_bo_Active(player)) { return false; }
+    libCCAI_gf_EcoMaintain(player);
+    count = libCCAI_port_UnitCount(player);
+    now = libCCAI_port_Time();
+    while (libCCAI_bo_Row[player] < libCCAI_bo_Length[player]) {
+        row = libCCAI_bo_Row[player];
+        slot = player * libCCAI_BO_Rows + row;
+        type = libCCAI_bo_Type[slot];
+        exact = libCCAI_bo_Exact[slot];
+        base = type;
+        if (!exact) { base = libCCAI_port_TypeBase(type); }
+        target = libCCAI_bo_Count[slot];
+        ready = 0;
+        present = 0;
+        for (i = 0; i < count; i += 1) {
+            uid = libCCAI_port_UnitAt(player, i);
+            if (exact) { actual = libCCAI_port_UnitExactType(uid); }
+            else { actual = libCCAI_port_UnitType(uid); }
+            if (actual != base) { continue; }
+            present += 1;
+            if (libCCAI_port_UnitReady(uid)) { ready += 1; }
+        }
+        if (libCCAI_bo_RowStart[player] < 0) {
+            libCCAI_bo_RowStart[player] = now;
+            TriggerDebugOutput(1, StringToText("VISE OPEN goal player=" + IntToString(player) +
+                " row=" + IntToString(row + 1) + " unit=" + libCCAI_port_TypeName[type] +
+                " target=" + IntToString(target) + " ready=" + IntToString(ready) +
+                " tick=" + IntToString(FixedToInt(GameGetMissionTime() * 16.0))), true);
+        }
+        if (ready < target) {
+            if (now - libCCAI_bo_RowStart[player] >= libCCAI_BO_RowLimit || now - libCCAI_bo_Start[player] >= libCCAI_BO_TotalLimit) {
+                TriggerDebugOutput(1, StringToText("VISE OPEN timeout player=" + IntToString(player) +
+                    " row=" + IntToString(row + 1)), true);
+                libCCAI_bo_Length[player] = 0;
+                return true;
+            }
+            reserve = libCCAI_EcoReserve;
+            libCCAI_EcoReserve = 0;
+            libCCAI_port_OpeningRow[player] = row + 1;
+            libCCAI_port_OpeningPlayer = player;
+            libCCAI_bo_Order(player, type, target, ready, present, count, exact);
+            libCCAI_port_OpeningPlayer = 0;
+            libCCAI_EcoReserve = reserve;
+            return true;
+        }
+        libCCAI_bo_Row[player] = row + 1;
+        libCCAI_bo_RowStart[player] = -1;
+    }
+    TriggerDebugOutput(1, StringToText("VISE OPEN complete player=" + IntToString(player) +
+        " tick=" + IntToString(FixedToInt(GameGetMissionTime() * 16.0))), true);
+    return true;
+}

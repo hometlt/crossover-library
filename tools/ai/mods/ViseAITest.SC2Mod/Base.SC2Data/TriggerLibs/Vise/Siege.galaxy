@@ -40,6 +40,7 @@ fixed libVISE_sg_DestY;
 // The standing form of a mobile type (its k in Forms), -1 none.
 int libVISE_sg_StandingOf(int type) {
     int k;
+    if (libVISE_fm_Speed[type] <= 0.0) { return -1; }
     for (k = 0; k < 4; k += 1) {
         if (libVISE_fm_To[type * 4 + k] <= 0) { break; }
         if (libVISE_fm_Speed[libVISE_fm_To[type * 4 + k]] <= 0.0) { return k; }
@@ -123,7 +124,14 @@ void libVISE_sg_Player(int p) {
         if (UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, reach), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterGround), 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { continue; }
         libVISE_sg_RestUntil[u] = now + libVISE_sg_Rest;
         libVISE_sg_PackedAt[u] = now;
-        if (UnitIssueOrder(w, Order(AbilityCommand(libVISE_fm_Abil[t * 4], 0)), c_orderQueueReplace)) { libVISE_sg_Packed[p] += 1; }
+        for (k = 0; k < 4; k += 1) {
+            if (libVISE_fm_To[t * 4 + k] == 0) { break; }
+            if (libVISE_fm_Speed[libVISE_fm_To[t * 4 + k]] <= 0.0) { continue; }
+            if (UnitIssueOrder(w, Order(AbilityCommand(libVISE_fm_Abil[t * 4 + k], 0)), c_orderQueueReplace)) {
+                libVISE_sg_Packed[p] += 1;
+                break;
+            }
+        }
     }
 }
 bool libVISE_sg_Tick_Func(bool testConds, bool runActions) {

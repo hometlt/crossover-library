@@ -18,12 +18,15 @@
 // ponytail: no look at what an ability does beyond area or single (damage, slow, shield, cloak).
 
 const fixed libVISE_cs_Near = 7.0;
-const fixed libVISE_cs_Reach = 2.0;
 const fixed libVISE_cs_Blast = 2.5;
 const int libVISE_cs_Crowd = 2;
 const int libVISE_cs_Own = 2;
 const int libVISE_cs_Rest = 3;
 const int libVISE_cs_Worth = 100;
+const fixed libVISE_cs_CoverThreat = 8.0;
+const fixed libVISE_cs_CoverScan = 14.0;
+const fixed libVISE_cs_CoverSearch = 8.0;
+const fixed libVISE_cs_CoverGap = 2.5;
 // After an ability with no target (a stim, a shield: they last a while and some cost life).
 const int libVISE_cs_RestInstant = 12;
 trigger libVISE_cs_Tick;
@@ -33,8 +36,11 @@ bool[2048] libVISE_cs_Known;
 string[8192] libVISE_cs_Abil;
 int[8192] libVISE_cs_Kind;
 fixed[8192] libVISE_cs_Range;
+unitfilter[8192] libVISE_cs_TargetFilter;
+bool[2048] libVISE_cs_CoverType;
 int[4096] libVISE_cs_RestUntil;
 int[16] libVISE_cs_Cast;
+int[16] libVISE_cs_CoverMoves;
 string[16] libVISE_cs_Queue;
 
 // Whether an ability's effects search an area (followed 16 effects deep at most).
@@ -45,6 +51,7 @@ bool libVISE_cs_Area(string abil) {
     int n;
     int cls;
     string e;
+    string behavior;
     string link;
     if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogAbil, abil), "Effect")) { return false; }
     head = 0;
@@ -73,6 +80,16 @@ bool libVISE_cs_Area(string abil) {
         if (cls == c_classIdCEffectLaunchMissile) {
             link = CatalogFieldValueGet(c_gameCatalogEffect, e, "ImpactEffect", c_playerAny);
             if (tail < 16 && link != null && link != "") { libVISE_cs_Queue[tail] = link; tail += 1; }
+            link = CatalogFieldValueGet(c_gameCatalogEffect, e, "LaunchEffect", c_playerAny);
+            if (tail < 16 && link != null && link != "") { libVISE_cs_Queue[tail] = link; tail += 1; }
+        }
+        if (cls == c_classIdCEffectApplyBehavior && tail < 16) {
+            behavior = CatalogFieldValueGet(c_gameCatalogEffect, e, "Behavior", c_playerAny);
+            if (behavior != null && behavior != "" && CatalogEntryIsValid(c_gameCatalogBehavior, behavior) &&
+                CatalogEntryClass(c_gameCatalogBehavior, behavior) == c_classIdCBehaviorBuff) {
+                link = CatalogFieldValueGet(c_gameCatalogBehavior, behavior, "PeriodicEffect", c_playerAny);
+                if (link != null && link != "") { libVISE_cs_Queue[tail] = link; tail += 1; }
+            }
         }
     }
     return false;
@@ -83,6 +100,7 @@ void libVISE_cs_Learn(int type) {
     int k;
     int cls;
     int cut;
+    fixed reach;
     string id;
     string abil;
     string filters;
@@ -95,6 +113,9 @@ void libVISE_cs_Learn(int type) {
         abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
         if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil)) { continue; }
         cls = CatalogEntryClass(c_gameCatalogAbil, abil);
+        // The engine owns default autocast and its target validators.
+        if ((cls == c_classIdCAbilEffectTarget || cls == c_classIdCAbilEffectInstant) &&
+            libVISE_port_Flag(c_gameCatalogAbil, abil, "Flags[AutoCastOn]")) { continue; }
         if (cls == c_classIdCAbilEffectInstant) {
             // Not for a unit that changes form (its instant may be the way back: a liberator).
             if (libVISE_fm_To[type * 4] != 0 || libVISE_fm_Back[type] != "") { continue; }
@@ -109,17 +130,126 @@ void libVISE_cs_Learn(int type) {
         filters = CatalogFieldValueGet(c_gameCatalogAbil, abil, "TargetFilters[0]", c_playerAny);
         cut = StringFind(filters, ";", c_stringCase);
         if (cut > 0 && StringFind(StringSub(filters, cut + 1, StringLength(filters)), "Enemy", c_stringCase) > 0) { continue; }
+        reach = StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, abil, "Range[0]", c_playerAny));
         libVISE_cs_Abil[type * 4 + k] = abil;
         libVISE_cs_Kind[type * 4 + k] = 3;
         if (libVISE_cs_Area(abil)) { libVISE_cs_Kind[type * 4 + k] = 2; }
-        libVISE_cs_Range[type * 4 + k] = StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, abil, "Range[0]", c_playerAny));
+        libVISE_cs_Range[type * 4 + k] = reach;
         if (libVISE_cs_Range[type * 4 + k] <= 0.0) { libVISE_cs_Range[type * 4 + k] = 6.0; }
+        // Point-only and positive abilities cannot establish direct danger to a unit.
+        if (reach > 0.0 && filters != null && filters != "" && filters != "-" && filters != "-;-" &&
+            CatalogFieldValueGet(c_gameCatalogAbil, abil, "Alignment", c_playerAny) != "Positive") {
+            libVISE_cs_TargetFilter[type * 4 + k] = UnitFilterStr(filters);
+        }
+        if (libVISE_cs_Range[type * 4 + k] >= 7.0 &&
+            libVISE_cs_Range[type * 4 + k] >= IntToFixed(libVISE_port_TypeFight(type, 3)) / 10.0 + 2.0) {
+            libVISE_cs_CoverType[type] = true;
+        }
         k += 1;
     }
 }
+// Consider catalogued enemy-unit spells only against a visible caster.
+bool libVISE_cs_SpellReachesUnit(int type, int owner, unit target, fixed distance, fixed margin) {
+    int i;
+    int slot;
+    if (type <= 0 || type >= 2048) { return false; }
+    if (!libVISE_cs_Known[type]) { libVISE_cs_Learn(type); }
+    for (i = 0; i < 4; i += 1) {
+        slot = type * 4 + i;
+        if (libVISE_cs_TargetFilter[slot] == null || distance > libVISE_cs_Range[slot] + margin) { continue; }
+        if (UnitFilterMatch(target, owner, libVISE_cs_TargetFilter[slot])) { return true; }
+    }
+    return false;
+}
+
 unitgroup libVISE_cs_Foes(int p, point at, fixed r) {
     return UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, r), UnitFilter(1 << c_targetFilterVisible, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0);
 }
+// Move just past an armed ally, away from the nearest visible threat. The regular army
+// order stays queued so the caster rejoins the advance when the short move completes.
+void libVISE_cs_Cover(int p, int uid, unit caster, int type, int now) {
+    int i;
+    int allyId;
+    int allyType;
+    int enemyType;
+    int cost;
+    int plane;
+    fixed d;
+    fixed threatDistance;
+    fixed enemyReach;
+    fixed threatReach;
+    fixed moveDistance;
+    fixed x;
+    fixed y;
+    point at;
+    point danger;
+    point anchor;
+    point best;
+    unit other;
+    unitgroup group;
+    order move;
+    bool air;
+    if (!libVISE_cs_CoverType[type] || libVISE_UnitJob[uid] == libVISE_JOB_Away ||
+        libVISE_ArmyMode[p] == libVISE_ARMY_Gather ||
+        libVISE_gf_ArmyOptionOf(p, libVISE_port_UnitType(uid)) < 0) { return; }
+    at = UnitGetPosition(caster);
+    air = UnitTestPlane(caster, c_planeAir);
+    plane = 0;
+    if (air) { plane = 1; }
+    threatDistance = libVISE_cs_CoverScan + 1.0;
+    threatReach = 0.0;
+    danger = null;
+    group = libVISE_cs_Foes(p, at, libVISE_cs_CoverScan);
+    for (i = 1; i <= UnitGroupCount(group, c_unitCountAll); i += 1) {
+        other = UnitGroupUnit(group, i);
+        enemyType = libVISE_port_TypeOf(UnitGetType(other));
+        if (libVISE_port_TypeFight(enemyType, plane) <= 0) { continue; }
+        anchor = UnitGetPosition(other);
+        d = DistanceBetweenPoints(at, anchor);
+        enemyReach = libVISE_port_ThreatReach(enemyType, plane) + 1.0;
+        if (d <= MaxF(libVISE_cs_CoverThreat, enemyReach) && d < threatDistance) {
+            threatDistance = d;
+            threatReach = enemyReach;
+            danger = anchor;
+        }
+    }
+    if (danger == null) { return; }
+    best = null;
+    moveDistance = libVISE_cs_CoverSearch;
+    group = UnitGroup(null, p, RegionCircle(at, libVISE_cs_CoverSearch), UnitFilter(0, 0,
+        1 << c_targetFilterStructure, (1 << (c_targetFilterDead - 32))), 0);
+    for (i = 1; i <= UnitGroupCount(group, c_unitCountAll); i += 1) {
+        other = UnitGroupUnit(group, i);
+        if (other == caster || UnitTestPlane(other, c_planeAir) != air) { continue; }
+        allyId = libVISE_port_UnitId(other);
+        if (allyId < 0 || libVISE_UnitJob[allyId] == libVISE_JOB_Away || !libVISE_port_UnitReady(allyId) ||
+            libVISE_gf_ArmyOptionOf(p, libVISE_port_UnitType(allyId)) < 0) { continue; }
+        allyType = libVISE_port_UnitExactType(allyId);
+        if (allyType <= 0 || allyType >= 2048 || libVISE_cs_CoverType[allyType] || !libVISE_port_TypeAttacks(allyType)) { continue; }
+        anchor = UnitGetPosition(other);
+        d = DistanceBetweenPoints(danger, anchor);
+        if (d < 0.5 || d + libVISE_cs_CoverGap <= MaxF(threatDistance + 1.0, threatReach)) { continue; }
+        x = PointGetX(anchor) + (PointGetX(anchor) - PointGetX(danger)) * libVISE_cs_CoverGap / d;
+        y = PointGetY(anchor) + (PointGetY(anchor) - PointGetY(danger)) * libVISE_cs_CoverGap / d;
+        anchor = Point(x, y);
+        d = DistanceBetweenPoints(at, anchor);
+        if (d >= moveDistance || !RegionContainsPoint(RegionPlayableMap(), anchor)) { continue; }
+        if (!air) {
+            cost = libVISE_port_PathCost(PointGetX(at), PointGetY(at), x, y);
+            if (cost < 0 || IntToFixed(cost) > 2.0 * d + 2.0) { continue; }
+        }
+        moveDistance = d;
+        best = anchor;
+    }
+    if (best == null) { return; }
+    libVISE_port_ReadMakes(type);
+    if (libVISE_port_TypeMove[type] == null || libVISE_port_TypeMove[type] == "") { return; }
+    move = OrderTargetingPoint(AbilityCommand(libVISE_port_TypeMove[type], 0), best);
+    if (UnitOrderIsValid(caster, move) && libVISE_port_TryTacticalOrder(uid, caster, move, now)) {
+        libVISE_cs_CoverMoves[p] += 1;
+    }
+}
+
 void libVISE_cs_Player(int p) {
     int i;
     int j;
@@ -133,52 +263,79 @@ void libVISE_cs_Player(int p) {
     int now;
     unit w;
     unit e;
-    unit pick;
+    order candidate;
+    order selected;
+    abilcmd command;
+    string current;
+    point target;
     unitgroup foes;
     now = libVISE_port_Time();
     count = libVISE_port_UnitCount(p);
     for (i = 0; i < count; i += 1) {
         u = libVISE_port_UnitAt(p, i);
-        t = libVISE_port_UnitType(u);
-        if (u < 0 || u >= 4096 || t <= 0 || t >= 2048 || now < libVISE_cs_RestUntil[u] || !libVISE_port_UnitReady(u) || libVISE_port_TypeIsStructure(t) || libVISE_port_TypeGathers(t)) { continue; }
+        t = libVISE_port_UnitExactType(u);
+        if (u < 0 || u >= 4096 || t <= 0 || t >= 2048 || !libVISE_port_UnitReady(u) || libVISE_port_TypeIsStructure(t) || libVISE_port_TypeGathers(t)) { continue; }
         if (libVISE_fm_Stock(p, t)) { continue; }
         if (!libVISE_cs_Known[t]) { libVISE_cs_Learn(t); }
         if (libVISE_cs_Kind[t * 4] == 0) { continue; }
         w = libVISE_port_UnitBy(u);
-        if (w == null) { continue; }
+        if (w == null || libVISE_port_TacticalBusy(u, w)) { continue; }
+        current = "";
+        if (UnitOrderCount(w) > 0) { current = AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(w, 0))); }
+        for (k = 0; k < 4 && libVISE_cs_Kind[t * 4 + k] != 0; k += 1) {
+            if (current == libVISE_cs_Abil[t * 4 + k]) { break; }
+        }
+        if (k < 4 && libVISE_cs_Kind[t * 4 + k] != 0) { continue; }
+        if (now < libVISE_cs_RestUntil[u]) {
+            libVISE_cs_Cover(p, u, w, t, now);
+            continue;
+        }
         for (k = 0; k < 4; k += 1) {
             at = t * 4 + k;
             if (libVISE_cs_Kind[at] == 0) { break; }
+            command = AbilityCommand(libVISE_cs_Abil[at], 0);
+            if (UnitCheckAbilCmdState(w, command, c_cmdStateIsAutoCast)) { continue; }
             if (libVISE_cs_Kind[at] == 1) {
                 if (UnitGroupCount(libVISE_cs_Foes(p, UnitGetPosition(w), libVISE_cs_Near), c_unitCountAll) < libVISE_cs_Crowd) { continue; }
-                if (UnitIssueOrder(w, Order(AbilityCommand(libVISE_cs_Abil[at], 0)), c_orderQueueAddToFront)) {
+                candidate = Order(command);
+                if (UnitOrderIsValid(w, candidate) && libVISE_port_TryTacticalOrder(u, w, candidate, now)) {
                     libVISE_cs_Cast[p] += 1;
                     libVISE_cs_RestUntil[u] = now + libVISE_cs_RestInstant;
                     break;
                 }
                 continue;
             }
-            foes = libVISE_cs_Foes(p, UnitGetPosition(w), libVISE_cs_Range[at] + libVISE_cs_Reach);
-            pick = null;
+            // Cast from the current position. A target outside spell range can pull a caster
+            // through its own frontline even if the engine accepts the queued order.
+            foes = libVISE_cs_Foes(p, UnitGetPosition(w), libVISE_cs_Range[at]);
             best = 0;
             for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
                 e = UnitGroupUnit(foes, j);
-                // Area: the thickest crowd; single: the most dangerous (the dearest).
-                if (libVISE_cs_Kind[at] == 2) { n = UnitGroupCount(libVISE_cs_Foes(p, UnitGetPosition(e), libVISE_cs_Blast), c_unitCountAll); }
-                else { n = libVISE_gf_ArmyValue(libVISE_port_TypeOf(UnitGetType(e))); }
-                if (n > best) { best = n; pick = e; }
+                target = UnitGetPosition(e);
+                if (libVISE_cs_Kind[at] == 2) {
+                    n = UnitGroupCount(libVISE_cs_Foes(p, target, libVISE_cs_Blast), c_unitCountAll);
+                    if (n < libVISE_cs_Crowd || n <= best) { continue; }
+                    if (UnitGroupCount(UnitGroup(null, p, RegionCircle(target, libVISE_cs_Blast), UnitFilter(0, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll) >= libVISE_cs_Own) { continue; }
+                }
+                else {
+                    n = libVISE_gf_ArmyValue(libVISE_port_TypeOf(UnitGetType(e)));
+                    if (n < libVISE_cs_Worth || n <= best) { continue; }
+                }
+                candidate = OrderTargetingUnit(command, e);
+                if (!UnitOrderIsValid(w, candidate)) {
+                    candidate = OrderTargetingPoint(command, target);
+                    if (!UnitOrderIsValid(w, candidate)) { continue; }
+                }
+                best = n;
+                selected = candidate;
             }
-            if (pick == null) { continue; }
-            if (libVISE_cs_Kind[at] == 2 && best < libVISE_cs_Crowd) { continue; }
-            if (libVISE_cs_Kind[at] == 3 && best < libVISE_cs_Worth) { continue; }
-            if (libVISE_cs_Kind[at] == 2 && UnitGroupCount(UnitGroup(null, p, RegionCircle(UnitGetPosition(pick), libVISE_cs_Blast), UnitFilter(0, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll) >= libVISE_cs_Own) { continue; }
-            if (UnitIssueOrder(w, OrderTargetingUnit(AbilityCommand(libVISE_cs_Abil[at], 0), pick), c_orderQueueAddToFront)
-                || UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand(libVISE_cs_Abil[at], 0), UnitGetPosition(pick)), c_orderQueueAddToFront)) {
+            if (best > 0 && libVISE_port_TryTacticalOrder(u, w, selected, now)) {
                 libVISE_cs_Cast[p] += 1;
                 libVISE_cs_RestUntil[u] = now + libVISE_cs_Rest;
                 break;
             }
         }
+        if (now >= libVISE_cs_RestUntil[u]) { libVISE_cs_Cover(p, u, w, t, now); }
     }
 }
 bool libVISE_cs_Tick_Func(bool testConds, bool runActions) {

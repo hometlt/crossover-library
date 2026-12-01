@@ -3,6 +3,7 @@
 //   - A command center becomes an orbital command (UpgradeToOrbital) once the morph is allowed
 //     (a barracks) and the money is there beyond what the army keeps; one at a time.
 //   - Its energy, 50 a call, in this order:
+//       a scan around friendly units damaged repeatedly by an unseen enemy;
 //       supplies (SupplyDrop on a depot) when the supply is blocked;
 //       a scan (ScannerSweep) of the army's target when the army attacks, is near it and does not
 //         see it (every oc_ScanEvery seconds at most);
@@ -10,12 +11,15 @@
 //         (oc_MineralsShort), keeping 50 for a scan while the army attacks.
 //
 // Names, not the catalog: these abilities are the stock Terran's own. Woken by "GAME START Terr".
-// ponytail: no scan for cloaked attackers (needs a look at damage taken from nothing seen); the
-// planetary fortress is never chosen.
+// The Defences module handles planetary fortresses.
+
+point libCCAI_ck2_UnseenDamageAt(int p);
+void libCCAI_ck2_ConsumeDamage(int p);
 
 const string libCCAI_oc_Race = "Terr";
 const int libCCAI_oc_MineralsShort = 600;
 const int libCCAI_oc_ScanEvery = 60;
+const int libCCAI_oc_DetectionEvery = 15;
 trigger libCCAI_oc_Start;
 trigger libCCAI_oc_Tick;
 int[16] libCCAI_oc_MorphAt;
@@ -25,6 +29,8 @@ int[16] libCCAI_oc_Morphs;
 int[16] libCCAI_oc_Mules;
 int[16] libCCAI_oc_Drops;
 int[16] libCCAI_oc_Scans;
+int[16] libCCAI_oc_DetectionAt;
+int[16] libCCAI_oc_DetectionScans;
 
 // A mineral field near a place, null none (a mineral field is a harvestable resource: raw ones are
 // the geysers that need a refinery).
@@ -51,6 +57,7 @@ void libCCAI_oc_Player(int p) {
     bool blocked;
     bool attacking;
     point target;
+    point incident;
     int kn;
     all = UnitGroup(null, p, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
     blocked = libCCAI_port_SupplyCap(p) - libCCAI_port_SupplyUsed(p) < 2 && libCCAI_port_SupplyCap(p) < 200;
@@ -62,7 +69,7 @@ void libCCAI_oc_Player(int p) {
         if (UnitTestState(u, c_unitStateUnderConstruction)) { continue; }
         // A command center: to an orbital.
         if (UnitGetType(u) == "CommandCenter") {
-            if (libCCAI_port_Time() - libCCAI_oc_MorphAt[p] < 20 || UnitQueueItemCount(u, 1) > 1) { continue; }
+            if (libCCAI_bo_Active(p) || libCCAI_port_Time() - libCCAI_oc_MorphAt[p] < 20 || UnitQueueItemCount(u, 1) > 1) { continue; }
             // The front base's command center is left as it is from 6:00 on, once there are two orbitals: a planetary
             // fortress may go there (Defences script).
             if (libCCAI_port_Time() >= 360 && libCCAI_StratFront[p] >= 0 && libCCAI_oc_Morphs[p] >= 2 && DistanceBetweenPoints(UnitGetPosition(u), Point(libCCAI_SiteX[libCCAI_StratFront[p]], libCCAI_SiteY[libCCAI_StratFront[p]])) < 8.0) { continue; }
@@ -76,6 +83,15 @@ void libCCAI_oc_Player(int p) {
         if (UnitGetType(u) != "OrbitalCommand") { continue; }
         energy = UnitGetPropertyFixed(u, c_unitPropEnergy, c_unitPropCurrent);
         if (energy < 50.0) { continue; }
+        incident = libCCAI_ck2_UnseenDamageAt(p);
+        if (incident != null && (libCCAI_oc_DetectionScans[p] == 0 || libCCAI_port_Time() - libCCAI_oc_DetectionAt[p] >= libCCAI_oc_DetectionEvery) &&
+            UnitIssueOrder(u, OrderTargetingPoint(AbilityCommand("ScannerSweep", 0), incident), c_orderQueueReplace)) {
+            libCCAI_oc_DetectionAt[p] = libCCAI_port_Time();
+            libCCAI_oc_DetectionScans[p] += 1;
+            libCCAI_oc_Scans[p] += 1;
+            libCCAI_ck2_ConsumeDamage(p);
+            continue;
+        }
         if (blocked) {
             depots = UnitGroup(null, p, RegionEntireMap(), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
             for (i = 1; i <= UnitGroupCount(depots, c_unitCountAll); i += 1) {

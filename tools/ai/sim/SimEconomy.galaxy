@@ -17,6 +17,7 @@
 // the catalog dump and comes from the host as three numbers per type; a train entry that gives
 // several units at once gives one; at most 512 units.
 const int SimEco_Loops = 16;
+const int SimEco_UnitLimit = 512;
 const int SimEco_MineLoops = 45;
 const int SimEco_GasLoops = 32;
 const int SimEco_LegLoss = 12;
@@ -26,11 +27,6 @@ const int SimEco_ACT_Mining = 2;
 const int SimEco_ACT_Returning = 3;
 const int SimEco_ACT_ToSite = 4;
 const int SimEco_ACT_Building = 5;
-
-// What a type keeps producing by itself: which type, how many at most, every how many seconds.
-native int Sim_SpawnType(int type);
-native int Sim_SpawnMax(int type);
-native int Sim_SpawnPeriod(int type);
 
 int SimEco_Loop;
 int SimEco_UnitTotal;
@@ -103,10 +99,15 @@ bool libCCAI_port_UnitReady(int uid) { return SimEco_Ready[uid]; }
 // As in the game, what a spawner spawned (a larva) wanders: it always has an order.
 bool libCCAI_port_UnitIdle(int uid) { return SimEco_Parent[uid] <= 0 && SimEco_Act[uid] == SimEco_ACT_Idle && SimEco_Queue[uid] == 0; }
 int libCCAI_port_UnitQueue(int uid) { return SimEco_Queue[uid]; }
+bool libCCAI_port_TrainOpen(int uid) { return libCCAI_port_UnitIdle(uid); }
+bool libCCAI_port_TrainStarted(int uid) { return libCCAI_port_UnitQueue(uid) > 0; }
+int libCCAI_port_TrainLanes(int uid) { return 1; }
+bool libCCAI_port_TrainRecipeReady(int uid, int maker, int entry) { return true; }
 int libCCAI_port_UnitMaking(int uid) {
     if (SimEco_Queue[uid] == 0) { return 0; }
     return SimEco_QueueType[uid];
 }
+bool libCCAI_port_TrainHas(int uid, int type) { return libCCAI_port_UnitMaking(uid) == type; }
 int libCCAI_port_UnitRemaining(int uid) {
     if (!SimEco_Ready[uid]) { return (SimEco_Timer[uid] + SimEco_Loops - 1) / SimEco_Loops; }
     if (SimEco_Queue[uid] > 0) { return (SimEco_QueueTimer[uid] + SimEco_Loops - 1) / SimEco_Loops; }
@@ -178,7 +179,7 @@ bool libCCAI_port_Fits(int player, int type, fixed x, fixed y) {
 int SimEco_Spawn(int owner, int type, fixed x, fixed y, bool ready, int parent) {
     int u;
     int food;
-    if (SimEco_UnitTotal >= 512) { return -1; }
+    if (SimEco_UnitTotal >= SimEco_UnitLimit) { return -1; }
     u = SimEco_UnitTotal;
     SimEco_UnitTotal += 1;
     SimEco_Owner[u] = owner;
@@ -199,8 +200,22 @@ int SimEco_Spawn(int owner, int type, fixed x, fixed y, bool ready, int parent) 
     SimEco_Queue[u] = 0;
     SimEco_QueueTimer[u] = 0;
     SimEco_Parent[u] = parent;
-    SimEco_SpawnTimer[u] = Sim_SpawnPeriod(type) * SimEco_Loops;
+    SimEco_SpawnTimer[u] = -1;
     return u;
+}
+void SimEco_SpawnBatch(int u, int product, int count) {
+    int i;
+    for (i = 0; i < count; i += 1) {
+        if (SimEco_Spawn(SimEco_Owner[u], product, SimEco_X[u], SimEco_Y[u], true, u + 1) < 0) { break; }
+    }
+}
+void SimEco_InitSpawn(int u) {
+    int type;
+    int product;
+    type = SimEco_Type[u];
+    product = Sim_SpawnFact(type, Sim_SPAWN_Product);
+    SimEco_SpawnTimer[u] = Sim_SpawnFact(type, Sim_SPAWN_Period) * SimEco_Loops;
+    if (product != 0) { SimEco_SpawnBatch(u, product, Sim_SpawnFact(type, Sim_SPAWN_Start)); }
 }
 // Loops to walk between two points, less what the bodies at both ends take up.
 int SimEco_Travel(fixed ax, fixed ay, fixed bx, fixed by, fixed bodies) {
@@ -239,17 +254,14 @@ void SimEco_Money(int player, int minerals, int gas) {
     SimEco_Stock[player * 2] = minerals;
     SimEco_Stock[player * 2 + 1] = gas;
 }
-// Some finished starting units of one type: a hall on the start, everything else beside it;
-// a type that spawns starts with all it may have.
+// Place starting units on or beside the start and seed their catalog Spawn StartCount.
 void SimEco_Start(int player, int type, int count, fixed x, fixed y) {
     int i;
-    int k;
     int u;
     for (i = 0; i < count; i += 1) {
         if (libCCAI_port_TypeDropOff(type)) { u = SimEco_Spawn(player, type, x, y, true, 0); }
         else { u = SimEco_Spawn(player, type, x, y - 3.0, true, 0); }
-        if (u < 0 || Sim_SpawnType(type) == 0) { continue; }
-        for (k = 0; k < Sim_SpawnMax(type); k += 1) { SimEco_Spawn(player, Sim_SpawnType(type), x, y, true, u + 1); }
+        if (u >= 0) { SimEco_InitSpawn(u); }
     }
 }
 // One worker reaches the end of what it was doing and starts the next thing; time left over
@@ -344,6 +356,9 @@ void SimEco_Tick(int loops) {
     int total;
     int guard;
     int type;
+    int product;
+    int room;
+    int batch;
     SimEco_Loop += loops;
     total = SimEco_UnitTotal;
     for (u = 0; u < total; u += 1) {
@@ -354,13 +369,18 @@ void SimEco_Tick(int loops) {
             continue;
         }
         type = SimEco_Type[u];
-        if (Sim_SpawnType(type) != 0) {
-            if (SimEco_Spawned(u) >= Sim_SpawnMax(type)) { SimEco_SpawnTimer[u] = Sim_SpawnPeriod(type) * SimEco_Loops; }
+        product = Sim_SpawnFact(type, Sim_SPAWN_Product);
+        if (product != 0) {
+            if (SimEco_SpawnTimer[u] < 0) { SimEco_InitSpawn(u); }
+            room = Sim_SpawnFact(type, Sim_SPAWN_Max) - SimEco_Spawned(u);
+            if (room <= 0) { SimEco_SpawnTimer[u] = Sim_SpawnFact(type, Sim_SPAWN_Period) * SimEco_Loops; }
             else {
                 SimEco_SpawnTimer[u] = SimEco_SpawnTimer[u] - loops;
                 if (SimEco_SpawnTimer[u] <= 0) {
-                    SimEco_Spawn(SimEco_Owner[u], Sim_SpawnType(type), SimEco_X[u], SimEco_Y[u], true, u + 1);
-                    SimEco_SpawnTimer[u] = SimEco_SpawnTimer[u] + Sim_SpawnPeriod(type) * SimEco_Loops;
+                    batch = Sim_SpawnFact(type, Sim_SPAWN_Count);
+                    if (room < batch) { batch = room; }
+                    SimEco_SpawnBatch(u, product, batch);
+                    SimEco_SpawnTimer[u] = SimEco_SpawnTimer[u] + Sim_SpawnFact(type, Sim_SPAWN_Period) * SimEco_Loops;
                 }
             }
         }
@@ -400,18 +420,18 @@ bool libCCAI_port_OrderGather(int uid, int resource) {
 }
 // Paid at once; refused without the money, the supply or room in the queue. A maker that is
 // used up makes one thing; anything else queues up to five of one type.
-bool libCCAI_port_OrderTrain(int uid, int type) {
+bool libCCAI_port_OrderTrainRecipe(int uid, int type, int maker, int entry) {
     int owner;
-    int entry;
     int food;
     int room;
     owner = SimEco_Owner[uid];
     if (owner < 0 || !SimEco_Ready[uid]) { return false; }
-    entry = SimEco_Entry(SimEco_Type[uid], type, libCCAI_MAKE_Train);
-    if (entry < 0) { return false; }
+    if (entry < 0 || SimEco_Type[uid] != maker) { entry = SimEco_Entry(SimEco_Type[uid], type, libCCAI_MAKE_Train); }
+    if (entry < 0 || libCCAI_port_MakeKind(SimEco_Type[uid], entry) != libCCAI_MAKE_Train ||
+        libCCAI_port_MakeProduct(SimEco_Type[uid], entry) != type) { return false; }
     room = 5;
     if (libCCAI_port_MakeConsumes(SimEco_Type[uid], entry)) { room = 1; }
-    if (SimEco_Queue[uid] >= room || (SimEco_Queue[uid] > 0 && SimEco_QueueType[uid] != type)) { return false; }
+    if (SimEco_Queue[uid] >= room || (SimEco_Queue[uid] > 0 && (SimEco_QueueType[uid] != type || SimEco_QueueEntry[uid] != entry))) { return false; }
     if (SimEco_Stock[owner * 2] < libCCAI_port_TypeCost(type, 0) || SimEco_Stock[owner * 2 + 1] < libCCAI_port_TypeCost(type, 1)) { return false; }
     food = libCCAI_port_TypeFood(type);
     if (food < 0 && libCCAI_port_SupplyUsed(owner) - food > libCCAI_port_SupplyCap(owner)) { return false; }
@@ -422,6 +442,9 @@ bool libCCAI_port_OrderTrain(int uid, int type) {
     SimEco_QueueEntry[uid] = entry;
     SimEco_Queue[uid] = SimEco_Queue[uid] + 1;
     return true;
+}
+bool libCCAI_port_OrderTrain(int uid, int type) {
+    return libCCAI_port_OrderTrainRecipe(uid, type, 0, -1);
 }
 bool SimEco_SendBuilder(int uid, int type, fixed x, fixed y, int node) {
     int entry;
@@ -450,11 +473,11 @@ bool libCCAI_port_OrderDeploy(int uid, fixed x, fixed y) { return false; }
 // ponytail: called-in builders are not simulated; add when a race in the sim needs one.
 bool libCCAI_port_OrderCall(int uid, int type, fixed x, fixed y) { return false; }
 // Paid when the builder arrives, as in the game: the core has to keep that money itself.
-bool libCCAI_port_OrderBuild(int uid, int type, fixed x, fixed y) {
+bool libCCAI_port_OrderBuildRecipe(int uid, int type, fixed x, fixed y, int maker, int entry) {
     if (!libCCAI_port_Fits(SimEco_Owner[uid], type, x, y)) { return false; }
     return SimEco_SendBuilder(uid, type, x, y, -1);
 }
-bool libCCAI_port_OrderBuildOn(int uid, int type, int resource) {
+bool libCCAI_port_OrderBuildOn(int uid, int type, int resource, int maker, int entry) {
     if (resource < 0 || resource >= SimEco_ResourceTotal || !libCCAI_port_ResourceIsGas(resource) || SimEco_NodeStructure[resource] != 0) { return false; }
     return SimEco_SendBuilder(uid, type, libCCAI_port_ResourceX(resource), libCCAI_port_ResourceY(resource), resource);
 }
@@ -463,6 +486,7 @@ bool libCCAI_port_OrderBuildOn(int uid, int type, int resource) {
 // ponytail: the sim has no fighting and no enemy yet: nothing fights, nothing is seen, so the
 // army core stays asleep here. A combat twin of the economy sim when the army is to be simulated.
 bool libCCAI_port_TypeAttacks(int type) { return false; }
+bool libCCAI_port_TypeCombatThreat(int type) { return libCCAI_port_TypeAttacks(type); }
 bool libCCAI_port_TypeIsStructure(int type) { return false; }
 bool libCCAI_port_UnitAlive(int uid) { return libCCAI_port_UnitType(uid) != 0; }
 // In the sim a builder whose site is taken stands idle; none goes back to gathering by itself.
@@ -486,22 +510,96 @@ bool libCCAI_port_Visible(int player, fixed x, fixed y) { return true; }
 // ponytail: nothing fights or flies in the sim.
 int libCCAI_port_TypeHits(int type) { return 0; }
 int libCCAI_port_TypeFight(int type, int what) { return 0; }
+int libCCAI_port_TypeSiegeReach(int type) { return libCCAI_port_TypeFight(type, 12); }
 fixed libCCAI_port_Blocker(int i, int what) { return 0.0; }
 bool libCCAI_port_OrderHit(int uid, int blocker) { return false; }
 bool libCCAI_port_SeenFlies(int index) { return false; }
 // ponytail: the sim's recipes ask for nothing and it has no add-ons or research.
 int libCCAI_port_MakeConds(int type, int entry) { return 0; }
 int libCCAI_port_MakeCondKind(int type, int entry, int index) { return 0; }
-int libCCAI_port_MakeCondWhat(int type, int entry, int index) { return 0; }
+int libCCAI_port_MakeCondWhat(int player, int type, int entry, int index) { return 0; }
 int libCCAI_port_MakeCondForm(int type, int entry, int index) { return 0; }
 int libCCAI_port_MorphCost(int from, int form, int kind) { return 0; }
 bool libCCAI_port_MorphBegun(int player, int form) { return false; }
+bool libCCAI_port_MorphPending(int player, int form) { return false; }
 bool libCCAI_port_OrderMorph(int uid, int form) { return false; }
 bool libCCAI_port_CondMet(int player, int uid, int type, int entry, int index) { return true; }
 bool libCCAI_port_UnitHasAddon(int uid) { return false; }
+bool libCCAI_port_AttachPending(int uid, int type, int entry, int index) { return false; }
 bool libCCAI_port_AttachRoom(int player, int type, fixed x, fixed y) { return true; }
 fixed libCCAI_port_AttachZone(int type, int what) { return 0.0; }
 int libCCAI_port_MakeCost(int type, int entry, int kind) { return libCCAI_port_TypeCost(libCCAI_port_MakeProduct(type, entry), kind); }
 bool libCCAI_port_UpgradeBegun(int player, int upgrade) { return false; }
-bool libCCAI_port_OrderResearch(int uid, int upgrade) { return false; }
-bool libCCAI_port_OrderAttach(int uid, int type) { return false; }
+bool libCCAI_port_OrderResearchRecipe(int uid, int type, int entry) { return false; }
+bool libCCAI_port_OrderAttachRecipe(int uid, int type, int maker, int entry) { return false; }
+
+// ---- Adapter operations shared with the current core ----
+int MinI(int a, int b) {
+    if (a < b) { return a; }
+    return b;
+}
+int MaxI(int a, int b) {
+    if (a > b) { return a; }
+    return b;
+}
+
+int libCCAI_port_WorkerWeight(int type) { return 1; }
+bool libCCAI_port_TypeHarvestable(int type) { return libCCAI_port_TypeResource(type) == 2; }
+int libCCAI_port_MakeFind(int type, int product, int kind) { return SimEco_Entry(type, product, kind); }
+int libCCAI_port_ExpansionRecipe(int maker, int hall) { return libCCAI_port_MakeFind(maker, hall, libCCAI_MAKE_Build); }
+bool libCCAI_port_UnitBusy(int uid) { return SimEco_Queue[uid] > 0; }
+int libCCAI_port_UnitExactType(int uid) { return libCCAI_port_UnitType(uid); }
+
+bool libCCAI_port_OrderTakeGas(int uid, int structure) {
+    int node;
+    for (node = 0; node < SimEco_ResourceTotal; node += 1) {
+        if (SimEco_NodeStructure[node] == structure + 1) { return libCCAI_port_OrderGather(uid, node); }
+    }
+    return false;
+}
+bool libCCAI_port_OrderDiscard(int uid) {
+    if (SimEco_Act[uid] != SimEco_ACT_ToSite) { return false; }
+    SimEco_Act[uid] = SimEco_ACT_Idle;
+    SimEco_BuildType[uid] = 0;
+    return true;
+}
+
+fixed SimEco_Compass(int direction) {
+    if (direction == 0) { return 16.0; }
+    if (direction == 1 || direction == 7) { return 11.3137; }
+    if (direction == 3 || direction == 5) { return -11.3137; }
+    if (direction == 4) { return -16.0; }
+    return 0.0;
+}
+fixed libCCAI_port_GroundAround(fixed x, fixed y, int direction) {
+    return libCCAI_port_Ground(x + SimEco_Compass(direction), y + SimEco_Compass((direction + 6) % 8));
+}
+bool libCCAI_port_WallElsewhere(int uid, fixed x, fixed y) {
+    int node;
+    if (SimEco_Act[uid] != SimEco_ACT_ToNode && SimEco_Act[uid] != SimEco_ACT_Mining) { return false; }
+    node = SimEco_Target[uid];
+    return libCCAI_port_ResourceAmount(node) > 0 &&
+        libCCAI_port_Distance(libCCAI_port_ResourceX(node), libCCAI_port_ResourceY(node), x, y) > 6.0;
+}
+void libCCAI_port_OrderRoute(int uid, fixed wx, fixed wy, fixed x, fixed y, bool attack) {
+    if (attack) { libCCAI_port_OrderAttackTo(uid, x, y); }
+    else { libCCAI_port_OrderMove(uid, x, y); }
+}
+
+// The economy model has no preparatory placement orders, mobile production cores, morphs,
+// research or warp charges. Report these features as unavailable to the planner.
+bool libCCAI_port_PlacementExpired(int uid, int type) { return false; }
+bool[16] libCCAI_port_PrepStuck;
+int[16] libCCAI_port_CarrierWantedUntil;
+bool libCCAI_port_ClearMarks(int uid, int type) { return false; }
+bool libCCAI_port_TypeIsCarrier(int type) { return false; }
+bool libCCAI_port_CoreStands(int player, int builder, int entry) { return false; }
+int libCCAI_port_BuildCarrier(int uid, int product, int maker, int entry) { return 0; }
+int libCCAI_port_ContinueCarrier(int player, int type, fixed x, fixed y) { return 0; }
+bool libCCAI_port_OrderLearn(int uid) { return false; }
+int libCCAI_port_StructureMorphNext(int from, int form) { return 0; }
+int libCCAI_port_StructureMorphGate(int player, int from, int form) { return -1; }
+bool libCCAI_port_TypeStill(int type) { return false; }
+bool libCCAI_port_OrderUnmorph(int uid) { return false; }
+bool libCCAI_port_WarpChargeRecipe(int player, int maker, int product, int entry) { return false; }
+bool libCCAI_port_ChargeSupplier(int player, int building) { return false; }

@@ -1,0 +1,113 @@
+// Exercise the weapon and armor effects without granting resources or starting melee AI.
+const string g2_Weapons = "TerranInfantryWeaponsLevel1";
+const string g2_Armor = "TerranBuildingArmor";
+const int g2_Cases = 4;
+
+int g2_Case;
+int g2_Stage;
+int g2_Field;
+int[4] g2_WeaponLevel;
+int[4] g2_ArmorLevel;
+int[4] g2_EventDamage;
+int[4] g2_LifeLost;
+bool g2_Hit;
+fixed g2_StartLife;
+unit g2_Attacker;
+unit g2_Target;
+trigger g2_DamageTrigger;
+
+bool g2_OnDamage(bool testConds, bool runActions) {
+    if (!runActions || g2_Hit || g2_Case >= g2_Cases) { return true; }
+    if (EventUnit() != g2_Target || EventUnitDamageSourceUnit() != g2_Attacker) { return true; }
+    g2_EventDamage[g2_Case] = FixedToInt(Round(EventUnitDamageAmount() * 256.0));
+    g2_Hit = true;
+    return true;
+}
+
+bool g2_Begin() {
+    int attackerOwner;
+    int targetOwner;
+    point origin;
+    attackerOwner = 1;
+    targetOwner = 2;
+    if (g2_Case == 1) { TechTreeUpgradeAddLevel(1, g2_Weapons, 1); }
+    else if (g2_Case == 2) {
+        TechTreeUpgradeAddLevel(1, g2_Armor, 1);
+        attackerOwner = 2;
+        targetOwner = 1;
+    }
+    else if (g2_Case == 3) { TechTreeUpgradeAddLevel(2, g2_Armor, 1); }
+    g2_WeaponLevel[g2_Case] = TechTreeUpgradeCount(attackerOwner, g2_Weapons, c_techCountCompleteOnly);
+    g2_ArmorLevel[g2_Case] = TechTreeUpgradeCount(targetOwner, g2_Armor, c_techCountCompleteOnly);
+
+    origin = PlayerStartLocation(1);
+    UnitCreate(1, "SupplyDepot", c_unitCreateIgnorePlacement | c_unitCreateIgnoreBirth,
+        targetOwner, PointWithOffset(origin, 3.0, 0.0), 180.0);
+    g2_Target = UnitLastCreated();
+    UnitCreate(1, "Marine", c_unitCreateIgnorePlacement | c_unitCreateIgnoreBirth, attackerOwner, origin, 0.0);
+    g2_Attacker = UnitLastCreated();
+    if (g2_Target == null || g2_Attacker == null) { return false; }
+    g2_StartLife = UnitGetPropertyFixed(g2_Target, c_unitPropLife, true);
+    g2_DamageTrigger = TriggerCreate("g2_OnDamage");
+    TriggerAddEventUnitDamaged(g2_DamageTrigger, UnitRefFromUnit(g2_Target), c_unitDamageTypeAny,
+        c_unitDamageEither, "GuassRifle");
+    return UnitIssueOrder(g2_Attacker, OrderTargetingUnit(AbilityCommand("attack", 0), g2_Target), c_orderQueueReplace);
+}
+
+bool g2_Step(bool testConds, bool runActions) {
+    if (!runActions || g2_Case >= g2_Cases || g2_Stage >= 90) { return true; }
+    if (g2_Target == null) {
+        if (!g2_Begin()) { g2_Stage = 90 + g2_Case; }
+        return true;
+    }
+    if (!g2_Hit) { return true; }
+    // Sample the target separately after the damage event completes.
+    g2_LifeLost[g2_Case] = FixedToInt(Round((g2_StartLife - UnitGetPropertyFixed(g2_Target, c_unitPropLife, true)) * 256.0));
+    TriggerDestroy(g2_DamageTrigger);
+    UnitRemove(g2_Attacker);
+    UnitRemove(g2_Target);
+    g2_Target = null;
+    g2_Hit = false;
+    g2_Case += 1;
+    g2_Stage = g2_Case;
+    if (g2_Case == g2_Cases) { g2_Stage = 7; }
+    return true;
+}
+
+bool g2_Publish(bool testConds, bool runActions) {
+    int index;
+    int value;
+    int row;
+    int column;
+    if (!runActions) { return true; }
+    index = 0;
+    value = 4242;
+    if (g2_Field == 1) {
+        index = 199;
+        value = g2_Stage;
+    }
+    else if (g2_Field > 1) {
+        index = 198 + g2_Field;
+        row = (g2_Field - 2) / 4;
+        column = (g2_Field - 2) % 4;
+        if (column == 0) { value = g2_WeaponLevel[row]; }
+        else if (column == 1) { value = g2_ArmorLevel[row]; }
+        else if (column == 2) { value = g2_EventDamage[row]; }
+        else { value = g2_LifeLost[row]; }
+    }
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 100000 + index);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 500000 + value);
+    g2_Field = (g2_Field + 1) % 18;
+    return true;
+}
+
+void InitMap() {
+    trigger step;
+    trigger publish;
+    PlayerSetAlliance(1, c_allianceIdPassive, 2, false);
+    PlayerSetAlliance(2, c_allianceIdPassive, 1, false);
+    step = TriggerCreate("g2_Step");
+    publish = TriggerCreate("g2_Publish");
+    TriggerAddEventTimePeriodic(step, 0.25, c_timeGame);
+    TriggerAddEventTimePeriodic(publish, 0.25, c_timeGame);
+}

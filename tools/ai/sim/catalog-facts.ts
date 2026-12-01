@@ -10,6 +10,7 @@
  * game the same facts come from the catalog natives.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 
 export interface Make {
@@ -41,6 +42,8 @@ export interface TypeFacts {
   structure: boolean
   speed: number
   makes: Make[]
+  /** One unconditional, timed catalog spawn rule. Counts are units per parent. */
+  spawn?: { product: number; count: number; start: number; max: number; period: number }
 }
 export interface CatalogFacts {
   /** Index 0 is "no type". */
@@ -50,12 +53,76 @@ export interface CatalogFacts {
 
 type Entity = { namespace: string; typeId: string; entityId: string; fields: Record<string, any> }
 const list = (value: any): { index: string; value: any }[] => Array.isArray(value) ? value : []
+const catalogOf = (entities: Entity[], namespace: string) => new Map(entities.filter(e => e.namespace === namespace).map(e => [e.entityId, e]))
 const flag = (value: any, name: string) => list(value).some(item => item.index === name && Number(item.value) === 1)
 const keyed = (value: any, name: string) => Number(list(value).find(item => item.index === name)?.value ?? 0)
 
-export function cutFacts(entities: Entity[]): CatalogFacts {
-  const of = (namespace: string) => new Map(entities.filter(e => e.namespace === namespace).map(e => [e.entityId, e]))
-  const units = of('Unit'), abils = of('Abil')
+// Use the same explicit list or direct catalog fields as the in-game research valuation.
+const directUpgradeFields = new Set([
+  'LifeMax', 'LifeStart', 'LifeArmor', 'LifeArmorLevel', 'ShieldsMax', 'ShieldArmor', 'ShieldArmorLevel',
+  'EnergyMax', 'LifeRegenRate', 'ShieldRegenRate', 'EnergyRegenRate', 'Speed', 'Mover',
+])
+const directWeaponFields = new Set(['Period', 'Range', 'MinimumRange', 'Level', 'TargetFilters'])
+const directEffectFields = new Set(['Amount', 'AmmoUnit', 'ImpactEffect'])
+function upgradeAffectedUnits(upgrade: Entity, units: Map<string, Entity>, weaponUsers: Map<string, string[]>, effectUsers: Map<string, string[]>, abils: Map<string, Entity>) {
+  const explicit = list(upgrade.fields.AffectedUnitArray)
+  let weaponMatched = false
+  const training = new Map<string, { unit: string; ability: string; entry: string; distinguishable: boolean }>()
+  const names = explicit.length > 0 ? explicit.map(entry => entry.value) : list(upgrade.fields.EffectArray).flatMap(entry => {
+    const ref = entry.value?.Reference
+    if (typeof ref !== 'string') return []
+    const [namespace, name, field] = ref.split(',')
+    if (namespace === 'Weapon' && directWeaponFields.has(field)) {
+      const users = weaponUsers.get(name) ?? []
+      if (users.length > 0) weaponMatched = true
+      return users
+    }
+    if (namespace === 'Effect' && field &&
+        (directEffectFields.has(field) || ['AttributeBonus[', 'AttributeFactor[', 'AreaArray['].some(prefix => field.startsWith(prefix)))) {
+      const users = effectUsers.get(name) ?? []
+      if (users.length > 0) weaponMatched = true
+      return users
+    }
+    if (namespace === 'Abil' && field) {
+      const abil = abils.get(name)
+      const command = /^InfoArray\[(Train[0-9]+)\]\.Time$/u.exec(field)?.[1]
+      if (abil?.typeId !== 'CAbilTrain' || !command) return []
+      const info = list(abil.fields.InfoArray).find(row => row.index === command)?.value
+      const before = Number(info?.Time)
+      const value = Number(entry.value.Value)
+      const operation = entry.value.Operation
+      let after = before
+      if (operation === 'Subtract') after = before - value
+      else if (operation === 'Add') after = before + value
+      else if (operation === 'Multiply') after = before * value
+      else if (operation === 'Set') after = value
+      if (after >= 0 && after < before) {
+        for (const product of list(info.Unit).map(row => row.value)) {
+          if (typeof product !== 'string' || !units.has(product)) continue
+          const distinguishable = !list(abil.fields.InfoArray).some(row =>
+            row.index !== command && list(row.value?.Unit).some(unit => unit.value === product))
+          const recipe = { unit: product, ability: name, entry: command, distinguishable }
+          training.set(JSON.stringify(recipe), recipe)
+        }
+      }
+      return []
+    }
+    if (namespace !== 'Unit' || !field) return []
+    return directUpgradeFields.has(field) || field.startsWith('CostResource[') || field.startsWith('SightBonus[')
+      ? [name] : []
+  })
+  const combat = names.filter(name => typeof name === 'string' && units.has(name))
+  return {
+    source: explicit.length > 0 ? 'affected-unit-array' : weaponMatched ? 'direct-unit-or-weapon-effects' :
+      combat.length === 0 && training.size > 0 ? 'production-time-effects' : 'direct-unit-effects',
+    types: [...new Set(combat.length > 0 ? combat : [...training.values()].map(recipe => recipe.unit))].sort(),
+    ...(combat.length === 0 && training.size > 0 ? { trainingRecipes: [...training.values()] } : {}),
+  }
+}
+
+export function cutFacts(entities: Entity[], raceId?: string): CatalogFacts {
+  const units = catalogOf(entities, 'Unit'), abils = catalogOf(entities, 'Abil')
+  const behaviors = catalogOf(entities, 'Behavior')
   const types: TypeFacts[] = [{ id: '', race: '', food: 0, cost: [0, 0], dropOff: false, harvests: false, resource: 0, resourceGas: false, structure: false, speed: 0, makes: [] }]
   const index = new Map<string, number>()
   const queue: string[] = []
@@ -86,10 +153,12 @@ export function cutFacts(entities: Entity[]): CatalogFacts {
     return { harvests, makes }
   }
   const dropOff = (f: Record<string, any>) => list(f.ResourceDropOff).some(item => Number(item.value) === 1)
-  const races: CatalogFacts['races'] = entities.filter(e => e.namespace === 'Race' && list(e.fields.StartingUnitArray).length > 0).map(e => ({ id: e.entityId,
+  const races: CatalogFacts['races'] = entities.filter(e => e.namespace === 'Race' && (!raceId || e.entityId === raceId) &&
+    list(e.fields.StartingUnitArray).length > 0).map(e => ({ id: e.entityId,
     start: list(e.fields.StartingUnitArray).map(item => ({ type: typeOf(item.value.Unit), count: Number(item.value.Count ?? 1) })).filter(unit => unit.type > 0),
     stock: [keyed(e.fields.StartingResource, 'Minerals'), keyed(e.fields.StartingResource, 'Vespene')] as [number, number],
     foodCeiling: Number(e.fields.FoodCeiling ?? 0) }))
+  if (raceId && races.length === 0) throw new Error(`No catalog starting units for ${raceId}`)
   if (races.length === 0) {
     // A dump without the Race catalog does not say what a race starts with. Assume a start for
     // every race value that has a gatherer able to build its own drop-off: one such hall (the
@@ -116,12 +185,118 @@ export function cutFacts(entities: Entity[]): CatalogFacts {
   while (queue.length > 0) {
     const id = queue.shift()!, f = units.get(id)!.fields
     const { harvests, makes } = abilities(f)
+    let spawn: TypeFacts['spawn']
+    for (const link of list(f.BehaviorArray)) {
+      const behavior = behaviors.get(link.value?.Link)
+      if (behavior?.typeId !== 'CBehaviorSpawn') continue
+      for (const {value} of list(behavior.fields.InfoArray)) {
+        if (!value || !units.has(value.Unit) || value.Requirements || value.Effect) continue
+        const period = Number(value.Delay), max = Number(value.MaxCount), count = Number(value.Count ?? 1)
+        const start = Number(value.StartCount ?? 0)
+        if (!Number.isFinite(period) || period <= 0 || !Number.isSafeInteger(max) || max <= 0 ||
+            !Number.isSafeInteger(count) || count <= 0 || !Number.isSafeInteger(start) || start < 0) continue
+        spawn = { product: typeOf(value.Unit), count, start: Math.min(start, max), max, period }
+        break
+      }
+      if (spawn) break
+    }
     types[index.get(id)!] = { id, race: String(f.Race ?? ''), food: Number(f.Food ?? 0), cost: [keyed(f.CostResource, 'Minerals'), keyed(f.CostResource, 'Vespene')],
       dropOff: dropOff(f), harvests, resource: f.ResourceState === 'Raw' ? 1 : f.ResourceState === 'Harvestable' ? 2 : 0,
       resourceGas: f.ResourceType === 'Vespene', structure: flag(f.Attributes, 'Structure'), speed: Number(f.Speed ?? 0),
-      makes: makes.map(({ id: product, ...make }) => ({ ...make, product: typeOf(product) })) }
+      makes: makes.map(({ id: product, ...make }) => ({ ...make, product: typeOf(product) })), ...(spawn && { spawn }) }
   }
   return { types, races }
+}
+
+/** Walk resolved production links from melee starting units. Keep a source for every candidate. */
+export function cutTechTargets(entities: Entity[], race: string) {
+  const units = catalogOf(entities, 'Unit'), abils = catalogOf(entities, 'Abil')
+  const behaviors = catalogOf(entities, 'Behavior'), upgrades = catalogOf(entities, 'Upgrade')
+  const raceEntry = catalogOf(entities, 'Race').get(race)
+  if (!raceEntry) throw new Error(`Missing race ${race} in the catalog`)
+  const queue = list(raceEntry.fields.StartingUnitArray).map(item => item.value?.Unit as string).filter(Boolean)
+  if (queue.length === 0) throw new Error(`No catalog starting units for ${race}`)
+  const visited = new Set<string>()
+  const warnings = new Set<string>()
+  const sources = new Map<string, { maker: string; ability: string; kind: string; entry: string; requirement?: string }[]>()
+  const production = new Set(['CAbilBuild', 'CAbilTrain', 'CAbilWarpTrain', 'CAbilMorph', 'CAbilMorphPlacement', 'CAbilResearch'])
+  while (queue.length > 0) {
+    const maker = queue.shift()!
+    if (visited.has(maker)) continue
+    visited.add(maker)
+    const unit = units.get(maker)
+    if (!unit) { warnings.add(`Missing Unit ${maker}`); continue }
+    // A passive spawn opens its unit's production, but the spawn itself is not an AI order.
+    for (const entry of list(unit.fields.BehaviorArray)) {
+      const behavior = behaviors.get(entry.value?.Link)
+      if (!behavior && entry.value?.Link) warnings.add(`Missing Behavior ${entry.value.Link} on ${maker}`)
+      if (behavior?.typeId !== 'CBehaviorSpawn') continue
+      for (const item of list(behavior.fields.InfoArray)) {
+        if (typeof item.value?.Unit === 'string' && item.value.Unit) queue.push(item.value.Unit)
+      }
+    }
+    for (const entry of list(unit.fields.AbilArray)) {
+      const id = entry.value?.Link
+      if (typeof id !== 'string' || !id) continue
+      const ability = abils.get(id)
+      if (!ability) { warnings.add(`Missing Abil ${id} on ${maker}`); continue }
+      if (ability.typeId === 'CAbilSpecialize') {
+        warnings.add(`Review trigger-driven outputs for ${maker} / ${id}; placement recipes may cover them`)
+      }
+      if (!production.has(ability.typeId)) continue
+      const research = ability.typeId === 'CAbilResearch'
+      for (const item of list(ability.fields.InfoArray)) {
+        const info = item.value
+        const raw = research ? info?.Upgrade : info?.Unit
+        const products = typeof raw === 'string' ? [raw] : list(raw).map(cell => cell.value)
+        for (const name of new Set(products)) {
+          if (typeof name !== 'string' || !name || name === '$Null' || (!research && name === maker)) continue
+          if (!(research ? upgrades : units).has(name)) {
+            warnings.add(`Missing ${research ? 'Upgrade' : 'Unit'} ${name} from ${maker} / ${id}`)
+            continue
+          }
+          const requirement = info?.Button?.Requirements
+          const row = { maker, ability: id, kind: ability.typeId, entry: item.index, ...(typeof requirement === 'string' && requirement ? { requirement } : {}) }
+          const rows = sources.get(name) ?? []
+          if (!rows.some(other => other.maker === row.maker && other.ability === row.ability && other.entry === row.entry && other.requirement === row.requirement)) rows.push(row)
+          sources.set(name, rows)
+          if (!research && !visited.has(name)) queue.push(name)
+        }
+      }
+    }
+  }
+  if (sources.size === 0) {
+    const detail = [...warnings].sort().join(', ')
+    throw new Error(`No production targets for ${race}${detail ? ': ' + detail : '; use a complete resolved melee catalog'}`)
+  }
+  const weaponUsers = new Map<string, string[]>()
+  for (const [unitId, unit] of units) {
+    for (const { value } of list(unit.fields.WeaponArray)) {
+      const weapon = value?.Link
+      if (typeof weapon !== 'string' || !weapon || weapon === '$Null') continue
+      const users = weaponUsers.get(weapon) ?? []
+      users.push(unitId)
+      weaponUsers.set(weapon, users)
+    }
+  }
+  const effectUsers = new Map<string, string[]>()
+  for (const weapon of catalogOf(entities, 'Weapon').values()) {
+    const users = weaponUsers.get(weapon.entityId)
+    if (!users) continue
+    for (const effect of [weapon.fields.Effect, weapon.fields.DisplayEffect]) {
+      if (typeof effect !== 'string' || !effect || effect === '$Null') continue
+      const linked = effectUsers.get(effect) ?? []
+      linked.push(...users)
+      effectUsers.set(effect, linked)
+    }
+  }
+  const upgradeAffected = Object.fromEntries([...sources].flatMap(([name, recipes]) => {
+    const upgrade = upgrades.get(name)
+    if (!upgrade || !recipes.some(recipe => recipe.kind === 'CAbilResearch')) return []
+    const affected = upgradeAffectedUnits(upgrade, units, weaponUsers, effectUsers, abils)
+    return affected.types.length > 0 ? [[name, affected]] : []
+  }))
+  return { targets: [...sources.keys()].sort(), sources: Object.fromEntries(sources), upgradeAffected, warnings: [...warnings].sort() }
 }
 
 /** The facts of a catalog dump, cut once and kept beside it. */
@@ -133,8 +308,25 @@ export function loadFacts(catalogPath: string, factsPath = catalogPath.replace(/
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [catalogPath, factsPath] = process.argv.slice(2)
-  const raw = JSON.parse(readFileSync(catalogPath!, 'utf8'))
+  const [catalogPath, factsPath, mode] = process.argv.slice(2)
+  const bytes = readFileSync(catalogPath!)
+  const raw = JSON.parse(bytes.toString('utf8'))
+  if (mode?.startsWith('--tech-targets=')) {
+    const races = [...new Set(mode.slice('--tech-targets='.length).split(',').filter(Boolean))]
+    if (races.length === 0) throw new Error('Select at least one Race id')
+    const targets = Object.create(null)
+    const provenance = Object.create(null)
+    for (const race of races) {
+      if (race === '$catalog') throw new Error('Reserved Race id')
+      const { targets: names, sources, upgradeAffected, warnings } = cutTechTargets(raw.entities, race)
+      targets[race] = names
+      provenance[race] = { sources, upgradeAffected, warnings }
+      console.log(`${race}: ${names.length} candidates, ${warnings.length} catalog warnings`)
+    }
+    targets.$catalog = { input: catalogPath, sha256: createHash('sha256').update(bytes).digest('hex'), races: provenance }
+    writeFileSync(factsPath!, `${JSON.stringify(targets, null, 2)}\n`)
+    process.exit(0)
+  }
   const facts = cutFacts(raw.entities)
   writeFileSync(factsPath!, `${JSON.stringify(facts)}\n`)
   console.log(`${facts.types.length - 1} types, races ${facts.races.map(race => `${race.id}: ${race.start.map(unit => `${unit.count} ${facts.types[unit.type]!.id}`).join(' + ')}, stock ${race.stock}, food ${race.foodCeiling}`).join('; ')}`)

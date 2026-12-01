@@ -19,6 +19,8 @@ bool ck_ToEnd = false;
 // Observer mode: both players are computers' slots and the API client only observes (player 1 is
 // then run by the universal AI, switch mode 2, and set to the race ck_P1Race).
 bool ck_Observer = false;
+// Installed mode leaves player 1's economy and army to the mod's melee entry point.
+bool ck_InstalledVise = false;
 // Probe of the stock tactical AI's settings (bits: 1 difficulty 7 for player 1, 2 forced tactical
 // delay 0, 4 units not script controlled and tactical on); 0 only measures.
 int ck_Probe = 0;

@@ -1,0 +1,90 @@
+// A profile may name a registered capability. Only executable code can register a handler.
+unit libVISE_CapabilityUnit;
+string libVISE_CapabilityId;
+int libVISE_CapabilityPlayer;
+string libVISE_CapabilityProduct;
+point libVISE_CapabilityPoint;
+const int libVISE_CAP_Declined = 0;
+const int libVISE_CAP_Accepted = 1;
+const int libVISE_CAP_Blocked = 2;
+const string libVISE_CAP_Context = "libVISE_Settings/capability-call/";
+
+bool libVISE_gf_RegisterCapability(string id, trigger handler) {
+    string key;
+    trigger registered;
+    if (id == null || id == "" || StringLength(id) > 128) { return false; }
+    key = "libVISE_Settings/capability/" + id;
+    if (handler == null) {
+        DataTableValueRemove(true, key);
+        return true;
+    }
+    if (DataTableValueExists(true, key)) {
+        registered = DataTableGetTrigger(true, key);
+        return registered == handler;
+    }
+    DataTableSetTrigger(true, key, handler);
+    return true;
+}
+
+trigger libVISE_gf_CapabilityHandler(string id) {
+    string key;
+    if (id == null || id == "" || StringLength(id) > 128) { return null; }
+    key = "libVISE_Settings/capability/" + id;
+    if (!DataTableValueExists(true, key)) { return null; }
+    return DataTableGetTrigger(true, key);
+}
+
+// Bind one player's catalog train command without intercepting the faction's other recipes.
+string libVISE_gf_TrainCapabilityId(int player, string ability, int command) {
+    if (player < 1 || player > 15 || ability == null || ability == "" || command < 0) { return ""; }
+    return "train/" + IntToString(player) + "/" + ability + "/" + IntToString(command);
+}
+
+bool libVISE_gf_UnregisterCapability(string id, trigger handler) {
+    if (handler == null || libVISE_gf_CapabilityHandler(id) != handler) { return false; }
+    DataTableValueRemove(true, "libVISE_Settings/capability/" + id);
+    return true;
+}
+
+void libVISE_gf_CapabilityReply(int result) {
+    if (libVISE_CapabilityUnit != null && result >= libVISE_CAP_Declined && result <= libVISE_CAP_Blocked) {
+        DataTableSetInt(true, libVISE_CAP_Context + "Result", result);
+    }
+}
+
+int libVISE_gf_InvokeCapability(trigger handler, int player, unit u, string id, string product, point target) {
+    int result;
+    if (handler == null || u == null || !UnitIsAlive(u) || UnitGetOwner(u) != player) { return libVISE_CAP_Declined; }
+    if (libVISE_CapabilityUnit != null) { return libVISE_CAP_Blocked; }
+    libVISE_CapabilityUnit = u;
+    libVISE_CapabilityId = id;
+    libVISE_CapabilityPlayer = player;
+    libVISE_CapabilityProduct = product;
+    libVISE_CapabilityPoint = target;
+    DataTableSetInt(true, libVISE_CAP_Context + "Player", player);
+    DataTableSetUnit(true, libVISE_CAP_Context + "Unit", u);
+    DataTableSetString(true, libVISE_CAP_Context + "Id", id);
+    DataTableSetString(true, libVISE_CAP_Context + "Product", product);
+    if (target != null) { DataTableSetPoint(true, libVISE_CAP_Context + "Point", target); }
+    else { DataTableValueRemove(true, libVISE_CAP_Context + "Point"); }
+    // Only an explicit decline may authorize the native fallback after a handler ran.
+    DataTableSetInt(true, libVISE_CAP_Context + "Result", -1);
+    TriggerExecute(handler, false, true);
+    result = libVISE_CAP_Blocked;
+    if (DataTableValueExists(true, libVISE_CAP_Context + "Result")) {
+        result = DataTableGetInt(true, libVISE_CAP_Context + "Result");
+    }
+    DataTableValueRemove(true, libVISE_CAP_Context + "Player");
+    DataTableValueRemove(true, libVISE_CAP_Context + "Unit");
+    DataTableValueRemove(true, libVISE_CAP_Context + "Id");
+    DataTableValueRemove(true, libVISE_CAP_Context + "Product");
+    DataTableValueRemove(true, libVISE_CAP_Context + "Point");
+    DataTableValueRemove(true, libVISE_CAP_Context + "Result");
+    libVISE_CapabilityUnit = null;
+    libVISE_CapabilityId = "";
+    libVISE_CapabilityPlayer = 0;
+    libVISE_CapabilityProduct = "";
+    libVISE_CapabilityPoint = null;
+    if (result < libVISE_CAP_Declined || result > libVISE_CAP_Blocked) { return libVISE_CAP_Blocked; }
+    return result;
+}

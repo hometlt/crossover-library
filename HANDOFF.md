@@ -14,3 +14,7 @@ The authored Changeling dispatcher lives in `mods/RTSShared.SC2Mod/Base.SC2Data/
 Historical asset install/readback and deduplication receipts, initial installed hashes, and preimages of renamed, replaced or removed assets live in [.temp/shared-assets-20261130](.temp/shared-assets-20261130). The local Git exclusion keeps them out of commits. [Manifest](.temp/shared-assets-20261130/manifest.json) maps each original E:/MKTEMP path to its retained file, size and SHA-256. This is archival evidence, especially for superseded content and recovery. Repeat the normal packers for a fresh candidate and verify current consumer contexts independently.
 
 The [retention supplement](.temp/shared-assets-20261130/supplement.json) maps the pre-transfer UPL_Units.xml and the renamed-candidates receipt to their verified copies.
+
+## ViseAI — передача 1 декабря 2026
+
+Инструкция для новой машины, SHA-256 переносимого ZIP и открытая приёмка приведены в [передаче ViseAI](tools/ai/HANDOFF.md). ZIP лежит в локальной .temp и переносится отдельно от Git.

@@ -1,0 +1,90 @@
+// Isolate the normal structure-morph planner from production and combat.
+int ma_Stage;
+int ma_Cursor;
+bool ma_Done;
+
+unit ma_Spawn(string id, point at) {
+    return UnitGroupUnit(UnitCreate(1, id, c_unitCreateIgnoreBirth + c_unitCreateIgnorePlacement, 1, at, 0.0), 1);
+}
+
+void ma_Scenario() {
+    int lair;
+    int hatchType;
+    int count;
+    int i;
+    int uid;
+    unit first;
+    unit second;
+    point home;
+    string ability;
+    home = PlayerStartLocation(1);
+    if (home == null) { return; }
+    if (ma_Spawn("Hatchery", home) == null ||
+        ma_Spawn("Hatchery", PointWithOffset(home, 9.0, 0.0)) == null ||
+        ma_Spawn("Drone", PointWithOffset(home, 3.0, 0.0)) == null ||
+        ma_Spawn("SpawningPool", PointWithOffset(home, 0.0, 7.0)) == null) { return; }
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 500);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 300);
+    libVISE_cfg_Apply(1);
+    if (!libVISE_gf_ModelBegin(1)) { return; }
+    libVISE_gf_TechKnow(1);
+    count = libVISE_port_UnitCount(1);
+    hatchType = libVISE_port_TypeOf("Hatchery");
+    lair = libVISE_port_TypeOf("Lair");
+    ability = libVISE_port_MorphAbility(hatchType, lair);
+    if (ability == "" || libVISE_port_StructureMorphGate(1, hatchType, lair) != 0) { return; }
+    first = null;
+    second = null;
+    for (i = 0; i < count; i += 1) {
+        uid = libVISE_port_UnitAt(1, i);
+        if (libVISE_port_UnitExactType(uid) != hatchType ||
+            !libVISE_port_UnitReady(uid) || libVISE_port_UnitBusy(uid)) { continue; }
+        if (first == null) { first = libVISE_port_UnitBy(uid); }
+        else { second = libVISE_port_UnitBy(uid); break; }
+    }
+    if (first == null || second == null) { return; }
+    ma_Stage = 1;
+    UnitAbilityEnable(first, ability, false);
+    if (!libVISE_gf_TechDo(1, lair, -1, -1, libVISE_ROLE_Tech, 0, count, false) ||
+        libVISE_TechMorphRejected[1] != 1 || libVISE_TechMorphs[1] != 1) { return; }
+    ma_Stage = 2;
+    for (i = 0; i < 120; i += 1) {
+        if (UnitGetType(first) == "Hatchery" && UnitGetType(second) == "Lair" &&
+            TechTreeUnitCount(1, "Lair", c_techCountCompleteOnly) == 1) {
+            ma_Stage = 7;
+            return;
+        }
+        Wait(1.0, c_timeGame);
+    }
+}
+
+bool ma_Run(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    ma_Scenario();
+    ma_Done = true;
+    return true;
+}
+
+bool ma_Publish(bool testConds, bool runActions) {
+    int index;
+    int value;
+    if (!runActions || !ma_Done) { return true; }
+    index = 0;
+    value = 4242;
+    if (ma_Cursor == 1) { index = 199; value = ma_Stage; }
+    if (ma_Cursor == 2) { index = 556; value = libVISE_TechMorphs[1]; }
+    if (ma_Cursor == 3) { index = 226; value = libVISE_TechMorphRejected[1]; }
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 100000 + index);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 500000 + value);
+    ma_Cursor = (ma_Cursor + 1) % 4;
+    return true;
+}
+
+void InitMap() {
+    trigger run;
+    trigger publish;
+    run = TriggerCreate("ma_Run");
+    publish = TriggerCreate("ma_Publish");
+    TriggerAddEventTimeElapsed(run, 5.0, c_timeGame);
+    TriggerAddEventTimePeriodic(publish, 0.125, c_timeGame);
+}

@@ -24,6 +24,7 @@ trigger libVISE_sr_Tick;
 int[16] libVISE_sr_Since;
 int[16] libVISE_sr_MostWorkers;
 bool[16] libVISE_sr_Gone;
+bool libVISE_sr_ExternalResult;
 
 void libVISE_sr_Player(int p) {
     int k;
@@ -48,7 +49,7 @@ void libVISE_sr_Player(int p) {
     if (now - libVISE_sr_Since[p] < libVISE_sr_Hold) { return; }
     libVISE_sr_Gone[p] = true;
     UIDisplayMessage(PlayerGroupAll(), c_messageAreaChat, StringToText("gg"));
-    GameOver(p, c_gameOverDefeat, true, true);
+    if (!libVISE_sr_ExternalResult) { GameOver(p, c_gameOverDefeat, true, true); }
 }
 bool libVISE_sr_Tick_Func(bool testConds, bool runActions) {
     int p;

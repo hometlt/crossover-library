@@ -9,10 +9,10 @@
 //     from the enemy's start first: the least defended), else the enemy's start; moving, not
 //     fighting on the way.
 //   - There it attacks the workers in sight, the nearest first.
-//   - It turns back to the rally when the enemy's fighters in sight there are worth rd_Danger
+//   - It turns back to the rally when visible fighters that threaten the group are worth rd_Danger
 //     hundredths of the group or more, or when the place has no workers left; it rests rd_Rest
 //     seconds by the rally, then goes for the next base.
-// ponytail: no drop (a transport carrying the raid), no path round the enemy army.
+// The second group strikes a separate economy site during the main attack.
 
 const fixed libCCAI_rd_Speed = 3.8;
 const int libCCAI_rd_Size = 6;
@@ -29,7 +29,16 @@ const int libCCAI_rd_From = 240;
 const int libCCAI_rd_Rest = 30;
 const int libCCAI_rd_Danger = 120;
 const fixed libCCAI_rd_Look = 12.0;
+const fixed libCCAI_rd_WorkerLeash = 14.0;
+const int libCCAI_rd_WindowTime = 40;
+const int libCCAI_rd_GuardFresh = 90;
+const int libCCAI_rd_GuardMin = 450;
+const int libCCAI_rd_FrontWait = 16;
+const int libCCAI_rd_StallTime = 14;
+const int libCCAI_rd_ReturnTime = 60;
+const fixed libCCAI_rd_ReturnRadius = 10.0;
 trigger libCCAI_rd_Tick;
+trigger libCCAI_rd_Died;
 // Per type: whether it raids (0 not read, 1 no, 2 yes).
 int[2048] libCCAI_rd_Kind;
 // Per player: the group (uid + 1, rd_Size), its state (0 by the rally, 1 going, 2 raiding,
@@ -38,6 +47,7 @@ int[2048] libCCAI_rd_Kind;
 // being handled, p for the first and p + 16 for the second; every per-group array is indexed by it.
 int libCCAI_rd_Q;
 int[256] libCCAI_rd_Unit;
+unit[256] libCCAI_rd_Member;
 int[32] libCCAI_rd_State;
 fixed[32] libCCAI_rd_X;
 fixed[32] libCCAI_rd_Y;
@@ -46,15 +56,49 @@ int[32] libCCAI_rd_Next;
 // When each base site was last reached by a raid (player * 64 + site); the site of the raid now.
 int[1024] libCCAI_rd_SiteAt;
 int[32] libCCAI_rd_Site;
+const int libCCAI_rd_IslandSite = -3;
 const fixed libCCAI_rd_Middle = 20.0;
 const int libCCAI_rd_Fresh = 60;
 const int libCCAI_rd_Forget = 300;
 // When a raid was driven off from a site, and by what worth (player * 64 + site).
 int[1024] libCCAI_rd_DangerAt;
 int[1024] libCCAI_rd_DangerWorth;
+int[1024] libCCAI_rd_GuardedAt;
+int[1024] libCCAI_rd_WindowUntil;
+bool[32] libCCAI_rd_WindowRaid;
+bool[16] libCCAI_rd_HarassOff;
+bool[16] libCCAI_rd_FlankOff;
+bool[16] libCCAI_rd_SurpriseOff;
+int[16] libCCAI_rd_Windows;
+int[16] libCCAI_rd_WindowStrikes;
+int[16] libCCAI_rd_WindowAborts;
 const int libCCAI_rd_HallBonus = 200;
 int[32] libCCAI_rd_Raids;
-int[32] libCCAI_rd_Kills;
+int[32] libCCAI_rd_WorkerOrders;
+int[32] libCCAI_rd_WorkerDeaths;
+int[16] libCCAI_rd_WindowWorkerDeaths;
+int[16] libCCAI_rd_SecondFronts;
+bool[32] libCCAI_rd_Contact;
+int[32] libCCAI_rd_Since;
+// The support route is copied out of the shared pathfinding scratch before another bot uses it.
+int[512] libCCAI_rd_Passages;
+int[16] libCCAI_rd_PassageCount;
+int[16] libCCAI_rd_PassageNext;
+bool[16] libCCAI_rd_AirApproach;
+fixed[16] libCCAI_rd_AirX;
+fixed[16] libCCAI_rd_AirY;
+int[16] libCCAI_rd_FrontWave;
+fixed[16] libCCAI_rd_FrontX;
+fixed[16] libCCAI_rd_FrontY;
+int[16] libCCAI_rd_HoldSince;
+bool[16] libCCAI_rd_FrontPushed;
+fixed[16] libCCAI_rd_ProgressX;
+fixed[16] libCCAI_rd_ProgressY;
+int[16] libCCAI_rd_ProgressAt;
+int[16] libCCAI_rd_FrontHolds;
+int[16] libCCAI_rd_FrontAborts;
+int[16] libCCAI_rd_AirReserveDenied;
+int[16] libCCAI_rd_AirReserveRecalls;
 // The lookout: its unit (uid + 1), its site, till when it is out, when the next goes, how many.
 // A far lookout goes again 12 seconds after it is back (the user: the far places are looked at too rarely, where a
 // new enemy base is likely); three lookouts a player: two for the far places, one for our own side.
@@ -67,7 +111,7 @@ int[48] libCCAI_rd_LookAt;
 int[16] libCCAI_rd_Looks;
 int[16] libCCAI_rd_MainAt;
 bool libCCAI_rd_NearOnly;
-int[16] libCCAI_rd_HuntCell;
+int[16] libCCAI_rd_HuntCell; // Cell index plus one; zero means no previous target.
 fixed[48] libCCAI_rd_LookTX;
 fixed[48] libCCAI_rd_LookTY;
 fixed[48] libCCAI_rd_LookX;
@@ -92,6 +136,84 @@ bool libCCAI_rd_Raider(int type) {
     }
     return libCCAI_rd_Kind[type] >= 2;
 }
+
+// Match weapons and the catalog's threat planes to the raiding party's forms.
+bool libCCAI_rd_Threatens(int type, bool ground, bool flying) {
+    int hits;
+    int planes;
+    if (type <= 0 || (!ground && !flying)) { return false; }
+    if (libCCAI_port_TypeAttacks(type)) {
+        hits = libCCAI_port_TypeHits(type);
+        return hits % 4 == 0 || (hits / 2048) % 2 == 1 ||
+            (ground && hits % 2 == 1) || (flying && (hits / 2) % 2 == 1);
+    }
+    planes = libCCAI_port_TypeFlaggedThreatPlanes(type);
+    return (ground && planes % 2 == 1) || (flying && planes / 2 == 1);
+}
+
+// Opening an opportunity needs the economy in view. A visible guard can close an
+// existing opportunity even if part of the base is back under fog.
+void libCCAI_rd_UpdateWindow(int p, int site, int now) {
+    int at;
+    int i;
+    int type;
+    int workers;
+    int guards;
+    int worth;
+    bool centreVisible;
+    fixed x;
+    fixed y;
+    unit u;
+    unitgroup seen;
+    at = p * 64 + site;
+    if (libCCAI_SiteOwner[site] == p + 1) {
+        libCCAI_rd_WindowUntil[at] = 0;
+        libCCAI_rd_GuardedAt[at] = 0;
+        return;
+    }
+    x = libCCAI_SiteX[site];
+    y = libCCAI_SiteY[site];
+    centreVisible = libCCAI_port_Visible(p, x, y) && libCCAI_port_Visible(p, x + 4.0, y) &&
+        libCCAI_port_Visible(p, x - 4.0, y) && libCCAI_port_Visible(p, x, y + 4.0) &&
+        libCCAI_port_Visible(p, x, y - 4.0);
+    if (!centreVisible && libCCAI_rd_WindowUntil[at] <= now) { return; }
+    workers = 0;
+    guards = 0;
+    worth = 0;
+    seen = libCCAI_port_VisibleEnemies(p, RegionCircle(Point(x, y), 13.0), 0, 0);
+    for (i = 1; i <= UnitGroupCount(seen, c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(seen, i);
+        type = libCCAI_port_TypeOf(UnitGetType(u));
+        if (type <= 0 || UnitTestState(u, c_unitStateUnderConstruction)) { continue; }
+        if (libCCAI_port_TypeGathers(type)) { workers += 1; continue; }
+        if (!libCCAI_rd_Threatens(type, true, true)) { continue; }
+        worth += libCCAI_gf_ArmyValue(type);
+        if (!libCCAI_port_TypeIsStructure(type)) { guards += 1; }
+    }
+    if (centreVisible && workers == 0) {
+        libCCAI_rd_WindowUntil[at] = 0;
+        libCCAI_rd_GuardedAt[at] = 0;
+        return;
+    }
+    if (worth > libCCAI_rd_GuardMin / 3) {
+        libCCAI_rd_WindowUntil[at] = 0;
+        if (workers > 0 && worth >= libCCAI_rd_GuardMin && guards >= 3) { libCCAI_rd_GuardedAt[at] = now; }
+        return;
+    }
+    if (centreVisible && libCCAI_rd_GuardedAt[at] > 0 && now - libCCAI_rd_GuardedAt[at] <= libCCAI_rd_GuardFresh) {
+        libCCAI_rd_GuardedAt[at] = 0;
+        libCCAI_rd_WindowUntil[at] = now + libCCAI_rd_WindowTime;
+        libCCAI_rd_Windows[p] = libCCAI_rd_Windows[p] + 1;
+    }
+}
+
+void libCCAI_rd_UpdateWindows(int p, int now) {
+    int site;
+    for (site = 0; site < libCCAI_SiteCount && site < 64; site += 1) {
+        libCCAI_rd_UpdateWindow(p, site, now);
+    }
+}
+
 // The next place to raid: the base site not ours (the enemy's start aside) where knowing is worth
 // most (the user: the longer a place is unknown and the likelier the enemy builds there, the more
 // it is worth looking; a place where raiders were driven off is left alone a while):
@@ -102,7 +224,10 @@ bool libCCAI_rd_Raider(int type) {
 //          enemy's side are likelier its bases.
 // The enemy's start only when there is no other site. A raid marks the place when it gets there or
 // turns back (rd_SiteAt), and what drove it off (rd_DangerWorth).
-int libCCAI_rd_Target(int p) {
+int libCCAI_rd_FrontPassage(int p);
+bool libCCAI_rd_PlanApproach(int p, bool ground, int avoid, fixed x, fixed y, fixed tx, fixed ty);
+
+int libCCAI_rd_TargetFrom(int p, bool strike, bool ground, bool supporting, fixed x, fixed y) {
     int s;
     int k;
     int e;
@@ -112,14 +237,29 @@ int libCCAI_rd_Target(int p) {
     int score;
     int bestScore;
     int home;
+    int avoid;
     fixed dEnemy;
     fixed dHome;
     bool hall;
+    bool economy;
+    int now;
     best = -1;
     bestScore = -1000000;
     home = libCCAI_EcoHome[p] - 1;
+    now = libCCAI_port_Time();
+    avoid = 0;
+    if (supporting) {
+        libCCAI_rd_PassageCount[p] = 0;
+        libCCAI_rd_PassageNext[p] = 0;
+        libCCAI_rd_AirApproach[p] = false;
+        if (ground) {
+            avoid = libCCAI_rd_FrontPassage(p);
+            if (avoid == 0) { return -1; }
+        }
+    }
     for (s = 0; s < libCCAI_SiteCount && s < 64; s += 1) {
         if (libCCAI_SiteOwner[s] == p + 1 || home < 0) { continue; }
+        if (supporting && libCCAI_port_Distance(libCCAI_SiteX[s], libCCAI_SiteY[s], libCCAI_ArmyAimX[p], libCCAI_ArmyAimY[p]) < 24.0) { continue; }
         if (libCCAI_rd_State[(libCCAI_rd_Q + 16) % 32] != 0 && libCCAI_rd_Site[(libCCAI_rd_Q + 16) % 32] == s) { continue; }
         dEnemy = libCCAI_port_Distance(libCCAI_SiteX[s], libCCAI_SiteY[s], libCCAI_ArmyEnemyX[p], libCCAI_ArmyEnemyY[p]);
         dHome = libCCAI_port_Distance(libCCAI_SiteX[s], libCCAI_SiteY[s], libCCAI_SiteX[home], libCCAI_SiteY[home]);
@@ -143,17 +283,24 @@ int libCCAI_rd_Target(int p) {
         if (libCCAI_gf_DzNear(p, libCCAI_SiteX[s], libCCAI_SiteY[s], 22.0)) { score -= 150; }
         k = libCCAI_port_Time() - libCCAI_rd_DangerAt[p * 64 + s];
         if (libCCAI_rd_DangerAt[p * 64 + s] > 0 && k < libCCAI_rd_Forget) { score -= libCCAI_rd_DangerWorth[p * 64 + s] * (libCCAI_rd_Forget - k) / libCCAI_rd_Forget / 5; }
+        economy = false;
         for (k = 0; k < libCCAI_KnownCount[p]; k += 1) {
             if (libCCAI_port_Distance(libCCAI_KnownX[p * 64 + k], libCCAI_KnownY[p * 64 + k], libCCAI_SiteX[s], libCCAI_SiteY[s]) > 10.0) { continue; }
             t = libCCAI_KnownType[p * 64 + k];
-            hall = false;
+            hall = libCCAI_port_TypeDropOff(t);
             makes = libCCAI_port_TypeMakes(t);
             for (e = 0; e < makes; e += 1) {
                 if (libCCAI_port_MakeKind(t, e) == libCCAI_MAKE_Train && libCCAI_port_TypeGathers(libCCAI_port_MakeProduct(t, e))) { hall = true; }
             }
-            if (hall) { score += libCCAI_rd_HallBonus; break; }
+            if (hall) { economy = true; score += libCCAI_rd_HallBonus; break; }
         }
-        if (best < 0 || score > bestScore) { best = s; bestScore = score; }
+        if (strike && !economy) { continue; }
+        if (ground && libCCAI_port_PathCost(libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p], libCCAI_SiteX[s], libCCAI_SiteY[s]) < 0) { continue; }
+        if (strike && libCCAI_rd_WindowUntil[p * 64 + s] > now) { score += 450; }
+        if (best >= 0 && score <= bestScore) { continue; }
+        if (supporting && !libCCAI_rd_PlanApproach(p, ground, avoid, x, y, libCCAI_SiteX[s], libCCAI_SiteY[s])) { continue; }
+        best = s;
+        bestScore = score;
     }
     if (best >= 0) {
         libCCAI_rd_X[libCCAI_rd_Q] = libCCAI_SiteX[best];
@@ -163,6 +310,10 @@ int libCCAI_rd_Target(int p) {
     libCCAI_rd_X[libCCAI_rd_Q] = libCCAI_ArmyEnemyX[p];
     libCCAI_rd_Y[libCCAI_rd_Q] = libCCAI_ArmyEnemyY[p];
     return -1;
+}
+
+int libCCAI_rd_Target(int p, bool strike, bool ground, bool supporting) {
+    return libCCAI_rd_TargetFrom(p, strike, ground, supporting, libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]);
 }
 // An enemy hall going up (or nearly dead) in sight with little to guard it: the raid goes there at
 // once, rest or not, with rd_UrgentMin raiders or more (the user: a new command center left
@@ -179,7 +330,7 @@ bool libCCAI_rd_Urgent(int p, int own) {
     int makes;
     int guard;
     bool hall;
-    halls = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionEntireMap(), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterStructure), 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    halls = libCCAI_port_VisibleEnemies(p, RegionEntireMap(), 1 << c_targetFilterStructure, 0);
     for (i = 1; i <= UnitGroupCount(halls, c_unitCountAll); i += 1) {
         h = UnitGroupUnit(halls, i);
         t = libCCAI_port_TypeOf(UnitGetType(h));
@@ -190,12 +341,13 @@ bool libCCAI_rd_Urgent(int p, int own) {
         }
         if (!hall) { continue; }
         if (!UnitTestState(h, c_unitStateUnderConstruction) && UnitGetPropertyFixed(h, c_unitPropLifePercent, c_unitPropCurrent) > 40.0) { continue; }
-        near = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(h), libCCAI_rd_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        near = libCCAI_port_VisibleEnemies(p, RegionCircle(UnitGetPosition(h), libCCAI_rd_Look), 0, 0);
         guard = 0;
         for (j = 1; j <= UnitGroupCount(near, c_unitCountAll); j += 1) {
             e = UnitGroupUnit(near, j);
             k = libCCAI_port_TypeOf(UnitGetType(e));
-            if (k > 0 && libCCAI_port_TypeAttacks(k) && !libCCAI_port_TypeGathers(k)) { guard += libCCAI_gf_ArmyValue(k); }
+            if (libCCAI_rd_Threatens(k, false, true) && !libCCAI_port_TypeGathers(k) &&
+                !UnitTestState(e, c_unitStateUnderConstruction)) { guard += libCCAI_gf_ArmyValue(k); }
         }
         if (guard * 100 >= own * libCCAI_rd_Danger) { continue; }
         libCCAI_rd_X[libCCAI_rd_Q] = PointGetX(UnitGetPosition(h));
@@ -213,6 +365,72 @@ bool libCCAI_rd_Urgent(int p, int own) {
 // danger zone (later scouts go round it, other sites come first) and it turns back at once; one that
 // dies marks its last place the same way.
 const int libCCAI_rd_Meet = 150;
+
+int libCCAI_rd_AirValue(int type) {
+    if (type <= 0 || (libCCAI_port_TypeHits(type) / 2) % 2 == 0) { return 0; }
+    return libCCAI_gf_ArmyValue(type);
+}
+
+// Use the same value scale as the observed enemy aircraft estimate. Count only mobile
+// anti-air fighters available to the main army. Negative means existing detachments must return.
+int libCCAI_rd_AirMargin(int p, int count) {
+    int i;
+    int u;
+    int type;
+    int air;
+    int margin;
+    if (libCCAI_FoeAirWorth[p] <= 0) { return 1000000; }
+    margin = -libCCAI_FoeAirWorth[p];
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (!libCCAI_port_UnitReady(u) || libCCAI_UnitJob[u] == libCCAI_JOB_Away) { continue; }
+        type = libCCAI_port_UnitType(u);
+        air = libCCAI_rd_AirValue(type);
+        if (air <= 0 || libCCAI_port_TypeIsStructure(type) || libCCAI_gf_ConfigIsSupport(p, type) ||
+            (libCCAI_gf_ArmyOptionOf(p, type) < 0 && !libCCAI_gf_ArmyFighter(p, type))) { continue; }
+        margin += air;
+    }
+    return margin;
+}
+
+bool libCCAI_rd_AirCanSpare(int p, int air, int margin) {
+    if (air <= 0 || air <= margin) { return true; }
+    libCCAI_rd_AirReserveDenied[p] += 1;
+    return false;
+}
+
+// A raid cap should never suppress the only usable fighter or an anti-air option.
+void libCCAI_rd_LimitProduction(int p, int now) {
+    int at;
+    int type;
+    int other;
+    int alternatives;
+    int cap;
+    int money;
+    int gas;
+    alternatives = 0;
+    money = libCCAI_port_Stock(p, 0);
+    gas = libCCAI_port_Stock(p, 1);
+    for (at = p * 30; at < p * 30 + libCCAI_OptCount[p]; at += 1) {
+        type = libCCAI_OptType[at];
+        if (libCCAI_OptOn[at] && libCCAI_OptReady[at] && now >= libCCAI_OptBlocked[at] &&
+            (!libCCAI_FxSupport[p] || !libCCAI_gf_ConfigIsSupport(p, type)) && libCCAI_port_TypeAttacks(type) &&
+            money >= libCCAI_OptCostA[at] && gas >= libCCAI_OptCostB[at]) { alternatives += 1; }
+    }
+    if (alternatives < 2) { return; }
+    cap = 2 * libCCAI_rd_Size + libCCAI_rd_Spare;
+    for (at = p * 30; at < p * 30 + libCCAI_OptCount[p]; at += 1) {
+        if (!libCCAI_OptOn[at] || !libCCAI_OptReady[at] || now < libCCAI_OptBlocked[at] ||
+            libCCAI_OptHave[at] < cap || libCCAI_rd_AirValue(libCCAI_OptType[at]) > 0 ||
+            !libCCAI_rd_Raider(libCCAI_OptType[at])) { continue; }
+        other = alternatives;
+        if (money >= libCCAI_OptCostA[at] && gas >= libCCAI_OptCostB[at]) { other -= 1; }
+        if (other < 1) { continue; }
+        libCCAI_OptBlocked[at] = now + 5;
+        alternatives = other;
+        if (alternatives < 2) { return; }
+    }
+}
 void libCCAI_rd_LookSlot(int p, int q) {
     int i;
     int u;
@@ -223,8 +441,11 @@ void libCCAI_rd_LookSlot(int p, int q) {
     int best;
     int site;
     int meet;
+    int airMargin;
     bool near;
     fixed speed;
+    int huntCell;
+    int walker;
     fixed bestSpeed;
     fixed ox;
     fixed oy;
@@ -249,7 +470,7 @@ void libCCAI_rd_LookSlot(int p, int q) {
         libCCAI_rd_LookX[q] = libCCAI_port_UnitX(u);
         libCCAI_rd_LookY[q] = libCCAI_port_UnitY(u);
         // Enemy fighters by it: a danger zone, and home.
-        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), 13.0), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        foes = libCCAI_port_VisibleEnemies(p, RegionCircle(UnitGetPosition(w), 13.0), 0, 0);
         meet = 0;
         for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
             e = UnitGroupUnit(foes, j);
@@ -265,6 +486,11 @@ void libCCAI_rd_LookSlot(int p, int q) {
             if (site >= 0) { libCCAI_rd_SiteAt[p * 64 + site] = now; }
             libCCAI_rd_LookUntil[q] = now;
         }
+        if (now < libCCAI_rd_LookUntil[q] && libCCAI_rd_AirValue(libCCAI_port_UnitType(u)) > 0 &&
+            libCCAI_rd_AirMargin(p, libCCAI_port_UnitCount(p)) < 0) {
+            libCCAI_rd_LookUntil[q] = now;
+            libCCAI_rd_AirReserveRecalls[p] += 1;
+        }
         if (now < libCCAI_rd_LookUntil[q]) { return; }
         if (libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
         libCCAI_port_OrderMove(u, libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]);
@@ -278,10 +504,12 @@ void libCCAI_rd_LookSlot(int p, int q) {
     count = libCCAI_port_UnitCount(p);
     best = -1;
     bestSpeed = 0.0;
+    airMargin = libCCAI_rd_AirMargin(p, count);
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
         t = libCCAI_port_UnitType(u);
         if (libCCAI_gf_ArmyOptionOf(p, t) < 0 || libCCAI_UnitJob[u] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(u) || !libCCAI_port_TypeAttacks(t)) { continue; }
+        if (!libCCAI_rd_AirCanSpare(p, libCCAI_rd_AirValue(t), airMargin)) { continue; }
         speed = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[t], "Speed", c_playerAny));
         if (libCCAI_rd_Raider(t)) { speed += 10.0; }
         // To look at the enemy's main a flier first.
@@ -292,18 +520,27 @@ void libCCAI_rd_LookSlot(int p, int q) {
     ox = libCCAI_rd_X[libCCAI_rd_Q];
     oy = libCCAI_rd_Y[libCCAI_rd_Q];
     libCCAI_rd_NearOnly = near;
-    libCCAI_rd_LookSite[q] = libCCAI_rd_Target(p);
+    libCCAI_rd_LookSite[q] = libCCAI_rd_Target(p, false, false, false);
     libCCAI_rd_NearOnly = false;
     // No enemy structure known: the far lookout goes to the point of the map seen longest ago (fliers first).
-    if (!near && libCCAI_gf_Hunting(p) && libCCAI_gf_StalestCell(p, libCCAI_rd_HuntCell[p]) >= 0) {
-        libCCAI_rd_HuntCell[p] = libCCAI_gf_StalestCell(p, libCCAI_rd_HuntCell[p]);
+    if (!near && libCCAI_gf_Hunting(p)) {
+        walker = best;
+        if ((libCCAI_port_TypeHits(libCCAI_port_UnitExactType(best)) / 512) % 2 == 1) { walker = -1; }
+        huntCell = libCCAI_gf_StalestCell(p, libCCAI_rd_HuntCell[p] - 1, walker);
+        if (huntCell < 0) {
+            libCCAI_rd_X[libCCAI_rd_Q] = ox;
+            libCCAI_rd_Y[libCCAI_rd_Q] = oy;
+            libCCAI_rd_LookAt[q] = now + libCCAI_rd_LookEvery;
+            return;
+        }
+        libCCAI_rd_HuntCell[p] = huntCell + 1;
         libCCAI_rd_LookSite[q] = -1;
         libCCAI_rd_X[libCCAI_rd_Q] = libCCAI_HuntX;
         libCCAI_rd_Y[libCCAI_rd_Q] = libCCAI_HuntY;
     }
     // The enemy's main little known, a flier (or the fastest) goes to look at it from its edge:
     // 16 short of its start, towards home.
-    if (!near && libCCAI_sk_MainPoor(p) && now - libCCAI_rd_MainAt[p] >= 90) {
+    if (!near && !libCCAI_ArmyStartCleared[p] && libCCAI_sk_MainPoor(p) && now - libCCAI_rd_MainAt[p] >= 90) {
         libCCAI_rd_MainAt[p] = now;
         libCCAI_rd_LookSite[q] = -1;
         speed = libCCAI_port_Distance(libCCAI_ArmyEnemyX[p], libCCAI_ArmyEnemyY[p], libCCAI_SiteX[libCCAI_EcoHome[p] - 1], libCCAI_SiteY[libCCAI_EcoHome[p] - 1]);
@@ -336,119 +573,584 @@ void libCCAI_rd_Lookout(int p) {
     libCCAI_rd_LookSlot(p, p + 16);
     libCCAI_rd_LookSlot(p, p + 32);
 }
+// Raids and drops share the same allowance for fighters taken out of the main army.
+int libCCAI_rd_FreeSlots(int p, int count) {
+    int i;
+    int u;
+    int type;
+    int detached;
+    detached = 0;
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (libCCAI_UnitJob[u] != libCCAI_JOB_Away) { continue; }
+        type = libCCAI_port_UnitType(u);
+        if (libCCAI_port_TypeAttacks(type) && libCCAI_gf_ArmyOptionOf(p, type) >= 0) { detached += 1; }
+    }
+    return MaxI(0, (libCCAI_ArmyCount[p] + detached) / 5 - detached);
+}
+
+void libCCAI_rd_AssignSlot(int slot, int u) {
+    libCCAI_rd_Unit[slot] = u + 1;
+    libCCAI_rd_Member[slot] = libCCAI_port_UnitBy(u);
+    libCCAI_UnitJob[u] = libCCAI_JOB_Away;
+}
+int libCCAI_rd_MemberId(int p, int slot) {
+    int u;
+    unit fighter;
+    u = libCCAI_rd_Unit[slot] - 1;
+    fighter = libCCAI_port_UnitBy(u);
+    if (fighter == null || fighter != libCCAI_rd_Member[slot] || UnitGetOwner(fighter) != p) { return -1; }
+    return u;
+}
+void libCCAI_rd_ReleaseSlot(int slot) {
+    int u;
+    u = libCCAI_rd_Unit[slot] - 1;
+    if (u >= 0 && libCCAI_rd_Member[slot] != null && libCCAI_port_UnitOf[u] == libCCAI_rd_Member[slot] &&
+        libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
+    libCCAI_rd_Unit[slot] = 0;
+    libCCAI_rd_Member[slot] = null;
+}
+void libCCAI_rd_Release(int p, int now) {
+    int k;
+    for (k = 0; k < libCCAI_rd_Size; k += 1) {
+        libCCAI_rd_ReleaseSlot(libCCAI_rd_Q * 8 + k);
+    }
+    libCCAI_rd_State[libCCAI_rd_Q] = 0;
+    libCCAI_rd_RestUntil[libCCAI_rd_Q] = now + libCCAI_rd_Rest;
+}
+bool libCCAI_rd_CanReach(unit fighter, point goal) {
+    return UnitTestPlane(fighter, c_planeAir) || UnitPathableToPoint(fighter, goal, 3.0, 1024.0);
+}
+// Rejoin the army one fighter at a time. A stranded ground fighter goes to path recovery.
+void libCCAI_rd_Return(int p, int now) {
+    int k;
+    int slot;
+    int u;
+    fixed x;
+    fixed y;
+    point rally;
+    point target;
+    order current;
+    unit fighter;
+    abilcmd move;
+    bool waiting;
+    if (now - libCCAI_rd_Since[libCCAI_rd_Q] >= libCCAI_rd_ReturnTime) {
+        libCCAI_rd_Release(p, now);
+        return;
+    }
+    rally = Point(libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]);
+    waiting = false;
+    for (k = 0; k < libCCAI_rd_Size; k += 1) {
+        slot = libCCAI_rd_Q * 8 + k;
+        u = libCCAI_rd_MemberId(p, slot);
+        if (u < 0) { libCCAI_rd_ReleaseSlot(slot); continue; }
+        fighter = libCCAI_rd_Member[slot];
+        x = libCCAI_port_UnitX(u);
+        y = libCCAI_port_UnitY(u);
+        if (libCCAI_port_Distance(x, y, libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]) <= libCCAI_rd_ReturnRadius ||
+            !libCCAI_rd_CanReach(fighter, rally)) {
+            if (libCCAI_UnitJob[u] == libCCAI_JOB_Away && UnitOrderCount(fighter) > 0) {
+                UnitIssueOrder(fighter, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+            }
+            libCCAI_rd_ReleaseSlot(slot);
+            continue;
+        }
+        if (UnitOrderCount(fighter) > 0) {
+            current = UnitOrder(fighter, 0);
+            target = OrderGetTargetPoint(current);
+            move = libCCAI_port_MoveCommand(libCCAI_port_UnitExactType(u));
+            if (move != null && target != null && OrderGetAbilityCommand(current) == move &&
+                DistanceBetweenPoints(target, rally) <= 4.0) { waiting = true; continue; }
+        }
+        libCCAI_port_OrderMove(u, libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]);
+        waiting = true;
+    }
+    if (!waiting) { libCCAI_rd_Release(p, now); }
+}
+
+int libCCAI_rd_FrontPassage(int p) {
+    int count;
+    count = libCCAI_gf_RouteFind(libCCAI_gf_AreaAt(libCCAI_ArmyGroupX[p], libCCAI_ArmyGroupY[p]),
+        libCCAI_gf_AreaAt(libCCAI_ArmyAimX[p], libCCAI_ArmyAimY[p]), 0, p, 100);
+    if (count < 2) {
+        count = libCCAI_gf_RouteFind(libCCAI_gf_AreaAt(libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]),
+            libCCAI_gf_AreaAt(libCCAI_ArmyAimX[p], libCCAI_ArmyAimY[p]), 0, p, 100);
+    }
+    if (count < 2) { return 0; }
+    return libCCAI_RouteLink[count - 1];
+}
+
+// Leave the last successful approach intact while testing a better-scored target.
+// Test the whole segment against currently remembered static weapon ranges.
+bool libCCAI_gf_KnownThreatLegClear(int player, fixed x, fixed y, fixed tx, fixed ty, int plane) {
+    int i;
+    int type;
+    fixed dx;
+    fixed dy;
+    fixed length;
+    fixed along;
+    fixed px;
+    fixed py;
+    fixed reach;
+    length = libCCAI_port_Distance(x, y, tx, ty);
+    dx = 0.0;
+    dy = 0.0;
+    if (length > 0.0) { dx = (tx - x) / length; dy = (ty - y) / length; }
+    for (i = player * 64; i < player * 64 + libCCAI_KnownCount[player]; i += 1) {
+        type = libCCAI_KnownType[i];
+        if (libCCAI_port_TypeFight(type, plane) <= 0) { continue; }
+        px = libCCAI_KnownX[i];
+        py = libCCAI_KnownY[i];
+        reach = MaxF(4.0, libCCAI_port_ThreatReach(type, plane)) + 3.0;
+        along = MaxF(0.0, MinF(length, (px - x) * dx + (py - y) * dy));
+        if (libCCAI_port_Distance(x + along * dx, y + along * dy, px, py) < reach) { return false; }
+    }
+    return true;
+}
+
+bool libCCAI_rd_PlanApproach(int p, bool ground, int avoid, fixed x, fixed y, fixed tx, fixed ty) {
+    int count;
+    int i;
+    fixed dx;
+    fixed dy;
+    fixed d;
+    fixed wx;
+    fixed wy;
+    if (ground) {
+        count = libCCAI_gf_RouteFindAvoiding(libCCAI_gf_AreaAt(x, y), libCCAI_gf_AreaAt(tx, ty), 0, p, 160, avoid);
+        if (count < 2 || count > 33) { return false; }
+        for (i = 1; i < count; i += 1) {
+            libCCAI_rd_Passages[p * 32 + i - 1] = libCCAI_RouteLink[i];
+        }
+        libCCAI_rd_PassageCount[p] = count - 1;
+        return true;
+    }
+    // Air raiders approach from the side of the target facing away from the main attack.
+    dx = tx - libCCAI_ArmyAimX[p];
+    dy = ty - libCCAI_ArmyAimY[p];
+    d = libCCAI_port_Distance(tx, ty, libCCAI_ArmyAimX[p], libCCAI_ArmyAimY[p]);
+    if (d < 1.0) { return false; }
+    wx = tx + dx * 12.0 / d;
+    wy = ty + dy * 12.0 / d;
+    if (!RegionContainsPoint(RegionPlayableMap(), Point(wx, wy)) || libCCAI_gf_DzNear(p, wx, wy, 10.0) ||
+        !libCCAI_gf_KnownThreatLegClear(p, x, y, wx, wy, 1) ||
+        !libCCAI_gf_KnownThreatLegClear(p, wx, wy, tx, ty, 1)) { return false; }
+    libCCAI_rd_AirX[p] = wx;
+    libCCAI_rd_AirY[p] = wy;
+    libCCAI_rd_AirApproach[p] = true;
+    return true;
+}
+
+// The plan point can be far ahead of its troops. Require actual units of the same main wave.
+bool libCCAI_rd_MainPressure(int p) {
+    int i;
+    int u;
+    int near;
+    int count;
+    if (libCCAI_ArmyMainValue[p] <= 0 || libCCAI_ArmyWaveMain[p] != libCCAI_rd_FrontWave[p]) { return false; }
+    if (libCCAI_port_Distance(libCCAI_ArmyMidX[p], libCCAI_ArmyMidY[p], libCCAI_rd_FrontX[p], libCCAI_rd_FrontY[p]) > 20.0) { return false; }
+    near = 0;
+    count = libCCAI_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        if (libCCAI_UnitWave[u] != libCCAI_rd_FrontWave[p] || libCCAI_UnitJob[u] == libCCAI_JOB_Away ||
+            !libCCAI_port_UnitReady(u) || !libCCAI_port_TypeAttacks(libCCAI_port_UnitType(u))) { continue; }
+        if (libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_rd_FrontX[p], libCCAI_rd_FrontY[p]) <= 20.0) {
+            near += 1;
+            if (near >= 4) { return true; }
+        }
+    }
+    return false;
+}
+
+void libCCAI_rd_AbortApproach(int p, bool supporting, int now) {
+    if (!libCCAI_rd_Contact[libCCAI_rd_Q]) {
+        if (supporting) { libCCAI_rd_FrontAborts[p] += 1; }
+        if (libCCAI_rd_WindowRaid[libCCAI_rd_Q]) { libCCAI_rd_WindowAborts[p] += 1; }
+    }
+    libCCAI_rd_State[libCCAI_rd_Q] = 3;
+    libCCAI_rd_Since[libCCAI_rd_Q] = now;
+    libCCAI_rd_Return(p, now);
+}
+
+void libCCAI_rd_March(int p, bool supporting, bool start, fixed x, fixed y, int now) {
+    int link;
+    int k;
+    int u;
+    fixed tx;
+    fixed ty;
+    point goal;
+    unit fighter;
+    tx = libCCAI_rd_X[libCCAI_rd_Q];
+    ty = libCCAI_rd_Y[libCCAI_rd_Q];
+    if (supporting) {
+        while (libCCAI_rd_PassageNext[p] < libCCAI_rd_PassageCount[p]) {
+            link = libCCAI_rd_Passages[p * 32 + libCCAI_rd_PassageNext[p]];
+            tx = libCCAI_LinkX[link];
+            ty = libCCAI_LinkY[link];
+            if (libCCAI_port_Distance(x, y, tx, ty) > 4.0) { break; }
+            libCCAI_rd_PassageNext[p] += 1;
+            tx = libCCAI_rd_X[libCCAI_rd_Q];
+            ty = libCCAI_rd_Y[libCCAI_rd_Q];
+            start = true;
+        }
+        if (libCCAI_rd_AirApproach[p]) {
+            if (libCCAI_port_Distance(x, y, libCCAI_rd_AirX[p], libCCAI_rd_AirY[p]) > 4.0) {
+                tx = libCCAI_rd_AirX[p];
+                ty = libCCAI_rd_AirY[p];
+            }
+            else {
+                libCCAI_rd_AirApproach[p] = false;
+                start = true;
+            }
+        }
+        if (libCCAI_rd_PassageCount[p] == 0 && (start || now % 3 == 0) &&
+            (!libCCAI_gf_KnownThreatLegClear(p, x, y, tx, ty, 1) ||
+            (libCCAI_rd_AirApproach[p] && !libCCAI_gf_KnownThreatLegClear(p, tx, ty,
+                libCCAI_rd_X[libCCAI_rd_Q], libCCAI_rd_Y[libCCAI_rd_Q], 1)))) {
+            libCCAI_rd_AbortApproach(p, true, now);
+            return;
+        }
+        if (!libCCAI_rd_AirApproach[p] && libCCAI_rd_PassageNext[p] >= libCCAI_rd_PassageCount[p] && !libCCAI_rd_FrontPushed[p]) {
+            if (!libCCAI_rd_MainPressure(p)) {
+                if (libCCAI_rd_HoldSince[p] == 0) {
+                    libCCAI_rd_HoldSince[p] = now;
+                    libCCAI_rd_FrontHolds[p] += 1;
+                }
+                return;
+            }
+            libCCAI_rd_HoldSince[p] = 0;
+            libCCAI_rd_FrontPushed[p] = true;
+            libCCAI_rd_ProgressAt[p] = now;
+            start = true;
+        }
+    }
+    // Check the movement of actual members. A dynamic blocker can invalidate a map route.
+    if (start || now % 3 == 0) {
+        goal = Point(tx, ty);
+        for (k = 0; k < libCCAI_rd_Size; k += 1) {
+            u = libCCAI_rd_MemberId(p, libCCAI_rd_Q * 8 + k);
+            if (u < 0) { continue; }
+            fighter = libCCAI_port_UnitBy(u);
+            if (libCCAI_rd_CanReach(fighter, goal)) { continue; }
+            libCCAI_rd_AbortApproach(p, supporting, now);
+            return;
+        }
+    }
+    for (k = 0; k < libCCAI_rd_Size; k += 1) {
+        u = libCCAI_rd_MemberId(p, libCCAI_rd_Q * 8 + k);
+        if (u >= 0 && (start || libCCAI_port_UnitIdle(u))) { libCCAI_port_OrderMove(u, tx, ty); }
+    }
+}
+
+// Keep a real attack on a nearby worker, but replace stale or out-of-area targets.
+bool libCCAI_rd_KeepWorkerTarget(unit raider, abilcmd attack, unitgroup visible, point site) {
+    order current;
+    unit target;
+    if (attack == null || UnitOrderCount(raider) == 0) { return false; }
+    current = UnitOrder(raider, 0);
+    if (OrderGetAbilityCommand(current) != attack) { return false; }
+    target = OrderGetTargetUnit(current);
+    return target != null && UnitGroupHasUnit(visible, target) &&
+        libCCAI_port_TypeGathers(libCCAI_port_TypeOf(UnitGetType(target))) &&
+        DistanceBetweenPoints(UnitGetPosition(target), site) <= libCCAI_rd_WorkerLeash;
+}
+bool libCCAI_rd_WorkerReachable(unit raider, point at) {
+    return UnitTestPlane(raider, c_planeAir) || UnitPathableToPoint(raider, at, 2.0, libCCAI_rd_WorkerLeash * 2.0);
+}
+
+unit libCCAI_rd_WorkerFor(unit raider, abilcmd attack, unitgroup visible, point site) {
+    int i;
+    unit worker;
+    unit nearest;
+    point from;
+    point at;
+    fixed distance;
+    fixed nearestDistance;
+    if (attack == null) { return null; }
+    if (libCCAI_rd_KeepWorkerTarget(raider, attack, visible, site)) {
+        worker = OrderGetTargetUnit(UnitOrder(raider, 0));
+        if (libCCAI_rd_WorkerReachable(raider, UnitGetPosition(worker))) { return worker; }
+    }
+    nearest = null;
+    nearestDistance = 100000.0;
+    from = UnitGetPosition(raider);
+    for (i = 1; i <= UnitGroupCount(visible, c_unitCountAll); i += 1) {
+        worker = UnitGroupUnit(visible, i);
+        if (!libCCAI_port_TypeGathers(libCCAI_port_TypeOf(UnitGetType(worker)))) { continue; }
+        at = UnitGetPosition(worker);
+        if (DistanceBetweenPoints(at, site) > libCCAI_rd_WorkerLeash) { continue; }
+        distance = DistanceBetweenPoints(at, from);
+        if (distance >= nearestDistance || !libCCAI_rd_WorkerReachable(raider, at)) { continue; }
+        nearest = worker;
+        nearestDistance = distance;
+    }
+    return nearest;
+}
+
+bool libCCAI_rd_IslandAllowed(int p, int target, int own) {
+    int i;
+    int worth;
+    if (target < p * 64 || target >= p * 64 + libCCAI_KnownCount[p] || own <= 0) { return false; }
+    worth = 0;
+    for (i = p * 64; i < p * 64 + libCCAI_KnownCount[p]; i += 1) {
+        if (!libCCAI_rd_Threatens(libCCAI_KnownType[i], false, true) ||
+            libCCAI_port_Distance(libCCAI_KnownX[i], libCCAI_KnownY[i], libCCAI_KnownX[target], libCCAI_KnownY[target]) > libCCAI_rd_Look) { continue; }
+        worth += libCCAI_gf_ArmyValue(libCCAI_KnownType[i]);
+    }
+    return worth * 100 < own * libCCAI_rd_Danger;
+}
+
+unit libCCAI_rd_IslandBuilding(int p, point site) {
+    int i;
+    unit target;
+    unitfilter structure;
+    unitgroup nearby;
+    structure = UnitFilter(1 << c_targetFilterStructure, 0, 0, 0);
+    nearby = libCCAI_port_VisibleEnemies(p, RegionCircle(site, 3.0), 0, 0);
+    for (i = 1; i <= UnitGroupCount(nearby, c_unitCountAll); i += 1) {
+        target = UnitGroupUnit(nearby, i);
+        if (libCCAI_port_TypeIsStructure(libCCAI_port_TypeOf(UnitGetType(target))) || UnitFilterMatch(target, p, structure)) { return target; }
+    }
+    return null;
+}
+
 void libCCAI_rd_Player(int p) {
     int i;
     int k;
     int u;
     int t;
+    int actual;
     int at;
     int count;
     int size;
     int now;
     int own;
     int foe;
-    int have;
+    int air;
+    int airMargin;
+    int candidateAir;
     int j;
+    int slots;
+    int slot;
+    int island;
+    bool ground;
+    bool flying;
+    bool supporting;
+    bool islandRaid;
+    bool windowClosed;
+    bool frontLost;
+    bool airRecall;
     fixed cx;
     fixed cx2;
     fixed cy2;
     fixed cy;
     unit w;
     unit e;
-    unit near;
+    unit[libCCAI_rd_Size] workers;
+    bool workersReachable;
+    unit islandBuilding;
     unitgroup foes;
+    point sitePoint;
+    abilcmd attack;
     now = libCCAI_port_Time();
+    supporting = libCCAI_rd_Q >= 16;
+    if (!supporting) { libCCAI_ArmyIslandAirUntil[p] = 0; }
     if (now < libCCAI_rd_From) { return; }
-    // The second group only with an army of 16 or more.
-    if (libCCAI_rd_Q >= 16 && libCCAI_rd_State[libCCAI_rd_Q] == 0 && libCCAI_ArmyCount[p] < 16) { return; }
+    if (libCCAI_rd_State[libCCAI_rd_Q] == 3) { libCCAI_rd_Return(p, now); return; }
+    islandRaid = libCCAI_rd_State[libCCAI_rd_Q] != 0 && libCCAI_rd_Site[libCCAI_rd_Q] == libCCAI_rd_IslandSite;
     count = libCCAI_port_UnitCount(p);
     // The group as it stands: the dead out; its worth and middle.
     size = 0;
     own = 0;
+    air = 0;
     cx = 0.0;
     cy = 0.0;
+    ground = false;
+    flying = false;
     for (k = 0; k < libCCAI_rd_Size; k += 1) {
-        u = libCCAI_rd_Unit[libCCAI_rd_Q * 8 + k] - 1;
-        if (u < 0) { continue; }
-        if (libCCAI_port_UnitBy(u) == null) { libCCAI_rd_Unit[libCCAI_rd_Q * 8 + k] = 0; continue; }
+        slot = libCCAI_rd_Q * 8 + k;
+        u = libCCAI_rd_MemberId(p, slot);
+        if (u < 0) { libCCAI_rd_ReleaseSlot(slot); continue; }
         // One that has changed into something slow (a hellion into a hellbat) goes back to the army.
-        if (!libCCAI_rd_Raider(libCCAI_port_UnitType(u))) {
-            libCCAI_rd_Unit[libCCAI_rd_Q * 8 + k] = 0;
-            if (libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
+        actual = libCCAI_port_UnitExactType(u);
+        if ((islandRaid && !libCCAI_gf_ArmyIslandFlier(actual)) || (!islandRaid && !libCCAI_rd_Raider(actual))) {
+            libCCAI_rd_ReleaseSlot(slot);
             continue;
         }
+        t = libCCAI_port_TypeBase(actual);
         size += 1;
-        own += libCCAI_gf_ArmyValue(libCCAI_port_UnitType(u));
+        if (islandRaid || libCCAI_rd_Kind[actual] == 3) { flying = true; }
+        else { ground = true; }
+        own += libCCAI_gf_ArmyValue(t);
+        air += libCCAI_rd_AirValue(t);
         cx += libCCAI_port_UnitX(u);
         cy += libCCAI_port_UnitY(u);
     }
-    if (size > 0) { cx = cx / IntToFixed(size); cy = cy / IntToFixed(size); }
-    // Raiders: no more than the group and a few spare are trained.
-    for (at = p * 30; at < p * 30 + libCCAI_OptCount[p]; at += 1) {
-        if (!libCCAI_OptOn[at] || !libCCAI_rd_Raider(libCCAI_OptType[at])) { continue; }
-        have = 0;
-        for (i = 0; i < count; i += 1) {
-            if (libCCAI_port_UnitType(libCCAI_port_UnitAt(p, i)) == libCCAI_OptType[at]) { have += 1; }
-        }
-        if (have >= 2 * libCCAI_rd_Size + libCCAI_rd_Spare) { libCCAI_OptBlocked[at] = now + 5; libCCAI_OptDrops[at] += 1000000; }
-    }
     // By the rally: take raiders from the army, and go when enough and rested.
     if (libCCAI_rd_State[libCCAI_rd_Q] == 0) {
-        for (j = 0; j < 2 * count && size < libCCAI_rd_Size; j += 1) {
+        if (now < libCCAI_rd_RestUntil[libCCAI_rd_Q] || libCCAI_ArmyMode[p] == libCCAI_ARMY_Defend ||
+            (supporting && (libCCAI_ArmyMode[p] != libCCAI_ARMY_Attack || !libCCAI_ArmyGroupSet[p] ||
+            libCCAI_port_Distance(libCCAI_ArmyGroupX[p], libCCAI_ArmyGroupY[p], libCCAI_ArmyAimX[p], libCCAI_ArmyAimY[p]) > 32.0))) { return; }
+        island = 0;
+        if (!supporting && libCCAI_ArmyMode[p] == libCCAI_ARMY_Attack) { island = libCCAI_ArmyIslandTarget[p]; }
+        slots = libCCAI_rd_FreeSlots(p, count);
+        airMargin = libCCAI_rd_AirMargin(p, count);
+        for (j = 0; j < 2 * count && size < libCCAI_rd_Size && slots > 0; j += 1) {
             // Fliers first (pass one), then the fast on the ground.
             u = libCCAI_port_UnitAt(p, j % count);
-            t = libCCAI_port_UnitType(u);
-            if (!libCCAI_rd_Raider(t) || (j < count && libCCAI_rd_Kind[t] != 3) || libCCAI_gf_ArmyOptionOf(p, t) < 0 || libCCAI_UnitJob[u] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(u)) { continue; }
-            if (libCCAI_ArmyPowerKnown[p] < libCCAI_rd_Ahead || (size + 1) * 100 > libCCAI_ArmyCount[p] * libCCAI_rd_Share) { break; }
-            for (k = 0; k < libCCAI_rd_Size; k += 1) {
-                if (libCCAI_rd_Unit[libCCAI_rd_Q * 8 + k] == 0) { libCCAI_rd_Unit[libCCAI_rd_Q * 8 + k] = u + 1; break; }
+            actual = libCCAI_port_UnitExactType(u);
+            t = libCCAI_port_TypeBase(actual);
+            if (libCCAI_gf_ArmyOptionOf(p, t) < 0 || libCCAI_UnitJob[u] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(u)) { continue; }
+            if (island > 0) {
+                if (!libCCAI_gf_ArmyIslandFlier(actual)) { continue; }
             }
-            libCCAI_UnitJob[u] = libCCAI_JOB_Away;
+            else if (!libCCAI_rd_Raider(actual) || (j < count && libCCAI_rd_Kind[actual] != 3)) { continue; }
+            if (t == libCCAI_gf_EcoGasWorker(p) || libCCAI_gf_ConfigIsSupport(p, t)) { continue; }
+            if (libCCAI_ArmyPowerKnown[p] < libCCAI_rd_Ahead || (size + 1) * 100 > libCCAI_ArmyCount[p] * libCCAI_rd_Share) { break; }
+            candidateAir = libCCAI_rd_AirValue(t);
+            if (!libCCAI_rd_AirCanSpare(p, candidateAir, airMargin)) { continue; }
+            airMargin -= candidateAir;
+            for (k = 0; k < libCCAI_rd_Size; k += 1) {
+                slot = libCCAI_rd_Q * 8 + k;
+                if (libCCAI_rd_Unit[slot] == 0) { libCCAI_rd_AssignSlot(slot, u); break; }
+            }
             size += 1;
-            libCCAI_port_OrderMove(u, libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]);
+            cx += libCCAI_port_UnitX(u);
+            cy += libCCAI_port_UnitY(u);
+            slots -= 1;
+            own += libCCAI_gf_ArmyValue(t);
+            if (island == 0 && libCCAI_rd_Kind[actual] != 3) { ground = true; }
         }
-        if (size >= libCCAI_rd_UrgentMin && own > 0 && libCCAI_rd_Urgent(p, own)) { libCCAI_rd_RestUntil[libCCAI_rd_Q] = 0; libCCAI_rd_Site[libCCAI_rd_Q] = -1; }
+        if (island > 0) {
+            island = p * 64 + island - 1;
+            if (size == 0 || !libCCAI_rd_IslandAllowed(p, island, own)) {
+                if (size > 0) {
+                    // Request one more aircraft only while the detachment allowance has room.
+                    if (slots > 0 && size < libCCAI_rd_Size && (size + 1) * 100 <= libCCAI_ArmyCount[p] * libCCAI_rd_Share) {
+                        libCCAI_ArmyIslandAirUntil[p] = now + 2;
+                        libCCAI_ArmyIslandAirX[p] = libCCAI_KnownX[island];
+                        libCCAI_ArmyIslandAirY[p] = libCCAI_KnownY[island];
+                    }
+                    libCCAI_rd_Release(p, now);
+                    if (libCCAI_ArmyIslandAirUntil[p] > now) { libCCAI_rd_RestUntil[libCCAI_rd_Q] = now + 1; }
+                }
+                return;
+            }
+            libCCAI_rd_Site[libCCAI_rd_Q] = libCCAI_rd_IslandSite;
+            libCCAI_rd_X[libCCAI_rd_Q] = libCCAI_KnownX[island];
+            libCCAI_rd_Y[libCCAI_rd_Q] = libCCAI_KnownY[island];
+        }
+        else if (!supporting && !ground && size >= libCCAI_rd_UrgentMin && own > 0 && libCCAI_rd_Urgent(p, own)) { libCCAI_rd_Site[libCCAI_rd_Q] = -2; }
         else {
-            // Raids go while the bases are not under attack (then the raiders stay to help).
-            if (size < libCCAI_rd_Min || now < libCCAI_rd_RestUntil[libCCAI_rd_Q] || libCCAI_ArmyMode[p] == libCCAI_ARMY_Defend) { return; }
-            libCCAI_rd_Site[libCCAI_rd_Q] = libCCAI_rd_Target(p);
+            if (size < libCCAI_rd_Min) {
+                if (size > 0) { libCCAI_rd_Release(p, now); }
+                return;
+            }
+            libCCAI_rd_Site[libCCAI_rd_Q] = libCCAI_rd_TargetFrom(p, true, ground, supporting, cx / IntToFixed(size), cy / IntToFixed(size));
+            if (libCCAI_rd_Site[libCCAI_rd_Q] < 0) { libCCAI_rd_Release(p, now); return; }
+        }
+        if (supporting) {
+            libCCAI_rd_FrontWave[p] = libCCAI_ArmyWaveMain[p];
+            libCCAI_rd_FrontX[p] = libCCAI_ArmyAimX[p];
+            libCCAI_rd_FrontY[p] = libCCAI_ArmyAimY[p];
+            libCCAI_rd_HoldSince[p] = 0;
+            libCCAI_rd_FrontPushed[p] = false;
+            libCCAI_rd_ProgressX[p] = cx / IntToFixed(size);
+            libCCAI_rd_ProgressY[p] = cy / IntToFixed(size);
+            libCCAI_rd_ProgressAt[p] = now;
         }
         libCCAI_rd_State[libCCAI_rd_Q] = 1;
+        libCCAI_rd_Contact[libCCAI_rd_Q] = false;
+        at = libCCAI_rd_Site[libCCAI_rd_Q];
+        libCCAI_rd_WindowRaid[libCCAI_rd_Q] = at >= 0 && libCCAI_rd_WindowUntil[p * 64 + at] > now;
+        libCCAI_rd_Since[libCCAI_rd_Q] = now;
         libCCAI_rd_Raids[libCCAI_rd_Q] += 1;
-        for (k = 0; k < libCCAI_rd_Size; k += 1) {
-            u = libCCAI_rd_Unit[libCCAI_rd_Q * 8 + k] - 1;
-            if (u >= 0) { libCCAI_port_OrderMove(u, libCCAI_rd_X[libCCAI_rd_Q], libCCAI_rd_Y[libCCAI_rd_Q]); }
-        }
+        libCCAI_rd_March(p, supporting, true, cx / IntToFixed(size), cy / IntToFixed(size), now);
         return;
     }
     // Out: what of the enemy fights there; too much, or no group left: back.
-    foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(Point(cx, cy), libCCAI_rd_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    if (size > 0) { cx = cx / IntToFixed(size); cy = cy / IntToFixed(size); }
+    sitePoint = Point(libCCAI_rd_X[libCCAI_rd_Q], libCCAI_rd_Y[libCCAI_rd_Q]);
+    foes = libCCAI_port_VisibleEnemies(p, RegionCircle(Point(cx, cy), libCCAI_rd_Look), 0, 0);
     foe = 0;
-    near = null;
     for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
         e = UnitGroupUnit(foes, i);
         t = libCCAI_port_TypeOf(UnitGetType(e));
-        if (t <= 0) { continue; }
-        if (libCCAI_port_TypeGathers(t)) {
-            if (near == null || DistanceBetweenPoints(UnitGetPosition(e), Point(cx, cy)) < DistanceBetweenPoints(UnitGetPosition(near), Point(cx, cy))) { near = e; }
-            continue;
-        }
-        if (libCCAI_port_TypeAttacks(t) && !UnitTestState(e, c_unitStateUnderConstruction)) { foe += libCCAI_gf_ArmyValue(t); }
+        if (t <= 0 || libCCAI_port_TypeGathers(t)) { continue; }
+        if (libCCAI_rd_Threatens(t, ground, flying) && !UnitTestState(e, c_unitStateUnderConstruction)) { foe += libCCAI_gf_ArmyValue(t); }
     }
+    workersReachable = false;
+    if (!islandRaid) {
+        for (k = 0; k < libCCAI_rd_Size; k += 1) {
+            u = libCCAI_rd_MemberId(p, libCCAI_rd_Q * 8 + k);
+            if (u < 0) { continue; }
+            w = libCCAI_port_UnitBy(u);
+            if (w == null) { continue; }
+            attack = libCCAI_port_AttackCommand(libCCAI_port_UnitExactType(u));
+            workers[k] = libCCAI_rd_WorkerFor(w, attack, foes, sitePoint);
+            workersReachable = workersReachable || workers[k] != null;
+        }
+    }
+    airRecall = air > 0 && libCCAI_rd_AirMargin(p, count) < 0;
     // Nothing left to hit here and no danger: on to the next place (the user: the banshees came back
     // too early; back only on a real threat to the group or to the bases).
-    if (libCCAI_rd_State[libCCAI_rd_Q] == 2 && near == null && size > 0 && foe * 100 < own * libCCAI_rd_Danger && libCCAI_ArmyMode[p] != libCCAI_ARMY_Defend) {
+    if (!airRecall && !supporting && !islandRaid && !libCCAI_rd_WindowRaid[libCCAI_rd_Q] && libCCAI_rd_State[libCCAI_rd_Q] == 2 && !workersReachable && size > 0 && foe * 100 < own * libCCAI_rd_Danger && libCCAI_ArmyMode[p] != libCCAI_ARMY_Defend) {
         if (libCCAI_rd_Site[libCCAI_rd_Q] >= 0) { libCCAI_rd_SiteAt[p * 64 + libCCAI_rd_Site[libCCAI_rd_Q]] = now; }
-        libCCAI_rd_Site[libCCAI_rd_Q] = libCCAI_rd_Target(p);
-        libCCAI_rd_State[libCCAI_rd_Q] = 1;
-        for (k = 0; k < libCCAI_rd_Size; k += 1) {
-            u = libCCAI_rd_Unit[libCCAI_rd_Q * 8 + k] - 1;
-            if (u >= 0) { libCCAI_port_OrderMove(u, libCCAI_rd_X[libCCAI_rd_Q], libCCAI_rd_Y[libCCAI_rd_Q]); }
+        libCCAI_rd_Site[libCCAI_rd_Q] = libCCAI_rd_Target(p, true, ground, false);
+        if (libCCAI_rd_Site[libCCAI_rd_Q] >= 0) {
+            at = libCCAI_rd_Site[libCCAI_rd_Q];
+            libCCAI_rd_Contact[libCCAI_rd_Q] = false;
+            libCCAI_rd_WindowRaid[libCCAI_rd_Q] = libCCAI_rd_WindowUntil[p * 64 + at] > now;
+            libCCAI_rd_State[libCCAI_rd_Q] = 1;
+            libCCAI_rd_Since[libCCAI_rd_Q] = now;
+            for (k = 0; k < libCCAI_rd_Size; k += 1) {
+                u = libCCAI_rd_MemberId(p, libCCAI_rd_Q * 8 + k);
+                if (u >= 0) { libCCAI_port_OrderMove(u, libCCAI_rd_X[libCCAI_rd_Q], libCCAI_rd_Y[libCCAI_rd_Q]); }
+            }
+            return;
         }
-        return;
     }
-    if (libCCAI_rd_State[libCCAI_rd_Q] != 3 && (size == 0 || foe * 100 >= own * libCCAI_rd_Danger || libCCAI_ArmyMode[p] == libCCAI_ARMY_Defend)) {
+    at = libCCAI_rd_Site[libCCAI_rd_Q];
+    windowClosed = false;
+    if (libCCAI_rd_WindowRaid[libCCAI_rd_Q] && at >= 0 && !libCCAI_rd_Contact[libCCAI_rd_Q]) {
+        if (workersReachable && libCCAI_rd_WindowUntil[p * 64 + at] > now) {
+            libCCAI_rd_UpdateWindow(p, at, now);
+        }
+        windowClosed = libCCAI_SiteOwner[at] == p + 1 || libCCAI_rd_WindowUntil[p * 64 + at] <= now;
+    }
+    frontLost = false;
+    if (supporting) {
+        if (libCCAI_port_Distance(cx, cy, libCCAI_rd_ProgressX[p], libCCAI_rd_ProgressY[p]) >= 2.0) {
+            libCCAI_rd_ProgressX[p] = cx;
+            libCCAI_rd_ProgressY[p] = cy;
+            libCCAI_rd_ProgressAt[p] = now;
+        }
+        frontLost = libCCAI_ArmyMode[p] != libCCAI_ARMY_Attack || libCCAI_ArmyWaveMain[p] != libCCAI_rd_FrontWave[p] ||
+            libCCAI_port_Distance(libCCAI_ArmyAimX[p], libCCAI_ArmyAimY[p], libCCAI_rd_FrontX[p], libCCAI_rd_FrontY[p]) > 12.0;
+        if (libCCAI_rd_State[libCCAI_rd_Q] == 1) {
+            if (libCCAI_rd_HoldSince[p] > 0) {
+                frontLost = frontLost || now - libCCAI_rd_HoldSince[p] >= libCCAI_rd_FrontWait;
+            }
+            else { frontLost = frontLost || now - libCCAI_rd_ProgressAt[p] >= libCCAI_rd_StallTime; }
+        }
+        if (!libCCAI_rd_Contact[libCCAI_rd_Q]) {
+            frontLost = frontLost || (libCCAI_rd_FrontPushed[p] && !libCCAI_rd_MainPressure(p));
+            if (frontLost) { libCCAI_rd_FrontAborts[p] += 1; }
+        }
+    }
+    islandBuilding = null;
+    if (islandRaid) { islandBuilding = libCCAI_rd_IslandBuilding(p, sitePoint); }
+    if (airRecall || frontLost || windowClosed || size == 0 || foe * 100 >= own * libCCAI_rd_Danger ||
+        libCCAI_ArmyMode[p] == libCCAI_ARMY_Defend || (supporting && ground && libCCAI_rd_PassageCount[p] == 0) ||
+        (libCCAI_rd_State[libCCAI_rd_Q] == 1 && now - libCCAI_rd_Since[libCCAI_rd_Q] >= 90) ||
+        (libCCAI_rd_State[libCCAI_rd_Q] == 2 && islandRaid && islandBuilding == null &&
+            libCCAI_port_Visible(p, libCCAI_rd_X[libCCAI_rd_Q], libCCAI_rd_Y[libCCAI_rd_Q])) ||
+        (libCCAI_rd_State[libCCAI_rd_Q] == 2 && !islandRaid && !workersReachable && (libCCAI_rd_Site[libCCAI_rd_Q] != -2 || now - libCCAI_rd_Since[libCCAI_rd_Q] >= 30))) {
         libCCAI_rd_State[libCCAI_rd_Q] = 3;
+        if (airRecall) { libCCAI_rd_AirReserveRecalls[p] += 1; }
+        if (libCCAI_rd_WindowRaid[libCCAI_rd_Q] && !libCCAI_rd_Contact[libCCAI_rd_Q]) { libCCAI_rd_WindowAborts[p] += 1; }
+        libCCAI_rd_Since[libCCAI_rd_Q] = now;
         if (libCCAI_rd_Site[libCCAI_rd_Q] >= 0) {
             libCCAI_rd_SiteAt[p * 64 + libCCAI_rd_Site[libCCAI_rd_Q]] = now;
             if (foe * 100 >= own * libCCAI_rd_Danger) {
@@ -456,22 +1158,20 @@ void libCCAI_rd_Player(int p) {
                 libCCAI_rd_DangerWorth[p * 64 + libCCAI_rd_Site[libCCAI_rd_Q]] = foe;
             }
         }
-        for (k = 0; k < libCCAI_rd_Size; k += 1) {
-            u = libCCAI_rd_Unit[libCCAI_rd_Q * 8 + k] - 1;
-            if (u >= 0) { libCCAI_port_OrderMove(u, libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]); }
-        }
+        libCCAI_rd_Return(p, now);
         return;
     }
     // A hall going up seen on the way there or back, little guarded: there at once (the user: banshees
     // saw a new main base start as they left and went home).
-    if ((libCCAI_rd_State[libCCAI_rd_Q] == 1 || libCCAI_rd_State[libCCAI_rd_Q] == 3) && size >= libCCAI_rd_UrgentMin && foe * 100 < own * libCCAI_rd_Danger && libCCAI_rd_Site[libCCAI_rd_Q] != -2) {
+    if (!supporting && !ground && !islandRaid && !libCCAI_rd_WindowRaid[libCCAI_rd_Q] && libCCAI_rd_State[libCCAI_rd_Q] == 1 && size >= libCCAI_rd_UrgentMin && foe * 100 < own * libCCAI_rd_Danger && libCCAI_rd_Site[libCCAI_rd_Q] != -2) {
         cx2 = libCCAI_rd_X[libCCAI_rd_Q];
         cy2 = libCCAI_rd_Y[libCCAI_rd_Q];
         if (libCCAI_rd_Urgent(p, own) && (libCCAI_rd_X[libCCAI_rd_Q] != cx2 || libCCAI_rd_Y[libCCAI_rd_Q] != cy2 || libCCAI_rd_State[libCCAI_rd_Q] == 3)) {
             libCCAI_rd_State[libCCAI_rd_Q] = 1;
+            libCCAI_rd_Since[libCCAI_rd_Q] = now;
             libCCAI_rd_Site[libCCAI_rd_Q] = -2;
             for (k = 0; k < libCCAI_rd_Size; k += 1) {
-                u = libCCAI_rd_Unit[libCCAI_rd_Q * 8 + k] - 1;
+                u = libCCAI_rd_MemberId(p, libCCAI_rd_Q * 8 + k);
                 if (u >= 0) { libCCAI_port_OrderMove(u, libCCAI_rd_X[libCCAI_rd_Q], libCCAI_rd_Y[libCCAI_rd_Q]); }
             }
             return;
@@ -479,28 +1179,56 @@ void libCCAI_rd_Player(int p) {
         libCCAI_rd_X[libCCAI_rd_Q] = cx2;
         libCCAI_rd_Y[libCCAI_rd_Q] = cy2;
     }
-    if (libCCAI_rd_State[libCCAI_rd_Q] == 3) {
-        if (size == 0 || libCCAI_port_Distance(cx, cy, libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]) < 10.0) {
-            libCCAI_rd_State[libCCAI_rd_Q] = 0;
-            libCCAI_rd_RestUntil[libCCAI_rd_Q] = now + libCCAI_rd_Rest;
-        }
-        return;
-    }
     // Going: there once near the target or a worker is in sight.
-    if (libCCAI_rd_State[libCCAI_rd_Q] == 1 && (near != null || libCCAI_port_Distance(cx, cy, libCCAI_rd_X[libCCAI_rd_Q], libCCAI_rd_Y[libCCAI_rd_Q]) < 8.0)) {
+    if (libCCAI_rd_State[libCCAI_rd_Q] == 1 && ((!supporting && workersReachable) ||
+        ((!supporting || libCCAI_rd_FrontPushed[p]) &&
+        libCCAI_port_Distance(cx, cy, libCCAI_rd_X[libCCAI_rd_Q], libCCAI_rd_Y[libCCAI_rd_Q]) < 8.0))) {
         libCCAI_rd_State[libCCAI_rd_Q] = 2;
+        libCCAI_rd_Since[libCCAI_rd_Q] = now;
         if (libCCAI_rd_Site[libCCAI_rd_Q] >= 0) { libCCAI_rd_SiteAt[p * 64 + libCCAI_rd_Site[libCCAI_rd_Q]] = now; }
     }
+    if (libCCAI_rd_State[libCCAI_rd_Q] == 1) { libCCAI_rd_March(p, supporting, false, cx, cy, now); }
     if (libCCAI_rd_State[libCCAI_rd_Q] != 2) { return; }
     // Raiding: every raider on a worker, the nearest to it.
     for (k = 0; k < libCCAI_rd_Size; k += 1) {
-        u = libCCAI_rd_Unit[libCCAI_rd_Q * 8 + k] - 1;
+        u = libCCAI_rd_MemberId(p, libCCAI_rd_Q * 8 + k);
         if (u < 0) { continue; }
         w = libCCAI_port_UnitBy(u);
-        if (w == null || UnitOrderCount(w) > 0 && OrderGetAbilityCommand(UnitOrder(w, 0)) == AbilityCommand("attack", 0)) { continue; }
-        e = UnitGroupClosestToPoint(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libCCAI_rd_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0), UnitGetPosition(w));
-        if (near != null) { e = near; }
-        if (e != null && UnitIssueOrder(w, OrderTargetingUnit(AbilityCommand("attack", 0), e), c_orderQueueReplace)) { libCCAI_rd_Kills[libCCAI_rd_Q] += 1; }
+        if (w == null) { continue; }
+        attack = libCCAI_port_AttackCommand(libCCAI_port_UnitExactType(u));
+        if (attack == null) { continue; }
+        if (islandRaid) {
+            e = islandBuilding;
+            if (e == null && libCCAI_port_UnitIdle(u)) {
+                libCCAI_port_OrderMove(u, libCCAI_rd_X[libCCAI_rd_Q], libCCAI_rd_Y[libCCAI_rd_Q]);
+            }
+        }
+        else {
+            e = workers[k];
+            if (e == null && at == -2) {
+                e = UnitGroupClosestToPoint(libCCAI_port_VisibleEnemies(p,
+                    RegionCircle(sitePoint, 4.0), 0, 0), UnitGetPosition(w));
+            }
+            if (e == null && UnitOrderCount(w) > 0 && OrderGetAbilityCommand(UnitOrder(w, 0)) == attack) {
+                e = OrderGetTargetUnit(UnitOrder(w, 0));
+                if (e != null && libCCAI_port_TypeGathers(libCCAI_port_TypeOf(UnitGetType(e)))) {
+                    // Stay with the raid while other members can still strike.
+                    if (libCCAI_rd_CanReach(w, sitePoint)) { libCCAI_port_MoveUnitTo(w, sitePoint); }
+                    else { libCCAI_port_MoveUnitTo(w, UnitGetPosition(w)); }
+                }
+                e = null;
+            }
+        }
+        if (e != null && (UnitOrderCount(w) == 0 || OrderGetTargetUnit(UnitOrder(w, 0)) != e ||
+            OrderGetAbilityCommand(UnitOrder(w, 0)) != attack) &&
+            UnitIssueOrder(w, OrderTargetingUnit(attack, e), c_orderQueueReplace)) {
+            if (!islandRaid && workers[k] != null) { libCCAI_rd_WorkerOrders[libCCAI_rd_Q] += 1; }
+            if (!islandRaid && workers[k] != null && !libCCAI_rd_Contact[libCCAI_rd_Q]) {
+                libCCAI_rd_Contact[libCCAI_rd_Q] = true;
+                if (supporting) { libCCAI_rd_SecondFronts[p] += 1; }
+                if (libCCAI_rd_WindowRaid[libCCAI_rd_Q]) { libCCAI_rd_WindowStrikes[p] += 1; }
+            }
+        }
     }
 }
 bool libCCAI_rd_Tick_Func(bool testConds, bool runActions) {
@@ -508,12 +1236,44 @@ bool libCCAI_rd_Tick_Func(bool testConds, bool runActions) {
     if (!runActions) { return true; }
     for (p = 1; p <= 15; p += 1) {
         if (libCCAI_EcoActive[p]) {
+            if (libCCAI_port_Time() >= libCCAI_rd_From) { libCCAI_rd_LimitProduction(p, libCCAI_port_Time()); }
+            if (!libCCAI_rd_SurpriseOff[p] && libCCAI_port_Time() % 5 == p % 5) { libCCAI_rd_UpdateWindows(p, libCCAI_port_Time()); }
             libCCAI_rd_Q = p;
             libCCAI_rd_Lookout(p);
             libCCAI_rd_Q = p;
-            libCCAI_rd_Player(p);
+            if (!libCCAI_rd_HarassOff[p]) { libCCAI_rd_Player(p); }
             libCCAI_rd_Q = p + 16;
-            libCCAI_rd_Player(p);
+            if (!libCCAI_rd_FlankOff[p]) { libCCAI_rd_Player(p); }
+        }
+    }
+    return true;
+}
+bool libCCAI_rd_Died_Func(bool testConds, bool runActions) {
+    unit killer;
+    unit victim;
+    int p;
+    int q;
+    int k;
+    int uid;
+    if (!runActions) { return true; }
+    killer = EventUnitDamageSourceUnit();
+    if (killer == null) { return true; }
+    p = UnitGetOwner(killer);
+    if (p < 1 || p > 15 || !libCCAI_EcoActive[p]) { return true; }
+    victim = EventUnit();
+    if (victim == null || UnitGetOwner(victim) == p || PlayerGetAlliance(p, c_allianceIdPassive, UnitGetOwner(victim)) ||
+        !libCCAI_port_TypeGathers(libCCAI_port_TypeOf(UnitGetType(victim)))) { return true; }
+    for (q = p; q < 32; q += 16) {
+        if (libCCAI_rd_State[q] != 1 && libCCAI_rd_State[q] != 2) { continue; }
+        for (k = 0; k < libCCAI_rd_Size; k += 1) {
+            uid = libCCAI_rd_MemberId(p, q * 8 + k);
+            if (uid < 0 || libCCAI_port_UnitBy(uid) != killer) { continue; }
+            libCCAI_rd_WorkerDeaths[q] += 1;
+            if (libCCAI_rd_WindowRaid[q] &&
+                DistanceBetweenPoints(UnitGetPosition(victim), Point(libCCAI_rd_X[q], libCCAI_rd_Y[q])) <= 14.0) {
+                libCCAI_rd_WindowWorkerDeaths[p] += 1;
+            }
+            return true;
         }
     }
     return true;
@@ -521,4 +1281,6 @@ bool libCCAI_rd_Tick_Func(bool testConds, bool runActions) {
 void libCCAI_rd_Init() {
     libCCAI_rd_Tick = TriggerCreate("libCCAI_rd_Tick_Func");
     TriggerAddEventTimePeriodic(libCCAI_rd_Tick, 1.0, c_timeGame);
+    libCCAI_rd_Died = TriggerCreate("libCCAI_rd_Died_Func");
+    TriggerAddEventUnitDied(libCCAI_rd_Died, null);
 }

@@ -168,6 +168,12 @@ void libVISE_gf_ModelOffer(int player, int role, int maker, int entry) {
         better = food * k > libVISE_ModelProvides[slot] * cost;
     }
     else if (!better && role != libVISE_ROLE_Worker) { better = cost < libVISE_ModelCostA[slot]; }
+    // Supply that costs gas is passed over for supply that does not (the Red reactor gives 60 for 30 gas against 15 for none, and a race
+    // with no gas stood at its cap for ten minutes with 1400 minerals, 21.11.2026).
+    if (role == libVISE_ROLE_Supply && current != 0 && libVISE_ModelTime[slot] > 0) {
+        if (libVISE_port_TypeCost(product, 1) > 0 && libVISE_ModelCostB[slot] == 0) { better = false; }
+        else if (libVISE_port_TypeCost(product, 1) == 0 && libVISE_ModelCostB[slot] > 0) { better = true; }
+    }
     if (!better) { return; }
     libVISE_ModelType[slot] = product;
     libVISE_ModelCostA[slot] = libVISE_port_TypeCost(product, 0);
@@ -194,7 +200,6 @@ void libVISE_gf_ModelPoint(int player, int role, int maker, int entry) {
     int slot;
     int k;
     slot = player * 8 + role;
-    if (libVISE_ModelType[slot] == libVISE_port_MakeProduct(maker, entry) && libVISE_ModelMaker[slot * 4] == maker && libVISE_ModelTime[slot] > 0) { return; }
     libVISE_ModelType[slot] = 0;
     libVISE_ModelTime[slot] = 0;
     for (k = 0; k < 4; k += 1) { libVISE_ModelMaker[slot * 4 + k] = 0; }
@@ -249,7 +254,9 @@ bool libVISE_gf_ModelBegin(int player) {
     count = libVISE_ModelOwnCount;
     for (o = 0; o < count; o += 1) {
         type = libVISE_port_TypeDeploysInto(libVISE_ModelOwn[o]);
-        if (type == 0 || libVISE_ModelOwnCount >= 16 || libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] != 0) { continue; }
+        // A worker that is put down for a hall (the Allied prospector into a command hub) is no maker's carrier: it took the slot of the
+        // MCV that stands beside it and the yard was never put down (Allied, 21.11.2026).
+        if (type == 0 || libVISE_ModelOwnCount >= 16 || libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] != 0 || libVISE_port_TypeHarvests(libVISE_ModelOwn[o])) { continue; }
         known = false;
         for (k = 0; k < libVISE_ModelOwnCount; k += 1) {
             if (libVISE_ModelOwn[k] == type) { known = true; }
@@ -288,6 +295,27 @@ bool libVISE_gf_ModelBegin(int player) {
     libVISE_ModelProvides[player * 8 + libVISE_ROLE_Worker] = 0;
     // The hall the player stands on is its hall type even when nothing it has can make another.
     libVISE_ModelType[player * 8 + libVISE_ROLE_Hall] = ownHall;
+    // A builder the start lacks but a starting type trains: its structures are the race's (the Undead
+    // acolyte, trained by the necropolis, is the only one that places a ziggurat; 24.11.2026).
+    count = libVISE_ModelOwnCount;
+    for (o = 0; o < count; o += 1) {
+        makes = libVISE_port_TypeMakes(libVISE_ModelOwn[o]);
+        for (entry = 0; entry < makes && libVISE_ModelOwnCount < 16; entry += 1) {
+            if (libVISE_port_MakeKind(libVISE_ModelOwn[o], entry) != libVISE_MAKE_Train || libVISE_port_MakeRequires(libVISE_ModelOwn[o], entry)) { continue; }
+            product = libVISE_port_MakeProduct(libVISE_ModelOwn[o], entry);
+            if (product <= 0 || product == worker || libVISE_port_TypeIsStructure(product) || libVISE_port_TypeHarvests(product)) { continue; }
+            known = false;
+            for (k = 0; k < libVISE_port_TypeMakes(product); k += 1) {
+                if (libVISE_port_MakeKind(product, k) == libVISE_MAKE_Build) { known = true; break; }
+            }
+            for (k = 0; k < libVISE_ModelOwnCount && known; k += 1) {
+                if (libVISE_ModelOwn[k] == product) { known = false; }
+            }
+            if (!known) { continue; }
+            libVISE_ModelOwn[libVISE_ModelOwnCount] = product;
+            libVISE_ModelOwnCount += 1;
+        }
+    }
     // First what needs nothing; then, for a role still without a recipe, what has a requirement.
     for (pass = 0; pass < 2; pass += 1) {
         for (o = 0; o < libVISE_ModelOwnCount; o += 1) {
@@ -329,5 +357,9 @@ bool libVISE_gf_ModelBegin(int player) {
             if (k != 0 && k != type) { libVISE_ModelOutpost[player] = product; break; }
         }
     }
+    // A worker that is put down to become a structure (an Allied prospector becomes a command hub, which takes the ore in): it founds
+    // the bases a yard cannot reach (the Allied held two refineries and some twenty prospectors all game, 25.11.2026).
+    type = libVISE_ModelType[player * 8 + libVISE_ROLE_Worker];
+    if (libVISE_ModelOutpost[player] == 0 && type != 0 && libVISE_ModelType[player * 8 + libVISE_ROLE_Deployed] != 0 && libVISE_port_TypeDeploysInto(type) != 0) { libVISE_ModelOutpost[player] = type; }
     return hall;
 }

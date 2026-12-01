@@ -244,7 +244,7 @@ fixed libVISE_gf_LinkCost(int link, int from, int to, int front, int player, int
 // the danger this player knows. Returns how many areas it passes (0: no route) and leaves them in
 // RouteArea / RouteLink, its cost in RouteCost.
 // ponytail: a plain scan picks the next area, at most 255 * 255 looks per query.
-int libVISE_gf_RouteFind(int from, int to, int front, int player, int caution) {
+int libVISE_gf_RouteFindAvoiding(int from, int to, int front, int player, int caution, int avoidLink) {
     int i;
     int pick;
     int e;
@@ -272,7 +272,7 @@ int libVISE_gf_RouteFind(int from, int to, int front, int player, int caution) {
         e = libVISE_AreaEdge[pick];
         while (e != 0) {
             n = libVISE_EdgeTo[e];
-            if (!libVISE_RouteDone[n]) {
+            if (!libVISE_RouteDone[n] && libVISE_EdgeLink[e] != avoidLink) {
                 cost = libVISE_RouteBest[pick] + libVISE_gf_LinkCost(libVISE_EdgeLink[e], pick, n, front, player, caution);
                 if (!libVISE_RouteSeen[n] || cost < libVISE_RouteBest[n]) {
                     libVISE_RouteSeen[n] = true;
@@ -296,4 +296,8 @@ int libVISE_gf_RouteFind(int from, int to, int front, int player, int caution) {
     }
     libVISE_RouteCost = libVISE_RouteBest[to];
     return count;
+}
+
+int libVISE_gf_RouteFind(int from, int to, int front, int player, int caution) {
+    return libVISE_gf_RouteFindAvoiding(from, to, front, player, caution, 0);
 }

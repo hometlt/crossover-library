@@ -1,0 +1,184 @@
+// A ground force at the front and an independent air raid at the original base.
+int ck_C6Rear = -1;
+int ck_C6Front = -1;
+int ck_C6FirstMixed;
+int ck_C6MixedAir;
+int ck_C6MixedTotal;
+int ck_C6AirHits;
+int ck_C6TurretHits;
+int ck_C6GroundOrders;
+int ck_C6AirOrders;
+int ck_C6LocalChoice;
+bool ck_C6GroundStarted;
+bool ck_C6FirstWave;
+bool ck_C6SecondWave;
+unit ck_C6NewHall;
+unitgroup ck_C6Raid;
+unitgroup ck_C6BeforeRaid;
+
+point ck_C6Site(int site) {
+    return Point(libCCAI_SiteX[site], libCCAI_SiteY[site]);
+}
+
+void ck_C6Setup() {
+    point home;
+    fixed heading;
+    home = PlayerStartLocation(1);
+    heading = AngleBetweenPoints(home, RegionGetCenter(RegionPlayableMap()));
+    ck_C6Raid = UnitGroupEmpty();
+    PlayerSetAlliance(1, c_allianceIdPassive, 2, false);
+    PlayerSetAlliance(2, c_allianceIdPassive, 1, false);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 0);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    UnitCreate(1, "EngineeringBay", c_unitCreateIgnoreBirth, 1, PointWithOffsetPolar(home, 7.0, heading + 90.0), 0.0);
+    UnitCreate(1, "Barracks", c_unitCreateIgnoreBirth, 1, PointWithOffsetPolar(home, 7.0, heading - 90.0), 0.0);
+}
+
+bool ck_C6PrepareBases() {
+    int i;
+    int best;
+    fixed distance;
+    fixed bestDistance;
+    point home;
+    point enemy;
+    point at;
+    if (ck_C6NewHall != null) { return true; }
+    if (libCCAI_EcoHome[1] <= 0) { return false; }
+    ck_C6Rear = libCCAI_EcoHome[1] - 1;
+    home = ck_C6Site(ck_C6Rear);
+    enemy = PlayerStartLocation(2);
+    best = -1;
+    bestDistance = 70.0;
+    for (i = 0; i < libCCAI_SiteCount; i += 1) {
+        if (!libCCAI_SiteValid[i] || libCCAI_SiteOwner[i] != 0 || libCCAI_SiteStart[i] != 0) { continue; }
+        at = ck_C6Site(i);
+        distance = DistanceBetweenPoints(home, at);
+        if (distance < 28.0 || distance >= bestDistance || !PointPathingIsConnected(home, at) ||
+            DistanceBetweenPoints(at, enemy) >= DistanceBetweenPoints(home, enemy)) { continue; }
+        best = i;
+        bestDistance = distance;
+    }
+    if (best < 0) { return false; }
+    ck_C6Front = best;
+    ck_C6NewHall = UnitGroupUnit(UnitCreate(1, "CommandCenter", c_unitCreateIgnoreBirth, 1, ck_C6Site(best), 0.0), 1);
+    return ck_C6NewHall != null;
+}
+
+void ck_C6Ground() {
+    int i;
+    point front;
+    point at;
+    fixed heading;
+    unit tank;
+    front = ck_C6Site(ck_C6Front);
+    heading = AngleBetweenPoints(front, PlayerStartLocation(2));
+    for (i = 0; i < 8; i += 1) {
+        at = PointWithOffsetPolar(PointWithOffsetPolar(front, 8.0, heading), IntToFixed(i * 2 - 7), heading + 90.0);
+        if (!PointPathingPassable(at) || !PointPathingIsConnected(front, at)) { continue; }
+        tank = UnitGroupUnit(UnitCreate(1, "SiegeTank", c_unitCreateIgnoreBirth, 2, at, heading + 180.0), 1);
+        if (tank != null && UnitIssueOrder(tank, Order(AbilityCommand("holdposition", 0)), c_orderQueueReplace)) {
+            ck_C6GroundOrders += 1;
+        }
+    }
+}
+
+void ck_C6Air(int count) {
+    int i;
+    point rear;
+    point at;
+    fixed heading;
+    unit flyer;
+    rear = ck_C6Site(ck_C6Rear);
+    heading = AngleBetweenPoints(ck_C6Site(ck_C6Front), rear);
+    for (i = 0; i < count; i += 1) {
+        at = PointWithOffsetPolar(PointWithOffsetPolar(rear, 7.0, heading), IntToFixed(i * 2 - 3), heading + 90.0);
+        if (!RegionContainsPoint(RegionPlayableMap(), at)) { continue; }
+        flyer = UnitGroupUnit(UnitCreate(1, "Banshee", c_unitCreateIgnorePlacement + c_unitCreateIgnoreBirth, 2, at, heading + 180.0), 1);
+        if (flyer == null) { continue; }
+        UnitGroupAdd(ck_C6Raid, flyer);
+        if (UnitIssueOrder(flyer, OrderTargetingPoint(AbilityCommand("attack", 0), rear), c_orderQueueReplace)) {
+            ck_C6AirOrders += 1;
+        }
+    }
+}
+
+bool ck_C6Observe(bool testConds, bool runActions) {
+    int now;
+    int air;
+    int total;
+    if (!runActions || !ck_C6PrepareBases() || libCCAI_StratFront[1] != ck_C6Front ||
+        libCCAI_SiteOwner[ck_C6Rear] != 2 || libCCAI_SiteOwner[ck_C6Front] != 2) { return true; }
+    now = libCCAI_port_Time();
+    if (!ck_C6GroundStarted) {
+        ck_C6GroundStarted = true;
+        ck_C6Ground();
+    }
+    if (!ck_C6FirstWave && libCCAI_FoeValue[1] >= 600) {
+        ck_C6FirstWave = true;
+        ck_C6BeforeRaid = UnitGroup("MissileTurret", 1, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 0);
+        ck_C6Air(3);
+    }
+    air = libCCAI_FoeAirWorth[1];
+    total = libCCAI_FoeValue[1];
+    if (ck_C6FirstMixed == 0 && air > 0 && air * 2 < total) {
+        ck_C6FirstMixed = now;
+        ck_C6MixedAir = air;
+        ck_C6MixedTotal = total;
+        PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1500);
+        PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000);
+    }
+    if (ck_C6FirstMixed > 0 && air > 0 && air * 2 < total && libCCAI_ArmyAirDefSite[1] == ck_C6Rear) {
+        ck_C6LocalChoice += 1;
+    }
+    if (!ck_C6SecondWave && ck_C6FirstMixed > 0 && now >= ck_C6FirstMixed + 22) {
+        ck_C6SecondWave = true;
+        ck_C6Air(2);
+    }
+    return true;
+}
+
+bool ck_C6Damage(bool testConds, bool runActions) {
+    unit source;
+    unit victim;
+    point rear;
+    if (!runActions || ck_C6Rear < 0 || EventUnitDamageAmount() <= 0.0) { return true; }
+    source = EventUnitDamageSourceUnit();
+    victim = EventUnit();
+    if (source == null || victim == null) { return true; }
+    rear = ck_C6Site(ck_C6Rear);
+    if (UnitGetOwner(victim) == 1 && UnitGroupHasUnit(ck_C6Raid, source) &&
+        DistanceBetweenPoints(UnitGetPosition(victim), rear) <= 16.0) { ck_C6AirHits += 1; }
+    if (ck_C6FirstMixed > 0 && UnitGetOwner(source) == 1 && UnitGetType(source) == "MissileTurret" &&
+        !UnitGroupHasUnit(ck_C6BeforeRaid, source) && UnitGroupHasUnit(ck_C6Raid, victim) &&
+        DistanceBetweenPoints(UnitGetPosition(source), rear) <= 16.0) { ck_C6TurretHits += 1; }
+    return true;
+}
+
+void ck_C6Install() {
+    trigger observe;
+    trigger damage;
+    observe = TriggerCreate("ck_C6Observe");
+    damage = TriggerCreate("ck_C6Damage");
+    TriggerAddEventTimePeriodic(observe, 1.0, c_timeGame);
+    TriggerAddEventUnitDamaged(damage, null, c_unitDamageTypeAny, c_unitDamageEither, "");
+}
+
+void ck_PutC6() {
+    ck_Put(811, ck_C6FirstMixed);
+    ck_Put(812, ck_C6MixedAir);
+    ck_Put(813, ck_C6MixedTotal);
+    ck_Put(814, ck_C6GroundOrders);
+    ck_Put(815, ck_C6AirOrders);
+    ck_Put(816, ck_C6AirHits);
+    ck_Put(817, ck_C6TurretHits);
+    ck_Put(818, ck_C6LocalChoice);
+    if (ck_C6Rear >= 0) {
+        ck_Put(819, FloorI(libCCAI_SiteX[ck_C6Rear]));
+        ck_Put(820, FloorI(libCCAI_SiteY[ck_C6Rear]));
+    }
+    if (ck_C6Front >= 0) {
+        ck_Put(821, FloorI(libCCAI_SiteX[ck_C6Front]));
+        ck_Put(822, FloorI(libCCAI_SiteY[ck_C6Front]));
+    }
+    ck_Put(823, ck_B(ck_C6NewHall != null));
+}

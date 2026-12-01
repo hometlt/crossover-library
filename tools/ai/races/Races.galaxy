@@ -17,6 +17,7 @@ void libCCAI_fx_Disable(string module) { libCCAI_fx_Off = libCCAI_fx_Off + modul
 bool libCCAI_fx_Wanted(string module) { return StringFind(libCCAI_fx_Off, "|" + module + "|", c_stringNoCase) <= 0; }
 
 void libCCAI_fx_Init() {
+    libCCAI_ck2_InitDamage();
     if (libCCAI_fx_Wanted("zq")) { libCCAI_zq_Init(); }
     if (libCCAI_fx_Wanted("zc")) { libCCAI_zc_Init(); }
     if (libCCAI_fx_Wanted("zo")) { libCCAI_zo_Init(); }

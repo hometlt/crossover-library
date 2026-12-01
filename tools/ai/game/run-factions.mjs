@@ -15,14 +15,20 @@
 // The games are stepped, not played in real time: they run as fast as the machine computes them.
 // Never attaches to another client; every game is its own process on its own port.
 import { execFile, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
+import { isDeepStrictEqual, promisify } from 'node:util'
 import { Sc2Api } from '../../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
-import { playGame } from './port-check-lib.mjs'
+import { playGame, verifyMatchMapRules } from './port-check-lib.mjs'
+import { disabledTacticOptions } from './tactic-options.mjs'
+import { lockWorkingMap } from './port-check-archive.mjs'
+import { archiveMapPackages, fingerprintMapLayout, fingerprintMapPackages, readMapScript, requirePreparedPackages } from './package-fingerprints.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
+const hashFile = file => createHash('sha256').update(readFileSync(file)).digest('hex')
 const positional = process.argv.slice(2).filter(argument => !argument.startsWith('--'))
 const option = (name, fallback) => process.argv.slice(2).find(argument => argument.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback
 const [output, baseMap, list] = positional
@@ -46,13 +52,32 @@ const frameMinutes = option('frames', '').split(',').filter(text => text !== '')
 // --to-end: play each game to its end (victory or defeat; --seconds is then the longest it may run)
 // and keep its replay as game.SC2Replay next to the report.
 const toEnd = process.argv.includes('--to-end')
+// Save a partial replay for a diagnostic that ends at telemetry publication.
+const replay = toEnd || process.argv.includes('--save-replay')
 const render = option('render', '')
 // --watch=N: one game to be looked at: the game's own interface in a large window (no render
 // interface, which replaces the view with the rendered picture), played at N times real time.
 const watch = Number(option('watch', '0'))
 // --build-only: build the maps into the output dir and stop (for games played on another machine);
 // --prebuilt: play the maps already in the output dir (built elsewhere: the build needs the modkit).
+// --shared-map=ABSOLUTE.SC2Map: build one game at a time into a reusable map without a script sidecar.
+// --package-evidence records the map and dependency bytes even with --build-only.
+// --expect-preflight=ABS_JSON checks those prepared bytes before launching a client.
+// A full prebuilt release round can refresh its receipt with --build-only --package-evidence.
+// With a complete diagnostic receipt, check the build arguments before enabling its report checks.
 const buildOnly = process.argv.includes('--build-only'), prebuilt = process.argv.includes('--prebuilt')
+const sharedMap = option('shared-map')
+if (sharedMap !== undefined && (!path.isAbsolute(sharedMap) || !/\.SC2Map$/iu.test(sharedMap) || prebuilt || names.length !== 1)) {
+  throw new Error('--shared-map needs an absolute .SC2Map path and one faction in generated-map mode')
+}
+for (const name of names) {
+  const directory = path.join(output, name)
+  const report = path.join(directory, 'report.json')
+  if (existsSync(path.join(directory, 'game.SC2Replay')) ||
+      (existsSync(report) && JSON.parse(readFileSync(report, 'utf8').replace(/^\uFEFF/u, '')).status !== 'built')) {
+    throw new Error(`Run evidence already exists in ${directory}. Use a different output directory.`)
+  }
+}
 mkdirSync(output, { recursive: true })
 for (const flag of ['resume.flag', 'stop.flag', 'paused.json']) rmSync(path.join(output, flag), { force: true })
 
@@ -87,6 +112,7 @@ async function frontWindow(pid) {
 // The opponent is set by the map's script (CreateGame's race and difficulty are not taken on these maps).
 const RACE_IDS = { Terran: 'Terr', Zerg: 'Zerg', Protoss: 'Prot' }
 const DIFFICULTIES = ['', 'VeryEasy', 'Easy', 'Medium', 'MediumHard', 'Hard', 'Harder', 'VeryHard', 'CheatVision', 'CheatMoney', 'CheatInsane']
+if (!DIFFICULTIES.includes(difficulty) || !difficulty) throw new Error(`unknown difficulty: ${difficulty}`)
 // --opponent-ai=native|universal|custom: the opponent's race is set by the map script, whatever the
 // seed (the map depends on our UniversalAISwitch mod, ai/mods: its computer script plays every stock
 // race), and it is played by the game's AI, by the universal AI (both sides ours), or by a custom AI.
@@ -95,20 +121,55 @@ const opponentAi = option('opponent-ai', '')
 // --observer: both players are computers' slots (the stock tactical AI then runs for ours too) and
 // the API client observes player 1 and sees the whole map.
 const observer = process.argv.includes('--observer')
+const disabledTactics = disabledTacticOptions(process.argv.slice(2))
+if (prebuilt && disabledTactics.mask !== 0) throw new Error('--disable-tactics cannot change a prebuilt map')
+const installedViseTest = process.argv.includes('--installed-vise-test')
+if (installedViseTest && process.argv.includes('--installed-vise')) throw new Error('Choose one installed ViseAI variant')
+const expectedPreflightFile = option('expect-preflight', '')
+if (expectedPreflightFile && (!path.isAbsolute(expectedPreflightFile) || names.length !== 1)) {
+  throw new Error('--expect-preflight needs one faction and an absolute report path')
+}
+const expectedPreflight = expectedPreflightFile ? JSON.parse(await readFile(expectedPreflightFile, 'utf8')) : null
+const expectedPackageGraph = option('expect-package-graph')
+const expectedBaseMapHash = option('expect-base-map-sha256')
+if (prebuilt && (expectedBaseMapHash !== undefined || expectedPackageGraph !== undefined)) {
+  throw new Error('--expect-base-map-sha256 and --expect-package-graph apply to generated maps')
+}
+for (const hash of [expectedPackageGraph, expectedBaseMapHash]) {
+  if (hash !== undefined && !/^[a-f0-9]{64}$/u.test(hash)) throw new Error('Expected a lowercase SHA-256 digest')
+}
+const capturePackages = process.argv.includes('--package-evidence') || Boolean(expectedPreflightFile) || expectedPackageGraph !== undefined || expectedBaseMapHash !== undefined
+const installedVise = installedViseTest || process.argv.includes('--installed-vise')
+const packageArchive = option('archive-packages')
+if (packageArchive !== undefined && (!installedVise || !path.isAbsolute(packageArchive))) {
+  throw new Error('--archive-packages requires an absolute directory and an installed ViseAI package')
+}
+if (installedVise && !observer) throw new Error('--installed-vise requires --observer')
 const AI_SWITCH = 'file:Mods/crossover-library/tools/ai/mods/UniversalAISwitch.SC2Mod'
+const VISE_TEST = 'file:Mods/crossover-library/tools/ai/mods/ViseAITest.SC2Mod'
+const VISE_RELEASE = 'file:Mods/crossover-library/mods/ViseAI.SC2Mod'
+const gameRoot = process.env.MODKITX_SC2_ROOT ? path.resolve(process.env.MODKITX_SC2_ROOT) : path.resolve(here, '../../../../..')
+const opponentMode = { switch: 1, native: 1, universal: 2, custom: 3 }[opponentAi] ?? (observer ? 1 : undefined)
 const opponentArgs = faction => {
   const race = oppFaction?.race || RACE_IDS[opponent === 'same' ? faction.apiRace : opponent] || ''
-  const mode = { switch: 1, native: 1, universal: 2, custom: 3 }[opponentAi] ?? (observer ? 1 : undefined)
-  const set = mode ? ['--opponent-set', `--opponent-mode=${mode}`, `--dep=${AI_SWITCH}`] : []
+  const set = opponentMode ? ['--opponent-set', `--opponent-mode=${opponentMode}`] : []
+  if (installedVise) set.push(installedViseTest ? '--installed-vise-test' : '--installed-vise')
+  else if (opponentMode) set.push(`--dep=${AI_SWITCH}`)
+  if (disabledTactics.mask !== 0) set.push('--disable-tactics=' + disabledTactics.names.join(','))
   if (observer) set.push('--observer', `--p1-race=${RACE_IDS[faction.apiRace] ?? ''}`)
-  return [`--opponent-race=${race}`, `--opponent-difficulty=${Math.max(0, DIFFICULTIES.indexOf(difficulty))}`, ...set]
+  return [`--opponent-race=${race}`, `--opponent-difficulty=${DIFFICULTIES.indexOf(difficulty)}`, ...set]
 }
+const diagnosticArgs = ['probe', 'dummy-army', 'dummy-guard-window'].flatMap(name => {
+  const value = option(name, '')
+  return value === '' ? [] : [`--${name}=${value}`]
+})
 const buildMap = (name, out) => new Promise((resolve, reject) => {
   const faction = known[name]
-  const child = spawn(process.execPath, [path.join(here, 'build-port-check-map.mjs'), baseMap, out, ...(faction.race ? [`--race=${faction.race}`] : []), ...[...new Set([...faction.deps, ...(oppFaction?.deps ?? [])])].map(dep => `--dep=${dep}`), ...[...new Set([...faction.libs, ...(oppFaction?.libs ?? [])])].map(lib => `--lib=${lib}`), `--seconds=${economySeconds}`, ...opponentArgs(faction), ...(toEnd ? ['--to-end'] : []), ...(option('probe', '') !== '' ? [`--probe=${option('probe', '')}`] : []),
+  const child = spawn(process.execPath, [path.join(here, 'build-port-check-map.mjs'), baseMap, out, ...(faction.race ? [`--race=${faction.race}`] : []), ...[...new Set([...faction.deps, ...(oppFaction?.deps ?? [])])].map(dep => `--dep=${dep}`), ...[...new Set([...faction.libs, ...(oppFaction?.libs ?? [])])].map(lib => `--lib=${lib}`), `--seconds=${economySeconds}`, ...opponentArgs(faction), ...(toEnd ? ['--to-end'] : []), ...diagnosticArgs,
     // --scenario=H1..J5: a test topology (Scenarios.galaxy); --dummy: a passive, invulnerable opponent (TECH_COVERAGE_TESTS.md).
     ...(option('scenario', '') !== '' ? [`--scenario=${option('scenario', '')}`] : []), ...(process.argv.includes('--dummy') ? ['--dummy'] : []),
-    ...(option('grant', '') !== '' ? [`--grant=${option('grant', '')}`] : []), ...(option('dummy-army', '') !== '' ? [`--dummy-army=${option('dummy-army', '')}`] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
+    ...(sharedMap ? ['--no-script-sidecar'] : []),
+    ...(option('grant', '') !== '' ? [`--grant=${option('grant', '')}`] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
   let text = ''
   child.stdout.on('data', chunk => { text += chunk }); child.stderr.on('data', chunk => { text += chunk })
   child.on('exit', code => code === 0 ? resolve(text.trim()) : reject(new Error(`map for ${name}: ${text.slice(-400)}`)))
@@ -128,23 +189,108 @@ const summary = { started: new Date().toISOString(), baseMap, pauseSecond, games
 const saveSummary = () => { const target = path.join(output, 'paused.json'); try { writeFileSync(`${target}.pending`, JSON.stringify(summary, null, 1)); renameSync(`${target}.pending`, target) } catch {} }
 
 async function play(name, slot) {
-  const directory = path.join(output, name), map = path.join(output, `PortCheck-${name}.SC2Map`)
+  const directory = path.join(output, name), map = sharedMap ?? path.join(output, `PortCheck-${name}.SC2Map`)
   mkdirSync(directory, { recursive: true })
   const report = { faction: name, map, race: known[name].apiRace, modRace: known[name].race, port: firstPort + slot, started: new Date().toISOString(), status: 'building the map', samples: [], published: {}, values: [] }
   // A reader holding report.json open makes the rename fail on Windows (EPERM): that must not end
   // the game - the next save writes it again (seen: two games of a run lost to a watcher's reads).
   const save = () => { const target = path.join(directory, 'report.json'); try { writeFileSync(`${target}.pending`, JSON.stringify(report, null, 1)); renameSync(`${target}.pending`, target) } catch (error) { report.saveFailures = (report.saveFailures ?? 0) + 1 } }
   let api
+  const faction = known[name]
+  const opponentRace = oppFaction?.apiRace ?? (opponent === 'same' ? report.race : opponent)
+  const actualOpponentMode = process.argv.includes('--dummy') ? 2 : opponentMode
+  const plannedMatch = {
+    seed: seedOf(name), baseMap, seconds: economySeconds, toEnd, baseMapSha256: null,
+    rules: {
+      ...(actualOpponentMode === undefined ? {} : { opponentMode: actualOpponentMode }),
+      dummy: process.argv.includes('--dummy'),
+      grant: option('grant', '0:0:0'),
+      scenario: option('scenario', ''),
+      disabledTactics: disabledTactics.names,
+    },
+    controller: installedViseTest ? 'installed ViseAITest' : installedVise ? 'installed ViseAI' : 'embedded port check',
+    buildArguments: [...opponentArgs(faction), ...diagnosticArgs],
+  }
   try {
-    report.build = prebuilt && existsSync(map) ? 'prebuilt' : await buildMap(name, map)
+    if (prebuilt && existsSync(map)) report.build = 'prebuilt'
+    else {
+      plannedMatch.baseMapSha256 = hashFile(baseMap)
+      if (expectedBaseMapHash !== undefined && plannedMatch.baseMapSha256 !== expectedBaseMapHash) {
+        throw new Error('Base map changed from the planned round')
+      }
+      report.build = await buildMap(name, map)
+      if (sharedMap) {
+        report.mapRecipe = { script: await readMapScript(map), dependencies: JSON.parse(report.build).dependencies }
+      }
+      if (plannedMatch.baseMapSha256 !== hashFile(baseMap)) {
+        throw new Error('Base map changed while building the diagnostic map')
+      }
+    }
+    report.mapSha256 = hashFile(map)
+    report.opponent = { race: opponentRace, difficulty }
+    const preparedMatch = report.build === 'prebuilt' && installedVise && !installedViseTest && toEnd &&
+      (expectedPreflight !== null || (buildOnly && capturePackages))
+    const preparedDiagnostic = report.build === 'prebuilt' && expectedPreflight !== null &&
+      Boolean(plannedMatch.rules.scenario || expectedPreflight.match?.rules)
+    const pinnedPrebuilt = preparedMatch || preparedDiagnostic
+    if (pinnedPrebuilt) {
+      plannedMatch.baseMapSha256 = hashFile(baseMap)
+      if (expectedPreflight !== null && (expectedPreflight.faction !== name ||
+          expectedPreflight.opponent?.race !== opponentRace || expectedPreflight.opponent?.difficulty !== difficulty ||
+          !isDeepStrictEqual(plannedMatch, expectedPreflight.match))) {
+        throw new Error('Requested match differs from the prepared round')
+      }
+    }
+    if (preparedMatch || expectedPackageGraph !== undefined && installedVise && toEnd) {
+      verifyMatchMapRules(await readMapScript(map), {
+        race: faction.race ?? '', lobbyRace: RACE_IDS[faction.apiRace],
+        opponentRace: RACE_IDS[opponentRace], difficulty: DIFFICULTIES.indexOf(difficulty),
+      })
+      if (await fingerprintMapLayout(map) !== await fingerprintMapLayout(baseMap)) {
+        throw new Error('Prepared map layout differs from its base map')
+      }
+    }
+    report.match = report.build !== 'prebuilt' || pinnedPrebuilt ? plannedMatch : {
+      ...plannedMatch, baseMapSha256: null, rules: null, controller: null, buildArguments: null,
+    }
+    if (buildOnly && packageArchive === undefined && !capturePackages) { report.status = 'built'; return { name, status: report.status, stage: null, failed: [] } }
+    report.status = buildOnly ? 'archiving packages' : 'launching'; save()
+    if (capturePackages || packageArchive !== undefined || installedViseTest || installedVise && report.build !== 'prebuilt') {
+      report.packageEvidence = { before: await fingerprintMapPackages(gameRoot, map) }
+      if (expectedPreflightFile) requirePreparedPackages(expectedPreflight, report.mapSha256, report.packageEvidence.before)
+      if (expectedPackageGraph !== undefined && createHash('sha256').update(JSON.stringify(report.packageEvidence.before)).digest('hex') !== expectedPackageGraph) {
+        throw new Error('Package graph differs from the planned round')
+      }
+      if (capturePackages && report.packageEvidence.before.errors.length > 0) {
+        throw new Error('Cannot read the dependency chain: ' + report.packageEvidence.before.errors.join('; '))
+      }
+      const { roots, packages } = report.packageEvidence.before
+      if (installedViseTest && (!roots.includes(VISE_TEST) || !packages.some(item => item.reference === VISE_TEST) ||
+          roots.includes(VISE_RELEASE) || packages.some(item => item.reference === VISE_RELEASE))) {
+        throw new Error('Expected ViseAITest as the map AI dependency without the release package')
+      }
+      if (packageArchive !== undefined) {
+        await archiveMapPackages(gameRoot, map, packageArchive, report.packageEvidence.before)
+        report.packageEvidence.archiveRoot = path.resolve(packageArchive)
+      }
+      save()
+    }
+    if ((pinnedPrebuilt || expectedPackageGraph !== undefined) && (hashFile(map) !== report.mapSha256 || hashFile(baseMap) !== plannedMatch.baseMapSha256)) {
+      throw new Error('Prepared map or base map changed during preflight')
+    }
     if (buildOnly) { report.status = 'built'; return { name, status: report.status, stage: null, failed: [] } }
-    report.status = 'launching'; save()
     api = await Sc2Api.launch({ port: report.port, width: WINDOW.width, height: WINDOW.height, tempDir: path.join(directory, 'client'), triggerDebug: true, startupTimeoutMs: 300_000 })
     report.launch = api.log.find(entry => entry.launched)
+    if (report.packageEvidence) {
+      try {
+        const { ping } = await api.request({ ping: {} })
+        report.engineVersion = ping ?? null
+      } catch (error) {
+        report.engineVersionError = error.message
+      }
+    }
     report.window = await placeWindow(report.launch.pid, slot)
     report.status = 'loading the map'; save()
-    // The same seed for every game: the same start location for player 1, for comparing factions.
-    const opponentRace = oppFaction?.apiRace ?? (opponent === 'same' ? report.race : opponent)
     // A watched observer game: the observer sees every player's units (observed player 0), not the
     // first bot's sight only; if the game refuses that, it joins as before.
     if (observer && watch > 0 && !process.argv.includes('--no-see-all')) {
@@ -158,17 +304,18 @@ async function play(name, slot) {
     await api.start(map, { race: report.race, opponentRace, difficulty, width: WINDOW.width, height: WINDOW.height, randomSeed: seedOf(name), disableFog: false, render: watch === 0,
       ...(observer ? { computerPlayers: [{ race: report.race, difficulty }, { race: opponentRace, difficulty }], observedPlayerId: 1 } : {}) })
     report.window = hide ? await hideWindow(report.launch.pid) : watch > 0 ? await frontWindow(report.launch.pid) : await placeWindow(report.launch.pid, slot)
-    report.opponent = { race: opponentRace, difficulty }
+    report.match.lobbyPlayers = api.gameInfo?.playerInfo ?? []
     report.playerId = api.observedPlayerId ?? api.playerId
     report.observer = observer
     report.status = 'running'; save()
-    await playGame(api, report, { save, pauseSecond, economySeconds, frameMinutes, toEnd, watch, replayPath: path.join(directory, 'game.SC2Replay'), frameDir: directory, framePath: path.join(directory, 'pause.png'), hold: async held => {
+    await playGame(api, report, { save, pauseSecond, economySeconds, frameMinutes, toEnd, watch, replayPath: replay ? path.join(directory, 'game.SC2Replay') : undefined, frameDir: directory, framePath: path.join(directory, 'pause.png'), hold: async held => {
       paused.add(name)
       summary.games[name] = { pausedAtSecond: held.pausedAtSecond, frame: held.frame, last: held.samples.at(-1) }
       saveSummary()
       return gate
     } })
   } catch (error) {
+    report.failedPhase = report.progress?.phase ?? report.status
     report.status = 'error'
     report.error = String(error.stack ?? error).slice(0, 2000)
     summary.games[name] = { error: report.error.slice(0, 300) }
@@ -176,10 +323,26 @@ async function play(name, slot) {
   } finally {
     report.finished = new Date().toISOString()
     if (api) { report.apiLog = api.log.slice(-12); await api.close().catch(() => {}) }
+    if (report.packageEvidence) {
+      const { before } = report.packageEvidence
+      const after = await fingerprintMapPackages(gameRoot, map)
+      const mapAfter = await readFile(map).catch(() => null)
+      report.packageEvidence.after = after
+      report.packageEvidence.consistent = mapAfter !== null &&
+        createHash('sha256').update(mapAfter).digest('hex') === report.mapSha256 &&
+        before.errors.length === 0 && after.errors.length === 0 &&
+        JSON.stringify(before) === JSON.stringify(after)
+    }
     save()
   }
   return { name, status: report.status, stage: report.published[199] ?? null, failed: (report.checks ?? []).filter(entry => !entry.pass).map(entry => entry.name) }
 }
-const results = await Promise.all(names.map((name, slot) => play(name, slot)))
+const releaseMap = sharedMap ? await lockWorkingMap(sharedMap, baseMap) : null
+let results
+try {
+  results = await Promise.all(names.map((name, slot) => play(name, slot)))
+} finally {
+  await releaseMap?.()
+}
 console.log(JSON.stringify({ verdict: verdict ?? 'no pause was reached', results }, null, 1))
-process.exit(0)
+process.exit(capturePackages && results.some(result => result.status === 'error') ? 1 : 0)

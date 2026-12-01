@@ -200,7 +200,6 @@ void libCCAI_gf_ModelPoint(int player, int role, int maker, int entry) {
     int slot;
     int k;
     slot = player * 8 + role;
-    if (libCCAI_ModelType[slot] == libCCAI_port_MakeProduct(maker, entry) && libCCAI_ModelMaker[slot * 4] == maker && libCCAI_ModelTime[slot] > 0) { return; }
     libCCAI_ModelType[slot] = 0;
     libCCAI_ModelTime[slot] = 0;
     for (k = 0; k < 4; k += 1) { libCCAI_ModelMaker[slot * 4 + k] = 0; }
@@ -222,6 +221,7 @@ bool libCCAI_gf_ModelBegin(int player) {
     int kind;
     int pass;
     int ownHall;
+    int spawn;
     bool known;
     bool hall;
     if (player < 0 || player > 15) { return false; }
@@ -275,6 +275,21 @@ bool libCCAI_gf_ModelBegin(int player) {
     if (libCCAI_CfgCalled[player] != 0 && libCCAI_ModelOwnCount < 16) {
         libCCAI_ModelOwn[libCCAI_ModelOwnCount] = libCCAI_CfgCalled[player];
         libCCAI_ModelOwnCount += 1;
+    }
+    // A starting spawner can make a producer even when none of its children has appeared yet.
+    for (o = 0; o < libCCAI_ModelOwnCount && libCCAI_ModelOwnCount < 16; o += 1) {
+        for (spawn = 0; spawn < 16 && libCCAI_ModelOwnCount < 16; spawn += 1) {
+            product = libCCAI_port_TypeSpawned(libCCAI_ModelOwn[o], spawn);
+            if (product <= 0) { break; }
+            if (libCCAI_port_TypeMakes(product) == 0 && libCCAI_port_TypeSpawned(product, 0) == 0) { continue; }
+            known = false;
+            for (k = 0; k < libCCAI_ModelOwnCount; k += 1) {
+                if (libCCAI_ModelOwn[k] == product) { known = true; break; }
+            }
+            if (known) { continue; }
+            libCCAI_ModelOwn[libCCAI_ModelOwnCount] = product;
+            libCCAI_ModelOwnCount += 1;
+        }
     }
     // No gatherer at the start: one the starting types can make.
     for (o = 0; o < libCCAI_ModelOwnCount && worker == 0; o += 1) {

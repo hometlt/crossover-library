@@ -17,6 +17,7 @@ void libVISE_fx_Disable(string module) { libVISE_fx_Off = libVISE_fx_Off + modul
 bool libVISE_fx_Wanted(string module) { return StringFind(libVISE_fx_Off, "|" + module + "|", c_stringNoCase) <= 0; }
 
 void libVISE_fx_Init() {
+    libVISE_ck2_InitDamage();
     if (libVISE_fx_Wanted("zq")) { libVISE_zq_Init(); }
     if (libVISE_fx_Wanted("zc")) { libVISE_zc_Init(); }
     if (libVISE_fx_Wanted("zo")) { libVISE_zo_Init(); }

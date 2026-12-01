@@ -86,18 +86,21 @@ const int libVISE_sk_WorkersWorth = 150;
 bool libVISE_sk_IsHall(int type) {
     return type > 0 && libVISE_port_TypeDropOff(type);
 }
+int libVISE_sk_FoeWorth(int type) {
+    if (type <= 0 || !libVISE_port_TypeCombatThreat(type) || libVISE_port_TypeGathers(type)) { return 0; }
+    return libVISE_gf_ArmyValue(type);
+}
 // The defence of a site: the fighters seen there, the defence structures known by it; at least
 // sk_Unknown when its ground has not been in sight for a while.
 int libVISE_sk_Defence(int p, int site) {
     int k;
     int d;
-    int type;
+    int value;
     d = 0;
     if (libVISE_sk_FightersAt[p * 64 + site] > 0) { d = libVISE_sk_Fighters[p * 64 + site]; }
     for (k = 0; k < libVISE_KnownCount[p]; k += 1) {
-        type = libVISE_KnownType[p * 64 + k];
-        if (!libVISE_port_TypeAttacks(type) || libVISE_port_TypeGathers(type)) { continue; }
-        if (libVISE_port_Distance(libVISE_KnownX[p * 64 + k], libVISE_KnownY[p * 64 + k], libVISE_SiteX[site], libVISE_SiteY[site]) <= 14.0) { d += libVISE_gf_ArmyValue(type); }
+        value = libVISE_sk_FoeWorth(libVISE_KnownType[p * 64 + k]);
+        if (value > 0 && libVISE_port_Distance(libVISE_KnownX[p * 64 + k], libVISE_KnownY[p * 64 + k], libVISE_SiteX[site], libVISE_SiteY[site]) <= 14.0) { d += value; }
     }
     if (libVISE_port_Time() - libVISE_sk_SightAt[p * 64 + site] > libVISE_sk_Stale && d < libVISE_sk_Unknown) { d = libVISE_sk_Unknown; }
     return d;
@@ -152,7 +155,7 @@ void libVISE_sk_Intel(int p) {
     unitgroup halls;
     libVISE_gf_CellsSee(p);
     // Enemy halls going up, in sight: marked by the site.
-    halls = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionEntireMap(), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterStructure), 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    halls = libVISE_port_VisibleEnemies(p, RegionEntireMap(), 1 << c_targetFilterStructure, 0);
     for (i = 1; i <= UnitGroupCount(halls, c_unitCountAll); i += 1) {
         e = UnitGroupUnit(halls, i);
         if (!UnitTestState(e, c_unitStateUnderConstruction) || !libVISE_sk_IsHall(libVISE_port_TypeOf(UnitGetType(e)))) { continue; }
@@ -188,8 +191,9 @@ void libVISE_sk_Intel(int p) {
                 if (libVISE_port_Distance(libVISE_port_SeenX(i), libVISE_port_SeenY(i), libVISE_SiteX[s], libVISE_SiteY[s]) <= 14.0) { libVISE_sk_WorkersAt[p * 64 + s] = libVISE_port_Time(); }
             }
         }
-        if (type <= 0 || libVISE_port_SeenStructure(i) || !libVISE_port_TypeAttacks(type) || libVISE_port_TypeGathers(type)) { continue; }
-        k = libVISE_gf_ArmyValue(type);
+        if (libVISE_port_SeenStructure(i)) { continue; }
+        k = libVISE_sk_FoeWorth(type);
+        if (k <= 0) { continue; }
         worth += k;
         ax += libVISE_port_SeenX(i);
         ay += libVISE_port_SeenY(i);
@@ -235,16 +239,28 @@ void libVISE_sk_Release(int p, int q) {
     libVISE_sk_ProgAt[q] = 0;
     libVISE_sk_RestUntil[q] = libVISE_port_Time() + libVISE_sk_Rest;
 }
-// The enemy hall site with the least defence other than `except`, -1 none. A site that is an
-// enemy hall site (a hall known by it).
-int libVISE_sk_Weakest(int p, int except) {
+bool libVISE_sk_HallBuilding(int p, int site) {
+    int seen;
+    seen = libVISE_sk_BuildAt[p * 64 + site];
+    return seen > 0 && libVISE_port_Time() - seen <= libVISE_sk_BuildFresh;
+}
+int libVISE_sk_Required(int defence, bool building, bool continuing) {
+    if (continuing) { return defence * 3 / 2 + 1; }
+    if (building) { return defence * 3 / 2 + 100; }
+    return defence * 3 / 2 + libVISE_sk_Margin;
+}
+// Require enough force for the defence before prioritizing a hall under construction.
+int libVISE_sk_Weakest(int p, int except, int budget, bool continuing) {
     int s;
     int d;
     int best;
     int bestD;
     int t;
+    bool building;
+    bool bestBuilding;
     best = -1;
     bestD = 0;
+    bestBuilding = false;
     for (s = 0; s < libVISE_SiteCount && s < 64; s += 1) {
         if (s == except || libVISE_SiteOwner[s] == p + 1 || libVISE_port_Time() < libVISE_sk_Skip[p * 64 + s]) { continue; }
         d = 0;
@@ -254,10 +270,15 @@ int libVISE_sk_Weakest(int p, int except) {
         if (d == 1) { continue; }
         if (libVISE_sk_HallAt(p, s) < 0) { continue; }
         d = libVISE_sk_Defence(p, s);
-        if (libVISE_port_Time() - libVISE_sk_BuildAt[p * 64 + s] <= libVISE_sk_BuildFresh && libVISE_sk_BuildAt[p * 64 + s] > 0) { return s; }
+        building = libVISE_sk_HallBuilding(p, s);
+        if (libVISE_sk_Required(d, building, continuing) > budget) { continue; }
         // Enemy workers seen there lately: worth a stronger hand (the defence counts for less).
         if (libVISE_port_Time() - libVISE_sk_WorkersAt[p * 64 + s] <= libVISE_sk_WorkersFresh && libVISE_sk_WorkersAt[p * 64 + s] > 0) { d -= libVISE_sk_WorkersWorth; if (d < 0) { d = 0; } }
-        if (best < 0 || d < bestD) { best = s; bestD = d; }
+        if (best < 0 || (building && !bestBuilding) || (building == bestBuilding && d < bestD)) {
+            best = s;
+            bestD = d;
+            bestBuilding = building;
+        }
     }
     return best;
 }
@@ -270,6 +291,8 @@ void libVISE_sk_Slot(int p, int q) {
     int count;
     int site;
     int need;
+    int budget;
+    int value;
     int have;
     int sum;
     int own;
@@ -334,12 +357,12 @@ void libVISE_sk_Slot(int p, int q) {
         }
         site = libVISE_sk_Site[q];
         // The enemy by the detachment.
-        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(Point(cx, cy), 18.0), UnitFilter(1 << c_targetFilterVisible, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0);
+        foes = libVISE_port_VisibleEnemies(p, RegionCircle(Point(cx, cy), 18.0), 0, 1 << c_targetFilterStructure);
         foe = 0;
         for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
             e = UnitGroupUnit(foes, i);
             t = libVISE_port_TypeOf(UnitGetType(e));
-            if (t > 0 && libVISE_port_TypeAttacks(t) && !libVISE_port_TypeGathers(t)) { foe += libVISE_gf_ArmyValue(t); }
+            foe += libVISE_sk_FoeWorth(t);
         }
         // Back: outmatched, mostly lost, or the time is up (the place is marked with what drove it off).
         if (foe * 100 > own * libVISE_sk_Outmatched || own * 100 < libVISE_sk_Start[q] * 35 || now - libVISE_sk_Since[q] > libVISE_sk_Time || libVISE_ArmyMode[p] == libVISE_ARMY_Defend) {
@@ -363,8 +386,9 @@ void libVISE_sk_Slot(int p, int q) {
         }
         if (site < 0 || libVISE_sk_HallAt(p, site) < 0) {
             if (libVISE_sk_Real[q]) { libVISE_sk_Taken[p] += 1; }
-            n = libVISE_sk_Weakest(p, site);
-            if (n >= 0 && own * 100 >= libVISE_sk_Start[q] * libVISE_sk_Keep && own * 100 > libVISE_sk_Defence(p, n) * 150) {
+            n = -1;
+            if (own * 100 >= libVISE_sk_Start[q] * libVISE_sk_Keep) { n = libVISE_sk_Weakest(p, site, own, true); }
+            if (n >= 0) {
                 libVISE_sk_Site[q] = n;
                 site = n;
                 libVISE_sk_Real[q] = libVISE_sk_HallAt(p, n) >= 0;
@@ -392,13 +416,6 @@ void libVISE_sk_Slot(int p, int q) {
     // None out: when to send one.
     // (Also while the army attacks, from the units nearest the place: the rest still has to match the enemy's army.)
     if (now < libVISE_sk_From || now < libVISE_sk_RestUntil[q] || libVISE_ArmyMode[p] == libVISE_ARMY_Defend || now < libVISE_EcoRushUntil[p] || !libVISE_ArmyRallySet[p]) { return; }
-    site = libVISE_sk_Weakest(p, -1);
-    if (site < 0) { return; }
-    need = libVISE_sk_Defence(p, site) * 3 / 2 + libVISE_sk_Margin;
-    if (libVISE_port_Time() - libVISE_sk_BuildAt[p * 64 + site] <= libVISE_sk_BuildFresh && libVISE_sk_BuildAt[p * 64 + site] > 0) { need = libVISE_sk_Defence(p, site) * 3 / 2 + 100; }
-    // Behind the enemy only a small harassing party goes (the user: weak spots are looked for whatever the balance of forces).
-    if (libVISE_EcoArmyFirst[p] && need > 450) { return; }
-    libVISE_sk_Need[q] = need;
     // At rest by the rally: the army units, their worth, nearest first.
     sum = 0;
     have = 0;
@@ -410,8 +427,14 @@ void libVISE_sk_Slot(int p, int q) {
         sum += libVISE_gf_ArmyValue(t);
         have += 1;
     }
-    // What stays behind still has to match the enemy's army (known worth, in hundredths).
-    if (have < 2 || sum < need || (sum - need) * 100 < libVISE_FoeValue[p] * libVISE_sk_Home) { return; }
+    if (have < 2) { return; }
+    // Keep the home reserve when selecting a target and when adding the final fighter.
+    budget = sum - (libVISE_FoeValue[p] * libVISE_sk_Home + 99) / 100;
+    if (libVISE_EcoArmyFirst[p]) { budget = MinI(budget, 450); }
+    site = libVISE_sk_Weakest(p, -1, budget, false);
+    if (site < 0) { return; }
+    need = libVISE_sk_Required(libVISE_sk_Defence(p, site), libVISE_sk_HallBuilding(p, site), false);
+    libVISE_sk_Need[q] = need;
     // The units: those that get there first (the user: the fastest, by the way they would take: a flier flies
     // straight, a walker walks the way the engine finds, none that cannot walk there), until the worth is enough.
     for (k = 0; k < 24; k += 1) { libVISE_sk_Unit[q * 24 + k] = 0; }
@@ -443,14 +466,15 @@ void libVISE_sk_Slot(int p, int q) {
         if (best < 0) { break; }
         u = libVISE_sk_CandU[best];
         libVISE_sk_CandU[best] = -1;
+        value = libVISE_gf_ArmyValue(libVISE_port_UnitType(u));
+        if (sum + value > budget) { continue; }
         libVISE_sk_Unit[q * 24 + n] = u + 1;
-        libVISE_UnitJob[u] = libVISE_JOB_Away;
-        sum += libVISE_gf_ArmyValue(libVISE_port_UnitType(u));
+        sum += value;
         n += 1;
     }
     if (n == 0 || sum < need) {
-        // Not enough that can get there: nothing goes (those taken are let go).
-        for (k = 0; k < n; k += 1) { libVISE_UnitJob[libVISE_sk_Unit[q * 24 + k] - 1] = libVISE_JOB_None; libVISE_sk_Unit[q * 24 + k] = 0; }
+        // Nothing was reserved. Leave the candidate units on their current jobs.
+        for (k = 0; k < n; k += 1) { libVISE_sk_Unit[q * 24 + k] = 0; }
         libVISE_sk_Skip[p * 64 + site] = now + 120;
         return;
     }
@@ -459,7 +483,11 @@ void libVISE_sk_Slot(int p, int q) {
     hy = libVISE_SiteY[site];
     if (k >= 0) { hx = libVISE_KnownX[p * 64 + k]; hy = libVISE_KnownY[p * 64 + k]; }
     libVISE_sk_Real[q] = k >= 0;
-    for (k = 0; k < n; k += 1) { libVISE_gf_AttackGo(p, libVISE_sk_Unit[q * 24 + k] - 1, hx, hy); }
+    for (k = 0; k < n; k += 1) {
+        u = libVISE_sk_Unit[q * 24 + k] - 1;
+        libVISE_UnitJob[u] = libVISE_JOB_Away;
+        libVISE_gf_AttackGo(p, u, hx, hy);
+    }
     libVISE_sk_State[q] = 1;
     libVISE_sk_ProgX[q] = libVISE_ArmyRallyX[p];
     libVISE_sk_ProgY[q] = libVISE_ArmyRallyY[p];
@@ -474,12 +502,22 @@ void libVISE_sk_Player(int p) {
     libVISE_sk_Intel(p);
     for (t = 0; t < libVISE_sk_Slots; t += 1) { libVISE_sk_Slot(p, p + 16 * t); }
 }
-// An enemy fighting unit dies in sight of a player: counted off what the memory holds of its type (FoeKilled).
+// Remove a witnessed loss from both observations so it is not charged against later reinforcements.
+void libVISE_sk_FoeLost(int p, int type) {
+    int i;
+    int slot;
+    for (i = 0; i < libVISE_FoeTypes[p]; i += 1) {
+        slot = p * 32 + i;
+        if (libVISE_FoeType[slot] != type) { continue; }
+        if (libVISE_FoePeak[slot] > 0) { libVISE_FoePeak[slot] -= 1; }
+        if (libVISE_FoePrev[slot] > 0) { libVISE_FoePrev[slot] -= 1; }
+        return;
+    }
+}
 bool libVISE_sk_Died_Func(bool testConds, bool runActions) {
     unit u;
     int p;
     int t;
-    int k;
     if (!runActions) { return true; }
     u = EventUnit();
     t = libVISE_port_TypeOf(UnitGetType(u));
@@ -487,9 +525,7 @@ bool libVISE_sk_Died_Func(bool testConds, bool runActions) {
     for (p = 1; p <= 15; p += 1) {
         if (!libVISE_EcoActive[p] || UnitGetOwner(u) == p || PlayerGetAlliance(p, c_allianceIdPassive, UnitGetOwner(u))) { continue; }
         if (!libVISE_port_Visible(p, PointGetX(UnitGetPosition(u)), PointGetY(UnitGetPosition(u)))) { continue; }
-        for (k = 0; k < libVISE_FoeTypes[p]; k += 1) {
-            if (libVISE_FoeType[p * 32 + k] == t) { libVISE_FoeKilled[p * 32 + k] += 1; break; }
-        }
+        libVISE_sk_FoeLost(p, t);
     }
     return true;
 }

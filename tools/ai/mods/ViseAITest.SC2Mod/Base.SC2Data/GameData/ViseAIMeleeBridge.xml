@@ -1,0 +1,5 @@
+<Catalog>
+    <CUser id="ViseAIMeleeBridgeV1">
+        <Fields index="0" Id="Version" Type="Int" Count="1"/>
+    </CUser>
+</Catalog>

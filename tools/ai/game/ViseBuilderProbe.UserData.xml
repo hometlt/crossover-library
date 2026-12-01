@@ -1,0 +1,12 @@
+<Catalog>
+  <CUser id="UniversalAI">
+    <Instances Id="ViseMeleeBuilderProbe">
+      <GameLink GameLink="Terr"><Field Id="Race" Index="0" /></GameLink>
+      <Int Int="1"><Field Id="MeleeProfileVersion" Index="0" /></Int>
+      <Unit Unit="SCV"><Field Id="Builder" Index="0" /></Unit>
+      <Unit Unit="CommandCenter"><Field Id="BuilderCaller" Index="0" /></Unit>
+      <Int Int="6"><Field Id="BuilderReach" Index="0" /></Int>
+      <String String="test.builder.train"><Field Id="BuilderCallCapability" Index="0" /></String>
+    </Instances>
+  </CUser>
+</Catalog>

@@ -88,6 +88,7 @@ for (const name of ['PortCheckPrelude.galaxy', 'PortCheckMap.galaxy', 'run-facti
 const entry = path.join(stage, 'builder-entry.mjs')
 writeFileSync(entry, readFileSync(path.join(here, 'build-port-check-map.mjs'), 'utf8').replaceAll("'file:///C:/MODDING/", "'C:/MODDING/"))
 copyFileSync(path.join(here, 'race-config.mjs'), path.join(stage, 'race-config.mjs'))
+writeFileSync(path.join(stage, 'port-check-archive.mjs'), readFileSync(path.join(here, 'port-check-archive.mjs'), 'utf8').replaceAll("'file:///C:/MODDING/", "'C:/MODDING/"))
 const esbuild = readdirSync('C:/MODDING/node_modules/.pnpm').filter(name => name.startsWith('esbuild@')).map(name => `C:/MODDING/node_modules/.pnpm/${name}/node_modules/esbuild/bin/esbuild`)[0]
 const bundled = spawnSync(process.execPath, [esbuild, entry, '--bundle', '--platform=node', '--format=esm', `--outfile=${path.join(stage, 'ai', 'game', 'build-port-check-map.mjs')}`, '--log-level=warning'], { encoding: 'utf8' })
 if (bundled.status !== 0) throw new Error(`bundling the map builder failed: ${bundled.stderr}`)

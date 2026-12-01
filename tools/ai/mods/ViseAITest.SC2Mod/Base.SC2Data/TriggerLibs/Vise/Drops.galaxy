@@ -1,7 +1,6 @@
 // Drops: a tactics script of the universal AI (game build only), for any race.
 //
-// A transport of the player (a unit that flies and carries: an ability CAbilTransport, from the
-// catalog - a medivac, a warp prism, a transport overlord) carries ground fighters of the army to
+// A mobile transport of the player (an ability CAbilTransport from the catalog) carries fighters to
 // an enemy base and drops them by its workers (the user: drops look for the enemy's mining, land
 // when there is no defence, go back when they meet one and mark the place dangerous for a while).
 // One drop at a time per player:
@@ -9,19 +8,22 @@
 //     (Gather), a transport and dr_Min fighters or more by the rally: the place is chosen (as the
 //     raids choose: the most needed site, see Raids), the fighters load (Load, command 0) up to
 //     the transport's free space; all taken out of the army (JOB_Away);
-//   1 loading: until full or dr_LoadTime seconds, then away;
-//   2 flying there (a move): by the place, or with enemy fighters worth dr_Danger of the cargo in
-//     sight before it, it turns back (the place marked dangerous);
+//   1 loading: depart only with a confirmed squad of at least dr_Min passengers;
+//   2 travelling there (a move): abort if visible defenders threaten the landing or the carrier;
 //   3 dropped (UnloadAt, command 2): the fighters go for the workers in sight, the nearest first;
 //     when the enemy's fighters there are worth dr_Danger hundredths of what is left, or no worker
-//     is left, they load again (dr_LoadTime) and fly back (the place marked when driven off);
+//     is left, they load again (dr_LoadTime) and return. If anti-air comes into range, the ship
+//     leaves immediately, including during pickup. Fighters still on the ground when it leaves
+//     relinquish their drop slots for retreat or recovery;
 //   4 back to the rally, where the transport unloads (UnloadAll, command 1) and all go back to the
 //     army.
-// ponytail: no path round air defences; a transport lost with its cargo is simply lost.
+// Outbound flights avoid remembered anti-air structures and abort on newly seen air threats.
 
 const int libVISE_dr_From = 360;
 const int libVISE_dr_Min = 4;
 const int libVISE_dr_LoadTime = 12;
+const int libVISE_dr_LoadConfirm = 3;
+const int libVISE_dr_UnloadRetry = 6;
 const int libVISE_dr_Danger = 80;
 const int libVISE_dr_Rest = 60;
 // Only with what the army can spare: from dr_Halls halls, the army at least dr_Ahead against the
@@ -30,6 +32,7 @@ const int libVISE_dr_Halls = 3;
 const int libVISE_dr_Ahead = 150;
 const int libVISE_dr_Share = 20;
 const fixed libVISE_dr_Look = 12.0;
+const fixed libVISE_dr_AirWatch = 16.0;
 trigger libVISE_dr_Tick;
 // Per type: its transport ability ("" none), read once.
 string[2048] libVISE_dr_Abil;
@@ -37,24 +40,286 @@ bool[2048] libVISE_dr_Known;
 // Per player: the transport (uid + 1), the cargo (uid + 1, 8 at most), the state, the place
 // (site, x, y), since when in this state, rest until.
 int[16] libVISE_dr_Ship;
+unit[16] libVISE_dr_TransportUnit;
 int[128] libVISE_dr_Cargo;
+unit[128] libVISE_dr_Passenger;
+int[128] libVISE_dr_AboardAt;
 int[16] libVISE_dr_State;
 int[16] libVISE_dr_Site;
 fixed[16] libVISE_dr_X;
 fixed[16] libVISE_dr_Y;
 int[16] libVISE_dr_Since;
 int[16] libVISE_dr_RestUntil;
+int[16] libVISE_dr_TrainAt;
+int[16] libVISE_dr_MorphOrders;
 int[16] libVISE_dr_Drops;
 int[16] libVISE_dr_Backs;
+bool[16] libVISE_dr_Via;
+bool[16] libVISE_dr_Returning;
+fixed[16] libVISE_dr_ViaX;
+fixed[16] libVISE_dr_ViaY;
+fixed[16] libVISE_dr_LandX;
+fixed[16] libVISE_dr_LandY;
+int[16] libVISE_dr_Detours;
+int[16] libVISE_dr_AirAborts;
+int[16] libVISE_dr_DepartedWith;
+bool[16] libVISE_dr_Landed;
+int[16] libVISE_dr_ConfirmedLandings;
+int[16] libVISE_dr_ShortLoads;
+int[16] libVISE_dr_TransitLoss;
+int[16] libVISE_dr_UnloadAt;
+int[16] libVISE_dr_UnloadCargo;
+int[16] libVISE_dr_UnloadCursor;
+int[16] libVISE_dr_UnloadMoves;
 
-string libVISE_dr_Transport(int type) {
+bool libVISE_dr_LegClear(int p, fixed x, fixed y, fixed tx, fixed ty, int plane) {
+    int i;
+    int type;
+    fixed dx;
+    fixed dy;
+    fixed length;
+    fixed along;
+    fixed px;
+    fixed py;
+    fixed reach;
+    length = libVISE_port_Distance(x, y, tx, ty);
+    dx = 0.0;
+    dy = 0.0;
+    if (length > 0.0) { dx = (tx - x) / length; dy = (ty - y) / length; }
+    for (i = p * 64; i < p * 64 + libVISE_KnownCount[p]; i += 1) {
+        type = libVISE_KnownType[i];
+        if (libVISE_port_TypeFight(type, plane) <= 0) { continue; }
+        px = libVISE_KnownX[i];
+        py = libVISE_KnownY[i];
+        reach = MaxF(4.0, libVISE_port_ThreatReach(type, plane)) + 3.0;
+        along = MaxF(0.0, MinF(length, (px - x) * dx + (py - y) * dy));
+        if (libVISE_port_Distance(x + along * dx, y + along * dy, px, py) < reach) { return false; }
+    }
+    return true;
+}
+
+bool libVISE_dr_AirLeg(int p, fixed x, fixed y, fixed tx, fixed ty) {
+    return libVISE_dr_LegClear(p, x, y, tx, ty, 1);
+}
+
+point libVISE_dr_AirWaypoint(int p, point from, point target) {
+    int i;
+    fixed x;
+    fixed y;
+    fixed wx;
+    fixed wy;
+    fixed dx;
+    fixed dy;
+    fixed length;
+    fixed shift;
+    fixed tx;
+    fixed ty;
+    x = PointGetX(from);
+    y = PointGetY(from);
+    tx = PointGetX(target);
+    ty = PointGetY(target);
+    if (libVISE_dr_AirLeg(p, x, y, tx, ty)) { return target; }
+    length = libVISE_port_Distance(x, y, tx, ty);
+    if (length < 1.0) { return null; }
+    dx = (tx - x) / length;
+    dy = (ty - y) / length;
+    for (i = 0; i < 4; i += 1) {
+        shift = 16.0 + 12.0 * IntToFixed(i / 2);
+        if (i % 2 == 1) { shift = -shift; }
+        wx = (x + tx) / 2.0 - dy * shift;
+        wy = (y + ty) / 2.0 + dx * shift;
+        if (!RegionContainsPoint(RegionPlayableMap(), Point(wx, wy)) || !libVISE_dr_AirLeg(p, x, y, wx, wy) || !libVISE_dr_AirLeg(p, wx, wy, tx, ty)) { continue; }
+        return Point(wx, wy);
+    }
+    return null;
+}
+
+bool libVISE_dr_AirRoute(int p, point from, fixed tx, fixed ty) {
+    point target;
+    point waypoint;
+    target = Point(tx, ty);
+    waypoint = libVISE_dr_AirWaypoint(p, from, target);
+    libVISE_dr_Via[p] = waypoint != null && waypoint != target;
+    if (libVISE_dr_Via[p]) {
+        libVISE_dr_ViaX[p] = PointGetX(waypoint);
+        libVISE_dr_ViaY[p] = PointGetY(waypoint);
+    }
+    return waypoint != null;
+}
+
+bool libVISE_dr_LandingOpen(unit ship, point spot, bool flying) {
+    return RegionContainsPoint(RegionPlayableMap(), spot) && PointPathingPassable(spot) &&
+        (flying || UnitPathableToPoint(ship, spot, 2.0, 1024.0));
+}
+
+unitgroup libVISE_dr_VisibleFoes(int p, point at) {
+    return libVISE_port_VisibleEnemies(p, RegionCircle(at, libVISE_dr_Look), 0, 0);
+}
+
+bool libVISE_dr_AirThreatNear(int p, unit ship, point at) {
+    int i;
+    int type;
+    fixed distance;
+    unit foe;
+    unitgroup foes;
+    foes = libVISE_port_VisibleEnemies(p, RegionCircle(at, libVISE_dr_AirWatch), 0, 0);
+    for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
+        foe = UnitGroupUnit(foes, i);
+        type = libVISE_port_TypeOf(UnitGetType(foe));
+        if (type <= 0 || UnitTestState(foe, c_unitStateUnderConstruction)) { continue; }
+        distance = DistanceBetweenPoints(UnitGetPosition(foe), at);
+        if (libVISE_port_TypeFight(type, 1) > 0 &&
+            distance <= MaxF(4.0, libVISE_port_ThreatReach(type, 1)) + 3.0) { return true; }
+        if (libVISE_cs_SpellReachesUnit(type, UnitGetOwner(foe), ship, distance, 3.0)) { return true; }
+    }
+    return false;
+}
+
+// Visible workers can rule out a landing on the other side of a cliff. In fog we
+// can still approach the site, then check again before issuing the unload.
+bool libVISE_dr_LandingReachesWorkers(point spot, unitgroup foes) {
+    int i;
+    int walk;
+    unit worker;
+    point at;
+    bool sawWorker;
+    sawWorker = false;
+    for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
+        worker = UnitGroupUnit(foes, i);
+        if (!libVISE_port_TypeGathers(libVISE_port_TypeOf(UnitGetType(worker)))) { continue; }
+        sawWorker = true;
+        at = UnitGetPosition(worker);
+        if (DistanceBetweenPoints(spot, at) > libVISE_dr_Look) { continue; }
+        walk = libVISE_port_PathCost(PointGetX(spot), PointGetY(spot), PointGetX(at), PointGetY(at));
+        if (walk >= 0 && walk <= libVISE_dr_Look * 2.0) { return true; }
+    }
+    return !sawWorker;
+}
+
+bool libVISE_dr_WorkerPath(unit fighter, unit worker) {
+    return UnitPathableToPoint(fighter, UnitGetPosition(worker), 2.0, libVISE_dr_Look * 2.0);
+}
+
+unit libVISE_dr_WorkerFor(unit fighter, unitgroup foes) {
+    int i;
+    unit worker;
+    unit nearest;
+    point from;
+    fixed distance;
+    fixed nearestDistance;
+    nearest = null;
+    nearestDistance = 100000.0;
+    from = UnitGetPosition(fighter);
+    for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
+        worker = UnitGroupUnit(foes, i);
+        if (!libVISE_port_TypeGathers(libVISE_port_TypeOf(UnitGetType(worker)))) { continue; }
+        distance = DistanceBetweenPoints(from, UnitGetPosition(worker));
+        if (distance >= nearestDistance || !libVISE_dr_WorkerPath(fighter, worker)) { continue; }
+        nearest = worker;
+        nearestDistance = distance;
+    }
+    return nearest;
+}
+
+int libVISE_dr_GuardWorth(unit u, int type) {
+    if (type <= 0 || libVISE_port_TypeGathers(type) || UnitTestState(u, c_unitStateUnderConstruction) ||
+        !libVISE_rd_Threatens(type, true, false)) { return 0; }
+    return libVISE_gf_ArmyValue(type);
+}
+
+bool libVISE_dr_LandingGuarded(int p, point landing, int limit) {
+    int i;
+    int worth;
+    unit u;
+    unitgroup foes;
+    foes = libVISE_dr_VisibleFoes(p, landing);
+    worth = 0;
+    for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(foes, i);
+        worth += libVISE_dr_GuardWorth(u, libVISE_port_TypeOf(UnitGetType(u)));
+        if (worth * 100 >= limit) { return true; }
+    }
+    return false;
+}
+
+bool libVISE_dr_SelectLanding(int p, unit ship, point from, bool flying, int guardLimit) {
+    int i;
+    fixed x;
+    fixed y;
+    point spot;
+    unitgroup economy;
+    economy = libVISE_dr_VisibleFoes(p, Point(libVISE_dr_X[p], libVISE_dr_Y[p]));
+    libVISE_dr_Via[p] = false;
+    for (i = 0; i < 8; i += 1) {
+        x = libVISE_dr_X[p] + 6.0 * Cos(IntToFixed(45 * i));
+        y = libVISE_dr_Y[p] + 6.0 * Sin(IntToFixed(45 * i));
+        spot = Point(x, y);
+        if (!libVISE_dr_LandingOpen(ship, spot, flying) || !libVISE_dr_LandingReachesWorkers(spot, economy)) { continue; }
+        if (guardLimit > 0 && (!libVISE_port_Visible(p, x, y) || libVISE_dr_LandingGuarded(p, spot, guardLimit))) { continue; }
+        if (flying && !libVISE_dr_AirRoute(p, from, x, y)) { continue; }
+        libVISE_dr_LandX[p] = x;
+        libVISE_dr_LandY[p] = y;
+        return true;
+    }
+    return false;
+}
+
+bool libVISE_dr_Fly(int p, unit ship) {
+    fixed x;
+    fixed y;
+    x = libVISE_dr_LandX[p];
+    y = libVISE_dr_LandY[p];
+    if (libVISE_dr_Via[p]) { x = libVISE_dr_ViaX[p]; y = libVISE_dr_ViaY[p]; }
+    return libVISE_port_MoveUnitTo(ship, Point(x, y));
+}
+
+// Keep a valid outbound command. Replan both remaining legs when reconnaissance closes one.
+bool libVISE_dr_KeepAirRoute(int p, unit ship, point at) {
+    fixed x;
+    fixed y;
+    fixed tx;
+    fixed ty;
+    x = PointGetX(at);
+    y = PointGetY(at);
+    tx = libVISE_dr_LandX[p];
+    ty = libVISE_dr_LandY[p];
+    if (!libVISE_dr_Via[p] && libVISE_dr_AirLeg(p, x, y, tx, ty)) { return true; }
+    if (libVISE_dr_Via[p] &&
+        libVISE_port_Distance(x, y, libVISE_dr_ViaX[p], libVISE_dr_ViaY[p]) >= 3.0 &&
+        libVISE_dr_AirLeg(p, x, y, libVISE_dr_ViaX[p], libVISE_dr_ViaY[p]) &&
+        libVISE_dr_AirLeg(p, libVISE_dr_ViaX[p], libVISE_dr_ViaY[p], tx, ty)) {
+        return UnitOrderCount(ship) > 0 || libVISE_dr_Fly(p, ship);
+    }
+    if (!libVISE_dr_AirRoute(p, at, tx, ty) || !libVISE_dr_Fly(p, ship)) { return false; }
+    if (libVISE_dr_Via[p]) { libVISE_dr_Detours[p] += 1; }
+    return true;
+}
+
+bool libVISE_dr_KeepLanding(int p, unit ship, point at, bool flying) {
+    point landing;
+    landing = Point(libVISE_dr_LandX[p], libVISE_dr_LandY[p]);
+    if (libVISE_dr_LandingOpen(ship, landing, flying) &&
+        (DistanceBetweenPoints(at, landing) >= 3.0 ||
+            libVISE_dr_LandingReachesWorkers(landing, libVISE_dr_VisibleFoes(p, Point(libVISE_dr_X[p], libVISE_dr_Y[p])))) &&
+        (!flying || libVISE_dr_KeepAirRoute(p, ship, at))) { return true; }
+    if (!libVISE_dr_SelectLanding(p, ship, at, flying, 0) || !libVISE_dr_Fly(p, ship)) { return false; }
+    if (libVISE_dr_Via[p]) { libVISE_dr_Detours[p] += 1; }
+    return true;
+}
+
+bool libVISE_dr_IsAir(int type) {
+    return type > 0 && (libVISE_port_TypeHits(type) / 512) % 2 == 1;
+}
+
+string libVISE_dr_MobileTransport(int type) {
     int i;
     int n;
     string abil;
     if (type <= 0 || type >= 2048) { return ""; }
     if (!libVISE_dr_Known[type]) {
         libVISE_dr_Known[type] = true;
-        if ((libVISE_port_TypeHits(type) / 512) % 2 == 1) {
+        if (libVISE_port_MoveCommand(type) != null && (libVISE_dr_IsAir(type) ||
+            StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, libVISE_port_TypeName[type], "Speed", c_playerAny)) > 0.0)) {
             n = CatalogFieldValueCount(c_gameCatalogUnit, libVISE_port_TypeName[type], "AbilArray", c_playerAny);
             for (i = 0; i < n; i += 1) {
                 abil = CatalogFieldValueGet(c_gameCatalogUnit, libVISE_port_TypeName[type], "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
@@ -64,49 +329,458 @@ string libVISE_dr_Transport(int type) {
     }
     return libVISE_dr_Abil[type];
 }
+string libVISE_dr_Transport(int type) {
+    if (!libVISE_dr_IsAir(type)) { return ""; }
+    return libVISE_dr_MobileTransport(type);
+}
+
+bool libVISE_dr_CargoFits(string ability, int largest, int total, int passengers) {
+    int limit;
+    if (ability == null || ability == "") { return false; }
+    limit = CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "MaxCargoCount", c_playerAny);
+    return (limit <= 0 || limit >= passengers) &&
+        CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "MaxCargoSize", c_playerAny) >= largest &&
+        CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "TotalCargoSpace", c_playerAny) >= total;
+}
+
+unitfilter libVISE_dr_CargoFilter(int p, string ability) {
+    string filters;
+    unitfilter filter;
+    filters = CatalogFieldValueGet(c_gameCatalogAbil, ability, "TargetFilters", p);
+    if (filters == null || filters == "") { return null; }
+    filter = UnitFilterStr(filters);
+    if (filter == null) { return null; }
+    // These candidates already belong to the player. The live order checks caster-relative filters.
+    UnitFilterSetState(filter, c_targetFilterSelf, c_unitFilterAllowed);
+    UnitFilterSetState(filter, c_targetFilterPlayer, c_unitFilterAllowed);
+    UnitFilterSetState(filter, c_targetFilterAlly, c_unitFilterAllowed);
+    UnitFilterSetState(filter, c_targetFilterNeutral, c_unitFilterAllowed);
+    UnitFilterSetState(filter, c_targetFilterEnemy, c_unitFilterAllowed);
+    return filter;
+}
+
+bool libVISE_dr_CargoTarget(int p, string ability, unit passenger) {
+    unitfilter filter;
+    if (passenger == null || ability == null || ability == "") { return false; }
+    filter = libVISE_dr_CargoFilter(p, ability);
+    return filter == null || UnitFilterMatch(passenger, p, filter);
+}
+
+bool libVISE_dr_FerryFits(int p, int type, unit passenger, int size) {
+    string ability;
+    ability = libVISE_dr_Transport(type);
+    return size > 0 && libVISE_dr_CargoFits(ability, size, size, 1) && libVISE_dr_CargoTarget(p, ability, passenger);
+}
+
+bool libVISE_dr_ProjectedCargo(int p, int type, int count, int reserve, unit ship);
+
+int libVISE_dr_MorphTransportForm(int type, int player, int count, int reserve, unit passenger, int size) {
+    int i;
+    int k;
+    int n;
+    int forms;
+    int to;
+    string name;
+    string ability;
+    if (type <= 0 || type >= 2048) { return 0; }
+    name = libVISE_port_TypeName[type];
+    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, name), "AbilArray")) { return 0; }
+    n = CatalogFieldValueCount(c_gameCatalogUnit, name, "AbilArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        ability = CatalogFieldValueGet(c_gameCatalogUnit, name, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        forms = libVISE_port_MorphInfoCount(ability);
+        for (k = 0; k < forms; k += 1) {
+            to = libVISE_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, ability, "InfoArray[" + IntToString(k) + "].Unit", c_playerAny));
+            if (to == type) { continue; }
+            if (passenger == null) {
+                if (libVISE_dr_ProjectedCargo(player, to, count, reserve, null)) { return to; }
+            }
+            else if (libVISE_dr_FerryFits(player, to, passenger, size)) { return to; }
+        }
+    }
+    return 0;
+}
 // Unload everyone at a point: UnloadAt (command 2) is what a flying transport's "unload all" is (its button face in the
 // data); where it hovers when that point is refused; the in-place UnloadAll (command 1, a bunker's) only last: a
 // medivac given it kept the order with its load over the island (J1, 400 seconds and more).
-bool libVISE_dr_Unload(unit ship, string abil, point at) {
-    if (UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand(abil, 2), at), c_orderQueueReplace)) { return true; }
+bool libVISE_dr_UnloadHere(unit ship, string abil) {
     if (UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand(abil, 2), UnitGetPosition(ship)), c_orderQueueReplace)) { return true; }
     return UnitIssueOrder(ship, Order(AbilityCommand(abil, 1)), c_orderQueueReplace);
 }
+
+bool libVISE_dr_Unload(unit ship, string abil, point at) {
+    if (UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand(abil, 2), at), c_orderQueueReplace)) { return true; }
+    return libVISE_dr_UnloadHere(ship, abil);
+}
+
+string libVISE_dr_UnitTransport(unit ship) {
+    if (ship == null) { return ""; }
+    return libVISE_dr_Transport(libVISE_port_TypeOf(UnitGetType(ship)));
+}
+
+int libVISE_dr_CargoSize(int type) {
+    if (type <= 0) { return 0; }
+    return CatalogFieldValueGetAsInt(c_gameCatalogUnit, libVISE_port_TypeName[type], "CargoSize", c_playerAny);
+}
+
+bool libVISE_dr_Aboard(unit ship, unit passenger) {
+    unit transport;
+    if (ship == null || passenger == null) { return false; }
+    transport = UnitTransport(passenger);
+    if (transport != null) { return transport == ship; }
+    if (UnitCargoValue(ship, c_unitCargoUnitCount) == 0) { return false; }
+    return UnitGroupHasUnit(UnitCargoGroup(ship), passenger);
+}
+// Retire a passenger slot without releasing a different unit that reused its numeric id.
+void libVISE_dr_ClearPassenger(int slot) {
+    int uid;
+    uid = libVISE_dr_Cargo[slot] - 1;
+    if (uid >= 0 && libVISE_port_UnitOf[uid] == libVISE_dr_Passenger[slot] &&
+        libVISE_UnitJob[uid] == libVISE_JOB_Away) { libVISE_UnitJob[uid] = libVISE_JOB_None; }
+    libVISE_dr_Cargo[slot] = 0;
+    libVISE_dr_Passenger[slot] = null;
+    libVISE_dr_AboardAt[slot] = 0;
+}
+
 // Everyone of the drop back to the army; the drop over.
 void libVISE_dr_Release(int p) {
     int k;
     int u;
     for (k = 0; k < 8; k += 1) {
-        u = libVISE_dr_Cargo[p * 8 + k] - 1;
-        libVISE_dr_Cargo[p * 8 + k] = 0;
-        if (u >= 0 && libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+        libVISE_dr_ClearPassenger(p * 8 + k);
     }
     u = libVISE_dr_Ship[p] - 1;
-    if (u >= 0 && libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+    if (u >= 0 && libVISE_port_UnitOf[u] == libVISE_dr_TransportUnit[p] &&
+        libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
     libVISE_dr_Ship[p] = 0;
+    libVISE_dr_TransportUnit[p] = null;
+    libVISE_dr_Landed[p] = false;
+    libVISE_dr_DepartedWith[p] = 0;
     libVISE_dr_State[p] = 0;
+    libVISE_dr_Via[p] = false;
     libVISE_dr_RestUntil[p] = libVISE_port_Time() + libVISE_dr_Rest;
 }
-// Mark the place dangerous (the raids' memory) and turn back: load again where they stand.
-void libVISE_dr_Back(int p, int foe, unit ship, string abil) {
+
+// Departure ends the pickup. Keep the confirmed cargo and give the remaining fighters
+// back to the army immediately, including those on a disconnected landing site.
+void libVISE_dr_LeaveGround(int p, unit ship, point rally) {
     int k;
+    int slot;
+    int uid;
+    unit passenger;
+    bool retreat;
+    for (k = 0; k < 8; k += 1) {
+        slot = p * 8 + k;
+        passenger = libVISE_dr_Passenger[slot];
+        if (passenger == null || libVISE_dr_Aboard(ship, passenger)) { continue; }
+        uid = libVISE_dr_Cargo[slot] - 1;
+        if (uid >= 0 && libVISE_port_UnitBy(uid) == passenger && UnitGetOwner(passenger) == p &&
+            libVISE_UnitJob[uid] == libVISE_JOB_Away && UnitTransport(passenger) == null) {
+            retreat = libVISE_rd_CanReach(passenger, rally) &&
+                libVISE_port_OrderMove(uid, PointGetX(rally), PointGetY(rally));
+            if (!retreat && UnitOrderCount(passenger) > 0) {
+                UnitIssueOrder(passenger, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+            }
+        }
+        libVISE_dr_ClearPassenger(slot);
+    }
+}
+
+bool libVISE_dr_StartReturn(int p, unit ship, point at) {
+    bool flying;
+    point rally;
+    flying = libVISE_dr_IsAir(libVISE_port_TypeOf(UnitGetType(ship)));
+    libVISE_dr_Returning[p] = true;
+    libVISE_dr_LandX[p] = libVISE_ArmyRallyX[p];
+    libVISE_dr_LandY[p] = libVISE_ArmyRallyY[p];
+    rally = Point(libVISE_dr_LandX[p], libVISE_dr_LandY[p]);
+    libVISE_dr_LeaveGround(p, ship, rally);
+    libVISE_dr_UnloadAt[p] = 0;
+    libVISE_dr_UnloadCargo[p] = 0;
+    libVISE_dr_UnloadCursor[p] = 0;
+    libVISE_dr_Via[p] = false;
+    if (!flying && !libVISE_port_Connected(PointGetX(at), PointGetY(at), libVISE_dr_LandX[p], libVISE_dr_LandY[p])) { return false; }
+    if (DistanceBetweenPoints(at, rally) <= 8.0) { return false; }
+    // A transport already inside a threat radius may have to leave it by the direct route.
+    if (flying) { libVISE_dr_AirRoute(p, at, libVISE_dr_LandX[p], libVISE_dr_LandY[p]); }
+    libVISE_dr_Fly(p, ship);
+    return true;
+}
+// Cycle walkable points near the rally rather than reissuing a stalled unload at one point.
+point libVISE_dr_ReturnSpot(int p, point at, bool flying) {
+    int i;
+    int slot;
+    point rally;
+    point spot;
+    fixed x;
+    fixed y;
+    bool rallyWalkable;
+    rally = Point(libVISE_dr_LandX[p], libVISE_dr_LandY[p]);
+    rallyWalkable = libVISE_port_Passable(libVISE_dr_LandX[p], libVISE_dr_LandY[p]);
+    for (i = 0; i < 17; i += 1) {
+        slot = libVISE_dr_UnloadCursor[p];
+        libVISE_dr_UnloadCursor[p] = (slot + 1) % 17;
+        spot = rally;
+        if (slot > 0) { spot = PointWithOffsetPolar(rally, IntToFixed(3 + 3 * ((slot - 1) / 8)), IntToFixed(45 * ((slot - 1) % 8))); }
+        x = PointGetX(spot);
+        y = PointGetY(spot);
+        if (!libVISE_port_Passable(x, y)) { continue; }
+        if (!flying && !libVISE_port_Connected(PointGetX(at), PointGetY(at), x, y)) { continue; }
+        if (!rallyWalkable || slot == 0 || libVISE_port_Connected(x, y, libVISE_dr_LandX[p], libVISE_dr_LandY[p])) { return spot; }
+    }
+    return null;
+}
+void libVISE_dr_ReturnUnload(int p, unit ship, string abil, point at, int now, int cargo) {
+    point spot;
+    if (cargo < libVISE_dr_UnloadCargo[p]) { libVISE_dr_UnloadAt[p] = now + libVISE_dr_UnloadRetry; }
+    libVISE_dr_UnloadCargo[p] = cargo;
+    if (now < libVISE_dr_UnloadAt[p]) { return; }
+    libVISE_dr_UnloadAt[p] = now + libVISE_dr_UnloadRetry;
+    spot = libVISE_dr_ReturnSpot(p, at, libVISE_dr_IsAir(libVISE_port_TypeOf(UnitGetType(ship))));
+    if (spot != null && UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand(abil, 2), spot), c_orderQueueReplace)) {
+        if (DistanceBetweenPoints(spot, Point(libVISE_dr_LandX[p], libVISE_dr_LandY[p])) > 1.0) { libVISE_dr_UnloadMoves[p] += 1; }
+        return;
+    }
+    libVISE_dr_Unload(ship, abil, at);
+}
+// Mark the site dangerous. Reload when it is safe for the ship to wait.
+void libVISE_dr_Back(int p, int foe, unit ship, string abil, bool evade) {
+    int k;
+    int queue;
+    int slot;
     unit c;
     if (libVISE_dr_Site[p] >= 0) {
         libVISE_rd_DangerAt[p * 64 + libVISE_dr_Site[p]] = libVISE_port_Time();
         libVISE_rd_DangerWorth[p * 64 + libVISE_dr_Site[p]] = foe;
         libVISE_rd_SiteAt[p * 64 + libVISE_dr_Site[p]] = libVISE_port_Time();
     }
-    for (k = 0; k < 8; k += 1) {
-        if (libVISE_dr_Cargo[p * 8 + k] == 0) { continue; }
-        c = libVISE_port_UnitBy(libVISE_dr_Cargo[p * 8 + k] - 1);
-        if (c != null && UnitIsAlive(c)) { UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), c), c_orderQueueAddToEnd); }
+    queue = c_orderQueueReplace;
+    if (libVISE_dr_State[p] == 3 && !evade) {
+        for (k = 0; k < 8; k += 1) {
+            slot = p * 8 + k;
+            c = libVISE_dr_Passenger[slot];
+            if (c == null || !UnitIsAlive(c) || UnitGetOwner(c) != p || libVISE_dr_Aboard(ship, c)) { continue; }
+            if (UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), c), queue)) { queue = c_orderQueueAddToEnd; }
+        }
     }
-    libVISE_dr_State[p] = 4;
+    libVISE_dr_Returning[p] = false;
+    libVISE_dr_Via[p] = false;
     libVISE_dr_Since[p] = libVISE_port_Time();
-    libVISE_dr_Backs[p] += 1;
+    if (libVISE_dr_State[p] != 3 || evade) { libVISE_dr_Since[p] -= libVISE_dr_LoadTime; }
+    if (libVISE_dr_State[p] != 4) { libVISE_dr_Backs[p] += 1; }
+    libVISE_dr_State[p] = 4;
+    if (evade && !libVISE_dr_StartReturn(p, ship, UnitGetPosition(ship))) { libVISE_dr_Fly(p, ship); }
 }
+bool[16] libVISE_dr_Disabled;
+
+bool libVISE_dr_Fighter(int p, int u, int type) {
+    return u >= 0 && libVISE_UnitJob[u] != libVISE_JOB_Away && libVISE_UnitJob[u] != libVISE_JOB_Build &&
+        libVISE_ScoutUnit[p] != u + 1 && libVISE_port_UnitReady(u) && libVISE_port_TypeAttacks(type) &&
+        !libVISE_dr_IsAir(type) && type != libVISE_gf_EcoGasWorker(p) && !libVISE_gf_ConfigIsSupport(p, type) &&
+        libVISE_gf_ArmyOptionOf(p, type) >= 0 &&
+        libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]) <= 12.0;
+}
+
+// Use the normal army order first. If that cannot fit a squad, retry with the smallest loadable fighters.
+int libVISE_dr_Manifest(int p, unit ship, string abil, int count, int limit, int reserve, bool smallest) {
+    int i;
+    int j;
+    int u;
+    int t;
+    int size;
+    int air;
+    int space;
+    int maxSize;
+    int slots;
+    int bestSize;
+    int bestAir;
+    int bestId;
+    int start;
+    int filled;
+    int slot;
+    unit candidate;
+    unit best;
+    space = UnitCargoValue(ship, c_unitCargoSpaceFree);
+    maxSize = UnitCargoValue(ship, c_unitCargoSizeMax);
+    slots = CatalogFieldValueGetAsInt(c_gameCatalogAbil, abil, "MaxCargoCount", c_playerAny);
+    if (slots > 0) { limit = MinI(limit, MaxI(0, slots - UnitCargoValue(ship, c_unitCargoUnitCount))); }
+    start = 0;
+    filled = 0;
+    while (filled < limit && filled < 8 && space > 0) {
+        best = null;
+        bestId = -1;
+        bestSize = space + 1;
+        bestAir = 0;
+        for (i = start; i < count; i += 1) {
+            u = libVISE_port_UnitAt(p, i);
+            t = libVISE_port_UnitType(u);
+            if (!libVISE_dr_Fighter(p, u, t)) { continue; }
+            size = libVISE_dr_CargoSize(libVISE_port_UnitExactType(u));
+            if (size <= 0 || size > space || size > maxSize || size > bestSize) { continue; }
+            air = libVISE_rd_AirValue(t);
+            if (size == bestSize && air >= bestAir) { continue; }
+            if (!libVISE_rd_AirCanSpare(p, air, reserve)) { continue; }
+            candidate = libVISE_port_UnitBy(u);
+            if (candidate == null || candidate == ship) { continue; }
+            for (j = 0; j < filled; j += 1) {
+                if (libVISE_dr_Passenger[p * 8 + j] == candidate) { break; }
+            }
+            if (j < filled || !UnitOrderIsValid(ship, OrderTargetingUnit(AbilityCommand(abil, 0), candidate))) { continue; }
+            best = candidate;
+            bestId = u;
+            bestSize = size;
+            bestAir = air;
+            if (!smallest) { start = i + 1; break; }
+        }
+        if (best == null) { break; }
+        slot = p * 8 + filled;
+        libVISE_dr_Cargo[slot] = bestId + 1;
+        libVISE_dr_Passenger[slot] = best;
+        libVISE_dr_AboardAt[slot] = 0;
+        reserve -= bestAir;
+        space -= bestSize;
+        filled += 1;
+    }
+    if (filled >= libVISE_dr_Min) { return filled; }
+    for (i = 0; i < filled; i += 1) { libVISE_dr_ClearPassenger(p * 8 + i); }
+    return 0;
+}
+
+// Forecast the smallest eligible squad. A ready empty carrier can also test its native load order.
+bool libVISE_dr_ProjectedCargo(int p, int type, int count, int reserve, unit ship) {
+    int i;
+    int j;
+    int k;
+    int u;
+    int fighter;
+    int size;
+    int maxSize;
+    int total;
+    int[4] smallest;
+    string ability;
+    unit candidate;
+    unitfilter filter;
+    abilcmd load;
+    ability = libVISE_dr_MobileTransport(type);
+    if (!libVISE_dr_CargoFits(ability, 1, libVISE_dr_Min, libVISE_dr_Min)) { return false; }
+    maxSize = CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "MaxCargoSize", c_playerAny);
+    filter = libVISE_dr_CargoFilter(p, ability);
+    load = AbilityCommand(ability, 0);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (u < 0) { continue; }
+        fighter = libVISE_port_UnitType(u);
+        if (!libVISE_dr_Fighter(p, u, fighter) || libVISE_rd_AirValue(fighter) > MaxI(0, reserve)) { continue; }
+        size = libVISE_dr_CargoSize(libVISE_port_UnitExactType(u));
+        if (size <= 0 || size > maxSize || (smallest[libVISE_dr_Min - 1] > 0 && size >= smallest[libVISE_dr_Min - 1])) { continue; }
+        candidate = libVISE_port_UnitBy(u);
+        if (candidate == null || candidate == ship) { continue; }
+        if (filter != null && !UnitFilterMatch(candidate, p, filter)) { continue; }
+        if (ship != null && !UnitOrderIsValid(ship, OrderTargetingUnit(load, candidate))) { continue; }
+        for (j = 0; j < libVISE_dr_Min; j += 1) {
+            if (smallest[j] != 0 && smallest[j] <= size) { continue; }
+            for (k = libVISE_dr_Min - 1; k > j; k -= 1) { smallest[k] = smallest[k - 1]; }
+            smallest[j] = size;
+            break;
+        }
+    }
+    if (smallest[libVISE_dr_Min - 1] == 0) { return false; }
+    total = 0;
+    for (i = 0; i < libVISE_dr_Min; i += 1) { total += smallest[i]; }
+    return total <= CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "TotalCargoSpace", c_playerAny);
+}
+
+int libVISE_dr_Target(int p, bool flying) {
+    int target;
+    fixed raidX = libVISE_rd_X[p];
+    fixed raidY = libVISE_rd_Y[p];
+    libVISE_rd_Q = p;
+    target = libVISE_rd_Target(p, true, !flying, false);
+    libVISE_dr_X[p] = libVISE_rd_X[p];
+    libVISE_dr_Y[p] = libVISE_rd_Y[p];
+    libVISE_rd_X[p] = raidX;
+    libVISE_rd_Y[p] = raidY;
+    return target;
+}
+
+bool libVISE_dr_MorphCarrier(int p, int count, int minerals, int gas, int airMargin) {
+    int i;
+    int u;
+    int maker;
+    int form;
+    string ability;
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (u < 0 || libVISE_UnitJob[u] == libVISE_JOB_Away || libVISE_UnitJob[u] == libVISE_JOB_Build ||
+            libVISE_ScoutUnit[p] == u + 1 || !libVISE_port_UnitReady(u) || !libVISE_port_UnitIdle(u)) { continue; }
+        maker = libVISE_port_UnitExactType(u);
+        if (!libVISE_rd_AirCanSpare(p, libVISE_rd_AirValue(maker), airMargin)) { continue; }
+        form = libVISE_dr_MorphTransportForm(maker, p, count, airMargin, null, 0);
+        if (form == 0) { continue; }
+        if (libVISE_port_MorphBegun(p, form)) { return false; }
+        if (libVISE_port_MorphCost(maker, form, 0) > minerals || libVISE_port_MorphCost(maker, form, 1) > gas) { continue; }
+        ability = libVISE_port_MorphAbility(maker, form);
+        if (ability == "" || libVISE_port_MorphMissingUnit(p, ability) != 0 ||
+            libVISE_dr_Target(p, libVISE_dr_IsAir(form)) < 0) { continue; }
+        if (libVISE_port_OrderMorph(u, form)) { return true; }
+    }
+    return false;
+}
+
+// Request one carrier only when a raid has a target and a plausible squad at the rally.
+void libVISE_dr_Train(int p, int count, int now, int airMargin) {
+    int i;
+    int j;
+    int u;
+    int maker;
+    int product;
+    int minerals;
+    int gas;
+    unit ship;
+    if (now < libVISE_dr_TrainAt[p]) { return; }
+    libVISE_dr_TrainAt[p] = now + 15;
+    if (count < libVISE_dr_Min) { return; }
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (u < 0) { continue; }
+        product = libVISE_port_UnitExactType(u);
+        if (libVISE_dr_MobileTransport(product) != "") {
+            ship = libVISE_port_UnitBy(u);
+            if (ship != null && (!libVISE_port_UnitReady(u) || UnitCargoValue(ship, c_unitCargoUnitCount) > 0 ||
+                libVISE_UnitJob[u] == libVISE_JOB_Away || libVISE_UnitJob[u] == libVISE_JOB_Build)) { ship = null; }
+            if (libVISE_dr_ProjectedCargo(p, product, count, airMargin, ship)) { return; }
+        }
+        if (libVISE_dr_ProjectedCargo(p, libVISE_port_UnitMaking(u), count, airMargin, null)) { return; }
+    }
+    minerals = libVISE_gf_ArmyMoney(p, MaxI(libVISE_ArmyKeep[p], libVISE_EcoReserve));
+    gas = libVISE_port_Stock(p, 1);
+    for (i = 0; i < count; i += 1) {
+        u = libVISE_port_UnitAt(p, i);
+        if (u < 0 || !libVISE_port_UnitReady(u) || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitIdle(u)) { continue; }
+        maker = libVISE_port_UnitExactType(u);
+        for (j = 0; j < libVISE_port_TypeMakes(maker); j += 1) {
+            if (libVISE_port_MakeKind(maker, j) != libVISE_MAKE_Train) { continue; }
+            if (libVISE_port_MakeCost(maker, j, 0) > minerals || libVISE_port_MakeCost(maker, j, 1) > gas) { continue; }
+            product = libVISE_port_MakeProduct(maker, j);
+            if (libVISE_port_TypeIsStructure(product) ||
+                !libVISE_dr_ProjectedCargo(p, product, count, airMargin, null) ||
+                !libVISE_gf_TechCan(p, u, maker, j) ||
+                libVISE_dr_Target(p, libVISE_dr_IsAir(product)) < 0) { continue; }
+            if (libVISE_port_OrderTrainRecipe(u, product, maker, j)) {
+                libVISE_dr_TrainAt[p] = now + 60;
+                return;
+            }
+        }
+    }
+    if (libVISE_dr_MorphCarrier(p, count, minerals, gas, airMargin)) {
+        libVISE_dr_MorphOrders[p] = libVISE_dr_MorphOrders[p] + 1;
+        libVISE_dr_TrainAt[p] = now + 60;
+    }
+}
+
 void libVISE_dr_Player(int p) {
     int i;
+    int j;
     int k;
     int u;
     int t;
@@ -115,73 +789,82 @@ void libVISE_dr_Player(int p) {
     int count;
     int own;
     int foe;
-    int space;
     int size;
+    int slots;
+    int air;
+    int airMargin;
+    int reserve;
+    int cargoSlot;
+    int aboard;
+    int confirmed;
     unit ship;
     unit c;
     unit e;
     unit near;
     unitgroup foes;
     string abil;
+    abilcmd attack;
     point at;
+    point landing;
+    point combatCentre;
+    bool airRecall;
+    bool airThreat;
+    bool unloadHere;
+    bool flying;
+    bool striking;
     now = libVISE_port_Time();
     count = libVISE_port_UnitCount(p);
     ship = null;
     abil = "";
+    flying = false;
     if (libVISE_dr_Ship[p] > 0) {
-        ship = libVISE_port_UnitBy(libVISE_dr_Ship[p] - 1);
-        if (ship == null || !UnitIsAlive(ship)) { libVISE_dr_Release(p); return; }
-        abil = libVISE_dr_Transport(libVISE_port_UnitType(libVISE_dr_Ship[p] - 1));
+        ship = libVISE_dr_TransportUnit[p];
+        if (ship == null || !UnitIsAlive(ship) || UnitGetOwner(ship) != p) { libVISE_dr_Release(p); return; }
+        t = libVISE_port_TypeOf(UnitGetType(ship));
+        flying = libVISE_dr_IsAir(t);
+        abil = libVISE_dr_MobileTransport(t);
+        if (abil == "") { libVISE_dr_Release(p); return; }
     }
     // 0: a drop to begin.
     if (libVISE_dr_State[p] == 0) {
         if (now < libVISE_dr_From || now < libVISE_dr_RestUntil[p] || libVISE_ArmyMode[p] != libVISE_ARMY_Gather || libVISE_EcoHalls[p] < libVISE_dr_Halls || libVISE_ArmyPowerKnown[p] < libVISE_dr_Ahead) { return; }
+        airMargin = libVISE_rd_AirMargin(p, count);
+        slots = MinI(libVISE_rd_FreeSlots(p, count), libVISE_ArmyCount[p] * libVISE_dr_Share / 100);
+        if (slots < libVISE_dr_Min) { return; }
         for (i = 0; i < count && ship == null; i += 1) {
             u = libVISE_port_UnitAt(p, i);
-            t = libVISE_port_UnitType(u);
-            if (libVISE_dr_Transport(t) == "" || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u)) { continue; }
+            if (u < 0 || libVISE_UnitJob[u] == libVISE_JOB_Away || libVISE_UnitJob[u] == libVISE_JOB_Build ||
+                libVISE_ScoutUnit[p] == u + 1 || !libVISE_port_UnitReady(u)) { continue; }
             ship = libVISE_port_UnitBy(u);
-            if (ship == null || UnitCargoValue(ship, c_unitCargoUnitCount) > 0) { ship = null; continue; }
-            libVISE_dr_Ship[p] = u + 1;
-            abil = libVISE_dr_Transport(t);
-        }
-        if (ship == null) { return; }
-        space = UnitCargoValue(ship, c_unitCargoSpaceFree);
-        // Ground fighters of the army by the rally, while they fit.
-        k = 0;
-        for (i = 0; i < count && k < 8 && space > 0 && (k + 1) * 100 <= libVISE_ArmyCount[p] * libVISE_dr_Share; i += 1) {
-            u = libVISE_port_UnitAt(p, i);
             t = libVISE_port_UnitType(u);
-            if (libVISE_gf_ArmyOptionOf(p, t) < 0 || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u) || !libVISE_port_TypeAttacks(t)) { continue; }
-            if ((libVISE_port_TypeHits(t) / 512) % 2 == 1) { continue; }
-            if (libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]) > 12.0) { continue; }
-            size = CatalogFieldValueGetAsInt(c_gameCatalogUnit, libVISE_port_TypeName[t], "CargoSize", c_playerAny);
-            if (size <= 0 || size > space) { continue; }
-            libVISE_dr_Cargo[p * 8 + k] = u + 1;
-            k += 1;
-            space -= size;
+            flying = libVISE_dr_IsAir(t);
+            abil = libVISE_dr_MobileTransport(t);
+            if (abil == "" || UnitCargoValue(ship, c_unitCargoUnitCount) > 0) { ship = null; continue; }
+            if (UnitCargoValue(ship, c_unitCargoSpaceFree) < libVISE_dr_Min) { ship = null; continue; }
+            air = libVISE_rd_AirValue(libVISE_port_UnitType(u));
+            if (!libVISE_rd_AirCanSpare(p, air, airMargin)) { ship = null; continue; }
+            reserve = airMargin - air;
+            k = libVISE_dr_Manifest(p, ship, abil, count, slots, reserve, false);
+            if (k == 0) { k = libVISE_dr_Manifest(p, ship, abil, count, slots, reserve, true); }
+            if (k == 0) { ship = null; continue; }
+            s = libVISE_dr_Target(p, flying);
+            if (s < 0 || (!flying && !libVISE_dr_SelectLanding(p, ship, UnitGetPosition(ship), false, 0))) {
+                for (j = 0; j < k; j += 1) { libVISE_dr_ClearPassenger(p * 8 + j); }
+                ship = null;
+                continue;
+            }
+            libVISE_dr_Site[p] = s;
+            libVISE_dr_Ship[p] = libVISE_port_UnitAt(p, i) + 1;
+            libVISE_dr_TransportUnit[p] = ship;
         }
-        if (k < libVISE_dr_Min) {
-            for (i = 0; i < 8; i += 1) { libVISE_dr_Cargo[p * 8 + i] = 0; }
-            libVISE_dr_Ship[p] = 0;
-            return;
-        }
-        // The place: the most needed raid site (Raids keeps what was seen and where it was dangerous).
-        // (the raid's own target is kept: a raid may be on its way)
-        libVISE_rd_Q = p;
-        at = Point(libVISE_rd_X[p], libVISE_rd_Y[p]);
-        s = libVISE_rd_Target(p);
-        libVISE_dr_Site[p] = s;
-        libVISE_dr_X[p] = libVISE_rd_X[p];
-        libVISE_dr_Y[p] = libVISE_rd_Y[p];
-        libVISE_rd_X[p] = PointGetX(at);
-        libVISE_rd_Y[p] = PointGetY(at);
+        if (ship == null) { libVISE_dr_Train(p, count, now, airMargin); return; }
         libVISE_UnitJob[libVISE_dr_Ship[p] - 1] = libVISE_JOB_Away;
         for (i = 0; i < k; i += 1) {
             u = libVISE_dr_Cargo[p * 8 + i] - 1;
             libVISE_UnitJob[u] = libVISE_JOB_Away;
-            c = libVISE_port_UnitBy(u);
-            if (c != null) { UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), c), c_orderQueueAddToEnd); }
+            c = libVISE_dr_Passenger[p * 8 + i];
+            if (i == 0) { UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), c), c_orderQueueReplace); }
+            else { UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), c), c_orderQueueAddToEnd); }
         }
         libVISE_dr_State[p] = 1;
         libVISE_dr_Since[p] = now;
@@ -189,100 +872,210 @@ void libVISE_dr_Player(int p) {
     }
     // Who is still there, and the cargo's worth.
     own = 0;
+    air = libVISE_rd_AirValue(libVISE_port_TypeOf(UnitGetType(ship)));
     size = 0;
+    aboard = 0;
+    confirmed = 0;
     for (k = 0; k < 8; k += 1) {
-        u = libVISE_dr_Cargo[p * 8 + k] - 1;
-        if (u < 0) { continue; }
-        c = libVISE_port_UnitBy(u);
-        if (c == null || !UnitIsAlive(c)) { libVISE_dr_Cargo[p * 8 + k] = 0; continue; }
-        own += libVISE_gf_ArmyValue(libVISE_port_UnitType(u));
-        size += 1;
-    }
-    if (size == 0 && libVISE_dr_State[p] != 4) { libVISE_dr_Release(p); return; }
-    // The enemy by the ship (in the air or dropped) or by the place.
-    at = UnitGetPosition(ship);
-    foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, libVISE_dr_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
-    foe = 0;
-    near = null;
-    for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
-        e = UnitGroupUnit(foes, i);
-        t = libVISE_port_TypeOf(UnitGetType(e));
-        if (t <= 0) { continue; }
-        if (libVISE_port_TypeGathers(t)) {
-            if (near == null || DistanceBetweenPoints(UnitGetPosition(e), at) < DistanceBetweenPoints(UnitGetPosition(near), at)) { near = e; }
+        cargoSlot = p * 8 + k;
+        c = libVISE_dr_Passenger[cargoSlot];
+        if (c == null) { continue; }
+        if (UnitGetOwner(c) != p || (!UnitIsAlive(c) && !libVISE_dr_Aboard(ship, c))) {
+            libVISE_dr_ClearPassenger(cargoSlot);
             continue;
         }
-        if (libVISE_port_TypeAttacks(t) && !UnitTestState(e, c_unitStateUnderConstruction)) { foe += libVISE_gf_ArmyValue(t); }
-    }
-    // The bases under attack while a drop is out: back and unload to fight there (the user: a drop
-    // that is no use must give its army back to the fight).
-    if (libVISE_ArmyMode[p] == libVISE_ARMY_Defend && (libVISE_dr_State[p] == 1 || libVISE_dr_State[p] == 2)) {
-        if (libVISE_dr_State[p] == 1) { libVISE_dr_Unload(ship, abil, UnitGetPosition(ship)); libVISE_dr_Release(p); return; }
-        UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])), c_orderQueueReplace);
-        libVISE_dr_State[p] = 4;
-        libVISE_dr_Since[p] = now - libVISE_dr_LoadTime;
-        return;
-    }
-    // 1: loading, then away.
-    if (libVISE_dr_State[p] == 1) {
-        if (UnitCargoValue(ship, c_unitCargoUnitCount) >= size || now - libVISE_dr_Since[p] >= libVISE_dr_LoadTime) {
-            if (UnitCargoValue(ship, c_unitCargoUnitCount) == 0) { libVISE_dr_Release(p); return; }
-            UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_dr_X[p], libVISE_dr_Y[p])), c_orderQueueReplace);
-            libVISE_dr_State[p] = 2;
-            libVISE_dr_Since[p] = now;
-            libVISE_dr_Drops[p] += 1;
+        t = libVISE_port_TypeOf(UnitGetType(c));
+        own += libVISE_gf_ArmyValue(t);
+        air += libVISE_rd_AirValue(t);
+        size += 1;
+        if (libVISE_dr_Aboard(ship, c)) {
+            aboard += 1;
+            if (libVISE_dr_AboardAt[cargoSlot] == 0) { libVISE_dr_AboardAt[cargoSlot] = now; }
+            if (now - libVISE_dr_AboardAt[cargoSlot] >= libVISE_dr_LoadConfirm) { confirmed += 1; }
         }
+        else { libVISE_dr_AboardAt[cargoSlot] = 0; }
+    }
+    // Aircraft care about local anti-air and ground threats at the landing, not ground forces below the route.
+    at = UnitGetPosition(ship);
+    landing = Point(libVISE_dr_LandX[p], libVISE_dr_LandY[p]);
+    foe = 0;
+    airThreat = false;
+    if (flying && (libVISE_dr_State[p] == 2 || libVISE_dr_State[p] == 3 ||
+        (libVISE_dr_State[p] == 4 && !libVISE_dr_Returning[p]))) {
+        airThreat = libVISE_dr_AirThreatNear(p, ship, at);
+    }
+    if (libVISE_dr_State[p] == 2 || libVISE_dr_State[p] == 3) {
+        combatCentre = at;
+        if (flying || libVISE_dr_State[p] == 3) { combatCentre = landing; }
+        foes = libVISE_dr_VisibleFoes(p, combatCentre);
+        for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
+            e = UnitGroupUnit(foes, i);
+            t = libVISE_port_TypeOf(UnitGetType(e));
+            foe += libVISE_dr_GuardWorth(e, t);
+        }
+    }
+    // Keep the main army covered if reconnaissance finds aircraft after launch.
+    airRecall = libVISE_dr_State[p] != 4 && air > 0 && libVISE_rd_AirMargin(p, count) < 0;
+    if (airThreat) {
+        libVISE_dr_AirAborts[p] += 1;
+        if (libVISE_dr_State[p] == 2 && aboard != libVISE_dr_DepartedWith[p]) { libVISE_dr_TransitLoss[p] += 1; }
+        libVISE_dr_Back(p, foe, ship, abil, true);
         return;
     }
-    // 2: flying there; defended on the way or there: back.
-    if (libVISE_dr_State[p] == 2) {
-        if (foe * 100 >= own * libVISE_dr_Danger) {
-            UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])), c_orderQueueReplace);
-            libVISE_dr_Back(p, foe, ship, abil);
+    if (libVISE_dr_State[p] != 4 && (libVISE_ArmyMode[p] == libVISE_ARMY_Defend || airRecall)) {
+        if (airRecall) { libVISE_rd_AirReserveRecalls[p] += 1; }
+        if (libVISE_dr_State[p] == 3) { libVISE_dr_Back(p, foe, ship, abil, false); }
+        else { libVISE_dr_Back(p, 0, ship, abil, false); }
+        return;
+    }
+    // 1: leave only with a stable, identified squad. A partial load goes home.
+    if (libVISE_dr_State[p] == 1) {
+        if (confirmed < size && now - libVISE_dr_Since[p] < libVISE_dr_LoadTime + libVISE_dr_LoadConfirm) { return; }
+        if (confirmed < libVISE_dr_Min || confirmed != aboard) {
+            libVISE_dr_ShortLoads[p] += 1;
+            if (UnitCargoValue(ship, c_unitCargoUnitCount) == 0) {
+                UnitIssueOrder(ship, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+                libVISE_dr_Release(p);
+            }
+            else {
+                libVISE_dr_Back(p, 0, ship, abil, false);
+            }
             return;
         }
-        if (DistanceBetweenPoints(at, Point(libVISE_dr_X[p], libVISE_dr_Y[p])) < 6.0 || near != null) {
-            libVISE_dr_Unload(ship, abil, at);
+        if (!libVISE_dr_SelectLanding(p, ship, at, flying, 0) || !libVISE_dr_Fly(p, ship)) {
+            if (flying) { libVISE_dr_AirAborts[p] += 1; }
+            libVISE_dr_Back(p, 0, ship, abil, false);
+            return;
+        }
+        for (k = 0; k < 8; k += 1) {
+            cargoSlot = p * 8 + k;
+            if (!libVISE_dr_Aboard(ship, libVISE_dr_Passenger[cargoSlot])) { libVISE_dr_ClearPassenger(cargoSlot); }
+        }
+        libVISE_dr_DepartedWith[p] = confirmed;
+        if (libVISE_dr_Via[p]) { libVISE_dr_Detours[p] += 1; }
+        libVISE_dr_State[p] = 2;
+        libVISE_dr_Since[p] = now;
+        libVISE_dr_Drops[p] += 1;
+        return;
+    }
+    // 2: heading to the target; return if it is defended or no longer reachable.
+    if (libVISE_dr_State[p] == 2) {
+        if (aboard != libVISE_dr_DepartedWith[p]) {
+            libVISE_dr_TransitLoss[p] += 1;
+            libVISE_dr_Back(p, 0, ship, abil, false);
+            return;
+        }
+        if (now - libVISE_dr_Since[p] >= 100) {
+            libVISE_dr_Back(p, foe, ship, abil, false);
+            return;
+        }
+        if (foe * 100 >= own * libVISE_dr_Danger) {
+            if (flying && own > 0 && libVISE_dr_SelectLanding(p, ship, at, true, own * libVISE_dr_Danger) &&
+                libVISE_dr_Fly(p, ship)) {
+                if (libVISE_dr_Via[p]) { libVISE_dr_Detours[p] += 1; }
+                return;
+            }
+            libVISE_dr_Back(p, foe, ship, abil, false);
+            return;
+        }
+        if (!libVISE_dr_KeepLanding(p, ship, at, flying)) {
+            if (flying) { libVISE_dr_AirAborts[p] += 1; }
+            libVISE_dr_Back(p, foe, ship, abil, false);
+            return;
+        }
+        if (libVISE_dr_Via[p]) { return; }
+        unloadHere = DistanceBetweenPoints(at, landing) < 3.0 &&
+            DistanceBetweenPoints(landing, Point(libVISE_dr_LandX[p], libVISE_dr_LandY[p])) < 0.1;
+        if (unloadHere) {
+            if (!libVISE_dr_Unload(ship, abil, Point(libVISE_dr_LandX[p], libVISE_dr_LandY[p]))) {
+                libVISE_dr_Back(p, foe, ship, abil, false);
+                return;
+            }
             libVISE_dr_State[p] = 3;
             libVISE_dr_Since[p] = now;
             if (libVISE_dr_Site[p] >= 0) { libVISE_rd_SiteAt[p * 64 + libVISE_dr_Site[p]] = now; }
         }
-        else if (UnitOrderCount(ship) == 0) { UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_dr_X[p], libVISE_dr_Y[p])), c_orderQueueReplace); }
+        else if (UnitOrderCount(ship) == 0) { libVISE_dr_Fly(p, ship); }
         return;
     }
     // 3: dropped: the workers; defended or nothing left: load and back.
     if (libVISE_dr_State[p] == 3) {
-        if (now - libVISE_dr_Since[p] > 3 && (foe * 100 >= own * libVISE_dr_Danger || near == null)) {
-            libVISE_dr_Back(p, foe, ship, abil);
+        if (aboard > 0) {
+            if (now - libVISE_dr_Since[p] >= libVISE_dr_LoadTime) { libVISE_dr_Back(p, foe, ship, abil, false); }
             return;
         }
-        for (k = 0; k < 8; k += 1) {
-            if (libVISE_dr_Cargo[p * 8 + k] == 0 || near == null) { continue; }
-            c = libVISE_port_UnitBy(libVISE_dr_Cargo[p * 8 + k] - 1);
-            if (c == null) { continue; }
-            if (UnitOrderCount(c) == 0 || OrderGetTargetUnit(UnitOrder(c, 0)) == null) { UnitIssueOrder(c, OrderTargetingUnit(AbilityCommand("attack", 0), near), c_orderQueueReplace); }
+        if (!libVISE_dr_Landed[p]) {
+            libVISE_dr_Landed[p] = true;
+            confirmed = 0;
+            for (k = 0; k < 8; k += 1) {
+                c = libVISE_dr_Passenger[p * 8 + k];
+                if (c != null && UnitIsAlive(c) && DistanceBetweenPoints(UnitGetPosition(c),
+                    Point(libVISE_dr_LandX[p], libVISE_dr_LandY[p])) <= 12.0) { confirmed += 1; }
+            }
+            if (confirmed >= libVISE_dr_Min) { libVISE_dr_ConfirmedLandings[p] += 1; }
         }
-        // The ship stays over its men.
-        if (UnitOrderCount(ship) == 0) { UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), at), c_orderQueueReplace); }
+        if (now - libVISE_dr_Since[p] > 3 && foe * 100 >= own * libVISE_dr_Danger) {
+            libVISE_dr_Back(p, foe, ship, abil, false);
+            return;
+        }
+        striking = false;
+        for (k = 0; k < 8; k += 1) {
+            if (libVISE_dr_Cargo[p * 8 + k] == 0) { continue; }
+            c = libVISE_dr_Passenger[p * 8 + k];
+            if (c == null || !UnitIsAlive(c)) { continue; }
+            attack = libVISE_port_AttackCommand(libVISE_port_TypeOf(UnitGetType(c)));
+            if (attack == null) { continue; }
+            if (libVISE_rd_KeepWorkerTarget(c, attack, foes, landing) &&
+                libVISE_dr_WorkerPath(c, OrderGetTargetUnit(UnitOrder(c, 0)))) {
+                striking = true;
+                continue;
+            }
+            near = libVISE_dr_WorkerFor(c, foes);
+            if (near != null && UnitIssueOrder(c, OrderTargetingUnit(attack, near), c_orderQueueReplace)) {
+                striking = true;
+            }
+        }
+        if (!striking && now - libVISE_dr_Since[p] > 3) { libVISE_dr_Back(p, foe, ship, abil, false); return; }
+        // Keep the carrier near its squad.
+        if (UnitOrderCount(ship) == 0) { libVISE_port_MoveUnitTo(ship, at); }
         return;
     }
     // 4: loading again, then back to the rally, and out there.
     if (libVISE_dr_State[p] == 4) {
-        if (now - libVISE_dr_Since[p] >= libVISE_dr_LoadTime && DistanceBetweenPoints(at, Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])) > 8.0) {
-            if (UnitOrderCount(ship) == 0) { UnitIssueOrder(ship, OrderTargetingPoint(AbilityCommand("move", 0), Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])), c_orderQueueReplace); }
+        if (!libVISE_dr_Returning[p] && aboard < size && now - libVISE_dr_Since[p] < libVISE_dr_LoadTime) { return; }
+        if (!libVISE_dr_Returning[p] && libVISE_dr_StartReturn(p, ship, at)) { return; }
+        if (libVISE_dr_Via[p]) {
+            if (DistanceBetweenPoints(at, Point(libVISE_dr_ViaX[p], libVISE_dr_ViaY[p])) < 3.0) {
+                libVISE_dr_Via[p] = false;
+                libVISE_dr_Fly(p, ship);
+            }
+            else if (UnitOrderCount(ship) == 0) { libVISE_dr_Fly(p, ship); }
             return;
         }
-        if (DistanceBetweenPoints(at, Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])) <= 8.0) {
-            libVISE_dr_Unload(ship, abil, at);
-            libVISE_dr_Release(p);
+        if (DistanceBetweenPoints(at, Point(libVISE_dr_LandX[p], libVISE_dr_LandY[p])) > 8.0) {
+            if (flying || (now - libVISE_dr_Since[p] < libVISE_dr_LoadTime + 100 &&
+                libVISE_port_Connected(PointGetX(at), PointGetY(at), libVISE_dr_LandX[p], libVISE_dr_LandY[p]))) {
+                if (UnitOrderCount(ship) == 0) { libVISE_dr_Fly(p, ship); }
+                return;
+            }
+            // A blocked ground carrier must release its passengers on its side of the obstruction.
+            libVISE_dr_LandX[p] = PointGetX(at);
+            libVISE_dr_LandY[p] = PointGetY(at);
         }
+        aboard = UnitCargoValue(ship, c_unitCargoUnitCount);
+        if (aboard == 0) {
+            UnitIssueOrder(ship, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+            libVISE_dr_Release(p);
+            return;
+        }
+        libVISE_dr_ReturnUnload(p, ship, abil, at, now, aboard);
     }
 }
 bool libVISE_dr_Tick_Func(bool testConds, bool runActions) {
     int p;
     if (!runActions) { return true; }
     for (p = 1; p <= 15; p += 1) {
-        if (libVISE_EcoActive[p]) { libVISE_dr_Player(p); }
+        if (libVISE_EcoActive[p] && !libVISE_dr_Disabled[p]) { libVISE_dr_Player(p); }
     }
     return true;
 }

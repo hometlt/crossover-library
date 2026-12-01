@@ -89,25 +89,135 @@ const int ck_GrantMinerals = 0;
 const int ck_GrantGas = 0;
 const int ck_GrantPeriod = 0;
 trigger ck_GrantT;
+int ck_GrantCount;
+int ck_GrantMineralsAdded;
+int ck_GrantGasAdded;
+int ck_GrantLastSecond;
 trigger ck_DummyT;
 // Scenario C (--dummy-army=<type>:<count>,...): the dummy's army, put down once by its start at ck_DummyArmyAt game
 // seconds, toward the map's middle (they stand; invulnerable as all its units). The build writes ck_DummyArmy.
 const int ck_DummyArmyAt = 60;
+const int ck_DummyGuardLeave = 0;
+const int ck_DummyGuardReturn = 0;
 bool ck_DummyArmyDone;
+bool ck_DummyGuardLeft;
+bool ck_DummyGuardReturned;
+unitgroup ck_DummyArmyUnits;
+point ck_DummyGuardHome;
+int ck_DummyCreated;
+int ck_DummyFirstSeen;
+int ck_DummyPeakSeen;
+int ck_DummyPeakAir;
+int ck_DummyPeakArmored;
+const int ck_AdaptDelay = 30;
+int[24] ck_AdaptValues;
+int[2] ck_AdaptLeading;
+
+void ck_CaptureArmyPlan(int stage, int now, int visible) {
+    int offset;
+    int at;
+    int weight;
+    int largest;
+    bool antiAir;
+    offset = stage * 12;
+    ck_AdaptValues[offset] = now;
+    ck_AdaptValues[offset + 1] = visible;
+    ck_AdaptValues[offset + 2] = libCCAI_FoeValue[1];
+    ck_AdaptValues[offset + 3] = libCCAI_FoeAirWorth[1];
+    ck_AdaptValues[offset + 4] = libCCAI_FoeSplash[1];
+    ck_AdaptValues[offset + 5] = libCCAI_FoeSplash[17];
+    ck_AdaptValues[offset + 6] = libCCAI_FoeTraitWorth[4];
+    ck_AdaptValues[offset + 7] = libCCAI_FoeTraitWorth[5];
+    largest = 0;
+    for (at = 30; at < 30 + libCCAI_OptCount[1]; at += 1) {
+        if (!libCCAI_OptOn[at]) { continue; }
+        weight = libCCAI_OptWeight[at];
+        if (weight <= 0) { continue; }
+        antiAir = (libCCAI_OptHits[at] / 2) % 2 == 1;
+        ck_AdaptValues[offset + 8] = ck_AdaptValues[offset + 8] + weight;
+        if (antiAir) { ck_AdaptValues[offset + 9] = ck_AdaptValues[offset + 9] + weight; }
+        if (libCCAI_OptReady[at]) {
+            ck_AdaptValues[offset + 10] = ck_AdaptValues[offset + 10] + weight;
+            if (antiAir) { ck_AdaptValues[offset + 11] = ck_AdaptValues[offset + 11] + weight; }
+        }
+        if (weight > largest) {
+            largest = weight;
+            ck_AdaptLeading[stage] = libCCAI_OptType[at];
+        }
+    }
+}
+
 void ck_DummySpawn(string type, int count) {
     point at;
-    at = PointWithOffsetPolar(PlayerStartLocation(2), 14.0, AngleBetweenPoints(PlayerStartLocation(2), Point(104.0, 76.0)));
-    if (!CatalogEntryIsValid(c_gameCatalogUnit, type)) { return; }
+    if (count <= 0 || !CatalogEntryIsValid(c_gameCatalogUnit, type)) { return; }
+    if (ck_DummyGuardLeave > 0) { at = ck_DummyGuardHome; }
+    else { at = PointWithOffsetPolar(PlayerStartLocation(2), 14.0, AngleBetweenPoints(PlayerStartLocation(2), Point(104.0, 76.0))); }
     UnitCreate(count, type, 0, 2, at, 270.0);
+    UnitGroupAddUnitGroup(ck_DummyArmyUnits, UnitLastCreatedGroup());
 }
 void ck_DummyArmy() {
 }
 // The dummy: every unit of player 2 invulnerable, a second at a time (new ones as well).
 bool ck_DummyT_Func(bool testConds, bool runActions) {
     unitgroup g;
+    unitfilter sight;
+    point at;
+    point enemy;
+    fixed angle;
     int i;
+    int count;
+    int visible;
+    int now;
     if (!runActions) { return true; }
-    if (!ck_DummyArmyDone && libCCAI_port_Time() >= ck_DummyArmyAt) { ck_DummyArmyDone = true; ck_DummyArmy(); }
+    now = libCCAI_port_Time();
+    if (!ck_DummyArmyDone && now >= ck_DummyArmyAt) {
+        ck_DummyArmyDone = true;
+        ck_CaptureArmyPlan(0, now, 0);
+        ck_DummyArmyUnits = UnitGroupEmpty();
+        if (ck_DummyGuardLeave > 0) {
+            enemy = PlayerStartLocation(2);
+            ck_DummyGuardHome = PointWithOffsetPolar(enemy, 9.0, AngleBetweenPoints(enemy, PlayerStartLocation(1)));
+        }
+        ck_DummyArmy();
+        ck_DummyCreated = UnitGroupCount(ck_DummyArmyUnits, c_unitCountAlive);
+    }
+    if (ck_DummyCreated > 0) {
+        count = UnitGroupCount(ck_DummyArmyUnits, c_unitCountAll);
+        sight = UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32));
+        visible = 0;
+        for (i = 1; i <= count; i += 1) {
+            if (libCCAI_port_EnemyVisible(1, UnitGroupUnit(ck_DummyArmyUnits, i), sight)) { visible += 1; }
+        }
+        if (visible > 0 && ck_DummyFirstSeen == 0) { ck_DummyFirstSeen = now; }
+        ck_DummyPeakSeen = MaxI(ck_DummyPeakSeen, visible);
+        if (ck_DummyFirstSeen > 0) {
+            ck_DummyPeakAir = MaxI(ck_DummyPeakAir, libCCAI_FoeAirWorth[1]);
+            ck_DummyPeakArmored = MaxI(ck_DummyPeakArmored, libCCAI_FoeArmored[1]);
+            if (ck_AdaptValues[12] == 0 && now - ck_DummyFirstSeen >= ck_AdaptDelay) { ck_CaptureArmyPlan(1, now, visible); }
+        }
+    }
+    if (ck_DummyGuardLeave > 0 && !ck_DummyGuardLeft && libCCAI_port_Time() >= ck_DummyGuardLeave) {
+        enemy = PlayerStartLocation(2);
+        angle = AngleBetweenPoints(enemy, PlayerStartLocation(1));
+        for (i = 0; i < 8; i += 1) {
+            at = PointWithOffsetPolar(enemy, 37.0, angle + IntToFixed(i * 45));
+            if (!RegionContainsPoint(RegionPlayableMap(), at) || !PointPathingPassable(at) ||
+                libCCAI_port_PathCost(PointGetX(ck_DummyGuardHome), PointGetY(ck_DummyGuardHome), PointGetX(at), PointGetY(at)) < 0) { continue; }
+            ck_DummyGuardLeft = true;
+            break;
+        }
+        if (ck_DummyGuardLeft) {
+            for (i = 1; i <= UnitGroupCount(ck_DummyArmyUnits, c_unitCountAlive); i += 1) {
+                UnitIssueOrder(UnitGroupUnit(ck_DummyArmyUnits, i), OrderTargetingPoint(AbilityCommand("move", 0), at), c_orderQueueReplace);
+            }
+        }
+    }
+    if (ck_DummyGuardReturn > 0 && ck_DummyGuardLeft && !ck_DummyGuardReturned && libCCAI_port_Time() >= ck_DummyGuardReturn) {
+        ck_DummyGuardReturned = true;
+        for (i = 1; i <= UnitGroupCount(ck_DummyArmyUnits, c_unitCountAlive); i += 1) {
+            UnitIssueOrder(UnitGroupUnit(ck_DummyArmyUnits, i), OrderTargetingPoint(AbilityCommand("move", 0), ck_DummyGuardHome), c_orderQueueReplace);
+        }
+    }
     g = UnitGroup(null, 2, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
     for (i = 1; i <= UnitGroupCount(g, c_unitCountAll); i += 1) { UnitSetState(UnitGroupUnit(g, i), c_unitStateInvulnerable, true); }
     return true;

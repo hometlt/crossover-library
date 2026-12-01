@@ -1,9 +1,8 @@
 // Upgrades: a tactics script of the universal AI (game build only), for any race.
 //
-// The core researches only with money left over and takes whatever research comes first. This
-// script keeps the army's upgrades going from ug_From on (Elite had 11 upgrades to our 5 in the
-// games lost, matrix x2/x4):
-//   - an upgrade is worth the army units it affects (CUpgrade AffectedUnitArray, from the catalog):
+// This owns optional research when enabled; the core still researches unlocks in tech chains.
+// It keeps the army's upgrades going from ug_From on:
+//   - an upgrade is worth the army units it affects (the catalog's explicit list, or direct unit effects):
 //     every free structure that can research one starts the one worth most, when the money is
 //     there beyond what the economy keeps (ArmyKeep) and its gas;
 //   - one whose requirement is missing (level 2 asks for an armory or a lair) has that got (the
@@ -11,21 +10,147 @@
 //   - with ug_Halls halls, the structure whose research is worth most to the army (of the types
 //     the player can build) is built when there is none: a second one with one hall more.
 // Nothing is named: a forge, an engineering bay, an evolution chamber all come out of this.
-// ponytail: the worth counts units, not their supply or price; no wait for a better upgrade.
+// Available research and prerequisite chains are ranked separately. Research without unit
+// metadata uses surplus only after the ranked choices.
 
 // From 8:00 (was 3:30: two engineering bays and their upgrades stood at 4:00 and 5:00 while the army was 4 units at
 // 7:00 against the enemy's 14: the user, too early a move to tech), and not while the army is behind.
 const int libVISE_ug_From = 480;
 const int libVISE_ug_Halls = 2;
-const int libVISE_ug_Planned = 6;
+const int libVISE_ug_Planned = 12;
 trigger libVISE_ug_Tick;
-// Units of each type the player has (fighters only), this step.
+// Owned army units and the next production mix, weighted by type for this step.
 int[2048] libVISE_ug_Count;
+int[2048] libVISE_ug_CountEpoch;
+int[2048] libVISE_ug_AffectedEpoch;
+int[512] libVISE_ug_ProducerEpoch;
+int[512] libVISE_ug_WorthEpoch;
+int[512] libVISE_ug_WorthOf;
+bool[512] libVISE_ug_DirectRead;
+int[512] libVISE_ug_DirectCount;
+int libVISE_ug_Census;
+int libVISE_ug_Valuation;
 int[16] libVISE_ug_Started;
+int[16] libVISE_ug_UtilityStarted;
 int[16] libVISE_ug_Built;
 int[16] libVISE_ug_Chains;
 int[16] libVISE_ug_BuildAt;
 int[16] libVISE_ug_ChainAt;
+unit[16] libVISE_ug_PendingMaker;
+int[16] libVISE_ug_PendingRecipe;
+int[16] libVISE_ug_PendingUntil;
+bool[16] libVISE_ug_PendingUtility;
+unit[128] libVISE_ug_RejectedMaker;
+int[128] libVISE_ug_RejectedRecipe;
+int[128] libVISE_ug_RejectedUntil;
+bool[128] libVISE_ug_RejectedChain;
+int[16] libVISE_ug_RejectedNext;
+
+void libVISE_ug_Reject(int p, unit maker, int recipe, int now, bool chain) {
+    int slot;
+    slot = p * 8 + libVISE_ug_RejectedNext[p];
+    libVISE_ug_RejectedMaker[slot] = maker;
+    libVISE_ug_RejectedRecipe[slot] = recipe;
+    libVISE_ug_RejectedChain[slot] = chain;
+    libVISE_ug_RejectedUntil[slot] = now + 15;
+    if (chain) { libVISE_ug_RejectedUntil[slot] = now + 30; }
+    libVISE_ug_RejectedNext[p] = (libVISE_ug_RejectedNext[p] + 1) % 8;
+}
+
+bool libVISE_ug_CoolingDown(int p, unit maker, int recipe, int now, bool chain) {
+    int slot;
+    for (slot = p * 8; slot < p * 8 + 8; slot += 1) {
+        if (now < libVISE_ug_RejectedUntil[slot] && libVISE_ug_RejectedMaker[slot] == maker &&
+            libVISE_ug_RejectedRecipe[slot] == recipe && libVISE_ug_RejectedChain[slot] == chain) { return true; }
+    }
+    return false;
+}
+
+bool libVISE_ug_Blocked(int p, unit maker, int recipe, int now) {
+    return libVISE_ug_CoolingDown(p, maker, recipe, now, false);
+}
+
+// Wait for tech-tree evidence before counting a submitted order as started.
+bool libVISE_ug_Resolve(int p, int now) {
+    unit maker;
+    int recipe;
+    maker = libVISE_ug_PendingMaker[p];
+    if (maker == null) { return true; }
+    recipe = libVISE_ug_PendingRecipe[p];
+    if (libVISE_port_UpgradeBegun(p, libVISE_port_MakeProductOf[recipe])) {
+        if (libVISE_ug_PendingUtility[p]) { libVISE_ug_UtilityStarted[p] += 1; }
+        else { libVISE_ug_Started[p] += 1; }
+    }
+    else if (UnitIsAlive(maker) && UnitGetOwner(maker) == p) {
+        if (now < libVISE_ug_PendingUntil[p]) { return false; }
+        libVISE_ug_Reject(p, maker, recipe, now, false);
+    }
+    libVISE_ug_PendingMaker[p] = null;
+    return true;
+}
+
+void libVISE_ug_Request(int p, int uid, int type, int entry, bool utility, int now) {
+    int recipe;
+    unit maker;
+    recipe = libVISE_port_MakeAt(type, entry);
+    maker = libVISE_port_UnitBy(uid);
+    if (recipe < 0 || maker == null) { return; }
+    if (!libVISE_port_OrderResearchRecipe(uid, type, entry)) {
+        libVISE_ug_Reject(p, maker, recipe, now, false);
+        return;
+    }
+    libVISE_ug_PendingMaker[p] = maker;
+    libVISE_ug_PendingRecipe[p] = recipe;
+    libVISE_ug_PendingUntil[p] = now + 6;
+    libVISE_ug_PendingUtility[p] = utility;
+}
+
+void libVISE_ug_AddWeight(int type, int weight) {
+    if (type <= 0 || type >= 2048) { return; }
+    if (libVISE_ug_CountEpoch[type] != libVISE_ug_Census) {
+        libVISE_ug_CountEpoch[type] = libVISE_ug_Census;
+        libVISE_ug_Count[type] = 0;
+    }
+    libVISE_ug_Count[type] += weight;
+}
+
+// Infer only targets named by a direct unit effect on a gameplay field.
+int libVISE_ug_EffectUnit(string reference) {
+    int split;
+    string target;
+    string field;
+    if (reference == null || StringFind(reference, "Unit,", c_stringCase) != 1 || StringLength(reference) <= 5) { return 0; }
+    target = StringSub(reference, 6, StringLength(reference));
+    split = StringFind(target, ",", c_stringCase);
+    if (split <= 1 || split >= StringLength(target)) { return 0; }
+    field = StringSub(target, split + 1, StringLength(target));
+    if (field == "LifeMax" || field == "LifeStart" || field == "LifeArmor" || field == "LifeArmorLevel" ||
+        field == "ShieldsMax" || field == "ShieldArmor" || field == "ShieldArmorLevel" || field == "EnergyMax" ||
+        field == "LifeRegenRate" || field == "ShieldRegenRate" || field == "EnergyRegenRate" ||
+        field == "Speed" || field == "Mover" || StringFind(field, "CostResource[", c_stringCase) == 1 ||
+        StringFind(field, "SightBonus[", c_stringCase) == 1) {
+        return libVISE_port_TypeOf(StringSub(target, 1, split - 1));
+    }
+    return 0;
+}
+
+void libVISE_ug_ReadDirect(int upgrade, string name, string key) {
+    int k;
+    int n;
+    int type;
+    int count;
+    if (libVISE_ug_DirectRead[upgrade]) { return; }
+    libVISE_ug_DirectRead[upgrade] = true;
+    count = 0;
+    n = CatalogFieldValueCount(c_gameCatalogUpgrade, name, "EffectArray", c_playerAny);
+    for (k = 0; k < n; k += 1) {
+        type = libVISE_ug_EffectUnit(CatalogFieldValueGet(c_gameCatalogUpgrade, name, "EffectArray[" + IntToString(k) + "].Reference", c_playerAny));
+        if (type <= 0) { continue; }
+        DataTableSetInt(true, key + IntToString(count), type);
+        count += 1;
+    }
+    libVISE_ug_DirectCount[upgrade] = count;
+}
 
 // What an upgrade is worth now: the player's fighters it affects.
 int libVISE_ug_Worth(int upgrade) {
@@ -34,18 +159,39 @@ int libVISE_ug_Worth(int upgrade) {
     int t;
     int worth;
     string name;
+    string key;
+    bool direct;
     if (upgrade <= 0 || upgrade > libVISE_port_UpgTotal) { return 0; }
+    if (libVISE_ug_WorthEpoch[upgrade] == libVISE_ug_Census) { return libVISE_ug_WorthOf[upgrade]; }
     name = libVISE_port_UpgName[upgrade];
     n = CatalogFieldValueCount(c_gameCatalogUpgrade, name, "AffectedUnitArray", c_playerAny);
-    worth = 0;
-    for (k = 0; k < n; k += 1) {
-        t = libVISE_port_TypeOf(CatalogFieldValueGet(c_gameCatalogUpgrade, name, "AffectedUnitArray[" + IntToString(k) + "]", c_playerAny));
-        if (t > 0 && t < 2048) { worth += libVISE_ug_Count[t]; }
+    direct = n == 0;
+    if (direct) {
+        key = "libVISE_UpgradeEffectUnits/" + name + "/";
+        libVISE_ug_ReadDirect(upgrade, name, key);
+        n = libVISE_ug_DirectCount[upgrade];
     }
+    worth = 0;
+    libVISE_ug_Valuation += 1;
+    for (k = 0; k < n; k += 1) {
+        if (direct) { t = DataTableGetInt(true, key + IntToString(k)); }
+        else { t = libVISE_port_TypeOf(CatalogFieldValueGet(c_gameCatalogUpgrade, name, "AffectedUnitArray[" + IntToString(k) + "]", c_playerAny)); }
+        t = libVISE_port_TypeBase(t);
+        if (t <= 0 || t >= 2048 || libVISE_ug_CountEpoch[t] != libVISE_ug_Census || libVISE_ug_AffectedEpoch[t] == libVISE_ug_Valuation) { continue; }
+        libVISE_ug_AffectedEpoch[t] = libVISE_ug_Valuation;
+        worth += libVISE_ug_Count[t];
+    }
+    libVISE_ug_WorthEpoch[upgrade] = libVISE_ug_Census;
+    libVISE_ug_WorthOf[upgrade] = worth;
     return worth;
 }
+// Called after Worth has read the explicit list or populated the direct-effect cache.
+bool libVISE_ug_UtilityResearch(int upgrade) {
+    return libVISE_ug_DirectRead[upgrade] && libVISE_ug_DirectCount[upgrade] == 0 &&
+        CatalogFieldValueCount(c_gameCatalogUpgrade, libVISE_port_UpgName[upgrade], "AffectedUnitArray", c_playerAny) == 0;
+}
 // The best research a structure type offers to the army (its worth), begun ones left out.
-int libVISE_ug_TypeWorth(int p, int type) {
+int libVISE_ug_TypeWorth(int p, int type, bool uncoveredOnly) {
     int e;
     int w;
     int best;
@@ -56,12 +202,60 @@ int libVISE_ug_TypeWorth(int p, int type) {
     for (e = 0; e < makes; e += 1) {
         if (libVISE_port_MakeKind(type, e) != libVISE_MAKE_Research) { continue; }
         upgrade = libVISE_port_MakeProduct(type, e);
+        if (upgrade <= 0 || upgrade > libVISE_port_UpgTotal) { continue; }
+        if (uncoveredOnly && libVISE_ug_ProducerEpoch[upgrade] == libVISE_ug_Census) { continue; }
         if (libVISE_port_UpgradeBegun(p, upgrade)) { continue; }
         w = libVISE_ug_Worth(upgrade);
         if (w > best) { best = w; }
     }
     return best;
 }
+int libVISE_ug_BuildChoice(int p, bool uncoveredOnly) {
+    int i;
+    int type;
+    int score;
+    int bestScore;
+    int bestType;
+    bestScore = 0;
+    bestType = 0;
+    for (i = 0; i < libVISE_TechKnownCount[p]; i += 1) {
+        type = libVISE_TechKnown[p * 64 + i];
+        if (!libVISE_port_TypeIsStructure(type)) { continue; }
+        score = libVISE_ug_TypeWorth(p, type, uncoveredOnly);
+        if (score > bestScore) { bestScore = score; bestType = type; }
+    }
+    return bestType;
+}
+int libVISE_ug_PlanWeight(int at, int now) {
+    if (!libVISE_OptOn[at] || !libVISE_OptReady[at] || now < libVISE_OptBlocked[at]) { return 0; }
+    return libVISE_OptWeight[at];
+}
+
+void libVISE_ug_AddPlan(int p, int now) {
+    int at;
+    int first;
+    int end;
+    int total;
+    int share;
+    int assigned;
+    int next;
+    first = p * 30;
+    end = first + libVISE_OptCount[p];
+    total = 0;
+    for (at = first; at < end; at += 1) { total += libVISE_ug_PlanWeight(at, now); }
+    if (total <= 0) { return; }
+    share = 0;
+    assigned = 0;
+    for (at = first; at < end; at += 1) {
+        share += libVISE_ug_PlanWeight(at, now);
+        next = libVISE_ug_Planned * share / total;
+        if (next > assigned) {
+            libVISE_ug_AddWeight(libVISE_port_TypeBase(libVISE_OptType[at]), next - assigned);
+            assigned = next;
+        }
+    }
+}
+
 void libVISE_ug_Player(int p) {
     int i;
     int e;
@@ -76,89 +270,134 @@ void libVISE_ug_Player(int p) {
     int bestU;
     int bestE;
     int bestType;
+    int chainW;
+    int chainU;
+    int chainE;
+    int chainType;
+    int utilityU;
+    int utilityType;
+    int utilityEntry;
+    int money;
+    int gas;
     int worker;
     int now;
-    bool can;
+    int recipe;
+    unit maker;
+    bool free;
     bool counted;
+    bool readyRelevant;
+    bool canBuild;
+    bool more;
     now = libVISE_port_Time();
-    if (now < libVISE_ug_From || libVISE_EcoHome[p] == 0 || libVISE_EcoArmyFirst[p]) { return; }
+    if (!libVISE_ug_Resolve(p, now)) { return; }
+    if (now < libVISE_ug_From || libVISE_EcoHome[p] == 0 || libVISE_EcoArmyFirst[p] || libVISE_bo_Active(p)) { return; }
     worker = libVISE_ModelType[p * 8 + libVISE_ROLE_Worker];
     count = libVISE_port_UnitCount(p);
-    for (i = 0; i < count; i += 1) {
-        t = libVISE_port_UnitType(libVISE_port_UnitAt(p, i));
-        if (t > 0 && t < 2048) { libVISE_ug_Count[t] = 0; }
-    }
-    for (i = p * 30; i < p * 30 + libVISE_OptCount[p]; i += 1) {
-        t = libVISE_OptType[i];
-        if (t > 0 && t < 2048) { libVISE_ug_Count[t] = 0; }
-    }
+    libVISE_ug_Census += 1;
     for (i = 0; i < count; i += 1) {
         u = libVISE_port_UnitAt(p, i);
         t = libVISE_port_UnitType(u);
-        if (t <= 0 || t >= 2048 || t == worker || libVISE_port_TypeIsStructure(t) || !libVISE_port_TypeAttacks(t)) { continue; }
-        libVISE_ug_Count[t] += 1;
+        if (t <= 0 || t >= 2048 || t == worker || libVISE_port_TypeIsStructure(t) || !libVISE_port_UnitReady(u)) { continue; }
+        if (libVISE_port_TypeAttacks(t)) {
+            // Expensive fighters contribute more, with a cap so a few units cannot crowd out the army.
+            libVISE_ug_AddWeight(t, MaxI(1, MinI(6, libVISE_gf_ArmyValue(t) / 100)));
+        }
+        else if (libVISE_gf_ArmyOptionOf(p, t) >= 0) { libVISE_ug_AddWeight(t, 1); }
     }
-    // What the army is making counts too: every kind in use as ug_Planned units more (marines
-    // massed from two barracks deserve their weapons before they stand there).
-    for (i = p * 30; i < p * 30 + libVISE_OptCount[p]; i += 1) {
-        t = libVISE_OptType[i];
-        if (libVISE_OptOn[i] && t > 0 && t < 2048) { libVISE_ug_Count[t] += libVISE_ug_Planned; }
-    }
+    // Share a fixed forecast across production-ready options in proportion to the live army plan.
+    libVISE_ug_AddPlan(p, now);
     // The research worth most, on a free structure (or one whose requirement is missing).
     have = 0;
     bestW = 0;
     bestU = -1;
     bestE = -1;
     bestType = 0;
-    can = false;
+    chainW = 0;
+    chainU = -1;
+    chainE = -1;
+    chainType = 0;
+    utilityU = -1;
+    utilityType = 0;
+    utilityEntry = -1;
+    readyRelevant = false;
+    // The army has already reserved money for the next production prerequisite.
+    money = libVISE_gf_ArmyMoney(p, libVISE_ArmyKeep[p]) - libVISE_TechWantA[p];
+    gas = libVISE_port_Stock(p, 1) - libVISE_TechWantB[p];
     for (i = 0; i < count; i += 1) {
         u = libVISE_port_UnitAt(p, i);
-        t = libVISE_port_UnitType(u);
+        t = libVISE_port_UnitExactType(u);
         makes = libVISE_port_TypeMakes(t);
+        if (makes == 0) { continue; }
         counted = false;
+        free = libVISE_port_UnitReady(u) && libVISE_port_UnitIdle(u);
         for (e = 0; e < makes; e += 1) {
             if (libVISE_port_MakeKind(t, e) != libVISE_MAKE_Research) { continue; }
             upgrade = libVISE_port_MakeProduct(t, e);
+            if (upgrade <= 0 || upgrade > libVISE_port_UpgTotal || libVISE_port_UpgradeBegun(p, upgrade)) { continue; }
             w = libVISE_ug_Worth(upgrade);
-            if (w <= 0) { continue; }
+            if (w <= 0) {
+                if (utilityU < 0 && money > libVISE_ARMY_Spare && free &&
+                    !libVISE_ug_Blocked(p, libVISE_port_UnitBy(u), libVISE_port_MakeAt(t, e), now) &&
+                    money >= libVISE_port_MakeCost(t, e, 0) && gas >= libVISE_port_MakeCost(t, e, 1) &&
+                    libVISE_ug_UtilityResearch(upgrade) &&
+                    libVISE_gf_TechCan(p, u, t, e)) { utilityU = u; utilityType = t; utilityEntry = e; }
+                continue;
+            }
+            libVISE_ug_ProducerEpoch[upgrade] = libVISE_ug_Census;
             // A structure that researches for the army (built or going up).
             if (!counted) { have += 1; counted = true; }
-            if (!libVISE_port_UnitReady(u) || libVISE_port_UnitQueue(u) > 0 || libVISE_port_UpgradeBegun(p, upgrade)) { continue; }
-            if (w > bestW || (w == bestW && !can && libVISE_gf_TechCan(p, u, t, e))) {
-                bestW = w;
-                bestU = u;
-                bestE = e;
-                bestType = t;
-                can = libVISE_gf_TechCan(p, u, t, e);
+            if (!free) { continue; }
+            recipe = libVISE_port_MakeAt(t, e);
+            maker = libVISE_port_UnitBy(u);
+            if (libVISE_gf_TechCan(p, u, t, e)) {
+                if (libVISE_ug_Blocked(p, maker, recipe, now)) { continue; }
+                readyRelevant = true;
+                if (w <= bestW || money < libVISE_port_MakeCost(t, e, 0) || gas < libVISE_port_MakeCost(t, e, 1)) { continue; }
+                bestW = w; bestU = u; bestE = e; bestType = t;
+            }
+            else if (w > chainW && !libVISE_ug_CoolingDown(p, maker, recipe, now, true)) {
+                chainW = w; chainU = u; chainE = e; chainType = t;
             }
         }
     }
-    if (bestU >= 0 && can) {
-        if (libVISE_gf_ArmyMoney(p, libVISE_ArmyKeep[p]) >= libVISE_port_MakeCost(bestType, bestE, 0) && libVISE_port_Stock(p, 1) >= libVISE_port_MakeCost(bestType, bestE, 1)) {
-            if (libVISE_port_OrderResearch(bestU, libVISE_port_MakeProduct(bestType, bestE))) { libVISE_ug_Started[p] += 1; }
+    if (bestU >= 0) {
+        libVISE_ug_Request(p, bestU, bestType, bestE, false, now);
+        return;
+    }
+    // Other research may spend after the current production chain has been satisfied.
+    if (libVISE_TechWantA[p] > 0 || libVISE_TechWantB[p] > 0) { return; }
+    if (chainU >= 0 && now >= libVISE_ug_ChainAt[p]) {
+        if (libVISE_gf_TechDo(p, chainType, chainE, chainU, libVISE_ROLE_Tech, libVISE_ArmyKeep[p], count, false)) {
+            libVISE_ug_ChainAt[p] = now + 30;
+            libVISE_ug_Chains[p] = libVISE_ug_Chains[p] + 1;
+            return;
+        }
+        // A failed chain must leave room for other research on the next step.
+        libVISE_ug_Reject(p, libVISE_port_UnitBy(chainU), libVISE_port_MakeAt(chainType, chainE), now, true);
+    }
+    canBuild = libVISE_EcoHalls[p] >= libVISE_ug_Halls && now >= libVISE_ug_BuildAt[p];
+    bestType = 0;
+    if (canBuild) {
+        libVISE_ug_BuildAt[p] = now + 20;
+        // Open a missing research branch before starting optional research with unknown targets.
+        bestType = libVISE_ug_BuildChoice(p, true);
+        if (bestType != 0 && libVISE_gf_TechDo(p, bestType, -1, -1, libVISE_ROLE_Tech, libVISE_ArmyKeep[p], count, false)) {
+            libVISE_ug_Built[p] = libVISE_ug_Built[p] + 1;
+            return;
         }
     }
-    else if (bestU >= 0 && now >= libVISE_ug_ChainAt[p]) {
-        // What the best one asks for (an armory, a lair): the core's chain.
-        libVISE_ug_ChainAt[p] = now + 30;
-        if (libVISE_gf_TechDo(p, bestType, bestE, bestU, libVISE_ROLE_Tech, libVISE_ArmyKeep[p], count, false)) { libVISE_ug_Chains[p] += 1; }
+    if (!readyRelevant && chainU < 0 && utilityU >= 0) {
+        libVISE_ug_Request(p, utilityU, utilityType, utilityEntry, true, now);
+        return;
     }
-    // A structure that researches for the army, one, a second with one hall more.
-    if (libVISE_EcoHalls[p] < libVISE_ug_Halls || now < libVISE_ug_BuildAt[p]) { return; }
-    // Research structures: as many as halls (2 from the second hall, 3 from the third: the AI was
-    // behind the Elite's upgrades, the user), 3 at most.
-    if (have >= libVISE_EcoHalls[p] || have >= 3) { return; }
-    libVISE_ug_BuildAt[p] = now + 20;
-    bestW = 0;
-    bestType = 0;
-    for (i = 0; i < libVISE_TechKnownCount[p]; i += 1) {
-        t = libVISE_TechKnown[p * 64 + i];
-        if (!libVISE_port_TypeIsStructure(t)) { continue; }
-        w = libVISE_ug_TypeWorth(p, t);
-        if (w > bestW) { bestW = w; bestType = t; }
-    }
+    // Replicate capacity only when relevant producers are occupied.
+    if (!canBuild || bestType != 0 || readyRelevant || chainU >= 0 || have >= libVISE_EcoHalls[p] || have >= 3) { return; }
+    bestType = libVISE_ug_BuildChoice(p, false);
+    more = have > 0;
     if (bestType == 0) { return; }
-    if (libVISE_gf_TechDo(p, bestType, -1, -1, libVISE_ROLE_Tech, libVISE_ArmyKeep[p], count, have > 0)) { libVISE_ug_Built[p] += 1; }
+    if (libVISE_gf_TechDo(p, bestType, -1, -1, libVISE_ROLE_Tech, libVISE_ArmyKeep[p], count, more)) {
+        libVISE_ug_Built[p] = libVISE_ug_Built[p] + 1;
+    }
 }
 bool libVISE_ug_Tick_Func(bool testConds, bool runActions) {
     int p;
@@ -169,6 +408,7 @@ bool libVISE_ug_Tick_Func(bool testConds, bool runActions) {
     return true;
 }
 void libVISE_ug_Init() {
+    libVISE_TechManagedResearch = true;
     libVISE_ug_Tick = TriggerCreate("libVISE_ug_Tick_Func");
     TriggerAddEventTimePeriodic(libVISE_ug_Tick, 3.0, c_timeGame);
 }

@@ -6,7 +6,7 @@
 //   - an ability on the enemy (CAbilEffectTarget whose filters do not exclude enemies) is an area
 //     one when its effects (followed through sets, persistents and missiles) search an area
 //     (CEffectEnumArea), else a single-target one:
-//       area: on the enemy unit in reach with the most enemies round it (cs_Blast), when they are
+//       area: on the enemy unit in reach with the most affected enemies within the catalog radius, when they are
 //         cs_Crowd or more and fewer than cs_Own of ours are there;
 //       single: on the most dangerous enemy in reach (the highest worth: a tank, a battlecruiser),
 //         when it is worth cs_Worth or more;
@@ -18,12 +18,15 @@
 // ponytail: no look at what an ability does beyond area or single (damage, slow, shield, cloak).
 
 const fixed libCCAI_cs_Near = 7.0;
-const fixed libCCAI_cs_Reach = 2.0;
 const fixed libCCAI_cs_Blast = 2.5;
 const int libCCAI_cs_Crowd = 2;
 const int libCCAI_cs_Own = 2;
 const int libCCAI_cs_Rest = 3;
 const int libCCAI_cs_Worth = 100;
+const fixed libCCAI_cs_CoverThreat = 8.0;
+const fixed libCCAI_cs_CoverScan = 14.0;
+const fixed libCCAI_cs_CoverSearch = 8.0;
+const fixed libCCAI_cs_CoverGap = 2.5;
 // After an ability with no target (a stim, a shield: they last a while and some cost life).
 const int libCCAI_cs_RestInstant = 12;
 trigger libCCAI_cs_Tick;
@@ -33,18 +36,27 @@ bool[2048] libCCAI_cs_Known;
 string[8192] libCCAI_cs_Abil;
 int[8192] libCCAI_cs_Kind;
 fixed[8192] libCCAI_cs_Range;
+fixed[8192] libCCAI_cs_AreaRadius;
+unitfilter[8192] libCCAI_cs_AreaFilter;
+unitfilter[8192] libCCAI_cs_TargetFilter;
+bool[2048] libCCAI_cs_CoverType;
 int[4096] libCCAI_cs_RestUntil;
 int[16] libCCAI_cs_Cast;
+int[16] libCCAI_cs_CoverMoves;
 string[16] libCCAI_cs_Queue;
 
 // Whether an ability's effects search an area (followed 16 effects deep at most).
-bool libCCAI_cs_Area(string abil) {
+bool libCCAI_cs_Area(string abil, int slot) {
     int head;
     int tail;
     int k;
     int n;
     int cls;
+    fixed radius;
+    string impact;
+    string filters;
     string e;
+    string behavior;
     string link;
     if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogAbil, abil), "Effect")) { return false; }
     head = 0;
@@ -59,7 +71,24 @@ bool libCCAI_cs_Area(string abil) {
         head += 1;
         if (!CatalogEntryIsValid(c_gameCatalogEffect, e)) { continue; }
         cls = CatalogEntryClass(c_gameCatalogEffect, e);
-        if (cls == c_classIdCEffectEnumArea) { return true; }
+        if (cls == c_classIdCEffectEnumArea) {
+            // A single search ring can use its exact filters and radius when centred on the target.
+            // Keep the default estimate for multi-ring and source-centred effects.
+            impact = CatalogFieldValueGet(c_gameCatalogEffect, e, "ImpactLocation.Value", c_playerAny);
+            if (impact == null) { impact = ""; }
+            if (StringFind(impact, "Source", c_stringCase) < 1 && StringFind(impact, "Caster", c_stringCase) < 1 &&
+                CatalogFieldValueCount(c_gameCatalogEffect, e, "AreaArray", c_playerAny) == 1) {
+                radius = StringToFixed(CatalogFieldValueGet(c_gameCatalogEffect, e, "AreaArray[0].Radius", c_playerAny));
+                if (radius > 0.0) {
+                    libCCAI_cs_AreaRadius[slot] = radius;
+                    filters = CatalogFieldValueGet(c_gameCatalogEffect, e, "SearchFilters", c_playerAny);
+                    if (filters != null && filters != "" && filters != "-" && filters != "-;-") {
+                        libCCAI_cs_AreaFilter[slot] = UnitFilterStr(filters);
+                    }
+                }
+            }
+            return true;
+        }
         if (cls == c_classIdCEffectSet) {
             n = CatalogFieldValueCount(c_gameCatalogEffect, e, "EffectArray", c_playerAny);
             for (k = 0; k < n && tail < 16; k += 1) { libCCAI_cs_Queue[tail] = CatalogFieldValueGet(c_gameCatalogEffect, e, "EffectArray[" + IntToString(k) + "]", c_playerAny); tail += 1; }
@@ -73,6 +102,16 @@ bool libCCAI_cs_Area(string abil) {
         if (cls == c_classIdCEffectLaunchMissile) {
             link = CatalogFieldValueGet(c_gameCatalogEffect, e, "ImpactEffect", c_playerAny);
             if (tail < 16 && link != null && link != "") { libCCAI_cs_Queue[tail] = link; tail += 1; }
+            link = CatalogFieldValueGet(c_gameCatalogEffect, e, "LaunchEffect", c_playerAny);
+            if (tail < 16 && link != null && link != "") { libCCAI_cs_Queue[tail] = link; tail += 1; }
+        }
+        if (cls == c_classIdCEffectApplyBehavior && tail < 16) {
+            behavior = CatalogFieldValueGet(c_gameCatalogEffect, e, "Behavior", c_playerAny);
+            if (behavior != null && behavior != "" && CatalogEntryIsValid(c_gameCatalogBehavior, behavior) &&
+                CatalogEntryClass(c_gameCatalogBehavior, behavior) == c_classIdCBehaviorBuff) {
+                link = CatalogFieldValueGet(c_gameCatalogBehavior, behavior, "PeriodicEffect", c_playerAny);
+                if (link != null && link != "") { libCCAI_cs_Queue[tail] = link; tail += 1; }
+            }
         }
     }
     return false;
@@ -83,6 +122,7 @@ void libCCAI_cs_Learn(int type) {
     int k;
     int cls;
     int cut;
+    fixed reach;
     string id;
     string abil;
     string filters;
@@ -95,6 +135,9 @@ void libCCAI_cs_Learn(int type) {
         abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
         if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil)) { continue; }
         cls = CatalogEntryClass(c_gameCatalogAbil, abil);
+        // The engine owns default autocast and its target validators.
+        if ((cls == c_classIdCAbilEffectTarget || cls == c_classIdCAbilEffectInstant) &&
+            libCCAI_port_Flag(c_gameCatalogAbil, abil, "Flags[AutoCastOn]")) { continue; }
         if (cls == c_classIdCAbilEffectInstant) {
             // Not for a unit that changes form (its instant may be the way back: a liberator).
             if (libCCAI_fm_To[type * 4] != 0 || libCCAI_fm_Back[type] != "") { continue; }
@@ -109,17 +152,160 @@ void libCCAI_cs_Learn(int type) {
         filters = CatalogFieldValueGet(c_gameCatalogAbil, abil, "TargetFilters[0]", c_playerAny);
         cut = StringFind(filters, ";", c_stringCase);
         if (cut > 0 && StringFind(StringSub(filters, cut + 1, StringLength(filters)), "Enemy", c_stringCase) > 0) { continue; }
+        reach = StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, abil, "Range[0]", c_playerAny));
         libCCAI_cs_Abil[type * 4 + k] = abil;
         libCCAI_cs_Kind[type * 4 + k] = 3;
-        if (libCCAI_cs_Area(abil)) { libCCAI_cs_Kind[type * 4 + k] = 2; }
-        libCCAI_cs_Range[type * 4 + k] = StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, abil, "Range[0]", c_playerAny));
+        if (libCCAI_cs_Area(abil, type * 4 + k)) { libCCAI_cs_Kind[type * 4 + k] = 2; }
+        libCCAI_cs_Range[type * 4 + k] = reach;
         if (libCCAI_cs_Range[type * 4 + k] <= 0.0) { libCCAI_cs_Range[type * 4 + k] = 6.0; }
+        // Point-only and positive abilities cannot establish direct danger to a unit.
+        if (reach > 0.0 && filters != null && filters != "" && filters != "-" && filters != "-;-" &&
+            CatalogFieldValueGet(c_gameCatalogAbil, abil, "Alignment", c_playerAny) != "Positive") {
+            libCCAI_cs_TargetFilter[type * 4 + k] = UnitFilterStr(filters);
+        }
+        if (libCCAI_cs_Range[type * 4 + k] >= 7.0 &&
+            libCCAI_cs_Range[type * 4 + k] >= IntToFixed(libCCAI_port_TypeFight(type, 3)) / 10.0 + 2.0) {
+            libCCAI_cs_CoverType[type] = true;
+        }
         k += 1;
     }
 }
-unitgroup libCCAI_cs_Foes(int p, point at, fixed r) {
-    return UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, r), UnitFilter(1 << c_targetFilterVisible, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0);
+// Consider catalogued enemy-unit spells only against a visible caster.
+bool libCCAI_cs_SpellReachesUnit(int type, int owner, unit target, fixed distance, fixed margin) {
+    int i;
+    int slot;
+    if (type <= 0 || type >= 2048) { return false; }
+    if (!libCCAI_cs_Known[type]) { libCCAI_cs_Learn(type); }
+    for (i = 0; i < 4; i += 1) {
+        slot = type * 4 + i;
+        if (libCCAI_cs_TargetFilter[slot] == null || distance > libCCAI_cs_Range[slot] + margin) { continue; }
+        if (UnitFilterMatch(target, owner, libCCAI_cs_TargetFilter[slot])) { return true; }
+    }
+    return false;
 }
+
+unitgroup libCCAI_cs_Foes(int p, point at, fixed r) {
+    return libCCAI_port_VisibleEnemies(p, RegionCircle(at, r), 0, 1 << c_targetFilterStructure);
+}
+
+int libCCAI_cs_AreaHits(int player, unitgroup units, unitfilter filter) {
+    int i;
+    int hits;
+    int count;
+    count = UnitGroupCount(units, c_unitCountAll);
+    if (filter == null) { return count; }
+    hits = 0;
+    for (i = 1; i <= count; i += 1) {
+        if (UnitFilterMatch(UnitGroupUnit(units, i), player, filter)) { hits += 1; }
+    }
+    return hits;
+}
+int libCCAI_cs_AreaWorth(int player, int slot, point target) {
+    int foes;
+    fixed radius;
+    unitgroup friends;
+    unitfilter filter;
+    unitfilter mobile;
+    radius = libCCAI_cs_AreaRadius[slot];
+    if (radius <= 0.0) { radius = libCCAI_cs_Blast; }
+    filter = libCCAI_cs_AreaFilter[slot];
+    foes = libCCAI_cs_AreaHits(player, libCCAI_cs_Foes(player, target, radius), filter);
+    if (foes < libCCAI_cs_Crowd) { return 0; }
+    mobile = UnitFilter(0, 0, (1 << c_targetFilterStructure) + (1 << c_targetFilterMissile), 1 << (c_targetFilterDead - 32));
+    if (filter == null) {
+        friends = UnitGroup(null, player, RegionCircle(target, radius), mobile, 0);
+    }
+    else {
+        friends = UnitGroupAlliance(player, c_unitAllianceAlly, RegionCircle(target, radius), mobile, 0);
+    }
+    if (libCCAI_cs_AreaHits(player, friends, filter) >= libCCAI_cs_Own) { return 0; }
+    return foes;
+}
+// Move just past an armed ally, away from the nearest visible threat. The regular army
+// order stays queued so the caster rejoins the advance when the short move completes.
+void libCCAI_cs_Cover(int p, int uid, unit caster, int type, int now) {
+    int i;
+    int allyId;
+    int allyType;
+    int enemyType;
+    int cost;
+    int plane;
+    fixed d;
+    fixed threatDistance;
+    fixed enemyReach;
+    fixed threatReach;
+    fixed moveDistance;
+    fixed x;
+    fixed y;
+    point at;
+    point danger;
+    point anchor;
+    point best;
+    unit other;
+    unitgroup group;
+    order move;
+    bool air;
+    if (!libCCAI_cs_CoverType[type] || libCCAI_UnitJob[uid] == libCCAI_JOB_Away ||
+        libCCAI_ArmyMode[p] == libCCAI_ARMY_Gather ||
+        libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(uid)) < 0) { return; }
+    at = UnitGetPosition(caster);
+    air = UnitTestPlane(caster, c_planeAir);
+    plane = 0;
+    if (air) { plane = 1; }
+    threatDistance = libCCAI_cs_CoverScan + 1.0;
+    threatReach = 0.0;
+    danger = null;
+    group = libCCAI_cs_Foes(p, at, libCCAI_cs_CoverScan);
+    for (i = 1; i <= UnitGroupCount(group, c_unitCountAll); i += 1) {
+        other = UnitGroupUnit(group, i);
+        enemyType = libCCAI_port_TypeOf(UnitGetType(other));
+        if (libCCAI_port_TypeFight(enemyType, plane) <= 0) { continue; }
+        anchor = UnitGetPosition(other);
+        d = DistanceBetweenPoints(at, anchor);
+        enemyReach = libCCAI_port_ThreatReach(enemyType, plane) + 1.0;
+        if (d <= MaxF(libCCAI_cs_CoverThreat, enemyReach) && d < threatDistance) {
+            threatDistance = d;
+            threatReach = enemyReach;
+            danger = anchor;
+        }
+    }
+    if (danger == null) { return; }
+    best = null;
+    moveDistance = libCCAI_cs_CoverSearch;
+    group = UnitGroup(null, p, RegionCircle(at, libCCAI_cs_CoverSearch), UnitFilter(0, 0,
+        1 << c_targetFilterStructure, (1 << (c_targetFilterDead - 32))), 0);
+    for (i = 1; i <= UnitGroupCount(group, c_unitCountAll); i += 1) {
+        other = UnitGroupUnit(group, i);
+        if (other == caster || UnitTestPlane(other, c_planeAir) != air) { continue; }
+        allyId = libCCAI_port_UnitId(other);
+        if (allyId < 0 || libCCAI_UnitJob[allyId] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(allyId) ||
+            libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(allyId)) < 0) { continue; }
+        allyType = libCCAI_port_UnitExactType(allyId);
+        if (allyType <= 0 || allyType >= 2048 || libCCAI_cs_CoverType[allyType] || !libCCAI_port_TypeAttacks(allyType)) { continue; }
+        anchor = UnitGetPosition(other);
+        d = DistanceBetweenPoints(danger, anchor);
+        if (d < 0.5 || d + libCCAI_cs_CoverGap <= MaxF(threatDistance + 1.0, threatReach)) { continue; }
+        x = PointGetX(anchor) + (PointGetX(anchor) - PointGetX(danger)) * libCCAI_cs_CoverGap / d;
+        y = PointGetY(anchor) + (PointGetY(anchor) - PointGetY(danger)) * libCCAI_cs_CoverGap / d;
+        anchor = Point(x, y);
+        d = DistanceBetweenPoints(at, anchor);
+        if (d >= moveDistance || !RegionContainsPoint(RegionPlayableMap(), anchor)) { continue; }
+        if (!air) {
+            cost = libCCAI_port_PathCost(PointGetX(at), PointGetY(at), x, y);
+            if (cost < 0 || IntToFixed(cost) > 2.0 * d + 2.0) { continue; }
+        }
+        moveDistance = d;
+        best = anchor;
+    }
+    if (best == null) { return; }
+    libCCAI_port_ReadMakes(type);
+    if (libCCAI_port_TypeMove[type] == null || libCCAI_port_TypeMove[type] == "") { return; }
+    move = OrderTargetingPoint(AbilityCommand(libCCAI_port_TypeMove[type], 0), best);
+    if (UnitOrderIsValid(caster, move) && libCCAI_port_TryTacticalOrder(uid, caster, move, now)) {
+        libCCAI_cs_CoverMoves[p] += 1;
+    }
+}
+
 void libCCAI_cs_Player(int p) {
     int i;
     int j;
@@ -133,52 +319,78 @@ void libCCAI_cs_Player(int p) {
     int now;
     unit w;
     unit e;
-    unit pick;
+    order candidate;
+    order selected;
+    abilcmd command;
+    string current;
+    point target;
     unitgroup foes;
     now = libCCAI_port_Time();
     count = libCCAI_port_UnitCount(p);
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
-        t = libCCAI_port_UnitType(u);
-        if (u < 0 || u >= 4096 || t <= 0 || t >= 2048 || now < libCCAI_cs_RestUntil[u] || !libCCAI_port_UnitReady(u) || libCCAI_port_TypeIsStructure(t) || libCCAI_port_TypeGathers(t)) { continue; }
+        t = libCCAI_port_UnitExactType(u);
+        if (u < 0 || u >= 4096 || t <= 0 || t >= 2048 || !libCCAI_port_UnitReady(u) || libCCAI_port_TypeIsStructure(t) || libCCAI_port_TypeGathers(t)) { continue; }
         if (libCCAI_fm_Stock(p, t)) { continue; }
         if (!libCCAI_cs_Known[t]) { libCCAI_cs_Learn(t); }
         if (libCCAI_cs_Kind[t * 4] == 0) { continue; }
         w = libCCAI_port_UnitBy(u);
-        if (w == null) { continue; }
+        if (w == null || libCCAI_port_TacticalBusy(u, w)) { continue; }
+        current = "";
+        if (UnitOrderCount(w) > 0) { current = AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(w, 0))); }
+        for (k = 0; k < 4 && libCCAI_cs_Kind[t * 4 + k] != 0; k += 1) {
+            if (current == libCCAI_cs_Abil[t * 4 + k]) { break; }
+        }
+        if (k < 4 && libCCAI_cs_Kind[t * 4 + k] != 0) { continue; }
+        if (now < libCCAI_cs_RestUntil[u]) {
+            libCCAI_cs_Cover(p, u, w, t, now);
+            continue;
+        }
         for (k = 0; k < 4; k += 1) {
             at = t * 4 + k;
             if (libCCAI_cs_Kind[at] == 0) { break; }
+            command = AbilityCommand(libCCAI_cs_Abil[at], 0);
+            if (UnitCheckAbilCmdState(w, command, c_cmdStateIsAutoCast)) { continue; }
             if (libCCAI_cs_Kind[at] == 1) {
                 if (UnitGroupCount(libCCAI_cs_Foes(p, UnitGetPosition(w), libCCAI_cs_Near), c_unitCountAll) < libCCAI_cs_Crowd) { continue; }
-                if (UnitIssueOrder(w, Order(AbilityCommand(libCCAI_cs_Abil[at], 0)), c_orderQueueAddToFront)) {
+                candidate = Order(command);
+                if (UnitOrderIsValid(w, candidate) && libCCAI_port_TryTacticalOrder(u, w, candidate, now)) {
                     libCCAI_cs_Cast[p] += 1;
                     libCCAI_cs_RestUntil[u] = now + libCCAI_cs_RestInstant;
                     break;
                 }
                 continue;
             }
-            foes = libCCAI_cs_Foes(p, UnitGetPosition(w), libCCAI_cs_Range[at] + libCCAI_cs_Reach);
-            pick = null;
+            // Cast from the current position. A target outside spell range can pull a caster
+            // through its own frontline even if the engine accepts the queued order.
+            foes = libCCAI_cs_Foes(p, UnitGetPosition(w), libCCAI_cs_Range[at]);
             best = 0;
             for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
                 e = UnitGroupUnit(foes, j);
-                // Area: the thickest crowd; single: the most dangerous (the dearest).
-                if (libCCAI_cs_Kind[at] == 2) { n = UnitGroupCount(libCCAI_cs_Foes(p, UnitGetPosition(e), libCCAI_cs_Blast), c_unitCountAll); }
-                else { n = libCCAI_gf_ArmyValue(libCCAI_port_TypeOf(UnitGetType(e))); }
-                if (n > best) { best = n; pick = e; }
+                target = UnitGetPosition(e);
+                if (libCCAI_cs_Kind[at] == 2) {
+                    n = libCCAI_cs_AreaWorth(p, at, target);
+                    if (n <= best) { continue; }
+                }
+                else {
+                    n = libCCAI_gf_ArmyValue(libCCAI_port_TypeOf(UnitGetType(e)));
+                    if (n < libCCAI_cs_Worth || n <= best) { continue; }
+                }
+                candidate = OrderTargetingUnit(command, e);
+                if (!UnitOrderIsValid(w, candidate)) {
+                    candidate = OrderTargetingPoint(command, target);
+                    if (!UnitOrderIsValid(w, candidate)) { continue; }
+                }
+                best = n;
+                selected = candidate;
             }
-            if (pick == null) { continue; }
-            if (libCCAI_cs_Kind[at] == 2 && best < libCCAI_cs_Crowd) { continue; }
-            if (libCCAI_cs_Kind[at] == 3 && best < libCCAI_cs_Worth) { continue; }
-            if (libCCAI_cs_Kind[at] == 2 && UnitGroupCount(UnitGroup(null, p, RegionCircle(UnitGetPosition(pick), libCCAI_cs_Blast), UnitFilter(0, 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 0), c_unitCountAll) >= libCCAI_cs_Own) { continue; }
-            if (UnitIssueOrder(w, OrderTargetingUnit(AbilityCommand(libCCAI_cs_Abil[at], 0), pick), c_orderQueueAddToFront)
-                || UnitIssueOrder(w, OrderTargetingPoint(AbilityCommand(libCCAI_cs_Abil[at], 0), UnitGetPosition(pick)), c_orderQueueAddToFront)) {
+            if (best > 0 && libCCAI_port_TryTacticalOrder(u, w, selected, now)) {
                 libCCAI_cs_Cast[p] += 1;
                 libCCAI_cs_RestUntil[u] = now + libCCAI_cs_Rest;
                 break;
             }
         }
+        if (now >= libCCAI_cs_RestUntil[u]) { libCCAI_cs_Cover(p, u, w, t, now); }
     }
 }
 bool libCCAI_cs_Tick_Func(bool testConds, bool runActions) {

@@ -12,7 +12,8 @@
  *
  * Run from C:/MODDING/modkit-extensions-blizzard/starcraft2 (CARGO_TARGET_DIR must point at a
  * built kernel, see multiverse/runtime/tools/kernel-artifacts.ts):
- *   node_modules/.bin/tsx --tsconfig tsconfig.sc2-map.json <this file> [<map.SC2Map> <outDir> <name> --catalog=<snapshot.json>]
+ *   node_modules/.bin/tsx --tsconfig tsconfig.sc2-map.json <this file>
+ *   node_modules/.bin/tsx --tsconfig tsconfig.sc2-map.json <this file> <map.SC2Map> <outDir> <name> --catalog=<resolved-catalog.json> [--race=<id>]
  * Exit code 1 when a check fails. With a map it writes <outDir>/<name>-runtime-sites.json.
  *
  * ponytail: the world is assembled here from the navigation owner's functions, not by the
@@ -22,9 +23,10 @@
  */
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { loadFacts, type CatalogFacts } from './catalog-facts.ts'
+import { cutFacts, type CatalogFacts } from './catalog-facts.ts'
 
 const MODDING = 'C:/MODDING/'
 const blizzard = (path: string) => import(pathToFileURL(`${MODDING}modkit-extensions-blizzard/starcraft2/modules/${path}`).href)
@@ -63,9 +65,7 @@ const NATIVES = {
   libCCAI_port_MakeConsumes: native('portMakeConsumes', [I, I], 'boolean'),
   libCCAI_port_MakeKeeps: native('portMakeKeeps', [I, I], 'boolean'),
   libCCAI_port_MakeRange: native('portMakeRange', [I, I], I),
-  Sim_SpawnType: native('simSpawnType', [I], I),
-  Sim_SpawnMax: native('simSpawnMax', [I], I),
-  Sim_SpawnPeriod: native('simSpawnPeriod', [I], I),
+  Sim_SpawnFact: native('simSpawnFact', [I,I], I),
   libCCAI_port_MapWidth: native('portMapWidth', [], F),
   libCCAI_port_MapHeight: native('portMapHeight', [], F),
   libCCAI_port_Ground: native('portGround', [F, F], F),
@@ -185,24 +185,37 @@ function portPathCost(ax: fixed64, ay: fixed64, bx: fixed64, by: fixed64): i64
   return mv.math.fixedToI64(length)
 end
 `
-// What a hall spawns by itself is not in the catalog dump (it holds no behaviours): a rule of the
-// simulated world, by unit id. The AI is not told; in the game it just sees the larvae.
-const SIM_SPAWNS: Record<string, { unit: string; max: number; period: number }> = {
-  Hatchery: { unit: 'Larva', max: 3, period: 11 }, Lair: { unit: 'Larva', max: 3, period: 11 }, Hive: { unit: 'Larva', max: 3, period: 11 } }
 /** The catalog facts of the port, served from a cut of a real catalog: one Luau function per fact. */
 function factsStandIns(facts: CatalogFacts) {
-  const chain = (name: string, parameters: string, returns: string, fallback: string, rows: (readonly [string, string | number | boolean])[]) =>
-    `function ${name}(${parameters}): ${returns}\n${rows.map(([when, value]) => `  if ${when} then return ${value} end`).join('\n')}\n  return ${fallback}\nend`
+  const chain = (name: string, parameters: string, returns: string, fallback: string, rows: (readonly [string, string | number | boolean])[], prefix = '') =>
+    `function ${name}(${parameters}): ${returns}\n${prefix}${rows.map(([when, value]) => `  if ${when} then return ${value} end`).join('\n')}\n  return ${fallback}\nend`
   const types = facts.types.map((type, index) => [type, index] as const).slice(1)
   const perType = (name: string, returns: string, fallback: string, value: (type: CatalogFacts['types'][number]) => string | number | boolean | undefined) =>
     chain(name, 't: i64', returns, fallback, types.flatMap(([type, index]) => { const found = value(type); return found === undefined ? [] : [[`t == ${index}`, found] as const] }))
-  const perMake = (name: string, returns: string, fallback: string, value: (make: CatalogFacts['types'][number]['makes'][number]) => string | number | boolean | undefined) =>
-    chain(name, 't: i64, e: i64', returns, fallback, types.flatMap(([type, index]) => type.makes.flatMap((make, entry) => { const found = value(make); return found === undefined ? [] : [[`t == ${index} and e == ${entry}`, found] as const] })))
+  type Value = string | number | boolean
+  // One bounded key saves a comparison and branch per catalog row in the executable image.
+  const perPair = (name: string, returns: string, fallback: string, slots: number, rows: (type: CatalogFacts['types'][number]) => readonly (Value | undefined)[]) => {
+    const prefix = `  if t < 1 or t >= ${facts.types.length} or e < 0 or e >= ${slots} then return ${fallback} end\n  local key: i64 = t * ${slots} + e\n`
+    const values = types.flatMap(([type, index]) => rows(type).flatMap((value, entry) =>
+      value === undefined ? [] : [[index * slots + entry, value] as const]))
+    const cases: (readonly [string, Value])[] = []
+    for (let i = 0; i < values.length;) {
+      const [first, value] = values[i]!
+      let end = i + 1
+      while (end < values.length && values[end]![0] === first + end - i && values[end]![1] === value) end++
+      if (end - i >= 3) cases.push([`key >= ${first} and key <= ${first + end - i - 1}`, value])
+      else for (let current = i; current < end; current++) cases.push([`key == ${values[current]![0]}`, value])
+      i = end
+    }
+    return chain(name, 't: i64, e: i64', returns, fallback, cases, cases.length > 0 ? prefix : '')
+  }
+  const makeSlots = Math.max(1, ...types.map(([type]) => type.makes.length))
+  const perMake = (name: string, returns: string, fallback: string, value: (make: CatalogFacts['types'][number]['makes'][number]) => Value | undefined) =>
+    perPair(name, returns, fallback, makeSlots, type => type.makes.map(value))
   const whole = (food: number) => food < 0 ? -Math.ceil(-food) : Math.ceil(food)
-  const spawn = (type: CatalogFacts['types'][number]) => SIM_SPAWNS[type.id] !== undefined && facts.types.some(other => other.id === SIM_SPAWNS[type.id]!.unit) ? SIM_SPAWNS[type.id] : undefined
   return [
     `function portTypeCount(): i64 return ${facts.types.length - 1} end`,
-    chain('portTypeCost', 't: i64, kind: i64', 'i64', '0', types.flatMap(([type, index]) => type.cost.flatMap((cost, kind) => cost === 0 ? [] : [[`t == ${index} and kind == ${kind}`, cost] as const]))),
+    perPair('portTypeCost', 'i64', '0', 2, type => type.cost.map(cost => cost || undefined)),
     perType('portTypeFood', 'i64', '0', type => type.food === 0 ? undefined : whole(type.food)),
     perType('portTypeDropOff', 'boolean', 'false', type => type.dropOff || undefined),
     perType('portTypeHarvests', 'boolean', 'false', type => type.harvests || undefined),
@@ -215,9 +228,8 @@ function factsStandIns(facts: CatalogFacts) {
     perMake('portMakeConsumes', 'boolean', 'false', make => make.consumes || undefined),
     perMake('portMakeKeeps', 'boolean', 'false', make => make.keeps || undefined),
     perMake('portMakeRange', 'i64', '0', make => make.range || undefined),
-    perType('simSpawnType', 'i64', '0', type => spawn(type) && facts.types.findIndex(other => other.id === spawn(type)!.unit)),
-    perType('simSpawnMax', 'i64', '0', type => spawn(type)?.max),
-    perType('simSpawnPeriod', 'i64', '0', type => spawn(type)?.period),
+    perPair('simSpawnFact', 'i64', '0', 5, ({ spawn }) => spawn
+      ? [spawn.product, spawn.max, Math.ceil(spawn.period), spawn.count, spawn.start || undefined] : []),
   ].join('\n') + '\n'
 }
 // Read-back accessors: sim-only Galaxy over the core's own globals.
@@ -355,11 +367,57 @@ const FUEL = Number(process.env.SITES_FUEL ?? '50000000')
 const toFixed = (value: number) => ({ fixed64: BigInt(Math.round(value * 2 ** 32)) })
 const fromFixed = (value: unknown) => Number((value as { fixed64: bigint }).fixed64) / 2 ** 32
 
-/** Compile the AI sources against a port and start a kernel on the given world. */
-async function start(standIns: string, world?: { document: unknown; withRoster: boolean }) {
+/** Select the fixture's closed call graph before compiling to the bounded UVB format. */
+async function reachableSimulationSource(source: string, roots: string[]) {
+  const require = createRequire(pathToFileURL(`${MODDING}multiverse/package.json`))
+  const { luaSyntax } = await import(pathToFileURL(require.resolve('modkit-extension-lua/syntax')).href)
+  const parsed = (await luaSyntax()).parse(source, 'luau')
+  assert.equal(parsed.errors.length, 0, 'The projected simulation must be valid Luau')
+  const functions = new Map<string, { range: readonly [number, number]; body: unknown }>()
+  for (const node of parsed.chunk.body) {
+    if (node.type !== 'AstStatFunction' || node.name.type !== 'AstExprName') continue
+    const name = node.name.name
+    assert.ok(!functions.has(name), `Duplicate simulation function: ${name}`)
+    functions.set(name, { range: node.range, body: node.func.body })
+  }
+  const pending = [...roots]
+  const reachable = new Set<string>()
+  for (const name of pending) {
+    if (reachable.has(name)) continue
+    const fn = functions.get(name)
+    if (!fn) throw new Error(`Missing simulator function: ${name}`)
+    reachable.add(name)
+    const subtree: unknown[] = [fn.body]
+    while (subtree.length > 0) {
+      const node = subtree.pop()
+      if (!node || typeof node !== 'object') continue
+      const fields = node as Record<string, unknown>
+      if (fields.type === 'AstExprCall' && fields.func && typeof fields.func === 'object') {
+        const target = fields.func as Record<string, unknown>
+        if (target.type === 'AstExprName' && typeof target.name === 'string' && functions.has(target.name)) {
+          pending.push(target.name)
+        }
+      }
+      for (const child of Object.values(fields)) subtree.push(child)
+    }
+  }
+  const parts = []
+  let end = 0
+  for (const [name, { range: [first, last] }] of functions) {
+    if (reachable.has(name)) continue
+    parts.push(source.slice(end, first), source.slice(first, last).replace(/[^\r\n]/gu, ' '))
+    end = last
+  }
+  parts.push(source.slice(end))
+  return { text: parts.join(''), kept: reachable.size, total: functions.size }
+}
+
+/** Compile and verify one simulation image, then start a clean kernel for each case. */
+async function prepareSimulation(standIns: string, world?: { document: unknown; withRoster: boolean }) {
   const projection = await blizzard('galaxy/services/runtime/boolean-projection.ts')
   const authored = await blizzard('runtime/services/galaxy-authored-profile.ts')
   const { compileLuau } = await multiverse('runtime/compiler/index.ts')
+  const { reuseModuleConstants } = await multiverse('runtime/compiler/constants.ts')
   const { SIGNED32_ARITHMETIC_LUAU_SOURCE } = await multiverse('runtime/compiler/signed-integer.ts')
   const { encodeUvb } = await multiverse('specs/tools/uvb-binary.mjs')
   const { decodeCanonicalValue } = await multiverse('specs/tools/uv-value.mjs')
@@ -369,9 +427,33 @@ async function start(standIns: string, world?: { document: unknown; withRoster: 
   const { runtimeArtifactPaths } = await multiverse('runtime/tools/kernel-artifacts.ts')
   const registry = JSON.parse(readFileSync(`${MODDING}multiverse/specs/runtime/intrinsics.v1.json`, 'utf8'))
 
+  const simulatedPort = galaxy('sim/SimEconomy.galaxy')
+  const unitLimit = simulatedPort.match(/^const int SimEco_UnitLimit = (\d+);$/m)?.[1]
+  assert.ok(unitLimit, 'SimEconomy must declare its unit limit')
+  // These tables are indexed only by unit IDs from SimEconomy. Map cells, paths, type IDs and
+  // per-player tables keep their original dimensions.
+  const unitTables = new Set(['UnitJob', 'UnitNode', 'UnitAsked', 'UnitAskedAt', 'UnitAskedMaker',
+    'UnitAskedEntry', 'UnitAttachAt', 'UnitRestUntil', 'UnitNoAttach', 'UnitWave', 'UnitBornSeen',
+    'EcoHeldType', 'EcoHeldSince', 'EcoHeldTries', 'EcoHeldBorn', 'EcoHeldOwner'])
+  // The game harness reads these counters; the simulator does not need their write-only increments.
+  const army = galaxy('Army.galaxy')
+    // SimEconomy starts with empty enemy memory and never reports visible contacts.
+    .replace(/^    libCCAI_gf_ArmyKnow\(player, seen\);\r?$/mu, '')
+    .replace(/^    libCCAI_gf_FoeLearn\(player, seen\);\r?$/mu, '')
+    .replace(/^[ \t]*if \([^\r\n]+\) \{ (libCCAI_DbgMk\[\d+\]) = \1 \+ 1; \}\r?$/gm, '')
+    .replace(/^[ \t]*if \([^\r\n]+\) \{ libCCAI_DbgTrail\[[^\r\n]+; \}\r?$/gm, '')
+    .replace(/(libCCAI_Dbg(?:Mk|Pass|Known)\[\d+\]) = \1 \+ 1;/g, '')
+    .replace(/^[ \t]*if \(libCCAI_DbgDrops < 4\) \{\r?\n(?:[ \t]*libCCAI_DbgDrops?(?:\[.+?\] = | \+= )[^\r\n]+;\r?\n)+[ \t]*\}/gm, '')
+  assert.ok(!/libCCAI_Dbg(?:Mk|Pass|Known|Trail|Drop)\[|libCCAI_DbgDrops\s*[<+]/.test(army), 'A game-only counter is used by the scenario')
+  const economy = galaxy('Economy.galaxy').replace(/^[^\r\n]*\blibCCAI_DbgB\b[^\r\n]*\/\/ DBG\r?$/gm, '')
+  assert.ok(!/\blibCCAI_DbgB\b/.test(economy), 'A game-only order probe is used by the scenario')
+  const model = [economy, army].map(text => text.replace(
+    /^(int|bool)\[4096\] libCCAI_(\w+);$/gm,
+    (line, type, field) => unitTables.delete(field) ? `${type}[${unitLimit}] libCCAI_${field};` : line))
+  assert.equal(unitTables.size, 0, 'Unrecognized layout of the per-unit tables')
   const captured = projection.captureGalaxyRuntimeSources([{ fileName: 'sites.galaxy', includeNames: ['sites'],
-    text: [galaxy('PortRoles.galaxy'), galaxy('EnginePort.galaxy'), galaxy('sim/SimEconomy.galaxy'), galaxy('MapSites.galaxy'), galaxy('MapAreas.galaxy'),
-      galaxy('MapRoutes.galaxy'), galaxy('UnitModel.galaxy'), galaxy('Economy.galaxy'), galaxy('Army.galaxy'), ACCESSORS].join('\n') }], { root: 'sites.galaxy', prelude: [] })
+    text: [galaxy('PortRoles.galaxy'), galaxy('EnginePort.galaxy'), simulatedPort, galaxy('MapSites.galaxy'), galaxy('MapAreas.galaxy'),
+      galaxy('MapRoutes.galaxy'), galaxy('UnitModel.galaxy'), ...model, ACCESSORS].join('\n') }], { root: 'sites.galaxy', prelude: [] })
   assert.equal(captured.state, 'admitted', JSON.stringify(captured).slice(0, 800))
   const program = authored.prepareAuthoredGalaxyProgram({ captured: captured.value, namespace: 'ai.sites',
     integerLibrary: SIGNED32_ARITHMETIC_LUAU_SOURCE, natives: NATIVES, standIns: COMMON_STAND_INS + standIns,
@@ -388,8 +470,21 @@ async function start(standIns: string, world?: { document: unknown; withRoster: 
   }
   let lap = Date.now()
   const took = (what: string) => { console.log(`  ${what}: ${Date.now() - lap} ms`); lap = Date.now() }
-  const module = compileLuau(program.luau, { ...program.compile, scenarioBindings, file: 'sites.luau' })
-  console.log(`compiled: ${module.functions.length} functions, intrinsics ${module.requires.intrinsics.join(', ')}`)
+  const entrypoint = (name: string) => program.entrypoint(name).split('/').at(-1)!
+  const accessors = [...ACCESSORS.matchAll(/^(?:int|bool|fixed|void) (Sim_\w+)\(/gm)].map(match => entrypoint(match[1]!))
+  const coreFunctions = ['SitesBegin', 'SitesStep', 'AreasBegin', 'AreasStep', 'RoutesBegin', 'RoutesStep',
+    'LinkIsChoke', 'AreaAt', 'RouteFind', 'RouteFindAvoiding', 'ThreatAdd', 'ThreatClear', 'ArmyAirExtraWeight']
+  const roots = [
+    ...accessors, ...coreFunctions.map(name => entrypoint('libCCAI_gf_' + name)),
+    ...program.scenario.charts.flatMap(chart => (chart.initialize ?? []).map(action => action.function)),
+    ...(world?.withRoster ? ['addResource'] : []),
+  ]
+  const { text, kept, total } = await reachableSimulationSource(program.luau, roots)
+  console.log(`simulation call closure: ${kept}/${total} source functions`)
+  // Inlining grows this workload beyond the executable module budget.
+  const compiled = compileLuau(text, { ...program.compile, scenarioBindings, file: 'sites.luau', optimize: false })
+  const module = reuseModuleConstants(compiled)
+  console.log(`compiled: ${module.functions.length} functions, ${encodeUvb(module, { sourceMap: false }).byteLength} executable bytes`)
   took('compile')
   const schema = structuredClone(composition.scalarSchema)
   const definitions = structuredClone(composition.scalarAuthored)
@@ -401,18 +496,27 @@ async function start(standIns: string, world?: { document: unknown; withRoster: 
   took('verified composition')
   const binding = await compileVerifiedScalarBindings(receipt, { playerAddresses: ['sample/player/one'] })
   took('bindings')
-  const kernel = await KernelBridge.instantiate(new Uint8Array(readFileSync(fileURLToPath(runtimeArtifactPaths().wasm))))
-  kernel.initialize(binding.bytes, 7n, { entities: 1024, events: 4096, streams: 100, snapshotBytes: 8 << 20, ticksPerCall: 1000n })
-  took('kernel initialize')
-  const call = (name: string, ...args: unknown[]) => kernel.execute(name.includes('/') ? name : program.entrypoint(name), args as never, FUEL)
-  // The area grid in one State read through the canonical decoder, instead of one call per cell.
-  const areaGrid = (count: number): number[] => {
-    if (!Number.isSafeInteger(count) || count < 0) throw new RangeError('Invalid area grid length')
-    const value = decodeCanonicalValue(kernel.scenarioValue(program.address('libCCAI_AreaOf')), program.compile.arrayTypes)
-    if (!Array.isArray(value.value) || count > value.value.length) throw new RangeError('Area grid exceeds its declared State array')
-    return value.value.slice(0, count).map(Number)
+  const wasm = new Uint8Array(readFileSync(fileURLToPath(runtimeArtifactPaths().wasm)))
+  return async () => {
+    const started = Date.now()
+    const kernel = await KernelBridge.instantiate(wasm)
+    try {
+      kernel.initialize(binding.bytes, 7n, { entities: 1024, events: 4096, streams: 100, snapshotBytes: 8 << 20, ticksPerCall: 1000n })
+    } catch (error) {
+      kernel.dispose()
+      throw error
+    }
+    console.log(`  kernel initialize: ${Date.now() - started} ms`)
+    const call = (name: string, ...args: unknown[]) => kernel.execute(name.includes('/') ? name : program.entrypoint(name), args as never, FUEL)
+    // The area grid in one State read through the canonical decoder.
+    const areaGrid = (count: number): number[] => {
+      if (!Number.isSafeInteger(count) || count < 0) throw new RangeError('Invalid area grid length')
+      const value = decodeCanonicalValue(kernel.scenarioValue(program.address('libCCAI_AreaOf')), program.compile.arrayTypes)
+      if (!Array.isArray(value.value) || count > value.value.length) throw new RangeError('Area grid exceeds its declared State array')
+      return value.value.slice(0, count).map(Number)
+    }
+    return { kernel, call, areaGrid, resourceDefinition: binding.definitionIds.get('sample/unit/resource') }
   }
-  return { kernel, call, areaGrid, resourceDefinition: binding.definitionIds.get('sample/unit/resource') }
 }
 
 function analyse(call: (name: string, ...args: unknown[]) => unknown) {
@@ -454,9 +558,12 @@ function passages(call: Call) {
 }
 /** The cheapest route between two positions for a force with this front, as cautious (percent) as
  * asked about the danger this player knows; undefined when there is none. */
-function route(call: Call, from: readonly number[], to: readonly number[], front: number, player = 0, caution = 0) {
+function route(call: Call, from: readonly number[], to: readonly number[], front: number, player = 0, caution = 0, avoidLink = 0) {
   const area = (at: readonly number[]) => call('libCCAI_gf_AreaAt', toFixed(at[0]!), toFixed(at[1]!))
-  const count = Number(call('libCCAI_gf_RouteFind', area(from), area(to), BigInt(front), BigInt(player), BigInt(caution)))
+  const args = [area(from), area(to), BigInt(front), BigInt(player), BigInt(caution)]
+  const count = Number(avoidLink === 0
+    ? call('libCCAI_gf_RouteFind', ...args)
+    : call('libCCAI_gf_RouteFindAvoiding', ...args, BigInt(avoidLink)))
   if (count === 0) return undefined
   return { front, caution, cost: fromFixed(call('Sim_RouteCost')),
     areas: Array.from({ length: count }, (_, index) => Number(call('Sim_RouteArea', BigInt(index)))),
@@ -475,6 +582,7 @@ function economy(call: Call, player: number, start: readonly number[], seconds: 
   call('Sim_EcoMoney', p, BigInt(race.stock[0]), BigInt(race.stock[1]))
   for (const unit of race.start) call('Sim_EcoUnits', p, BigInt(unit.type), BigInt(unit.count), toFixed(start[0]!), toFixed(start[1]!))
   assert.equal(call('Sim_EcoBegin', p, BigInt(gasWanted)), true, `no unit model for ${raceId}`)
+  const startingWorkers = count(1, true)
   // What the core worked out by itself, with the catalog's names put back for people.
   const name = (type: unknown) => facts.types[Number(type)]!.id
   const model = [1, 2, 3, 4].map(role => { const r = BigInt(role); return { role: ROLES[role]!, type: name(call('Sim_ModelType', p, r)),
@@ -498,26 +606,42 @@ function economy(call: Call, player: number, start: readonly number[], seconds: 
   const structures = Array.from({ length: Number(call('Sim_EcoUnitTotal')) }, (_, unit) => ({ role: Number(call('Sim_EcoUnitRole', BigInt(unit))),
     ready: call('Sim_EcoUnitReady', BigInt(unit)) as boolean, position: [fromFixed(call('Sim_EcoUnitX', BigInt(unit))), fromFixed(call('Sim_EcoUnitY', BigInt(unit)))] }))
     .filter(unit => unit.role > 1)
-  return { player, race: raceId, model, timeline, structures }
+  return { player, race: raceId, startingWorkers, model, timeline, structures }
 }
 const blockedSeconds = (grown: { timeline: { blocked: number }[] }) => grown.timeline.reduce((sum, sample) => sum + sample.blocked, 0)
 const modelLine = (grown: ReturnType<typeof economy>) => `  model ${grown.race}: ${grown.model.map(m => `${m.role} ${m.type || 'none'} ${m.cost.join('/')} ${m.time} s ${m.kind} by ${m.makers.join(', ') || 'nothing'}${m.consumes ? ' (used up)' : ''}${m.provides ? ` +${m.provides}` : ''}`).join('; ')}`
 /** Seconds a worker could not be trained for want of supply alone. A poor start cannot avoid a few:
  * the money for supply and for the worker that fills the cap arrive together. */
 const BLOCKED_LIMIT = 20
-/** What must hold for any race on any map: nobody idle, nobody crowded, hardly ever out of supply. */
-const economyFaults = (grown: ReturnType<typeof economy>) => grown.timeline.flatMap(sample => [
-  ...(sample.idle > 0 ? [`economy ${grown.race}: ${sample.idle} worker-seconds left idle in the ten seconds to ${sample.time} s`] : []),
-  ...(sample.mostOnMineral > 3 ? [`economy ${grown.race}: ${sample.mostOnMineral} workers on one mineral node at ${sample.time} s`] : [])])
-  .concat(blockedSeconds(grown) > BLOCKED_LIMIT ? [`economy ${grown.race}: out of supply for ${blockedSeconds(grown)} s`] : [])
+/** A quiet economy must be able to train workers and grow into its available capacity. */
+function economyFaults(grown: ReturnType<typeof economy>) {
+  const failures = grown.timeline.flatMap(sample => [
+    ...(sample.idle > 0 ? [`economy ${grown.race}: ${sample.idle} worker-seconds left idle in the ten seconds to ${sample.time} s`] : []),
+    ...(sample.mostOnMineral > 3 ? [`economy ${grown.race}: ${sample.mostOnMineral} workers on one mineral node at ${sample.time} s`] : []),
+  ])
+  if (!grown.model[0]?.makers.length) failures.push(`economy ${grown.race}: no worker production recipe`)
+  const last = grown.timeline.at(-1)
+  if (last && last.capacity > grown.startingWorkers && last.workers <= grown.startingWorkers) {
+    failures.push(`economy ${grown.race}: workers did not grow beyond the starting ${grown.startingWorkers} despite spare capacity`)
+  }
+  const blocked = blockedSeconds(grown)
+  if (blocked > BLOCKED_LIMIT) failures.push(`economy ${grown.race}: out of supply for ${blocked} s`)
+  return failures
+}
 const economyLine = (s: ReturnType<typeof economy>['timeline'][number]) =>
   `  ${String(s.time).padStart(4)} s: workers ${s.workers}/${s.capacity} idle ${s.idle} blocked ${s.blocked} halls ${s.halls}+${s.hallsBuilding} supply ${s.supplyUsed}/${s.supplyCap} gas structures ${s.extractors} bank ${s.minerals}/${s.gas} gathered ${s.gathered.join('/')} most on a node ${s.mostOnMineral}/${s.mostOnGas}`
 
 async function synthetic() {
   const facts: CatalogFacts = JSON.parse(readFileSync(join(here, 'catalog-facts.newkirk.json'), 'utf8'))
-  const standIns = SYNTHETIC_STAND_INS + factsStandIns(facts)
-  const { kernel, call, areaGrid } = await start(standIns)
+  const boot = await prepareSimulation(SYNTHETIC_STAND_INS + factsStandIns(facts))
+  const { kernel, call, areaGrid } = await boot()
   try {
+    assert.equal(call('libCCAI_gf_ArmyAirExtraWeight', 0n, 100n, 40n, 10n), 0n, 'no air threat leaves the plan alone')
+    assert.equal(call('libCCAI_gf_ArmyAirExtraWeight', 50n, 100n, 40n, 10n), 10n, 'mixed threat brings the anti-air share to 40 percent')
+    assert.equal(call('libCCAI_gf_ArmyAirExtraWeight', 50n, 100n, 41n, 10n), 11n, 'round up to meet the target share')
+    assert.equal(call('libCCAI_gf_ArmyAirExtraWeight', 100n, 100n, 40n, 10n), 110n, 'all-air threat brings the anti-air share to 80 percent')
+    assert.equal(call('libCCAI_gf_ArmyAirExtraWeight', 50n, 100n, 40n, 16n), 0n, 'sufficient anti-air needs no extra weight')
+    console.log('Army production weights: all checks passed')
     const { steps, sites } = analyse(call)
     console.log(`steps ${steps}, sites ${JSON.stringify(sites)}`)
     assert.equal(sites.length, 2, 'two resource groups are bases; the nearly empty field is a wall')
@@ -561,6 +685,8 @@ async function synthetic() {
     const door = doors.find(candidate => candidate.id === scout.links.at(-1))!, other = doors.find(candidate => candidate !== door)!
     assert.ok(door !== undefined, 'the route enters the room through a door')
     assert.deepEqual(back.areas, [...scout.areas].reverse())
+    assert.equal(route(call, [59.5, 40.5], [85, 50], 0, 1, 0, door.id)!.links.at(-1), other.id,
+      'a supporting force uses the other door even with no threat on the main passage')
     const narrow = scout.links.map(id => links[id - 1]!.width).reduce((sum, width) => sum + (width < 12 ? 4 * (12 / width - 1) : 0), 0)
     assert.ok(narrow >= 8, 'a front of 12 through a door of 4')
     assert.ok(Math.abs(army.cost - scout.cost - narrow) < 0.01, `narrow passages cost ${army.cost - scout.cost}, expected ${narrow}`)
@@ -589,7 +715,7 @@ async function synthetic() {
     Prot: 'worker Probe 50/0 17 train Nexus; hall Nexus 400/0 100 build Probe; supply Pylon 100/0 25 build Probe; extractor Assimilator 75/0 30 build Probe',
     Zerg: 'worker Drone 50/0 17 train Larva used up; hall Hatchery 350/0 100 build Drone used up; supply Overlord 100/0 25 train Larva used up; extractor Extractor 75/0 30 build Drone used up' }
   for (const race of facts.races) {
-    const next = await start(standIns)
+    const next = await boot()
     try {
       prepare(next.call)
       const grown = economy(next.call, 1, [59.5, 40.5], 600, 1, facts, race.id)
@@ -616,9 +742,12 @@ async function synthetic() {
   console.log('MapSites, MapAreas, MapRoutes, UnitModel and Economy in the Runtime kernel, synthetic world: all checks passed')
 }
 
-async function onMap(source: string, outDir: string, name: string, catalogPath: string | undefined) {
+async function onMap(source: string, outDir: string, name: string, catalogPath: string, race?: string) {
   const lab = await import(pathToFileURL(join(here, 'map-lab.ts')).href)
   const { map, catalog, nav, spatial } = await lab.loadMap(source, catalogPath)
+  if (!Array.isArray(catalog?.entities) || catalog.entities.length === 0) {
+    throw new Error('--catalog must point to the map\'s resolved catalog with a nonempty entities array')
+  }
   const { projectSc2GroundTraversal } = await blizzard('map/shared/navigation/ground-traversal.ts')
   // The navigation owner's own ground policy: quarter cells, cliff steps, placed footprints.
   const ground = projectSc2GroundTraversal(map, catalog, { heightMap: { dim: [map.height.sizeX, map.height.sizeY],
@@ -648,18 +777,27 @@ async function onMap(source: string, outDir: string, name: string, catalogPath: 
     ] }], connections: [] }
   console.log(`world: ground ${ground.width}x${ground.height} quarter cells, build grid ${spatial.width}x${spatial.height}`)
 
-  // The unit facts of this map's own catalog; without a catalog, the cut kept beside this file.
-  const facts: CatalogFacts = catalogPath === undefined ? JSON.parse(readFileSync(join(here, 'catalog-facts.newkirk.json'), 'utf8')) : loadFacts(catalogPath, undefined, catalog)
+  const facts = cutFacts(catalog.entities, race)
   const resources = spatial.blockers.filter((blocker: { kind: string }) => blocker.kind === 'mineral' || blocker.kind === 'geyser')
-  const boot = async () => {
-    const booted = await start(worldStandIns(spatial.startLocations, spatial.width, spatial.height) + factsStandIns(facts), { document, withRoster: true })
-    for (const resource of resources)
-      booted.call('ai.sites/addResource', { defRef: booted.resourceDefinition }, { playerRef: 1n },
-        { pos: { space: 'main', x: toFixed(resource.x).fixed64, y: 0n, z: toFixed(resource.y).fixed64 } },
-        toFixed(resource.resources ?? 0), toFixed(resource.kind === 'geyser' ? 1 : 0))
-    return booted
+  if (spatial.startLocations.length > 0 && facts.races.length > 0 &&
+      !resources.some((resource: { kind: string; resources?: number }) => resource.kind === 'mineral' && (resource.resources ?? 0) > 0)) {
+    throw new Error('No mineable minerals resolved for the starting locations. Check the map objects and resource behaviors in --catalog.')
   }
   const started = Date.now()
+  const bootKernel = await prepareSimulation(worldStandIns(spatial.startLocations, spatial.width, spatial.height) + factsStandIns(facts), { document, withRoster: true })
+  const boot = async () => {
+    const booted = await bootKernel()
+    try {
+      for (const resource of resources)
+        booted.call('ai.sites/addResource', { defRef: booted.resourceDefinition }, { playerRef: 1n },
+          { pos: { space: 'main', x: toFixed(resource.x).fixed64, y: 0n, z: toFixed(resource.y).fixed64 } },
+          toFixed(resource.resources ?? 0), toFixed(resource.kind === 'geyser' ? 1 : 0))
+      return booted
+    } catch (error) {
+      booted.kernel.dispose()
+      throw error
+    }
+  }
   const { kernel, call, areaGrid } = await boot()
   try {
     console.log(`kernel ready with ${resources.length} resource entities in ${Date.now() - started} ms`)
@@ -759,7 +897,14 @@ async function onMap(source: string, outDir: string, name: string, catalogPath: 
   } finally { kernel.dispose() }
 }
 
-const [source, outDir, name, ...flags] = process.argv.slice(2)
-const run = source === undefined ? synthetic()
-  : onMap(source, outDir!, name!, flags.find(flag => flag.startsWith('--catalog='))?.slice('--catalog='.length))
-run.catch(error => { console.error(error); process.exitCode = 1 })
+async function main() {
+  const [source, outDir, name, ...flags] = process.argv.slice(2)
+  if (source === undefined) { await synthetic(); return }
+  const catalogPath = flags.find(flag => flag.startsWith('--catalog='))?.slice('--catalog='.length)
+  const race = flags.find(flag => flag.startsWith('--race='))?.slice('--race='.length)
+  if (!outDir || !name || !catalogPath) {
+    throw new Error('usage: runtime-map.ts <map.SC2Map> <outDir> <name> --catalog=<resolved-catalog.json> [--race=<id>]')
+  }
+  await onMap(source, outDir, name, catalogPath, race)
+}
+main().catch(error => { console.error(error); process.exitCode = 1 })

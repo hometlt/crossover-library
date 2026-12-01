@@ -23,6 +23,7 @@ const int libCCAI_fm_AirBonus = 250;
 trigger libCCAI_fm_Tick;
 // Per type, read once: up to four forms it morphs into and the abilities.
 bool[2048] libCCAI_fm_Known;
+bool[2048] libCCAI_fm_MobilityKnown;
 int[8192] libCCAI_fm_To;
 string[8192] libCCAI_fm_Abil;
 fixed[2048] libCCAI_fm_Speed;
@@ -35,6 +36,75 @@ int[4096] libCCAI_fm_IdleSince;
 const int libCCAI_fm_Calm = 5;
 int[16] libCCAI_fm_Changes;
 
+string libCCAI_fm_AbilityAt(string id, int index) {
+    return CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(index) + "].Link", c_playerAny);
+}
+
+string libCCAI_fm_MorphTarget(string abil) {
+    if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilMorph) { return ""; }
+    return CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[0].Unit", c_playerAny);
+}
+
+void libCCAI_fm_ReadMobility(int type) {
+    int i;
+    int n;
+    string id;
+    string abil;
+    if (libCCAI_fm_MobilityKnown[type]) { return; }
+    libCCAI_fm_MobilityKnown[type] = true;
+    id = libCCAI_port_TypeName[type];
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        abil = libCCAI_fm_AbilityAt(id, i);
+        if (abil != null && abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilMove) {
+            libCCAI_fm_Speed[type] = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, id, "Speed", c_playerAny));
+            return;
+        }
+    }
+    libCCAI_fm_Speed[type] = 0.0;
+}
+
+bool libCCAI_fm_HasReturn(string form, string original) {
+    int i;
+    int n;
+    n = CatalogFieldValueCount(c_gameCatalogUnit, form, "AbilArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        if (libCCAI_fm_MorphTarget(libCCAI_fm_AbilityAt(form, i)) == original) { return true; }
+    }
+    return false;
+}
+
+bool libCCAI_fm_OrdersMorph(string effect, string morph) {
+    return CatalogEntryIsValid(c_gameCatalogEffect, effect) && CatalogEntryClass(c_gameCatalogEffect, effect) == c_classIdCEffectIssueOrder &&
+        CatalogFieldValueGet(c_gameCatalogEffect, effect, "WhichUnit.Value", c_playerAny) == "Source" &&
+        CatalogFieldValueGet(c_gameCatalogEffect, effect, "Abil", c_playerAny) == morph;
+}
+
+// A visible instant command can do preparation before it issues the known return morph.
+// Only follow an issue-order effect or its immediate set, without scanning unrelated spells.
+string libCCAI_fm_ReturnWrapper(string id, int n, string morph) {
+    int i;
+    int k;
+    int count;
+    string abil;
+    string effect;
+    string child;
+    for (i = 0; i < n; i += 1) {
+        abil = libCCAI_fm_AbilityAt(id, i);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilEffectInstant) { continue; }
+        effect = CatalogFieldValueGet(c_gameCatalogAbil, abil, "Effect[0]", c_playerAny);
+        if (effect == null || effect == "" || !CatalogEntryIsValid(c_gameCatalogEffect, effect)) { continue; }
+        if (libCCAI_fm_OrdersMorph(effect, morph)) { return abil; }
+        if (CatalogEntryClass(c_gameCatalogEffect, effect) != c_classIdCEffectSet) { continue; }
+        count = CatalogFieldValueCount(c_gameCatalogEffect, effect, "EffectArray", c_playerAny);
+        for (k = 0; k < count; k += 1) {
+            child = CatalogFieldValueGet(c_gameCatalogEffect, effect, "EffectArray[" + IntToString(k) + "]", c_playerAny);
+            if (child != null && child != "" && libCCAI_fm_OrdersMorph(child, morph)) { return abil; }
+        }
+    }
+    return "";
+}
+
 void libCCAI_fm_Learn(int type) {
     int i;
     int n;
@@ -42,37 +112,28 @@ void libCCAI_fm_Learn(int type) {
     int to;
     string id;
     string abil;
+    string into;
     libCCAI_fm_Known[type] = true;
-    id = libCCAI_port_TypeName[type];
-    libCCAI_fm_Speed[type] = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, id, "Speed", c_playerAny));
     if (libCCAI_port_TypeIsStructure(type)) { return; }
+    id = libCCAI_port_TypeName[type];
     n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny);
-    // A form with no move ability stands, whatever its speed field says (a liberator in its ground
-    // mode has a speed, and no way to move: it stayed so all game, the user).
-    k = 0;
-    for (i = 0; i < n; i += 1) {
-        abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
-        if (abil != null && abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilMove) { k = 1; break; }
-    }
-    if (k == 0) { libCCAI_fm_Speed[type] = 0.0; }
-    if (libCCAI_fm_Speed[type] <= 0.0) {
-        for (i = 0; i < n; i += 1) {
-            abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
-            if (abil != null && abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilEffectInstant) { libCCAI_fm_Back[type] = abil; break; }
-        }
-    }
+    libCCAI_fm_ReadMobility(type);
     k = 0;
     for (i = 0; i < n && k < 4; i += 1) {
-        abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
-        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilMorph) { continue; }
-        to = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[0].Unit", c_playerAny));
-        if (to <= 0 || to >= 2048 || to == type || libCCAI_port_TypeIsStructure(to)) { continue; }
+        abil = libCCAI_fm_AbilityAt(id, i);
+        into = libCCAI_fm_MorphTarget(abil);
+        to = libCCAI_port_TypeOf(into);
+        if (to <= 0 || to >= 2048 || to == type || libCCAI_port_TypeIsStructure(to) || !libCCAI_fm_HasReturn(into, id)) { continue; }
+        libCCAI_fm_ReadMobility(to);
         libCCAI_fm_To[type * 4 + k] = to;
         libCCAI_fm_Abil[type * 4 + k] = abil;
+        if (libCCAI_fm_Speed[type] <= 0.0 && libCCAI_fm_Speed[to] > 0.0 && libCCAI_fm_Back[type] == "") {
+            libCCAI_fm_Back[type] = libCCAI_fm_ReturnWrapper(id, n, abil);
+        }
         k += 1;
-        if (!libCCAI_fm_Known[to]) { libCCAI_fm_Known[to] = true; libCCAI_fm_Learn(to); }
     }
 }
+
 // Whether the game's own tactical AI looks after a unit type for a player (the unit data names a
 // TacticalAIThink function - TriggerLibs/Tactical, about 60 of them - or the engine's own
 // TacticalAI, a siege tank's) and the player is a computer: the engine calls those for computer
@@ -101,10 +162,9 @@ bool libCCAI_fm_Stock(int p, int type) {
 // those are Siege's (tactics/Siege.galaxy), not decided here by the enemy near.
 bool libCCAI_fm_Pair(int type) {
     int k;
-    if (libCCAI_fm_To[type * 4] < 0) { return true; }
     for (k = 0; k < 4; k += 1) {
         if (libCCAI_fm_To[type * 4 + k] <= 0) { break; }
-        if (libCCAI_fm_Speed[libCCAI_fm_To[type * 4 + k]] <= 0.0) { return true; }
+        if ((libCCAI_fm_Speed[type] <= 0.0) != (libCCAI_fm_Speed[libCCAI_fm_To[type * 4 + k]] <= 0.0)) { return true; }
     }
     return false;
 }
@@ -145,14 +205,15 @@ void libCCAI_fm_Player(int p) {
     count = libCCAI_port_UnitCount(p);
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
-        t = libCCAI_port_UnitType(u);
-        if (u < 0 || u >= 4096 || t <= 0 || t >= 2048 || now < libCCAI_fm_RestUntil[u] || !libCCAI_port_UnitReady(u) || libCCAI_UnitJob[u] == libCCAI_JOB_Away) { continue; }
+        if (u < 0 || u >= 4096 || now < libCCAI_fm_RestUntil[u] || !libCCAI_port_UnitReady(u) || libCCAI_UnitJob[u] == libCCAI_JOB_Away) { continue; }
+        w = libCCAI_port_UnitBy(u);
+        if (w == null) { continue; }
+        t = libCCAI_port_TypeOf(UnitGetType(w));
+        if (t <= 0 || t >= 2048) { continue; }
         if (!libCCAI_fm_Known[t]) { libCCAI_fm_Learn(t); }
-        if (libCCAI_fm_Stock(p, t)) { continue; }
+        if (libCCAI_fm_Back[t] == "" && libCCAI_fm_Stock(p, t)) { continue; }
         // A standing unit with an ability back: used after fm_Calm seconds with nothing in reach.
         if (libCCAI_fm_Back[t] != "") {
-            w = libCCAI_port_UnitBy(u);
-            if (w == null) { continue; }
             reach = IntToFixed(libCCAI_port_TypeFight(t, 3)) / 10.0 + 2.0;
             if (UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), reach), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { libCCAI_fm_IdleSince[u] = now; continue; }
             if (libCCAI_fm_IdleSince[u] == 0) { libCCAI_fm_IdleSince[u] = now; }
@@ -163,8 +224,6 @@ void libCCAI_fm_Player(int p) {
             continue;
         }
         if (libCCAI_fm_To[t * 4] == 0 || libCCAI_fm_Pair(t)) { continue; }
-        w = libCCAI_port_UnitBy(u);
-        if (w == null) { continue; }
         moving = UnitOrderCount(w) > 0 && OrderGetAbilityCommand(UnitOrder(w, 0)) == AbilityCommand("move", 0);
         // What is near: the worth of the enemy on the ground and in the air, and the nearest one.
         foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libCCAI_fm_Near), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);

@@ -1,0 +1,90 @@
+// A profile may name a registered capability. Only executable code can register a handler.
+unit libCCAI_CapabilityUnit;
+string libCCAI_CapabilityId;
+int libCCAI_CapabilityPlayer;
+string libCCAI_CapabilityProduct;
+point libCCAI_CapabilityPoint;
+const int libCCAI_CAP_Declined = 0;
+const int libCCAI_CAP_Accepted = 1;
+const int libCCAI_CAP_Blocked = 2;
+const string libCCAI_CAP_Context = "libCCAI_Settings/capability-call/";
+
+bool libCCAI_gf_RegisterCapability(string id, trigger handler) {
+    string key;
+    trigger registered;
+    if (id == null || id == "" || StringLength(id) > 128) { return false; }
+    key = "libCCAI_Settings/capability/" + id;
+    if (handler == null) {
+        DataTableValueRemove(true, key);
+        return true;
+    }
+    if (DataTableValueExists(true, key)) {
+        registered = DataTableGetTrigger(true, key);
+        return registered == handler;
+    }
+    DataTableSetTrigger(true, key, handler);
+    return true;
+}
+
+trigger libCCAI_gf_CapabilityHandler(string id) {
+    string key;
+    if (id == null || id == "" || StringLength(id) > 128) { return null; }
+    key = "libCCAI_Settings/capability/" + id;
+    if (!DataTableValueExists(true, key)) { return null; }
+    return DataTableGetTrigger(true, key);
+}
+
+// Bind one player's catalog train command without intercepting the faction's other recipes.
+string libCCAI_gf_TrainCapabilityId(int player, string ability, int command) {
+    if (player < 1 || player > 15 || ability == null || ability == "" || command < 0) { return ""; }
+    return "train/" + IntToString(player) + "/" + ability + "/" + IntToString(command);
+}
+
+bool libCCAI_gf_UnregisterCapability(string id, trigger handler) {
+    if (handler == null || libCCAI_gf_CapabilityHandler(id) != handler) { return false; }
+    DataTableValueRemove(true, "libCCAI_Settings/capability/" + id);
+    return true;
+}
+
+void libCCAI_gf_CapabilityReply(int result) {
+    if (libCCAI_CapabilityUnit != null && result >= libCCAI_CAP_Declined && result <= libCCAI_CAP_Blocked) {
+        DataTableSetInt(true, libCCAI_CAP_Context + "Result", result);
+    }
+}
+
+int libCCAI_gf_InvokeCapability(trigger handler, int player, unit u, string id, string product, point target) {
+    int result;
+    if (handler == null || u == null || !UnitIsAlive(u) || UnitGetOwner(u) != player) { return libCCAI_CAP_Declined; }
+    if (libCCAI_CapabilityUnit != null) { return libCCAI_CAP_Blocked; }
+    libCCAI_CapabilityUnit = u;
+    libCCAI_CapabilityId = id;
+    libCCAI_CapabilityPlayer = player;
+    libCCAI_CapabilityProduct = product;
+    libCCAI_CapabilityPoint = target;
+    DataTableSetInt(true, libCCAI_CAP_Context + "Player", player);
+    DataTableSetUnit(true, libCCAI_CAP_Context + "Unit", u);
+    DataTableSetString(true, libCCAI_CAP_Context + "Id", id);
+    DataTableSetString(true, libCCAI_CAP_Context + "Product", product);
+    if (target != null) { DataTableSetPoint(true, libCCAI_CAP_Context + "Point", target); }
+    else { DataTableValueRemove(true, libCCAI_CAP_Context + "Point"); }
+    // Only an explicit decline may authorize the native fallback after a handler ran.
+    DataTableSetInt(true, libCCAI_CAP_Context + "Result", -1);
+    TriggerExecute(handler, false, true);
+    result = libCCAI_CAP_Blocked;
+    if (DataTableValueExists(true, libCCAI_CAP_Context + "Result")) {
+        result = DataTableGetInt(true, libCCAI_CAP_Context + "Result");
+    }
+    DataTableValueRemove(true, libCCAI_CAP_Context + "Player");
+    DataTableValueRemove(true, libCCAI_CAP_Context + "Unit");
+    DataTableValueRemove(true, libCCAI_CAP_Context + "Id");
+    DataTableValueRemove(true, libCCAI_CAP_Context + "Product");
+    DataTableValueRemove(true, libCCAI_CAP_Context + "Point");
+    DataTableValueRemove(true, libCCAI_CAP_Context + "Result");
+    libCCAI_CapabilityUnit = null;
+    libCCAI_CapabilityId = "";
+    libCCAI_CapabilityPlayer = 0;
+    libCCAI_CapabilityProduct = "";
+    libCCAI_CapabilityPoint = null;
+    if (result < libCCAI_CAP_Declined || result > libCCAI_CAP_Blocked) { return libCCAI_CAP_Blocked; }
+    return result;
+}

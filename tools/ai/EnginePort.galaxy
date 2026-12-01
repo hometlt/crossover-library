@@ -43,7 +43,16 @@ native int libCCAI_port_TypeResource(int type);
 // What a type can make: entries 0..TypeMakes-1. Kind 1: the product comes out of the maker;
 // 2: the maker places it at a position.
 // The index-th type a structure spawns by itself (a hatchery's larvae, a Xayid biomass hatchery's grubs), 0 none.
-int libCCAI_port_TypeSpawned(int type, int index) { return 0; }
+const int Sim_SPAWN_Product = 0;
+const int Sim_SPAWN_Max = 1;
+const int Sim_SPAWN_Period = 2;
+const int Sim_SPAWN_Count = 3;
+const int Sim_SPAWN_Start = 4;
+native int Sim_SpawnFact(int type, int field);
+int libCCAI_port_TypeSpawned(int type, int index) {
+    if (index != 0) { return 0; }
+    return Sim_SpawnFact(type, Sim_SPAWN_Product);
+}
 native int libCCAI_port_TypeMakes(int type);
 native int libCCAI_port_MakeProduct(int type, int entry);
 native int libCCAI_port_MakeTime(int type, int entry);

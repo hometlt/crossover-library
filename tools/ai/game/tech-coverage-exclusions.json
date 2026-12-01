@@ -1,0 +1,26 @@
+{
+  "Nod": [
+    {
+      "name": "RTSHighCommandPriorityCheat",
+      "why": "Служебная невидимая пристройка RTSShared, повышающая приоритет команд родительского здания. Юнит нельзя выбрать или использовать как игровую технологию.",
+      "onlyFromAbility": "RTSCommandPriority"
+    },
+    {
+      "name": "RTSLowCommandPriorityCheat",
+      "why": "Служебная невидимая пристройка RTSShared, понижающая приоритет команд родительского здания. Юнит нельзя выбрать или использовать как игровую технологию.",
+      "onlyFromAbility": "RTSCommandPriority"
+    }
+  ],
+  "GDI": [
+    {
+      "name": "RTSHighCommandPriorityCheat",
+      "why": "Служебная невидимая пристройка RTSShared, повышающая приоритет команд родительского здания. Юнит нельзя выбрать или использовать как игровую технологию.",
+      "onlyFromAbility": "RTSCommandPriority"
+    },
+    {
+      "name": "RTSLowCommandPriorityCheat",
+      "why": "Служебная невидимая пристройка RTSShared, понижающая приоритет команд родительского здания. Юнит нельзя выбрать или использовать как игровую технологию.",
+      "onlyFromAbility": "RTSCommandPriority"
+    }
+  ]
+}

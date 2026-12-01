@@ -1,0 +1,244 @@
+// Optional cumulative opening goals. The economy and tech planner still issue every order.
+const int libVISE_BO_Rows = 24;
+const int libVISE_BO_RowLimit = 150;
+const int libVISE_BO_TotalLimit = 600;
+int[384] libVISE_bo_Type;
+int[384] libVISE_bo_Count;
+int[16] libVISE_bo_Length;
+int[16] libVISE_bo_Row;
+int[16] libVISE_bo_Start;
+int[16] libVISE_bo_RowStart;
+
+bool libVISE_bo_Active(int player) {
+    return libVISE_bo_Row[player] < libVISE_bo_Length[player];
+}
+
+int libVISE_bo_RoleType(int player, string role) {
+    int slot;
+    slot = player * 8;
+    if (role == "Worker") { return libVISE_ModelType[slot + libVISE_ROLE_Worker]; }
+    if (role == "Hall") { return libVISE_ModelType[slot + libVISE_ROLE_Hall]; }
+    if (role == "Supply") { return libVISE_ModelType[slot + libVISE_ROLE_Supply]; }
+    if (role == "Extractor") { return libVISE_ModelType[slot + libVISE_ROLE_Extractor]; }
+    if (role == "Maker") { return libVISE_ArmyMaker[player]; }
+    if (role == "Army") { return libVISE_ArmyType[player]; }
+    return 0;
+}
+
+void libVISE_bo_Invalid(int player, int row) {
+    TriggerDebugOutput(1, StringToText("VISE OPEN invalid player=" + IntToString(player) +
+        " row=" + IntToString(row)), true);
+}
+
+void libVISE_bo_Load(int player) {
+    string instance;
+    string id;
+    string role;
+    int i;
+    int count;
+    int type;
+    int length;
+    int slot;
+    libVISE_bo_Length[player] = 0;
+    libVISE_bo_Row[player] = 0;
+    instance = libVISE_cfg_Instance[player];
+    if (instance == "" || libVISE_cfg_FieldCount("OpeningCount", c_userTypeInt) == 0) { return; }
+    if (libVISE_cfg_FieldCount("OpeningCount", c_userTypeInt) != libVISE_BO_Rows ||
+        libVISE_cfg_FieldCount("OpeningUnit", c_userTypeUnit) != libVISE_BO_Rows ||
+        libVISE_cfg_FieldCount("OpeningRole", c_userTypeString) != libVISE_BO_Rows) { libVISE_bo_Invalid(player, 0); return; }
+    length = 0;
+    for (i = 1; i <= libVISE_BO_Rows; i += 1) {
+        count = UserDataGetInt("UniversalAI", instance, "OpeningCount", i);
+        id = libVISE_cfg_UnitLink(instance, "OpeningUnit", i);
+        role = UserDataGetString("UniversalAI", instance, "OpeningRole", i);
+        if (count == 0 && libVISE_cfg_EmptyLink(id) && (role == null || role == "")) { continue; }
+        if (i != length + 1 || count < 1 || count > 200) { libVISE_bo_Invalid(player, i); return; }
+        type = 0;
+        if (role != null && role != "") {
+            if (libVISE_cfg_EmptyLink(id)) { type = libVISE_bo_RoleType(player, role); }
+        }
+        else if (!libVISE_cfg_EmptyLink(id) && CatalogEntryIsValid(c_gameCatalogUnit, id)) {
+            type = libVISE_port_TypeOf(id);
+        }
+        if (type <= 0) { libVISE_bo_Invalid(player, i); return; }
+        slot = player * libVISE_BO_Rows + length;
+        libVISE_bo_Type[slot] = type;
+        libVISE_bo_Count[slot] = count;
+        length += 1;
+    }
+    libVISE_bo_Length[player] = length;
+    libVISE_bo_Start[player] = libVISE_port_Time();
+    libVISE_bo_RowStart[player] = -1;
+}
+
+// Some producers are spawned by a structure and have no direct training recipe.
+bool libVISE_bo_SpawnMaker(int player, int type, int count) {
+    int i;
+    int j;
+    int source;
+    int candidate;
+    int spawned;
+    int base;
+    source = 0;
+    base = libVISE_port_TypeBase(type);
+    for (i = 0; i < libVISE_TechKnownCount[player]; i += 1) {
+        candidate = libVISE_TechKnown[player * 64 + i];
+        if (!libVISE_port_TypeIsStructure(candidate)) { continue; }
+        for (j = 0; j < 4; j += 1) {
+            spawned = libVISE_port_TypeSpawned(candidate, j);
+            if (spawned == 0) { break; }
+            if (libVISE_port_TypeBase(spawned) != base) { continue; }
+            if (libVISE_gf_ArmyHas(player, libVISE_port_TypeBase(candidate), count) > 0) { return true; }
+            if (source == 0) { source = candidate; }
+            break;
+        }
+    }
+    return source > 0 && libVISE_gf_TechDo(player, source, -1, -1, libVISE_ROLE_Tech, 0, count, false);
+}
+
+// The army model also knows recipes on transient producers such as spawned units.
+bool libVISE_bo_OrderArmyOption(int player, int type, int count) {
+    int option;
+    int at;
+    int i;
+    int uid;
+    int maker;
+    int entry;
+    option = libVISE_gf_ArmyOptionOf(player, type);
+    if (option < 0) { return false; }
+    at = player * 30 + option;
+    for (i = 0; i < count; i += 1) {
+        if (libVISE_port_UnitMaking(libVISE_port_UnitAt(player, i)) == type) { return true; }
+    }
+    for (i = 0; i < count; i += 1) {
+        uid = libVISE_port_UnitAt(player, i);
+        if (uid < 0 || !libVISE_port_UnitReady(uid) || !libVISE_port_TrainOpen(uid)) { continue; }
+        maker = libVISE_port_UnitExactType(uid);
+        entry = libVISE_gf_ArmyRecipe(player, uid, at, maker);
+        if (entry < 0 || libVISE_gf_ArmyMoney(player, 0) < libVISE_port_MakeCost(maker, entry, 0) ||
+            libVISE_port_Stock(player, 1) < libVISE_port_MakeCost(maker, entry, 1)) { continue; }
+        if (libVISE_port_OrderTrainRecipe(uid, type, maker, entry)) { return true; }
+    }
+    maker = libVISE_OptMaker[at];
+    entry = libVISE_OptEntry[at];
+    uid = libVISE_gf_TechUnitOf(player, maker, false, count);
+    if (uid >= 0) {
+        libVISE_gf_TechDo(player, maker, entry, uid, libVISE_ROLE_Tech, 0, count, false);
+    }
+    else if (libVISE_OptStruct[at] > 0) {
+        libVISE_gf_TechDo(player, libVISE_OptStruct[at], -1, -1, libVISE_ROLE_Tech, 0, count, false);
+    }
+    else {
+        libVISE_bo_SpawnMaker(player, maker, count);
+    }
+    return true;
+}
+
+void libVISE_bo_Order(int player, int type, int target, int ready, int count) {
+    int slot;
+    int mk;
+    int maker;
+    int uid;
+    int supply;
+    slot = player * 8;
+    supply = libVISE_ModelType[slot + libVISE_ROLE_Supply];
+    if (type != supply && libVISE_port_SupplyUsed(player) - MinI(0, libVISE_port_TypeFood(type)) > libVISE_port_SupplyCap(player)) {
+        libVISE_gf_EcoSupply(player);
+        return;
+    }
+    if (type == libVISE_ModelType[slot + libVISE_ROLE_Worker]) {
+        if (libVISE_EcoQueued[player] + ready < target && libVISE_gf_EcoAfford(player, libVISE_ROLE_Worker, 0)) {
+            libVISE_gf_EcoTrainOne(player, libVISE_ROLE_Worker);
+        }
+        return;
+    }
+    if (type == supply) {
+        if (libVISE_EcoSupplyComing[player] > 0 || libVISE_gf_EcoPendingCount(player, libVISE_ROLE_Supply) > 0 ||
+            !libVISE_gf_EcoAfford(player, libVISE_ROLE_Supply, 0)) { return; }
+        if (libVISE_ModelKind[slot + libVISE_ROLE_Supply] == libVISE_MAKE_Train) { libVISE_gf_EcoTrainOne(player, libVISE_ROLE_Supply); }
+        else if (libVISE_gf_EcoPlaceNearBases(player, libVISE_ROLE_Supply)) {
+            libVISE_gf_EcoBuild(player, libVISE_ROLE_Supply, libVISE_EcoPlaceX, libVISE_EcoPlaceY, -1);
+        }
+        return;
+    }
+    if (type == libVISE_ModelType[slot + libVISE_ROLE_Extractor]) {
+        libVISE_EcoGasWanted[player] = MaxI(libVISE_EcoGasWanted[player], target);
+        libVISE_gf_EcoGas(player);
+        return;
+    }
+    if (type == libVISE_ModelType[slot + libVISE_ROLE_Hall]) { libVISE_gf_EcoExpand(player); return; }
+    if (libVISE_port_TypeIsStructure(type)) {
+        if (libVISE_gf_ArmyHas(player, libVISE_port_TypeBase(type), count) == ready) {
+            libVISE_gf_TechDo(player, type, -1, -1, libVISE_ROLE_Tech, 0, count, ready > 0);
+        }
+        return;
+    }
+    if (libVISE_gf_ArmyMakeUnit(player, type, count)) { return; }
+    mk = libVISE_gf_TechMakerOf(player, type, libVISE_MAKE_Train);
+    if (mk < 0) {
+        if (!libVISE_bo_OrderArmyOption(player, type, count)) { libVISE_bo_SpawnMaker(player, type, count); }
+        return;
+    }
+    maker = libVISE_TechKnown[player * 64 + mk / 256];
+    uid = libVISE_gf_TechUnitOf(player, maker, false, count);
+    if (uid < 0) { libVISE_gf_TechDo(player, maker, -1, -1, libVISE_ROLE_Tech, 0, count, false); }
+    else { libVISE_gf_TechDo(player, maker, mk % 256, uid, libVISE_ROLE_Tech, 0, count, false); }
+}
+
+bool libVISE_bo_Step(int player) {
+    int row;
+    int slot;
+    int type;
+    int base;
+    int target;
+    int ready;
+    int count;
+    int i;
+    int uid;
+    int now;
+    int reserve;
+    if (!libVISE_bo_Active(player)) { return false; }
+    libVISE_gf_EcoMaintain(player);
+    count = libVISE_port_UnitCount(player);
+    now = libVISE_port_Time();
+    while (libVISE_bo_Row[player] < libVISE_bo_Length[player]) {
+        row = libVISE_bo_Row[player];
+        slot = player * libVISE_BO_Rows + row;
+        type = libVISE_bo_Type[slot];
+        base = libVISE_port_TypeBase(type);
+        target = libVISE_bo_Count[slot];
+        ready = 0;
+        for (i = 0; i < count; i += 1) {
+            uid = libVISE_port_UnitAt(player, i);
+            if (libVISE_port_UnitType(uid) == base && libVISE_port_UnitReady(uid)) { ready += 1; }
+        }
+        if (libVISE_bo_RowStart[player] < 0) {
+            libVISE_bo_RowStart[player] = now;
+            TriggerDebugOutput(1, StringToText("VISE OPEN goal player=" + IntToString(player) +
+                " row=" + IntToString(row + 1) + " unit=" + libVISE_port_TypeName[type] +
+                " target=" + IntToString(target) + " ready=" + IntToString(ready) +
+                " tick=" + IntToString(FixedToInt(GameGetMissionTime() * 16.0))), true);
+        }
+        if (ready < target) {
+            if (now - libVISE_bo_RowStart[player] >= libVISE_BO_RowLimit || now - libVISE_bo_Start[player] >= libVISE_BO_TotalLimit) {
+                TriggerDebugOutput(1, StringToText("VISE OPEN timeout player=" + IntToString(player) +
+                    " row=" + IntToString(row + 1)), true);
+                libVISE_bo_Length[player] = 0;
+                return true;
+            }
+            reserve = libVISE_EcoReserve;
+            libVISE_EcoReserve = 0;
+            libVISE_port_OpeningRow[player] = row + 1;
+            libVISE_port_OpeningPlayer = player;
+            libVISE_bo_Order(player, type, target, ready, count);
+            libVISE_port_OpeningPlayer = 0;
+            libVISE_EcoReserve = reserve;
+            return true;
+        }
+        libVISE_bo_Row[player] = row + 1;
+        libVISE_bo_RowStart[player] = -1;
+    }
+    TriggerDebugOutput(1, StringToText("VISE OPEN complete player=" + IntToString(player) +
+        " tick=" + IntToString(FixedToInt(GameGetMissionTime() * 16.0))), true);
+    return true;
+}

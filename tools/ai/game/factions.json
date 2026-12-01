@@ -370,7 +370,9 @@
       "deps": [
         "file:Mods/crossover-emperor/mods/Emperor-Data.SC2Mod"
       ],
-      "libs": []
+      "libs": [
+        "LibEMPR"
+      ]
     },
     "Harkonnen": {
       "apiRace": "Terran",
@@ -378,7 +380,9 @@
       "deps": [
         "file:Mods/crossover-emperor/mods/Emperor-Data.SC2Mod"
       ],
-      "libs": []
+      "libs": [
+        "LibEMPR"
+      ]
     },
     "Ordos": {
       "apiRace": "Terran",
@@ -386,7 +390,9 @@
       "deps": [
         "file:Mods/crossover-emperor/mods/Emperor-Data.SC2Mod"
       ],
-      "libs": []
+      "libs": [
+        "LibEMPR"
+      ]
     },
     "GENUSA": {
       "apiRace": "Terran",
@@ -394,7 +400,10 @@
       "deps": [
         "file:Mods/crossover-generals/mods/generals-data.SC2Mod"
       ],
-      "libs": []
+      "libs": [
+        "LibCAIR",
+        "LibRPWR"
+      ]
     },
     "GENChina": {
       "apiRace": "Terran",
@@ -402,13 +411,61 @@
       "deps": [
         "file:Mods/crossover-generals/mods/generals-data.SC2Mod"
       ],
-      "libs": []
+      "libs": [
+        "LibCAIR",
+        "LibRPWR"
+      ]
     },
     "GENGLA": {
       "apiRace": "Terran",
       "race": "GEN_GLA",
       "deps": [
         "file:Mods/crossover-generals/mods/generals-data.SC2Mod"
+      ],
+      "libs": [
+        "LibCAIR",
+        "LibRPWR"
+      ]
+    },
+    "Esch": {
+      "apiRace": "Zerg",
+      "race": "Esch",
+      "deps": [
+        "file:Mods/crossover-allraces/mods/Synoid-Data.SC2Mod"
+      ],
+      "libs": [
+        "LibSynd"
+      ]
+    },
+    "LuxoriaCoop": {
+      "apiRace": "Protoss",
+      "race": "LuxoriaCoop",
+      "deps": [
+        "file:Mods/crossover-allraces/mods/Luxoria-Data.SC2Mod"
+      ],
+      "libs": []
+    },
+    "BWTerran": {
+      "apiRace": "Terran",
+      "race": "BWTe",
+      "deps": [
+        "file:Mods/crossover-broodwar/mods/scevo-multi.SC2Mod"
+      ],
+      "libs": []
+    },
+    "BWProtoss": {
+      "apiRace": "Protoss",
+      "race": "BWPr",
+      "deps": [
+        "file:Mods/crossover-broodwar/mods/scevo-multi.SC2Mod"
+      ],
+      "libs": []
+    },
+    "BWZerg": {
+      "apiRace": "Zerg",
+      "race": "BWZe",
+      "deps": [
+        "file:Mods/crossover-broodwar/mods/scevo-multi.SC2Mod"
       ],
       "libs": []
     }

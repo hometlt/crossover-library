@@ -23,6 +23,7 @@ const int libVISE_fm_AirBonus = 250;
 trigger libVISE_fm_Tick;
 // Per type, read once: up to four forms it morphs into and the abilities.
 bool[2048] libVISE_fm_Known;
+bool[2048] libVISE_fm_MobilityKnown;
 int[8192] libVISE_fm_To;
 string[8192] libVISE_fm_Abil;
 fixed[2048] libVISE_fm_Speed;
@@ -35,6 +36,75 @@ int[4096] libVISE_fm_IdleSince;
 const int libVISE_fm_Calm = 5;
 int[16] libVISE_fm_Changes;
 
+string libVISE_fm_AbilityAt(string id, int index) {
+    return CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(index) + "].Link", c_playerAny);
+}
+
+string libVISE_fm_MorphTarget(string abil) {
+    if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilMorph) { return ""; }
+    return CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[0].Unit", c_playerAny);
+}
+
+void libVISE_fm_ReadMobility(int type) {
+    int i;
+    int n;
+    string id;
+    string abil;
+    if (libVISE_fm_MobilityKnown[type]) { return; }
+    libVISE_fm_MobilityKnown[type] = true;
+    id = libVISE_port_TypeName[type];
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        abil = libVISE_fm_AbilityAt(id, i);
+        if (abil != null && abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilMove) {
+            libVISE_fm_Speed[type] = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, id, "Speed", c_playerAny));
+            return;
+        }
+    }
+    libVISE_fm_Speed[type] = 0.0;
+}
+
+bool libVISE_fm_HasReturn(string form, string original) {
+    int i;
+    int n;
+    n = CatalogFieldValueCount(c_gameCatalogUnit, form, "AbilArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        if (libVISE_fm_MorphTarget(libVISE_fm_AbilityAt(form, i)) == original) { return true; }
+    }
+    return false;
+}
+
+bool libVISE_fm_OrdersMorph(string effect, string morph) {
+    return CatalogEntryIsValid(c_gameCatalogEffect, effect) && CatalogEntryClass(c_gameCatalogEffect, effect) == c_classIdCEffectIssueOrder &&
+        CatalogFieldValueGet(c_gameCatalogEffect, effect, "WhichUnit.Value", c_playerAny) == "Source" &&
+        CatalogFieldValueGet(c_gameCatalogEffect, effect, "Abil", c_playerAny) == morph;
+}
+
+// A visible instant command can do preparation before it issues the known return morph.
+// Only follow an issue-order effect or its immediate set, without scanning unrelated spells.
+string libVISE_fm_ReturnWrapper(string id, int n, string morph) {
+    int i;
+    int k;
+    int count;
+    string abil;
+    string effect;
+    string child;
+    for (i = 0; i < n; i += 1) {
+        abil = libVISE_fm_AbilityAt(id, i);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilEffectInstant) { continue; }
+        effect = CatalogFieldValueGet(c_gameCatalogAbil, abil, "Effect[0]", c_playerAny);
+        if (effect == null || effect == "" || !CatalogEntryIsValid(c_gameCatalogEffect, effect)) { continue; }
+        if (libVISE_fm_OrdersMorph(effect, morph)) { return abil; }
+        if (CatalogEntryClass(c_gameCatalogEffect, effect) != c_classIdCEffectSet) { continue; }
+        count = CatalogFieldValueCount(c_gameCatalogEffect, effect, "EffectArray", c_playerAny);
+        for (k = 0; k < count; k += 1) {
+            child = CatalogFieldValueGet(c_gameCatalogEffect, effect, "EffectArray[" + IntToString(k) + "]", c_playerAny);
+            if (child != null && child != "" && libVISE_fm_OrdersMorph(child, morph)) { return abil; }
+        }
+    }
+    return "";
+}
+
 void libVISE_fm_Learn(int type) {
     int i;
     int n;
@@ -42,37 +112,28 @@ void libVISE_fm_Learn(int type) {
     int to;
     string id;
     string abil;
+    string into;
     libVISE_fm_Known[type] = true;
-    id = libVISE_port_TypeName[type];
-    libVISE_fm_Speed[type] = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, id, "Speed", c_playerAny));
     if (libVISE_port_TypeIsStructure(type)) { return; }
+    id = libVISE_port_TypeName[type];
     n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny);
-    // A form with no move ability stands, whatever its speed field says (a liberator in its ground
-    // mode has a speed, and no way to move: it stayed so all game, the user).
-    k = 0;
-    for (i = 0; i < n; i += 1) {
-        abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
-        if (abil != null && abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilMove) { k = 1; break; }
-    }
-    if (k == 0) { libVISE_fm_Speed[type] = 0.0; }
-    if (libVISE_fm_Speed[type] <= 0.0) {
-        for (i = 0; i < n; i += 1) {
-            abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
-            if (abil != null && abil != "" && CatalogEntryIsValid(c_gameCatalogAbil, abil) && CatalogEntryClass(c_gameCatalogAbil, abil) == c_classIdCAbilEffectInstant) { libVISE_fm_Back[type] = abil; break; }
-        }
-    }
+    libVISE_fm_ReadMobility(type);
     k = 0;
     for (i = 0; i < n && k < 4; i += 1) {
-        abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
-        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilMorph) { continue; }
-        to = libVISE_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[0].Unit", c_playerAny));
-        if (to <= 0 || to >= 2048 || to == type || libVISE_port_TypeIsStructure(to)) { continue; }
+        abil = libVISE_fm_AbilityAt(id, i);
+        into = libVISE_fm_MorphTarget(abil);
+        to = libVISE_port_TypeOf(into);
+        if (to <= 0 || to >= 2048 || to == type || libVISE_port_TypeIsStructure(to) || !libVISE_fm_HasReturn(into, id)) { continue; }
+        libVISE_fm_ReadMobility(to);
         libVISE_fm_To[type * 4 + k] = to;
         libVISE_fm_Abil[type * 4 + k] = abil;
+        if (libVISE_fm_Speed[type] <= 0.0 && libVISE_fm_Speed[to] > 0.0 && libVISE_fm_Back[type] == "") {
+            libVISE_fm_Back[type] = libVISE_fm_ReturnWrapper(id, n, abil);
+        }
         k += 1;
-        if (!libVISE_fm_Known[to]) { libVISE_fm_Known[to] = true; libVISE_fm_Learn(to); }
     }
 }
+
 // Whether the game's own tactical AI looks after a unit type for a player (the unit data names a
 // TacticalAIThink function - TriggerLibs/Tactical, about 60 of them - or the engine's own
 // TacticalAI, a siege tank's) and the player is a computer: the engine calls those for computer
@@ -101,10 +162,9 @@ bool libVISE_fm_Stock(int p, int type) {
 // those are Siege's (tactics/Siege.galaxy), not decided here by the enemy near.
 bool libVISE_fm_Pair(int type) {
     int k;
-    if (libVISE_fm_To[type * 4] < 0) { return true; }
     for (k = 0; k < 4; k += 1) {
         if (libVISE_fm_To[type * 4 + k] <= 0) { break; }
-        if (libVISE_fm_Speed[libVISE_fm_To[type * 4 + k]] <= 0.0) { return true; }
+        if ((libVISE_fm_Speed[type] <= 0.0) != (libVISE_fm_Speed[libVISE_fm_To[type * 4 + k]] <= 0.0)) { return true; }
     }
     return false;
 }
@@ -145,14 +205,15 @@ void libVISE_fm_Player(int p) {
     count = libVISE_port_UnitCount(p);
     for (i = 0; i < count; i += 1) {
         u = libVISE_port_UnitAt(p, i);
-        t = libVISE_port_UnitType(u);
-        if (u < 0 || u >= 4096 || t <= 0 || t >= 2048 || now < libVISE_fm_RestUntil[u] || !libVISE_port_UnitReady(u) || libVISE_UnitJob[u] == libVISE_JOB_Away) { continue; }
+        if (u < 0 || u >= 4096 || now < libVISE_fm_RestUntil[u] || !libVISE_port_UnitReady(u) || libVISE_UnitJob[u] == libVISE_JOB_Away) { continue; }
+        w = libVISE_port_UnitBy(u);
+        if (w == null) { continue; }
+        t = libVISE_port_TypeOf(UnitGetType(w));
+        if (t <= 0 || t >= 2048) { continue; }
         if (!libVISE_fm_Known[t]) { libVISE_fm_Learn(t); }
-        if (libVISE_fm_Stock(p, t)) { continue; }
+        if (libVISE_fm_Back[t] == "" && libVISE_fm_Stock(p, t)) { continue; }
         // A standing unit with an ability back: used after fm_Calm seconds with nothing in reach.
         if (libVISE_fm_Back[t] != "") {
-            w = libVISE_port_UnitBy(u);
-            if (w == null) { continue; }
             reach = IntToFixed(libVISE_port_TypeFight(t, 3)) / 10.0 + 2.0;
             if (UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), reach), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { libVISE_fm_IdleSince[u] = now; continue; }
             if (libVISE_fm_IdleSince[u] == 0) { libVISE_fm_IdleSince[u] = now; }
@@ -163,8 +224,6 @@ void libVISE_fm_Player(int p) {
             continue;
         }
         if (libVISE_fm_To[t * 4] == 0 || libVISE_fm_Pair(t)) { continue; }
-        w = libVISE_port_UnitBy(u);
-        if (w == null) { continue; }
         moving = UnitOrderCount(w) > 0 && OrderGetAbilityCommand(UnitOrder(w, 0)) == AbilityCommand("move", 0);
         // What is near: the worth of the enemy on the ground and in the air, and the nearest one.
         foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libVISE_fm_Near), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);

@@ -25,6 +25,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { Scanner, SyntaxKind } from 'file:///C:/MODDING/modkit-extensions-blizzard/starcraft2/dist/modules/galaxy/language-core/index.js'
 import { writeDocumentHeader } from 'file:///C:/MODDING/modkit-extensions-blizzard/starcraft2/dist/modules/mod/codecs/document-metadata/core/document-header.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -32,20 +33,47 @@ const args = process.argv.slice(2)
 // --vise: build ViseAI.SC2Mod instead: the same switch, with the universal AI engine (tools/ai) as the custom AI that plays every
 // computer whose mode is not set (the default mode of a melee computer is 3 there), into crossover-library/mods.
 // --vise-test: ViseAITest.SC2Mod beside this script, a computer of any race (stock too) with no mode set is played by the universal AI: a test of the
-// engine on stock races, which the real mod leaves to the game's AI (tools/ai/game/vise-smoke.mjs --test-mod).
+// engine on stock races and a migration fixture with no embedded custom race profiles.
 const viseTest = args.includes('--vise-test')
 const vise = args.includes('--vise') || viseTest
-const out = path.join(args.find(argument => !argument.startsWith('--')) ?? (vise && !viseTest ? path.resolve(here, '..', '..', '..', 'mods') : here), viseTest ? 'ViseAITest.SC2Mod' : vise ? 'ViseAI.SC2Mod' : 'UniversalAISwitch.SC2Mod')
+const viseData = args.includes('--vise-data')
+// Migration build: rely on external UserData for every custom race correction.
+const requestedStockConfigOnly = args.includes('--stock-config-only')
+const stockConfigOnly = viseTest || requestedStockConfigOnly
+const outputRoot = args.find(argument => !argument.startsWith('--'))
+if (requestedStockConfigOnly && (!vise || (!viseTest && !outputRoot))) throw new Error('--stock-config-only needs --vise with an explicit output directory or --vise-test')
+if (viseData && vise) throw new Error('Build the schema and the AI separately')
+const out = path.join(outputRoot ?? (viseData || (vise && !viseTest) ? path.resolve(here, '..', '..', '..', 'mods') : here), viseData ? 'ViseAIData.SC2Mod' : viseTest ? 'ViseAITest.SC2Mod' : vise ? 'ViseAI.SC2Mod' : 'UniversalAISwitch.SC2Mod')
 const stock = args.find(argument => argument.startsWith('--stock='))?.slice(8) ?? 'C:/MODDING/references/SC2GameData/mods/void.sc2mod/base.sc2data/TriggerLibs'
 const DEPENDENCY = 'bnet:Void (Mod)/0.0/999,file:Mods/Void.SC2Mod'
 const RACES = [['Terran', 'Terr'], ['Zerg', 'Zerg'], ['Protoss', 'Prot']]
 const ENTRIES = ['DebugCallback', 'AINewUnit', 'AIGetScout', 'AIEarlyDefScout', 'AIWaveThink', 'AIMelee']
-const file = (name, text) => { mkdirSync(path.dirname(path.join(out, name)), { recursive: true }); writeFileSync(path.join(out, name), text) }
+// Source comments may cite faction-specific regressions. Keep them out of race-neutral packages.
+function stripGalaxyComments(text) {
+  const scanner = new Scanner()
+  scanner.setText(text)
+  const parts = []
+  let cursor = 0
+  for (let token = scanner.scan(); token !== SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    if (token !== SyntaxKind.SingleLineCommentTrivia) continue
+    const start = scanner.getTokenPos()
+    parts.push(text.slice(cursor, start))
+    cursor = start + scanner.getTokenText().length
+  }
+  parts.push(text.slice(cursor))
+  return parts.join('')
+}
+
+const file = (name, text) => {
+  const target = path.join(out, name)
+  mkdirSync(path.dirname(target), { recursive: true })
+  writeFileSync(target, stockConfigOnly && name.endsWith('.galaxy') ? stripGalaxyComments(text) : text)
+}
 
 file('ComponentList.SC2Components', `<?xml version="1.0" encoding="utf-8"?>
 <Components>
     <DataComponent Type="info">DocumentInfo</DataComponent>
-</Components>
+${viseData || vise ? '    <DataComponent Type="gada">GameData</DataComponent>\n' : ''}</Components>
 `)
 file('DocumentInfo', `<?xml version="1.0" encoding="utf-8"?>
 <DocInfo>
@@ -58,8 +86,21 @@ writeFileSync(path.join(out, 'DocumentHeader'), writeDocumentHeader({
   magic: 'H2CS', unknown1: 8, unknown2: 21298, flags: 1281, headerSize: 3584, timestamp1: 93333, timestamp2: 93333,
   unknown3: 2, hash1: 1240127887, hash2: 1240127887, reserved: new Uint8Array(8),
   dependencies: [DEPENDENCY],
-  entries: [{ key: 'DocInfo/Name', type: 'SUne', value: vise ? 'Vise AI' : 'Universal AI Switch' }, { key: 'DocInfo/DescLong', type: 'SUne', value: vise ? 'The universal AI for any map or mod: it plays the computer players of any race (a stock race or the own race of a mod).' : 'Per player: the game AI of any stock race, the map script AI, or a custom AI.' }],
+  entries: [{ key: 'DocInfo/Name', type: 'SUne', value: viseData ? 'Vise AI Data' : vise ? 'Vise AI' : 'Universal AI Switch' }, { key: 'DocInfo/DescLong', type: 'SUne', value: viseData ? 'User data schema for Vise AI melee profiles.' : vise ? 'The universal AI for any map or mod: it plays the computer players of any race (a stock race or the own race of a mod).' : 'Per player: the game AI of any stock race, the map script AI, or a custom AI.' }],
 }))
+
+if (viseData) {
+  file('Base.SC2Data/GameData.xml', '<Includes>\n    <Catalog path="GameData/UniversalAI.xml" />\n</Includes>\n')
+  file('Base.SC2Data/GameData/UniversalAI.xml', readFileSync(path.join(here, '..', 'UniversalAI.UserData.xml'), 'utf8'))
+  console.log(`written ${out}`)
+  process.exit(0)
+}
+
+if (vise) {
+  // The faction can test this catalog entry before looking up a runtime trigger by name.
+  file('Base.SC2Data/GameData.xml', '<Includes>\n    <Catalog path="GameData/ViseAIMeleeBridge.xml" />\n</Includes>\n')
+  file('Base.SC2Data/GameData/ViseAIMeleeBridge.xml', '<Catalog>\n    <CUser id="ViseAIMeleeBridgeV1">\n        <Fields index="0" Id="Version" Type="Int" Count="1"/>\n    </CUser>\n</Catalog>\n')
+}
 
 file('Base.SC2Data/TriggerLibs/Computer.galaxy', `//==================================================================================================
 //  Computer script of the Universal AI Switch (generated by make-ai-switch.mjs): the stock
@@ -108,53 +149,53 @@ const call = (name, race, signature, args, custom, returns) => `${signature.repl
     if (mode == 3) { ${returns ? 'return ' : ''}${custom}(${args});${returns ? '' : ' return;'} }
     ${returns ? 'return ' : ''}${name}${race}Native(${args});
 }`
-// The races of other mods (--races=A,B, or the ids in tib-data's RaceData.xml): the game asks for the entry points of the race the
-// lobby gave a computer, a mod's race has none, and the computer then does nothing (a Random opponent beside such a mod). They get the
-// entry points too, and play as the stock race the map script made the player (PlayerRace), the Terran one when none of the three.
-const racesArg = args.find(argument => argument.startsWith('--races='))?.slice(8)
-const modRaces = 'F:/GAMES/Blizzard/StarCraft II/Mods/crossover-tiberium/mods/tib-data.SC2Mod/Base.SC2Data/GameData/RaceData.xml'
-// Every race id the mods installed beside the game define (tib-data, the All Races factions, factions.json): a Random opponent may get any of them.
-const raceIdsIn = file => [...readFileSync(file, 'utf8').matchAll(/<CRace id="([A-Za-z0-9_]+)"/gu)].map(match => match[1])
-const walkXml = directory => existsSync(directory) ? readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walkXml(path.join(directory, entry.name)) : entry.name.toLowerCase().endsWith('.xml') ? [path.join(directory, entry.name)] : []) : []
-const modsRoot = 'F:/GAMES/Blizzard/StarCraft II/Mods'
-// The All Races mods: Mods/allraces-factions before, Mods/crossover-allraces/mods now.
-const allRacesDirs = ['allraces-factions', 'crossover-allraces/mods'].map(name => path.join(modsRoot, name)).filter(directory => existsSync(directory))
-const allRacesMods = allRacesDirs.flatMap(directory => readdirSync(directory).filter(name => name.toLowerCase().endsWith('.sc2mod')).map(name => path.join(directory, name)))
-const scanned = allRacesMods.flatMap(directory => walkXml(path.join(directory, 'Base.SC2Data/GameData')).flatMap(raceIdsIn))
-// ViseAI: every mod beside the game (Mods/*.SC2Mod, Mods/*/*.SC2Mod, Mods/*/mods/*.SC2Mod) may carry races.
-const subdirs = directory => existsSync(directory) ? readdirSync(directory, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name !== 'node_modules').map(entry => path.join(directory, entry.name)) : []
-const everyMod = vise ? [...subdirs(modsRoot), ...subdirs(modsRoot).flatMap(subdirs), ...subdirs(modsRoot).flatMap(directory => subdirs(path.join(directory, 'mods')))].filter(directory => directory.toLowerCase().endsWith('.sc2mod')) : []
-const scannedAll = everyMod.flatMap(directory => walkXml(path.join(directory, 'Base.SC2Data/GameData')).flatMap(raceIdsIn))
-const listed = existsSync(path.join(here, '../game/factions.json')) ? Object.values(JSON.parse(readFileSync(path.join(here, '../game/factions.json'), 'utf8')).factions).map(faction => faction.race).filter(Boolean) : []
-const EXTRA = racesArg !== undefined ? racesArg.split(',').filter(Boolean) : [...new Set([...(existsSync(modRaces) ? raceIdsIn(modRaces) : []), ...scanned, ...scannedAll, ...listed])].filter(id => !RACES.some(([, stock]) => stock === id) && id !== 'Terran' && /^[A-Za-z][A-Za-z0-9]*$/u.test(id))
-// A race whose own mod brings its AI (Scion: TriggerLibs/Keiron/Keiron.galaxy, included by the mod's own MeleeAI.galaxy) defines its entry
-// points itself: the switch defining them too made the map script fail to compile (Keiron, Genetron, Xayid never ran). Such a race gets a
-// copy of its AI file with the entry points renamed ...Native and the switch beside them; the copy has the file's path, so it is read in place
-// of the mod's own (a later dependency wins) and only where that mod is loaded. Mode 1 or none is then the race's own AI (the native one).
-const walkGalaxy = directory => existsSync(directory) ? readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walkGalaxy(path.join(directory, entry.name)) : entry.name.toLowerCase().endsWith('.galaxy') ? [path.join(directory, entry.name)] : []) : []
-const NATIVE = new Map()
-for (const modDir of new Set([...allRacesMods, ...everyMod])) {
-  // Native means the race's own mod: the AI file and the race (CRace) in the same mod. An AI-only mod (All Races' AllRaces2-AI) and the
-  // switch's own outputs (UniversalAISwitch, ViseAI: their files are renamed ...Native) do not count.
-  if (/^(UniversalAISwitch|ViseAI.*)\.sc2mod$/iu.test(path.basename(modDir))) continue
-  const ownRaces = new Set(walkXml(path.join(modDir, 'Base.SC2Data', 'GameData')).flatMap(raceIdsIn))
-  if (ownRaces.size === 0) continue
-  const libs = path.join(modDir, 'Base.SC2Data', 'TriggerLibs')
-  for (const galaxy of walkGalaxy(libs)) {
-    if (path.dirname(galaxy) === libs) continue
-    const text = readFileSync(galaxy, 'utf8')
-    for (const match of text.matchAll(/^void AIMelee([A-Za-z][A-Za-z0-9]*) \(int player\) \{/gmu)) {
-      const race = match[1]
-      if (!ownRaces.has(race) || RACES.some(([, stock]) => stock === race) || NATIVE.has(race)) continue
-      NATIVE.set(race, { relative: path.relative(path.join(modDir, 'Base.SC2Data'), galaxy).replaceAll('\\', '/'), text, mod: path.basename(modDir) })
+// The legacy switch keeps its explicit race entries for map harnesses.
+// ViseAI uses the engine's unsuffixed fallback and never scans installed mods.
+function legacyRaceEntries() {
+  if (vise) return { EXTRA: [], NATIVE: new Map() }
+  const racesArg = args.find(argument => argument.startsWith('--races='))?.slice(8)
+  const modRaces = 'F:/GAMES/Blizzard/StarCraft II/Mods/crossover-tiberium/mods/tib-data.SC2Mod/Base.SC2Data/GameData/RaceData.xml'
+  // Every race id the mods installed beside the game define (tib-data, the All Races factions, factions.json): a Random opponent may get any of them.
+  const raceIdsIn = file => [...readFileSync(file, 'utf8').matchAll(/<CRace id="([A-Za-z0-9_]+)"/gu)].map(match => match[1])
+  const walkXml = directory => existsSync(directory) ? readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walkXml(path.join(directory, entry.name)) : entry.name.toLowerCase().endsWith('.xml') ? [path.join(directory, entry.name)] : []) : []
+  const modsRoot = 'F:/GAMES/Blizzard/StarCraft II/Mods'
+  // The All Races mods: Mods/allraces-factions before, Mods/crossover-allraces/mods now.
+  const allRacesDirs = ['allraces-factions', 'crossover-allraces/mods'].map(name => path.join(modsRoot, name)).filter(directory => existsSync(directory))
+  const allRacesMods = allRacesDirs.flatMap(directory => readdirSync(directory).filter(name => name.toLowerCase().endsWith('.sc2mod')).map(name => path.join(directory, name)))
+  const scanned = allRacesMods.flatMap(directory => walkXml(path.join(directory, 'Base.SC2Data/GameData')).flatMap(raceIdsIn))
+  const listed = existsSync(path.join(here, '../game/factions.json')) ? Object.values(JSON.parse(readFileSync(path.join(here, '../game/factions.json'), 'utf8')).factions).map(faction => faction.race).filter(Boolean) : []
+  const EXTRA = racesArg !== undefined ? racesArg.split(',').filter(Boolean) : [...new Set([...(existsSync(modRaces) ? raceIdsIn(modRaces) : []), ...scanned, ...listed])].filter(id => !RACES.some(([, stock]) => stock === id) && id !== 'Terran' && /^[A-Za-z][A-Za-z0-9]*$/u.test(id))
+  // A race whose own mod brings its AI (Scion: TriggerLibs/Keiron/Keiron.galaxy, included by the mod's own MeleeAI.galaxy) defines its entry
+  // points itself: the switch defining them too made the map script fail to compile (Keiron, Genetron, Xayid never ran). Such a race gets a
+  // copy of its AI file with the entry points renamed ...Native and the switch beside them; the copy has the file's path, so it is read in place
+  // of the mod's own (a later dependency wins) and only where that mod is loaded. Mode 1 or none is then the race's own AI (the native one).
+  const walkGalaxy = directory => existsSync(directory) ? readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walkGalaxy(path.join(directory, entry.name)) : entry.name.toLowerCase().endsWith('.galaxy') ? [path.join(directory, entry.name)] : []) : []
+  const NATIVE = new Map()
+  for (const modDir of new Set(allRacesMods)) {
+    // Native means the race's own mod: the AI file and the race (CRace) in the same mod. An AI-only mod (All Races' AllRaces2-AI) and the
+    // switch's own outputs (UniversalAISwitch, ViseAI: their files are renamed ...Native) do not count.
+    if (/^(UniversalAISwitch|ViseAI.*)\.sc2mod$/iu.test(path.basename(modDir))) continue
+    const ownRaces = new Set(walkXml(path.join(modDir, 'Base.SC2Data', 'GameData')).flatMap(raceIdsIn))
+    if (ownRaces.size === 0) continue
+    const libs = path.join(modDir, 'Base.SC2Data', 'TriggerLibs')
+    for (const galaxy of walkGalaxy(libs)) {
+      if (path.dirname(galaxy) === libs) continue
+      const text = readFileSync(galaxy, 'utf8')
+      for (const match of text.matchAll(/^void AIMelee([A-Za-z][A-Za-z0-9]*) \(int player\) \{/gmu)) {
+        const race = match[1]
+        if (!ownRaces.has(race) || RACES.some(([, stock]) => stock === race) || NATIVE.has(race)) continue
+        NATIVE.set(race, { relative: path.relative(path.join(modDir, 'Base.SC2Data'), galaxy).replaceAll('\\', '/'), text, mod: path.basename(modDir) })
+      }
     }
   }
+  return { EXTRA, NATIVE }
 }
+const { EXTRA, NATIVE } = legacyRaceEntries()
 const callAs = (name, race, signature, args, custom, returns) => `${signature.replace('$', `${name}${race}`)} {
     int mode = ${modeOf(name)}(player);
     string stock = PlayerRace(player);
     UniversalAICount("${name}", player);
-    if (mode == 2) { ${returns ? 'return null;' : 'return;'} }
+${race === '' ? `    UniversalAICount("${name}Generic", player);\n` : ''}    if (mode == 2) { ${returns ? 'return null;' : 'return;'} }
     if (mode == 3) { ${returns ? 'return ' : ''}${custom}(${args});${returns ? '' : ' return;'} }
     if (stock == "Zerg") { ${returns ? 'return ' : ''}${name}ZergNative(${args});${returns ? '' : ' return;'} }
     if (stock == "Prot") { ${returns ? 'return ' : ''}${name}ProtNative(${args});${returns ? '' : ' return;'} }
@@ -171,7 +212,7 @@ const SIGNATURES = [
 file('Base.SC2Data/TriggerLibs/switch.galaxy', `//==================================================================================================
 //  The switch: the entry points the game calls for a computer of a stock race, by the player's
 //  mode (DataTable "UniversalAI/Mode/<player>": 1 or none the game's AI, 2 off, 3 custom).
-//  A mod's own race: include its AI before this file and add its race id the same way.
+//  ViseAI also exposes unsuffixed entry points and an optional bridge for existing race scripts.
 //==================================================================================================
 int UniversalAIMode (int player) {
     string key = "UniversalAI/Mode/" + IntToString(player);
@@ -197,8 +238,25 @@ void UniversalAICount (string entry, int player) {
     // The state of the game AI's own machine after the calls so far (Init, Open, Mid, Late: where a stalled AI stands).
     if (entry == "AIMelee") { DataTableSetInt(true, "UniversalAI/State/" + IntToString(player), AIState(player, e_mainState)); }
 }
+${vise ? `// A race script that already defines a suffixed melee entry can use this synchronous handoff.
+bool libVISE_RaceEntry_Func (bool testConds, bool runActions) {
+    int player;
+    int mode;
+    if (!runActions) { return true; }
+    player = DataTableGetInt(true, "UniversalAI/NativeMelee/Player");
+    DataTableValueRemove(true, "UniversalAI/NativeMelee/Player");
+    if (player < 1 || player > 15) { return true; }
+    mode = UniversalAIMeleeMode(player);
+    if (mode == 3) {
+        UniversalAICount("AIMelee", player);
+        UniversalAICount("AIMeleeNativeBridge", player);
+        UniversalAICustomMelee(player);
+    }
+    DataTableSetInt(true, "UniversalAI/NativeMelee/Result/" + IntToString(player), mode);
+    return true;
+}` : ''}
 ${RACES.map(([, race]) => SIGNATURES.map(([name, signature, args, custom, returns]) => callAs(name, race, signature, args, custom, returns)).join('\n')).join('\n')}
-${EXTRA.filter(race => !NATIVE.has(race)).map(race => SIGNATURES.map(([name, signature, args, custom, returns]) => callAs(name, race, signature, args, custom, returns)).join('\n')).join('\n')}
+${(vise ? [''] : EXTRA.filter(race => !NATIVE.has(race))).map(race => SIGNATURES.map(([name, signature, args, custom, returns]) => callAs(name, race, signature, args, custom, returns)).join('\n')).join('\n')}
 `)
 // ViseAI: the engine, the sources of tools/ai in the order of the game build, its prefix libCCAI_ renamed libVISE_ (the mod may sit beside the
 // CAI libraries of another mod) and its race start events renamed VISE START (the driver sends them, so the AI never wakes a faction's own
@@ -206,11 +264,14 @@ ${EXTRA.filter(race => !NATIVE.has(race)).map(race => SIGNATURES.map(([name, sig
 if (vise) {
   const source = path.resolve(here, '..')
   const list = readFileSync(path.join(source, 'game/build-port-check-map.mjs'), 'utf8').match(/export const BUILD = \[([^\]]*)\]/u)[1].split(',').map(name => name.trim().slice(1, -1))
-  const { writeRaceConfig } = await import(pathToFileURL(path.join(source, 'game/race-config.mjs')).href)
-  writeRaceConfig()
+  const { readRaceConfig } = await import(pathToFileURL(path.join(source, 'game/race-config.mjs')).href)
+  const raceConfig = readRaceConfig(stockConfigOnly ? RACES.map(([, id]) => id) : undefined)
   const names = list.map(name => path.basename(name))
   if (new Set(names).size !== names.length) throw new Error('two sources of the build share a file name')
-  for (const name of list) file(`Base.SC2Data/TriggerLibs/Vise/${path.basename(name)}`, readFileSync(path.join(source, name), 'utf8').replaceAll('libCCAI_', 'libVISE_').replaceAll('"GAME START ', '"VISE START '))
+  for (const name of list) {
+    const script = name === 'RaceConfig.galaxy' ? raceConfig : readFileSync(path.join(source, name), 'utf8')
+    file(`Base.SC2Data/TriggerLibs/Vise/${path.basename(name)}`, script.replaceAll('libCCAI_', 'libVISE_').replaceAll('"CCAI.', '"VISE.').replaceAll('"GAME START ', '"VISE START '))
+  }
   file('Base.SC2Data/TriggerLibs/Vise/ViseDriver.galaxy', readFileSync(path.join(here, 'ViseDriver.galaxy'), 'utf8'))
   file('Base.SC2Data/TriggerLibs/Vise/Vise.galaxy', `// The universal AI (generated by make-ai-switch.mjs --vise from tools/ai): the engine in the order of the game build, then the driver.
 ${[...names, 'ViseDriver.galaxy'].map(name => `include "TriggerLibs/Vise/${name.replace(/\.galaxy$/u, '')}"`).join('\n')}

@@ -17,6 +17,10 @@ const fixed libVISE_pt_Close = 9.0;
 const fixed libVISE_pt_Lift = 8.0;
 const int libVISE_pt_LiftTime = 15;
 const int libVISE_pt_FlyAfter = 20;
+const int libVISE_pt_LoadTime = 20;
+const int libVISE_pt_FindShipTime = 20;
+const int libVISE_pt_DeliveryTime = 45;
+const int libVISE_pt_RetryPeriod = 8;
 trigger libVISE_pt_Tick;
 // Per structure type: its other form and the morph to it, read once; whether the type is the open
 // (walkable) form: 0 not known, 1 open, 2 closed.
@@ -25,15 +29,25 @@ string[2048] libVISE_pt_Morph;
 bool[2048] libVISE_pt_Known;
 int[2048] libVISE_pt_Open;
 // The stuck unit being freed (uid + 1), since when; the lifted structure (uid + 1), where it
-// stood, its land morph; the transport used (uid + 1) and its state (1 loading, 2 flying).
+// stood, its land morph; the transport used (uid + 1) and its state (1 loading, 2 delivering, 3 returning).
 int[16] libVISE_pt_Stuck;
 int[16] libVISE_pt_StuckAt;
+int[16] libVISE_pt_NextCandidate;
 int[16] libVISE_pt_Lifted;
 fixed[16] libVISE_pt_LiftX;
 fixed[16] libVISE_pt_LiftY;
 int[16] libVISE_pt_LiftedAt;
 int[16] libVISE_pt_Ship;
 int[16] libVISE_pt_ShipState;
+int[16] libVISE_pt_ShipAt;
+int[16] libVISE_pt_NextOrderAt;
+point[16] libVISE_pt_Pickup;
+unit[16] libVISE_pt_Transport;
+unit[16] libVISE_pt_Passenger;
+int[16] libVISE_pt_FerryDone;
+int[16] libVISE_pt_FerryFailed;
+int[16] libVISE_pt_Returns;
+int[16] libVISE_pt_Recovered;
 int[16] libVISE_pt_Opened;
 int[16] libVISE_pt_Freed;
 // Per unit: where it was last seen to move and when; a unit with an order (or idle away from the
@@ -84,6 +98,23 @@ string libVISE_pt_LiftOf(int type) {
     }
     return "";
 }
+void libVISE_pt_EndFerry(int p, bool delivered) {
+    int ship;
+    int cargo;
+    ship = libVISE_pt_Ship[p] - 1;
+    cargo = libVISE_pt_Stuck[p] - 1;
+    if (ship >= 0 && libVISE_port_UnitBy(ship) == libVISE_pt_Transport[p] && libVISE_UnitJob[ship] == libVISE_JOB_Away) { libVISE_UnitJob[ship] = libVISE_JOB_None; }
+    if (cargo >= 0 && libVISE_port_UnitBy(cargo) == libVISE_pt_Passenger[p] && libVISE_UnitJob[cargo] == libVISE_JOB_Away) { libVISE_UnitJob[cargo] = libVISE_JOB_None; }
+    libVISE_pt_Ship[p] = 0;
+    libVISE_pt_ShipState[p] = 0;
+    libVISE_pt_Stuck[p] = 0;
+    libVISE_pt_Pickup[p] = null;
+    libVISE_pt_Transport[p] = null;
+    libVISE_pt_Passenger[p] = null;
+    if (delivered) { libVISE_pt_Freed[p] += 1; libVISE_pt_FerryDone[p] += 1; }
+    else { libVISE_pt_FerryFailed[p] += 1; }
+}
+
 void libVISE_pt_Player(int p) {
     int i;
     int u;
@@ -97,6 +128,11 @@ void libVISE_pt_Player(int p) {
     unit s;
     string abil;
     bool foes;
+    point rally;
+    point destination;
+    int cargoSize;
+    int index;
+    order load;
     now = libVISE_port_Time();
     count = libVISE_port_UnitCount(p);
     // Two-form structures: open unless enemy ground is near.
@@ -135,49 +171,91 @@ void libVISE_pt_Player(int p) {
     // The stuck unit being freed: by transport when lifting did not do.
     u = libVISE_pt_Stuck[p] - 1;
     if (u >= 0) {
-        w = libVISE_port_UnitBy(u);
-        if (w == null || !UnitIsAlive(w) || (libVISE_port_PathCost(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]) >= 0 && libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_pt_LastX[u], libVISE_pt_LastY[u]) > 3.0)) {
-            if (w != null && libVISE_pt_Ship[p] == 0) { libVISE_pt_Freed[p] += 1; }
-            if (libVISE_pt_Ship[p] == 0) { libVISE_pt_Stuck[p] = 0; }
-        }
         if (libVISE_pt_Ship[p] > 0) {
             s = libVISE_port_UnitBy(libVISE_pt_Ship[p] - 1);
-            if (s == null || !UnitIsAlive(s)) { libVISE_pt_Ship[p] = 0; libVISE_pt_Stuck[p] = 0; return; }
-            abil = libVISE_dr_Transport(libVISE_port_UnitType(libVISE_pt_Ship[p] - 1));
-            if (libVISE_pt_ShipState[p] == 1 && UnitCargoValue(s, c_unitCargoUnitCount) > 0) {
-                UnitIssueOrder(s, OrderTargetingPoint(AbilityCommand(abil, 2), Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p])), c_orderQueueReplace);
-                libVISE_pt_ShipState[p] = 2;
+            w = libVISE_pt_Passenger[p];
+            if (s == null || s != libVISE_pt_Transport[p] || !UnitIsAlive(s) || UnitGetOwner(s) != p) { libVISE_pt_EndFerry(p, false); return; }
+            abil = libVISE_dr_UnitTransport(s);
+            rally = Point(libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]);
+            if (libVISE_dr_Aboard(s, w)) {
+                if (libVISE_pt_ShipState[p] == 1) {
+                    libVISE_pt_ShipState[p] = 2;
+                    libVISE_pt_ShipAt[p] = now;
+                    libVISE_pt_NextOrderAt[p] = now;
+                }
+                if (libVISE_pt_ShipState[p] == 2 && now - libVISE_pt_ShipAt[p] >= libVISE_pt_DeliveryTime) {
+                    // Keep the passenger reserved while recovering it at the point it could stand on.
+                    libVISE_pt_ShipState[p] = 3;
+                    libVISE_pt_Returns[p] += 1;
+                    libVISE_pt_NextOrderAt[p] = now;
+                }
+                if (abil == "" || now < libVISE_pt_NextOrderAt[p]) { return; }
+                destination = rally;
+                if (libVISE_pt_ShipState[p] == 3) { destination = libVISE_pt_Pickup[p]; }
+                libVISE_pt_NextOrderAt[p] = now + libVISE_pt_RetryPeriod;
+                if (DistanceBetweenPoints(UnitGetPosition(s), destination) <= 8.0) { libVISE_dr_Unload(s, abil, destination); }
+                else { UnitIssueOrder(s, OrderTargetingPoint(AbilityCommand("move", 0), destination), c_orderQueueReplace); }
+                return;
             }
-            else if (libVISE_pt_ShipState[p] == 2 && UnitCargoValue(s, c_unitCargoUnitCount) == 0) {
-                if (libVISE_UnitJob[libVISE_pt_Ship[p] - 1] == libVISE_JOB_Away) { libVISE_UnitJob[libVISE_pt_Ship[p] - 1] = libVISE_JOB_None; }
-                if (u >= 0 && libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
-                libVISE_pt_Ship[p] = 0;
-                libVISE_pt_Stuck[p] = 0;
-                libVISE_pt_Freed[p] += 1;
+            if (libVISE_pt_ShipState[p] >= 2) {
+                if (libVISE_pt_ShipState[p] == 3 && w != null && UnitIsAlive(w) && UnitGetOwner(w) == p &&
+                    DistanceBetweenPoints(UnitGetPosition(w), libVISE_pt_Pickup[p]) <= 12.0) { libVISE_pt_Recovered[p] += 1; }
+                libVISE_pt_EndFerry(p, w != null && UnitIsAlive(w) && UnitGetOwner(w) == p && DistanceBetweenPoints(UnitGetPosition(w), rally) <= 12.0 &&
+                    libVISE_port_PathCost(PointGetX(UnitGetPosition(w)), PointGetY(UnitGetPosition(w)), PointGetX(rally), PointGetY(rally)) >= 0);
+                return;
+            }
+            if (abil == "" || w == null || !UnitIsAlive(w) || now - libVISE_pt_ShipAt[p] >= libVISE_pt_LoadTime) {
+                // Cancel our load order before returning the ship and the fighter to the army.
+                UnitIssueOrder(s, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
+                libVISE_pt_EndFerry(p, false);
             }
             return;
         }
-        if (libVISE_pt_Stuck[p] == 0 || now - libVISE_pt_StuckAt[p] < libVISE_pt_LiftTime + libVISE_pt_FlyAfter) { return; }
-        // A free transport.
+        w = libVISE_port_UnitBy(u);
+        if (w == null || w != libVISE_pt_Passenger[p] || !UnitIsAlive(w) || UnitGetOwner(w) != p || libVISE_UnitJob[u] == libVISE_JOB_Away) {
+            libVISE_pt_Stuck[p] = 0;
+            libVISE_pt_Passenger[p] = null;
+            return;
+        }
+        if (libVISE_port_PathCost(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_ArmyRallyX[p], libVISE_ArmyRallyY[p]) >= 0 &&
+            libVISE_port_Distance(libVISE_port_UnitX(u), libVISE_port_UnitY(u), libVISE_pt_LastX[u], libVISE_pt_LastY[u]) > 3.0) {
+            libVISE_pt_Freed[p] += 1;
+            libVISE_pt_Stuck[p] = 0;
+            libVISE_pt_Passenger[p] = null;
+            return;
+        }
+        if (now - libVISE_pt_StuckAt[p] < libVISE_pt_LiftTime + libVISE_pt_FlyAfter) { return; }
+        // A free transport with enough room for the fighter.
+        cargoSize = libVISE_dr_CargoSize(libVISE_port_UnitType(u));
+        if (cargoSize <= 0) { libVISE_pt_EndFerry(p, false); return; }
         for (i = 0; i < count; i += 1) {
             best = libVISE_port_UnitAt(p, i);
-            if (libVISE_dr_Transport(libVISE_port_UnitType(best)) == "" || libVISE_UnitJob[best] == libVISE_JOB_Away || !libVISE_port_UnitReady(best)) { continue; }
+            if (libVISE_UnitJob[best] == libVISE_JOB_Away || !libVISE_port_UnitReady(best)) { continue; }
             s = libVISE_port_UnitBy(best);
-            if (s == null || UnitCargoValue(s, c_unitCargoUnitCount) > 0) { continue; }
-            if (UnitIssueOrder(s, OrderTargetingUnit(AbilityCommand(libVISE_dr_Transport(libVISE_port_UnitType(best)), 0), w), c_orderQueueReplace)) {
+            abil = libVISE_dr_UnitTransport(s);
+            if (abil == "" || UnitCargoValue(s, c_unitCargoUnitCount) > 0 || UnitCargoValue(s, c_unitCargoSpaceFree) < cargoSize || UnitCargoValue(s, c_unitCargoSizeMax) < cargoSize) { continue; }
+            load = OrderTargetingUnit(AbilityCommand(abil, 0), w);
+            if (UnitOrderIsValid(s, load) && UnitIssueOrder(s, load, c_orderQueueReplace)) {
                 libVISE_UnitJob[best] = libVISE_JOB_Away;
                 libVISE_UnitJob[u] = libVISE_JOB_Away;
                 libVISE_pt_Ship[p] = best + 1;
                 libVISE_pt_ShipState[p] = 1;
+                libVISE_pt_ShipAt[p] = now;
+                libVISE_pt_Pickup[p] = UnitGetPosition(w);
+                libVISE_pt_Transport[p] = s;
                 return;
             }
         }
+        if (now - libVISE_pt_StuckAt[p] >= libVISE_pt_LiftTime + libVISE_pt_FlyAfter + libVISE_pt_FindShipTime) {
+            libVISE_pt_EndFerry(p, false);
+        }
         return;
     }
-    // A new stuck unit: a ground fighter of the army with no way to the rally.
+    // Rotate candidates so an untransportable fighter cannot starve the rest.
     if (!libVISE_ArmyRallySet[p]) { return; }
     for (i = 0; i < count; i += 1) {
-        u = libVISE_port_UnitAt(p, i);
+        index = (libVISE_pt_NextCandidate[p] + i) % count;
+        u = libVISE_port_UnitAt(p, index);
         t = libVISE_port_UnitType(u);
         if (libVISE_gf_ArmyOptionOf(p, t) < 0 || libVISE_UnitJob[u] == libVISE_JOB_Away || !libVISE_port_UnitReady(u) || (libVISE_port_TypeHits(t) / 512) % 2 == 1) { continue; }
         if (u >= 4096) { continue; }
@@ -193,8 +271,10 @@ void libVISE_pt_Player(int p) {
             if (libVISE_ArmyMode[p] != libVISE_ARMY_Gather) { continue; }
         }
         libVISE_pt_LastAt[u] = now;
+        libVISE_pt_Passenger[p] = libVISE_port_UnitBy(u);
         libVISE_pt_Stuck[p] = u + 1;
         libVISE_pt_StuckAt[p] = now;
+        libVISE_pt_NextCandidate[p] = (index + 1) % count;
         // The nearest liftable structure of ours: up for a while.
         best = -1;
         bestD = 0.0;

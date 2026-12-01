@@ -1,9 +1,262 @@
+// Apply an opt-in melee profile before the unit model infers default roles.
+const int libVISE_CFG_NoSchema = 0;
+const int libVISE_CFG_NoProfile = 1;
+const int libVISE_CFG_UnsupportedVersion = 2;
+const int libVISE_CFG_Applied = 3;
+const int libVISE_CFG_Conflicting = 4;
+const int libVISE_CFG_InvalidSchema = 5;
+const int libVISE_CFG_InvalidData = 6;
+int[16] libVISE_cfg_Status;
+string[16] libVISE_cfg_Instance;
+int libVISE_cfg_FieldCount(string field, int kind) {
+    int i;
+    int count;
+    int values;
+    count = UserDataFieldCount("UniversalAI");
+    for (i = 1; i <= count; i += 1) {
+        if (UserDataField("UniversalAI", i) != field) { continue; }
+        if (UserDataFieldType("UniversalAI", field) != kind) { return -1; }
+        values = UserDataFieldValueCount("UniversalAI", field);
+        if (values < 1) { return -1; }
+        return values;
+    }
+    return 0;
+}
+
+bool libVISE_cfg_OptionalField(string field, int kind, int limit) {
+    int count;
+    count = libVISE_cfg_FieldCount(field, kind);
+    return count >= 0 && count <= limit;
+}
+
+// Older schemas may lack optional fields. An incompatible declaration would otherwise
+// hide part of a profile and let the remaining overrides change the planner.
+string libVISE_cfg_SchemaProblem() {
+    if (libVISE_cfg_FieldCount("Race", c_userTypeGameLink) != 1) { return "Race"; }
+    if (libVISE_cfg_FieldCount("MeleeProfileVersion", c_userTypeInt) != 1) { return "MeleeProfileVersion"; }
+    if (!libVISE_cfg_OptionalField("TownHall", c_userTypeUnit, 1)) { return "TownHall"; }
+    if (!libVISE_cfg_OptionalField("Supply", c_userTypeUnit, 1)) { return "Supply"; }
+    if (!libVISE_cfg_OptionalField("Extractor", c_userTypeUnit, 1)) { return "Extractor"; }
+    if (!libVISE_cfg_OptionalField("Scout", c_userTypeUnit, 4)) { return "Scout"; }
+    if (!libVISE_cfg_OptionalField("Support", c_userTypeUnit, 8)) { return "Support"; }
+    if (!libVISE_cfg_OptionalField("Carrier", c_userTypeUnit, 4)) { return "Carrier"; }
+    if (!libVISE_cfg_OptionalField("Builder", c_userTypeUnit, 1)) { return "Builder"; }
+    if (!libVISE_cfg_OptionalField("BuilderCaller", c_userTypeUnit, 1)) { return "BuilderCaller"; }
+    if (!libVISE_cfg_OptionalField("BuilderAbility", c_userTypeGameLink, 1)) { return "BuilderAbility"; }
+    if (!libVISE_cfg_OptionalField("BuilderReach", c_userTypeInt, 1)) { return "BuilderReach"; }
+    if (!libVISE_cfg_OptionalField("BuilderCallCapability", c_userTypeString, 1)) { return "BuilderCallCapability"; }
+    if (!libVISE_cfg_OptionalField("BuffBehavior", c_userTypeGameLink, 8)) { return "BuffBehavior"; }
+    if (!libVISE_cfg_OptionalField("BuffGiver", c_userTypeUnit, 8)) { return "BuffGiver"; }
+    if (!libVISE_cfg_OptionalField("SkipUpgrade", c_userTypeUpgrade, 8)) { return "SkipUpgrade"; }
+    return "";
+}
+
+bool libVISE_cfg_EmptyLink(string value) {
+    return value == null || value == "" || value == "$Null";
+}
+
+string libVISE_cfg_UnitLink(string instance, string field, int index) {
+    if (index > libVISE_cfg_FieldCount(field, c_userTypeUnit)) { return ""; }
+    return UserDataGetUnit("UniversalAI", instance, field, index);
+}
+
+string libVISE_cfg_GameLink(string instance, string field, int index) {
+    if (index > libVISE_cfg_FieldCount(field, c_userTypeGameLink)) { return ""; }
+    return UserDataGetGameLink("UniversalAI", instance, field, index);
+}
+
+int libVISE_cfg_Unit(string instance, string field, int index) {
+    string unitId;
+    unitId = UserDataGetUnit("UniversalAI", instance, field, index);
+    if (libVISE_cfg_EmptyLink(unitId)) { return 0; }
+    return libVISE_port_TypeOf(unitId);
+}
+
+bool libVISE_cfg_UnitLinksValid(string instance, string field, int limit) {
+    int i;
+    int count;
+    string id;
+    count = MinI(limit, libVISE_cfg_FieldCount(field, c_userTypeUnit));
+    for (i = 1; i <= count; i += 1) {
+        id = UserDataGetUnit("UniversalAI", instance, field, i);
+        if (!libVISE_cfg_EmptyLink(id) && !CatalogEntryIsValid(c_gameCatalogUnit, id)) { return false; }
+    }
+    return true;
+}
+
+string libVISE_cfg_BuilderCapability(string instance) {
+    string id;
+    if (libVISE_cfg_FieldCount("BuilderCallCapability", c_userTypeString) < 1) { return ""; }
+    id = UserDataGetString("UniversalAI", instance, "BuilderCallCapability", 1);
+    if (id == null) { return ""; }
+    return id;
+}
+
+// Verify the complete profile before changing the unit model or the catalog overrides.
+string libVISE_cfg_ProfileProblem(string instance) {
+    int i;
+    int count;
+    int reach;
+    string ability;
+    string call;
+    string builder;
+    string caller;
+    string behavior;
+    string giver;
+    string upgrade;
+    if (!libVISE_cfg_UnitLinksValid(instance, "TownHall", 1)) { return "TownHall"; }
+    if (!libVISE_cfg_UnitLinksValid(instance, "Supply", 1)) { return "Supply"; }
+    if (!libVISE_cfg_UnitLinksValid(instance, "Extractor", 1)) { return "Extractor"; }
+    if (!libVISE_cfg_UnitLinksValid(instance, "Scout", 4)) { return "Scout"; }
+    if (!libVISE_cfg_UnitLinksValid(instance, "Support", 8)) { return "Support"; }
+    if (!libVISE_cfg_UnitLinksValid(instance, "Carrier", 4)) { return "Carrier"; }
+    builder = libVISE_cfg_UnitLink(instance, "Builder", 1);
+    caller = libVISE_cfg_UnitLink(instance, "BuilderCaller", 1);
+    ability = libVISE_cfg_GameLink(instance, "BuilderAbility", 1);
+    call = libVISE_cfg_BuilderCapability(instance);
+    reach = 0;
+    if (libVISE_cfg_FieldCount("BuilderReach", c_userTypeInt) > 0) {
+        reach = UserDataGetInt("UniversalAI", instance, "BuilderReach", 1);
+    }
+    if (!libVISE_cfg_EmptyLink(builder) || !libVISE_cfg_EmptyLink(caller) ||
+        !libVISE_cfg_EmptyLink(ability) || call != "" || reach != 0) {
+        if (libVISE_cfg_EmptyLink(builder) || !CatalogEntryIsValid(c_gameCatalogUnit, builder)) { return "Builder"; }
+        if (libVISE_cfg_EmptyLink(caller) || !CatalogEntryIsValid(c_gameCatalogUnit, caller)) { return "BuilderCaller"; }
+        if (libVISE_cfg_EmptyLink(ability) && call == "") { return "BuilderAbility/BuilderCallCapability"; }
+        if (!libVISE_cfg_EmptyLink(ability) && !CatalogEntryIsValid(c_gameCatalogAbil, ability)) { return "BuilderAbility"; }
+        if (StringLength(call) > 128) { return "BuilderCallCapability"; }
+        if (reach < 4 || reach > 500) { return "BuilderReach"; }
+    }
+    count = MaxI(libVISE_cfg_FieldCount("BuffBehavior", c_userTypeGameLink), libVISE_cfg_FieldCount("BuffGiver", c_userTypeUnit));
+    for (i = 1; i <= count && i <= 8; i += 1) {
+        behavior = libVISE_cfg_GameLink(instance, "BuffBehavior", i);
+        giver = libVISE_cfg_UnitLink(instance, "BuffGiver", i);
+        if (libVISE_cfg_EmptyLink(behavior) && libVISE_cfg_EmptyLink(giver)) { continue; }
+        if (libVISE_cfg_EmptyLink(behavior) || !CatalogEntryIsValid(c_gameCatalogBehavior, behavior)) { return "BuffBehavior[" + IntToString(i) + "]"; }
+        if (libVISE_cfg_EmptyLink(giver) || !CatalogEntryIsValid(c_gameCatalogUnit, giver)) { return "BuffGiver[" + IntToString(i) + "]"; }
+    }
+    count = MinI(8, libVISE_cfg_FieldCount("SkipUpgrade", c_userTypeUpgrade));
+    for (i = 1; i <= count; i += 1) {
+        upgrade = UserDataGetUpgrade("UniversalAI", instance, "SkipUpgrade", i);
+        if (!libVISE_cfg_EmptyLink(upgrade) && !CatalogEntryIsValid(c_gameCatalogUpgrade, upgrade)) { return "SkipUpgrade[" + IntToString(i) + "]"; }
+    }
+    return "";
+}
+
+void libVISE_cfg_ProfileRole(int player, string instance, string field, int role) {
+    int type;
+    if (libVISE_cfg_FieldCount(field, c_userTypeUnit) < 1) { return; }
+    type = libVISE_cfg_Unit(instance, field, 1);
+    if (type > 0) { libVISE_gf_ConfigRole(player, role, type); }
+}
+
+bool libVISE_cfg_ApplyProfile(int player, string race) {
+    string instance;
+    string candidate;
+    string problem;
+    string behavior;
+    string giver;
+    string ability;
+    string upgrade;
+    string call;
+    int i;
+    int j;
+    int count;
+    int type;
+    int caller;
+    int reach;
+    libVISE_port_CallCapability[player] = "";
+    libVISE_port_CallSet(player, "");
+    libVISE_port_BuffTotal[player] = 0;
+    libVISE_port_UpgSkipTotal[player] = 0;
+    libVISE_cfg_Status[player] = libVISE_CFG_NoSchema;
+    libVISE_cfg_Instance[player] = "";
+    if (!CatalogEntryIsValid(c_gameCatalogUser, "UniversalAI")) { return false; }
+    problem = libVISE_cfg_SchemaProblem();
+    if (problem != "") {
+        libVISE_cfg_Status[player] = libVISE_CFG_InvalidSchema;
+        TriggerDebugOutput(1, StringToText("ViseAI invalid melee schema player " + IntToString(player) + ": " + problem), true);
+        return false;
+    }
+    libVISE_cfg_Status[player] = libVISE_CFG_NoProfile;
+    count = UserDataInstanceCount("UniversalAI");
+    instance = "";
+    for (i = 1; i <= count; i += 1) {
+        candidate = UserDataInstance("UniversalAI", i);
+        if (UserDataGetGameLink("UniversalAI", candidate, "Race", 1) != race) { continue; }
+        if (UserDataGetInt("UniversalAI", candidate, "MeleeProfileVersion", 1) != 1) {
+            libVISE_cfg_Status[player] = libVISE_CFG_UnsupportedVersion;
+            continue;
+        }
+        // Do not let the enumeration order of two dependency profiles change the bot.
+        if (instance != "") {
+            libVISE_cfg_Status[player] = libVISE_CFG_Conflicting;
+            return false;
+        }
+        instance = candidate;
+    }
+    if (instance == "") { return false; }
+    problem = libVISE_cfg_ProfileProblem(instance);
+    if (problem != "") {
+        libVISE_cfg_Status[player] = libVISE_CFG_InvalidData;
+        TriggerDebugOutput(1, StringToText("ViseAI invalid melee profile " + instance + " player " + IntToString(player) + ": " + problem), true);
+        return false;
+    }
+    libVISE_cfg_Status[player] = libVISE_CFG_Applied;
+    libVISE_cfg_Instance[player] = instance;
+
+    libVISE_cfg_ProfileRole(player, instance, "TownHall", libVISE_ROLE_Hall);
+    libVISE_cfg_ProfileRole(player, instance, "Supply", libVISE_ROLE_Supply);
+    libVISE_cfg_ProfileRole(player, instance, "Extractor", libVISE_ROLE_Extractor);
+    count = MinI(4, libVISE_cfg_FieldCount("Scout", c_userTypeUnit));
+    for (i = 1; i <= count; i += 1) {
+        type = libVISE_cfg_Unit(instance, "Scout", i);
+        if (type > 0) { libVISE_gf_ConfigScout(player, type); }
+    }
+    count = MinI(8, libVISE_cfg_FieldCount("Support", c_userTypeUnit));
+    for (i = 1; i <= count; i += 1) {
+        type = libVISE_cfg_Unit(instance, "Support", i);
+        if (type > 0) { libVISE_gf_ConfigSupport(player, type); }
+    }
+    count = MinI(4, libVISE_cfg_FieldCount("Carrier", c_userTypeUnit));
+    for (i = 1; i <= count; i += 1) {
+        type = libVISE_cfg_Unit(instance, "Carrier", i);
+        if (type > 0) { libVISE_port_CarrierSet(type); }
+    }
+    if (!libVISE_cfg_EmptyLink(libVISE_cfg_UnitLink(instance, "Builder", 1))) {
+        type = libVISE_cfg_Unit(instance, "Builder", 1);
+        caller = libVISE_cfg_Unit(instance, "BuilderCaller", 1);
+        ability = libVISE_cfg_GameLink(instance, "BuilderAbility", 1);
+        call = libVISE_cfg_BuilderCapability(instance);
+        reach = UserDataGetInt("UniversalAI", instance, "BuilderReach", 1);
+        libVISE_gf_ConfigCalled(player, type, caller, reach);
+        libVISE_port_CallCapability[player] = call;
+        if (!libVISE_cfg_EmptyLink(ability)) { libVISE_port_CallSet(player, ability); }
+    }
+    count = MinI(8, libVISE_cfg_FieldCount("BuffBehavior", c_userTypeGameLink));
+    count = MinI(count, libVISE_cfg_FieldCount("BuffGiver", c_userTypeUnit));
+    for (j = 1; j <= count; j += 1) {
+        behavior = UserDataGetGameLink("UniversalAI", instance, "BuffBehavior", j);
+        giver = UserDataGetUnit("UniversalAI", instance, "BuffGiver", j);
+        if (!libVISE_cfg_EmptyLink(behavior)) {
+            libVISE_port_BuffGiver(player, behavior, giver);
+        }
+    }
+    count = MinI(8, libVISE_cfg_FieldCount("SkipUpgrade", c_userTypeUpgrade));
+    for (i = 1; i <= count; i += 1) {
+        upgrade = UserDataGetUpgrade("UniversalAI", instance, "SkipUpgrade", i);
+        if (!libVISE_cfg_EmptyLink(upgrade)) { libVISE_port_UpgradeSkip(player, upgrade); }
+    }
+    return true;
+}
+
 // Generated from race-config.json by game/race-config.mjs: do not edit, edit the json.
 // The per-race corrections of the unit model; see UnitModel.galaxy for what each one does.
 void libVISE_cfg_Apply(int player) {
     string race;
     libVISE_gf_ConfigClear(player);
     race = PlayerRace(player);
+    if (libVISE_cfg_ApplyProfile(player, race)) { return; }
     if (race == "Terr") {
         libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("SCV"));
     }
@@ -14,28 +267,5 @@ void libVISE_cfg_Apply(int player) {
         libVISE_gf_ConfigSupport(player, libVISE_port_TypeOf("Queen"));
         libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("Overlord"));
         libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("Drone"));
-    }
-    if (race == "UED") {
-        libVISE_gf_ConfigRole(player, libVISE_ROLE_Supply, libVISE_port_TypeOf("Arsenal"));
-        libVISE_gf_ConfigCalled(player, libVISE_port_TypeOf("BeaconUED"), libVISE_port_TypeOf("OperationHeadquarters"), 10);
-        libVISE_port_CallSet(libVISE_port_TypeOf("BeaconUED"), "WarpUEDBeacon");
-        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("Salvager"));
-    }
-    if (race == "Dragon") {
-        libVISE_port_BuffGiver("AugmentationPit", "AugmentationPitLesser");
-        libVISE_port_BuffGiver("AugmentationPit", "AugmentationPitGreater");
-        libVISE_port_BuffGiver("AugmentationPit", "AugmentationPitTowering");
-        libVISE_port_BuffGiver("AugmentationPit", "AugmentationPitFrontier");
-        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("RazorbackNoFootprint"));
-        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("Plodder"));
-    }
-    if (race == "Nod") {
-        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("NodEmissary"));
-    }
-    if (race == "GDI") {
-        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("GDISurveyor"));
-    }
-    if (race == "Scrin") {
-        libVISE_gf_ConfigScout(player, libVISE_port_TypeOf("ScrinExplorer"));
     }
 }

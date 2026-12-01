@@ -6,6 +6,14 @@ bool libCCAI_TestCapabilityOrder = false;
 bool libCCAI_gt_TestCapability_Func(bool testConds, bool runActions) {
     int p;
     if (!runActions) { return true; }
+    if (libCCAI_CapabilityProduct == "FixtureBuilder") {
+        if (libCCAI_CapabilityPlayer == 2 && libCCAI_CapabilityPoint != null &&
+            PointGetX(libCCAI_CapabilityPoint) == 96.0 && libCCAI_CapabilityId == "fixture.move") {
+            libCCAI_gf_CapabilityReply(libCCAI_CAP_Accepted);
+        }
+        else { libCCAI_gf_CapabilityReply(libCCAI_CAP_Blocked); }
+        return true;
+    }
     p = libCCAI_CurrentPlayer;
     libCCAI_TestCapabilityCalls += 1;
     libCCAI_TestCapabilityNested = !libCCAI_gf_TryCapability(p, libCCAI_CapabilityUnit, libCCAI_CapabilityId);
@@ -80,7 +88,11 @@ void libCCAI_gf_RunSettingsTests() {
     libCCAI_ScansLeft[2] = 2;
     libCCAI_gf_TestExpect(libCCAI_gf_TryCapability(2, u, libCCAI_gf_SettingsString(2, "Capability", 1)));
     libCCAI_gf_TestExpect(libCCAI_TestCapabilityCalls == 1 && libCCAI_TestCapabilityNested && libCCAI_TestCapabilityOrder);
-    libCCAI_gf_TestExpect(libCCAI_CapabilityUnit == null && libCCAI_CapabilityId == null && libCCAI_OrdersLeft[2] == 0 && libCCAI_ScansLeft[2] == 1);
+    libCCAI_gf_TestExpect(libCCAI_CapabilityUnit == null && libCCAI_CapabilityId == "" && libCCAI_OrdersLeft[2] == 0 && libCCAI_ScansLeft[2] == 1);
+    libCCAI_gf_TestExpect(libCCAI_gf_InvokeCapability(libCCAI_gt_TestCapability, 1, u, "fixture.move", "FixtureBuilder", Point(96.0, 80.0)) == libCCAI_CAP_Declined);
+    libCCAI_gf_TestExpect(libCCAI_gf_InvokeCapability(libCCAI_gt_TestCapability, 2, u, "fixture.move", "FixtureBuilder", Point(96.0, 80.0)) == libCCAI_CAP_Accepted);
+    libCCAI_gf_TestExpect(libCCAI_gf_InvokeCapability(libCCAI_gt_TestCapability, 2, u, "fixture.move", "FixtureBuilder", null) == libCCAI_CAP_Blocked);
+    libCCAI_gf_TestExpect(libCCAI_CapabilityUnit == null && libCCAI_CapabilityPoint == null && libCCAI_CapabilityPlayer == 0);
     libCCAI_gf_RegisterCapability("fixture.move", null);
     libCCAI_gf_TestExpect(!libCCAI_gf_TryCapability(2, u, "fixture.move"));
     libCCAI_Busy = false;

@@ -244,7 +244,7 @@ fixed libCCAI_gf_LinkCost(int link, int from, int to, int front, int player, int
 // the danger this player knows. Returns how many areas it passes (0: no route) and leaves them in
 // RouteArea / RouteLink, its cost in RouteCost.
 // ponytail: a plain scan picks the next area, at most 255 * 255 looks per query.
-int libCCAI_gf_RouteFind(int from, int to, int front, int player, int caution) {
+int libCCAI_gf_RouteFindAvoiding(int from, int to, int front, int player, int caution, int avoidLink) {
     int i;
     int pick;
     int e;
@@ -272,7 +272,7 @@ int libCCAI_gf_RouteFind(int from, int to, int front, int player, int caution) {
         e = libCCAI_AreaEdge[pick];
         while (e != 0) {
             n = libCCAI_EdgeTo[e];
-            if (!libCCAI_RouteDone[n]) {
+            if (!libCCAI_RouteDone[n] && libCCAI_EdgeLink[e] != avoidLink) {
                 cost = libCCAI_RouteBest[pick] + libCCAI_gf_LinkCost(libCCAI_EdgeLink[e], pick, n, front, player, caution);
                 if (!libCCAI_RouteSeen[n] || cost < libCCAI_RouteBest[n]) {
                     libCCAI_RouteSeen[n] = true;
@@ -296,4 +296,8 @@ int libCCAI_gf_RouteFind(int from, int to, int front, int player, int caution) {
     }
     libCCAI_RouteCost = libCCAI_RouteBest[to];
     return count;
+}
+
+int libCCAI_gf_RouteFind(int from, int to, int front, int player, int caution) {
+    return libCCAI_gf_RouteFindAvoiding(from, to, front, player, caution, 0);
 }

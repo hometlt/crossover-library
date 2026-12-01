@@ -22,5 +22,27 @@
     <Fields index="6" Id="Tactic" Type="String" Count="32">
       <Flags index="Modifiable" value="1" />
     </Fields>
+    <Fields index="7" Id="MeleeProfileVersion" Type="Int" Count="1" />
+    <Fields index="8" Id="TownHall" Type="Unit" Count="1" />
+    <Fields index="9" Id="Supply" Type="Unit" Count="1" />
+    <Fields index="10" Id="Extractor" Type="Unit" Count="1" />
+    <Fields index="11" Id="Scout" Type="Unit" Count="4" />
+    <Fields index="12" Id="Support" Type="Unit" Count="8" />
+    <Fields index="13" Id="Carrier" Type="Unit" Count="4" />
+    <Fields index="14" Id="Builder" Type="Unit" Count="1" />
+    <Fields index="15" Id="BuilderCaller" Type="Unit" Count="1" />
+    <Fields index="16" Id="BuilderAbility" Type="GameLink" Count="1">
+      <GameLinkType value="Abil" />
+    </Fields>
+    <Fields index="17" Id="BuilderReach" Type="Int" Count="1" />
+    <Fields index="18" Id="BuffBehavior" Type="GameLink" Count="8">
+      <GameLinkType value="Behavior" />
+    </Fields>
+    <Fields index="19" Id="BuffGiver" Type="Unit" Count="8" />
+    <Fields index="20" Id="SkipUpgrade" Type="Upgrade" Count="8" />
+    <Fields index="21" Id="BuilderCallCapability" Type="String" Count="1" />
+    <Fields index="22" Id="OpeningCount" Type="Int" Count="24" />
+    <Fields index="23" Id="OpeningUnit" Type="Unit" Count="24" />
+    <Fields index="24" Id="OpeningRole" Type="String" Count="24" />
   </CUser>
 </Catalog>

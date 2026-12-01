@@ -1,9 +1,8 @@
 // Upgrades: a tactics script of the universal AI (game build only), for any race.
 //
-// The core researches only with money left over and takes whatever research comes first. This
-// script keeps the army's upgrades going from ug_From on (Elite had 11 upgrades to our 5 in the
-// games lost, matrix x2/x4):
-//   - an upgrade is worth the army units it affects (CUpgrade AffectedUnitArray, from the catalog):
+// This owns optional research when enabled; the core still researches unlocks in tech chains.
+// It keeps the army's upgrades going from ug_From on:
+//   - an upgrade is worth the army units it affects (the catalog's explicit list, or direct unit effects):
 //     every free structure that can research one starts the one worth most, when the money is
 //     there beyond what the economy keeps (ArmyKeep) and its gas;
 //   - one whose requirement is missing (level 2 asks for an armory or a lair) has that got (the
@@ -11,41 +10,365 @@
 //   - with ug_Halls halls, the structure whose research is worth most to the army (of the types
 //     the player can build) is built when there is none: a second one with one hall more.
 // Nothing is named: a forge, an engineering bay, an evolution chamber all come out of this.
-// ponytail: the worth counts units, not their supply or price; no wait for a better upgrade.
+// Available research and prerequisite chains are ranked separately. Research without unit
+// metadata uses surplus only after the ranked choices.
 
 // From 8:00 (was 3:30: two engineering bays and their upgrades stood at 4:00 and 5:00 while the army was 4 units at
 // 7:00 against the enemy's 14: the user, too early a move to tech), and not while the army is behind.
 const int libCCAI_ug_From = 480;
 const int libCCAI_ug_Halls = 2;
-const int libCCAI_ug_Planned = 6;
+const int libCCAI_ug_Planned = 12;
 trigger libCCAI_ug_Tick;
-// Units of each type the player has (fighters only), this step.
+// Owned army units and the next production mix, weighted by type for this step.
 int[2048] libCCAI_ug_Count;
+int[2048] libCCAI_ug_PlannedWeight;
+int[2048] libCCAI_ug_CountEpoch;
+int[2048] libCCAI_ug_AffectedEpoch;
+int[2048] libCCAI_ug_Forms;
+int[2048] libCCAI_ug_FormEpoch;
+int[2048] libCCAI_ug_FormWeight;
+int libCCAI_ug_FormCount;
+int libCCAI_ug_FormCensus;
+int[512] libCCAI_ug_ProducerEpoch;
+int[512] libCCAI_ug_WorthEpoch;
+int[512] libCCAI_ug_WorthOf;
+bool[512] libCCAI_ug_DirectRead;
+int[512] libCCAI_ug_DirectCount;
+int[512] libCCAI_ug_TrainingCount;
+bool[512] libCCAI_ug_WeaponEffects;
+bool[512] libCCAI_ug_LinkedEffects;
+int libCCAI_ug_Census;
+int libCCAI_ug_Valuation;
 int[16] libCCAI_ug_Started;
+int[16] libCCAI_ug_UtilityStarted;
 int[16] libCCAI_ug_Built;
 int[16] libCCAI_ug_Chains;
 int[16] libCCAI_ug_BuildAt;
 int[16] libCCAI_ug_ChainAt;
+unit[16] libCCAI_ug_PendingMaker;
+int[16] libCCAI_ug_PendingRecipe;
+int[16] libCCAI_ug_PendingUntil;
+bool[16] libCCAI_ug_PendingUtility;
+unit[128] libCCAI_ug_RejectedMaker;
+int[128] libCCAI_ug_RejectedRecipe;
+int[128] libCCAI_ug_RejectedUntil;
+bool[128] libCCAI_ug_RejectedChain;
+int[16] libCCAI_ug_RejectedNext;
+
+void libCCAI_ug_Reject(int p, unit maker, int recipe, int now, bool chain) {
+    int slot;
+    slot = p * 8 + libCCAI_ug_RejectedNext[p];
+    libCCAI_ug_RejectedMaker[slot] = maker;
+    libCCAI_ug_RejectedRecipe[slot] = recipe;
+    libCCAI_ug_RejectedChain[slot] = chain;
+    libCCAI_ug_RejectedUntil[slot] = now + 15;
+    if (chain) { libCCAI_ug_RejectedUntil[slot] = now + 30; }
+    libCCAI_ug_RejectedNext[p] = (libCCAI_ug_RejectedNext[p] + 1) % 8;
+}
+
+bool libCCAI_ug_CoolingDown(int p, unit maker, int recipe, int now, bool chain) {
+    int slot;
+    for (slot = p * 8; slot < p * 8 + 8; slot += 1) {
+        if (now < libCCAI_ug_RejectedUntil[slot] && libCCAI_ug_RejectedMaker[slot] == maker &&
+            libCCAI_ug_RejectedRecipe[slot] == recipe && libCCAI_ug_RejectedChain[slot] == chain) { return true; }
+    }
+    return false;
+}
+
+bool libCCAI_ug_Blocked(int p, unit maker, int recipe, int now) {
+    return libCCAI_ug_CoolingDown(p, maker, recipe, now, false);
+}
+
+// Wait for tech-tree evidence before counting a submitted order as started.
+bool libCCAI_ug_Resolve(int p, int now) {
+    unit maker;
+    int recipe;
+    maker = libCCAI_ug_PendingMaker[p];
+    if (maker == null) { return true; }
+    recipe = libCCAI_ug_PendingRecipe[p];
+    if (libCCAI_port_UpgradeBegun(p, libCCAI_port_MakeProductOf[recipe])) {
+        if (libCCAI_ug_PendingUtility[p]) { libCCAI_ug_UtilityStarted[p] += 1; }
+        else { libCCAI_ug_Started[p] += 1; }
+    }
+    else if (UnitIsAlive(maker) && UnitGetOwner(maker) == p) {
+        if (now < libCCAI_ug_PendingUntil[p]) { return false; }
+        libCCAI_ug_Reject(p, maker, recipe, now, false);
+    }
+    libCCAI_ug_PendingMaker[p] = null;
+    return true;
+}
+
+void libCCAI_ug_Request(int p, int uid, int type, int entry, bool utility, int now) {
+    int recipe;
+    unit maker;
+    recipe = libCCAI_port_MakeAt(type, entry);
+    maker = libCCAI_port_UnitBy(uid);
+    if (recipe < 0 || maker == null) { return; }
+    if (!libCCAI_port_OrderResearchRecipe(uid, type, entry)) {
+        libCCAI_ug_Reject(p, maker, recipe, now, false);
+        return;
+    }
+    libCCAI_ug_PendingMaker[p] = maker;
+    libCCAI_ug_PendingRecipe[p] = recipe;
+    libCCAI_ug_PendingUntil[p] = now + 6;
+    libCCAI_ug_PendingUtility[p] = utility;
+}
+
+void libCCAI_ug_AddWeight(int exactType, int weight) {
+    int type;
+    type = libCCAI_port_TypeBase(exactType);
+    if (type <= 0 || type >= 2048 || exactType <= 0 || exactType >= 2048) { return; }
+    if (libCCAI_ug_FormCensus != libCCAI_ug_Census) {
+        libCCAI_ug_FormCensus = libCCAI_ug_Census;
+        libCCAI_ug_FormCount = 0;
+    }
+    if (libCCAI_ug_FormEpoch[exactType] != libCCAI_ug_Census) {
+        libCCAI_ug_FormEpoch[exactType] = libCCAI_ug_Census;
+        libCCAI_ug_FormWeight[exactType] = 0;
+        libCCAI_ug_Forms[libCCAI_ug_FormCount] = exactType;
+        libCCAI_ug_FormCount = libCCAI_ug_FormCount + 1;
+    }
+    libCCAI_ug_FormWeight[exactType] = libCCAI_ug_FormWeight[exactType] + weight;
+    if (libCCAI_ug_CountEpoch[type] != libCCAI_ug_Census) {
+        libCCAI_ug_CountEpoch[type] = libCCAI_ug_Census;
+        libCCAI_ug_Count[type] = 0;
+        libCCAI_ug_PlannedWeight[type] = 0;
+    }
+    libCCAI_ug_Count[type] = libCCAI_ug_Count[type] + weight;
+}
+
+// Infer only targets named by a direct unit effect on a gameplay field.
+int libCCAI_ug_EffectUnit(string reference) {
+    int split;
+    string target;
+    string field;
+    if (reference == null || StringFind(reference, "Unit,", c_stringCase) != 1 || StringLength(reference) <= 5) { return 0; }
+    target = StringSub(reference, 6, StringLength(reference));
+    split = StringFind(target, ",", c_stringCase);
+    if (split <= 1 || split >= StringLength(target)) { return 0; }
+    field = StringSub(target, split + 1, StringLength(target));
+    if (field == "LifeMax" || field == "LifeStart" || field == "LifeArmor" || field == "LifeArmorLevel" ||
+        field == "ShieldsMax" || field == "ShieldArmor" || field == "ShieldArmorLevel" || field == "EnergyMax" ||
+        field == "LifeRegenRate" || field == "ShieldRegenRate" || field == "EnergyRegenRate" ||
+        field == "Speed" || field == "Mover" || StringFind(field, "CostResource[", c_stringCase) == 1 ||
+        StringFind(field, "SightBonus[", c_stringCase) == 1) {
+        return libCCAI_port_TypeOf(StringSub(target, 1, split - 1));
+    }
+    return 0;
+}
+
+string libCCAI_ug_EffectWeapon(string reference) {
+    int split;
+    string target;
+    string field;
+    if (reference == null || StringFind(reference, "Weapon,", c_stringCase) != 1 || StringLength(reference) <= 7) { return ""; }
+    target = StringSub(reference, 8, StringLength(reference));
+    split = StringFind(target, ",", c_stringCase);
+    if (split <= 1 || split >= StringLength(target)) { return ""; }
+    field = StringSub(target, split + 1, StringLength(target));
+    if (field != "Period" && field != "Range" && field != "MinimumRange" && field != "Level" && field != "TargetFilters") { return ""; }
+    return StringSub(target, 1, split - 1);
+}
+
+string libCCAI_ug_WeaponEffectTarget(string reference) {
+    int split;
+    string target;
+    string field;
+    if (reference == null || StringFind(reference, "Effect,", c_stringCase) != 1 || StringLength(reference) <= 7) { return ""; }
+    target = StringSub(reference, 8, StringLength(reference));
+    split = StringFind(target, ",", c_stringCase);
+    if (split <= 1 || split >= StringLength(target)) { return ""; }
+    field = StringSub(target, split + 1, StringLength(target));
+    if (field == "Amount" || field == "AmmoUnit" || field == "ImpactEffect" ||
+        StringFind(field, "AttributeBonus[", c_stringCase) == 1 || StringFind(field, "AttributeFactor[", c_stringCase) == 1 ||
+        StringFind(field, "AreaArray[", c_stringCase) == 1) { return StringSub(target, 1, split - 1); }
+    return "";
+}
+
+bool libCCAI_ug_LinkedEffectMatches(string weapon, string field, string key) {
+    string effect;
+    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogWeapon, weapon), field)) { return false; }
+    effect = CatalogFieldValueGet(c_gameCatalogWeapon, weapon, field, c_playerAny);
+    return effect != null && effect != "" && DataTableGetBool(true, key + "Effect/" + effect);
+}
+
+bool libCCAI_ug_HasAffectedWeapon(int type, string key, bool linked) {
+    int i;
+    int count;
+    int cached;
+    string unitName;
+    string weapon;
+    string cacheKey;
+    cacheKey = key + "Form/" + IntToString(type);
+    cached = DataTableGetInt(true, cacheKey);
+    if (cached != 0) { return cached == 2; }
+    unitName = libCCAI_port_TypeName[type];
+    if (CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, unitName), "WeaponArray")) {
+        count = CatalogFieldValueCount(c_gameCatalogUnit, unitName, "WeaponArray", c_playerAny);
+        for (i = 0; i < count; i += 1) {
+            weapon = CatalogFieldValueGet(c_gameCatalogUnit, unitName, "WeaponArray[" + IntToString(i) + "].Link", c_playerAny);
+            if (weapon == null || weapon == "") { continue; }
+            if (DataTableGetBool(true, key + "Weapon/" + weapon) ||
+                (linked && CatalogEntryIsValid(c_gameCatalogWeapon, weapon) &&
+                 (libCCAI_ug_LinkedEffectMatches(weapon, "Effect", key) || libCCAI_ug_LinkedEffectMatches(weapon, "DisplayEffect", key)))) {
+                DataTableSetInt(true, cacheKey, 2);
+                return true;
+            }
+        }
+    }
+    DataTableSetInt(true, cacheKey, 1);
+    return false;
+}
+
+int libCCAI_ug_ReadTraining(string reference, string operation, fixed value, string key, int count) {
+    int split;
+    int length;
+    int command;
+    int i;
+    int n;
+    int product;
+    fixed before;
+    fixed after;
+    string abil;
+    string field;
+    string units;
+    string info;
+    if (reference == null || StringFind(reference, "Abil,", c_stringCase) != 1 || StringLength(reference) <= 5) { return count; }
+    field = StringSub(reference, 6, StringLength(reference));
+    split = StringFind(field, ",", c_stringCase);
+    if (split <= 1 || split >= StringLength(field)) { return count; }
+    abil = StringSub(field, 1, split - 1);
+    field = StringSub(field, split + 1, StringLength(field));
+    length = StringLength(field);
+    if (length < 22 || StringFind(field, "InfoArray[Train", c_stringCase) != 1 ||
+        StringSub(field, length - 5, length) != "].Time" ||
+        !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilTrain) { return count; }
+    command = StringToInt(StringSub(field, 16, length - 6));
+    if (command <= 0 || command > libCCAI_PORT_ProductionCommands) { return count; }
+    info = libCCAI_port_ProductionInfo(c_classIdCAbilTrain, command - 1);
+    if (field != info + ".Time") { return count; }
+    before = StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, abil, field, c_playerAny));
+    after = before;
+    if (operation == "Subtract") { after = before - value; }
+    else if (operation == "Add") { after = before + value; }
+    else if (operation == "Multiply") { after = before * value; }
+    else if (operation == "Set") { after = value; }
+    if (after < 0.0 || after >= before) { return count; }
+    units = info + ".Unit";
+    n = CatalogFieldValueCount(c_gameCatalogAbil, abil, units, c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        product = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, units + "[" + IntToString(i) + "]", c_playerAny));
+        if (product <= 0) { continue; }
+        DataTableSetInt(true, key + "Train/" + IntToString(count), product);
+        count += 1;
+    }
+    return count;
+}
+
+void libCCAI_ug_ReadDirect(int upgrade, string name, string key) {
+    int k;
+    int n;
+    int type;
+    int count;
+    int trainCount;
+    string upgradeField;
+    string reference;
+    string weapon;
+    string effect;
+    if (libCCAI_ug_DirectRead[upgrade]) { return; }
+    libCCAI_ug_DirectRead[upgrade] = true;
+    count = 0;
+    trainCount = 0;
+    n = CatalogFieldValueCount(c_gameCatalogUpgrade, name, "EffectArray", c_playerAny);
+    for (k = 0; k < n; k += 1) {
+        upgradeField = "EffectArray[" + IntToString(k) + "].";
+        reference = CatalogFieldValueGet(c_gameCatalogUpgrade, name, upgradeField + "Reference", c_playerAny);
+        if (reference != null && StringFind(reference, "Abil,", c_stringCase) == 1) {
+            trainCount = libCCAI_ug_ReadTraining(reference, CatalogFieldValueGet(c_gameCatalogUpgrade, name, upgradeField + "Operation", c_playerAny),
+                StringToFixed(CatalogFieldValueGet(c_gameCatalogUpgrade, name, upgradeField + "Value", c_playerAny)), key, trainCount);
+        }
+        type = libCCAI_ug_EffectUnit(reference);
+        if (type > 0) {
+            DataTableSetInt(true, key + IntToString(count), type);
+            count += 1;
+        }
+        weapon = libCCAI_ug_EffectWeapon(reference);
+        if (weapon != "" && CatalogEntryIsValid(c_gameCatalogWeapon, weapon)) {
+            DataTableSetBool(true, key + "Weapon/" + weapon, true);
+            libCCAI_ug_WeaponEffects[upgrade] = true;
+        }
+        effect = libCCAI_ug_WeaponEffectTarget(reference);
+        if (effect != "" && CatalogEntryIsValid(c_gameCatalogEffect, effect)) {
+            DataTableSetBool(true, key + "Effect/" + effect, true);
+            libCCAI_ug_LinkedEffects[upgrade] = true;
+        }
+    }
+    libCCAI_ug_DirectCount[upgrade] = count;
+    libCCAI_ug_TrainingCount[upgrade] = trainCount;
+}
 
 // What an upgrade is worth now: the player's fighters it affects.
 int libCCAI_ug_Worth(int upgrade) {
     int k;
     int n;
     int t;
+    int exactType;
     int worth;
     string name;
+    string key;
+    bool direct;
     if (upgrade <= 0 || upgrade > libCCAI_port_UpgTotal) { return 0; }
+    if (libCCAI_ug_WorthEpoch[upgrade] == libCCAI_ug_Census) { return libCCAI_ug_WorthOf[upgrade]; }
     name = libCCAI_port_UpgName[upgrade];
     n = CatalogFieldValueCount(c_gameCatalogUpgrade, name, "AffectedUnitArray", c_playerAny);
-    worth = 0;
-    for (k = 0; k < n; k += 1) {
-        t = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogUpgrade, name, "AffectedUnitArray[" + IntToString(k) + "]", c_playerAny));
-        if (t > 0 && t < 2048) { worth += libCCAI_ug_Count[t]; }
+    direct = n == 0;
+    if (direct) {
+        key = "libCCAI_UpgradeEffectUnits/" + name + "/";
+        libCCAI_ug_ReadDirect(upgrade, name, key);
+        n = libCCAI_ug_DirectCount[upgrade];
     }
+    worth = 0;
+    libCCAI_ug_Valuation += 1;
+    for (k = 0; k < n; k += 1) {
+        if (direct) { t = DataTableGetInt(true, key + IntToString(k)); }
+        else { t = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogUpgrade, name, "AffectedUnitArray[" + IntToString(k) + "]", c_playerAny)); }
+        t = libCCAI_port_TypeBase(t);
+        if (t <= 0 || t >= 2048 || libCCAI_ug_CountEpoch[t] != libCCAI_ug_Census || libCCAI_ug_AffectedEpoch[t] == libCCAI_ug_Valuation) { continue; }
+        libCCAI_ug_AffectedEpoch[t] = libCCAI_ug_Valuation;
+        worth += libCCAI_ug_Count[t];
+    }
+    if (direct && (libCCAI_ug_WeaponEffects[upgrade] || libCCAI_ug_LinkedEffects[upgrade]) && libCCAI_ug_FormCensus == libCCAI_ug_Census) {
+        for (k = 0; k < libCCAI_ug_FormCount; k += 1) {
+            exactType = libCCAI_ug_Forms[k];
+            t = libCCAI_port_TypeBase(exactType);
+            if (libCCAI_ug_AffectedEpoch[t] == libCCAI_ug_Valuation) { continue; }
+            if (libCCAI_ug_HasAffectedWeapon(exactType, key, libCCAI_ug_LinkedEffects[upgrade])) {
+                // Unresolved spell effects retain the surplus path until a weapon link is known.
+                libCCAI_ug_WeaponEffects[upgrade] = true;
+                worth += libCCAI_ug_FormWeight[exactType];
+            }
+        }
+    }
+    // A shorter train time matters to future production, not to fighters already complete.
+    if (direct && n == 0 && !libCCAI_ug_WeaponEffects[upgrade]) {
+        for (k = 0; k < libCCAI_ug_TrainingCount[upgrade]; k += 1) {
+            t = libCCAI_port_TypeBase(DataTableGetInt(true, key + "Train/" + IntToString(k)));
+            if (t <= 0 || t >= 2048 || libCCAI_ug_CountEpoch[t] != libCCAI_ug_Census || libCCAI_ug_AffectedEpoch[t] == libCCAI_ug_Valuation) { continue; }
+            libCCAI_ug_AffectedEpoch[t] = libCCAI_ug_Valuation;
+            worth += libCCAI_ug_PlannedWeight[t];
+        }
+    }
+    libCCAI_ug_WorthEpoch[upgrade] = libCCAI_ug_Census;
+    libCCAI_ug_WorthOf[upgrade] = worth;
     return worth;
 }
+// Called after Worth has read the explicit list or populated the direct-effect cache.
+bool libCCAI_ug_UtilityResearch(int upgrade) {
+    return libCCAI_ug_DirectRead[upgrade] && libCCAI_ug_DirectCount[upgrade] == 0 && libCCAI_ug_TrainingCount[upgrade] == 0 && !libCCAI_ug_WeaponEffects[upgrade] &&
+        CatalogFieldValueCount(c_gameCatalogUpgrade, libCCAI_port_UpgName[upgrade], "AffectedUnitArray", c_playerAny) == 0;
+}
 // The best research a structure type offers to the army (its worth), begun ones left out.
-int libCCAI_ug_TypeWorth(int p, int type) {
+int libCCAI_ug_TypeWorth(int p, int type, bool uncoveredOnly) {
     int e;
     int w;
     int best;
@@ -56,17 +379,81 @@ int libCCAI_ug_TypeWorth(int p, int type) {
     for (e = 0; e < makes; e += 1) {
         if (libCCAI_port_MakeKind(type, e) != libCCAI_MAKE_Research) { continue; }
         upgrade = libCCAI_port_MakeProduct(type, e);
+        if (upgrade <= 0 || upgrade > libCCAI_port_UpgTotal) { continue; }
+        if (uncoveredOnly && libCCAI_ug_ProducerEpoch[upgrade] == libCCAI_ug_Census) { continue; }
         if (libCCAI_port_UpgradeBegun(p, upgrade)) { continue; }
         w = libCCAI_ug_Worth(upgrade);
         if (w > best) { best = w; }
     }
     return best;
 }
+string libCCAI_ug_BuildWaitKey(int p, int type) {
+    return "libCCAI_UpgradeBuildWait/" + IntToString(p) + "/" + IntToString(type);
+}
+int libCCAI_ug_BuildChoice(int p, bool uncoveredOnly, int now) {
+    int i;
+    int type;
+    int score;
+    int bestScore;
+    int bestType;
+    bestScore = 0;
+    bestType = 0;
+    for (i = 0; i < libCCAI_TechKnownCount[p]; i += 1) {
+        type = libCCAI_TechKnown[p * 64 + i];
+        if (!libCCAI_port_TypeIsStructure(type) || now < DataTableGetInt(true, libCCAI_ug_BuildWaitKey(p, type))) { continue; }
+        score = libCCAI_ug_TypeWorth(p, type, uncoveredOnly);
+        if (score > bestScore) { bestScore = score; bestType = type; }
+    }
+    return bestType;
+}
+bool libCCAI_ug_TryBuild(int p, int type, int count, bool more, int now) {
+    if (!libCCAI_gf_TechDo(p, type, -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, more)) {
+        // Keep the next build window open to a different research branch.
+        DataTableSetInt(true, libCCAI_ug_BuildWaitKey(p, type), now + 60);
+        return false;
+    }
+    libCCAI_ug_Built[p] = libCCAI_ug_Built[p] + 1;
+    return true;
+}
+int libCCAI_ug_PlanWeight(int at, int now) {
+    if (!libCCAI_OptOn[at] || !libCCAI_OptReady[at] || now < libCCAI_OptBlocked[at]) { return 0; }
+    return libCCAI_OptWeight[at];
+}
+
+void libCCAI_ug_AddPlan(int p, int now) {
+    int at;
+    int first;
+    int end;
+    int total;
+    int share;
+    int assigned;
+    int next;
+    int type;
+    first = p * 30;
+    end = first + libCCAI_OptCount[p];
+    total = 0;
+    for (at = first; at < end; at += 1) { total += libCCAI_ug_PlanWeight(at, now); }
+    if (total <= 0) { return; }
+    share = 0;
+    assigned = 0;
+    for (at = first; at < end; at += 1) {
+        share += libCCAI_ug_PlanWeight(at, now);
+        next = libCCAI_ug_Planned * share / total;
+        if (next > assigned) {
+            type = libCCAI_port_TypeBase(libCCAI_OptType[at]);
+            libCCAI_ug_AddWeight(libCCAI_OptType[at], next - assigned);
+            if (type > 0 && type < 2048) { libCCAI_ug_PlannedWeight[type] = libCCAI_ug_PlannedWeight[type] + next - assigned; }
+            assigned = next;
+        }
+    }
+}
+
 void libCCAI_ug_Player(int p) {
     int i;
     int e;
     int u;
     int t;
+    int exactType;
     int w;
     int count;
     int makes;
@@ -76,89 +463,130 @@ void libCCAI_ug_Player(int p) {
     int bestU;
     int bestE;
     int bestType;
+    int chainW;
+    int chainU;
+    int chainE;
+    int chainType;
+    int utilityU;
+    int utilityType;
+    int utilityEntry;
+    int money;
+    int gas;
     int worker;
     int now;
-    bool can;
+    int recipe;
+    unit maker;
+    bool free;
     bool counted;
+    bool readyRelevant;
+    bool canBuild;
+    bool more;
     now = libCCAI_port_Time();
-    if (now < libCCAI_ug_From || libCCAI_EcoHome[p] == 0 || libCCAI_EcoArmyFirst[p]) { return; }
+    if (!libCCAI_ug_Resolve(p, now)) { return; }
+    if (now < libCCAI_ug_From || libCCAI_EcoHome[p] == 0 || libCCAI_EcoArmyFirst[p] || libCCAI_bo_Active(p)) { return; }
     worker = libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker];
     count = libCCAI_port_UnitCount(p);
-    for (i = 0; i < count; i += 1) {
-        t = libCCAI_port_UnitType(libCCAI_port_UnitAt(p, i));
-        if (t > 0 && t < 2048) { libCCAI_ug_Count[t] = 0; }
-    }
-    for (i = p * 30; i < p * 30 + libCCAI_OptCount[p]; i += 1) {
-        t = libCCAI_OptType[i];
-        if (t > 0 && t < 2048) { libCCAI_ug_Count[t] = 0; }
-    }
+    libCCAI_ug_Census += 1;
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
-        t = libCCAI_port_UnitType(u);
-        if (t <= 0 || t >= 2048 || t == worker || libCCAI_port_TypeIsStructure(t) || !libCCAI_port_TypeAttacks(t)) { continue; }
-        libCCAI_ug_Count[t] += 1;
+        exactType = libCCAI_port_UnitExactType(u);
+        t = libCCAI_port_TypeBase(exactType);
+        if (t <= 0 || t >= 2048 || t == worker || libCCAI_port_TypeIsStructure(t) || !libCCAI_port_UnitReady(u)) { continue; }
+        if (libCCAI_port_TypeAttacks(t)) {
+            // Expensive fighters contribute more, with a cap so a few units cannot crowd out the army.
+            libCCAI_ug_AddWeight(exactType, MaxI(1, MinI(6, libCCAI_gf_ArmyValue(t) / 100)));
+        }
+        else if (libCCAI_gf_ArmyOptionOf(p, t) >= 0) { libCCAI_ug_AddWeight(exactType, 1); }
     }
-    // What the army is making counts too: every kind in use as ug_Planned units more (marines
-    // massed from two barracks deserve their weapons before they stand there).
-    for (i = p * 30; i < p * 30 + libCCAI_OptCount[p]; i += 1) {
-        t = libCCAI_OptType[i];
-        if (libCCAI_OptOn[i] && t > 0 && t < 2048) { libCCAI_ug_Count[t] += libCCAI_ug_Planned; }
-    }
+    // Share a fixed forecast across production-ready options in proportion to the live army plan.
+    libCCAI_ug_AddPlan(p, now);
     // The research worth most, on a free structure (or one whose requirement is missing).
     have = 0;
     bestW = 0;
     bestU = -1;
     bestE = -1;
     bestType = 0;
-    can = false;
+    chainW = 0;
+    chainU = -1;
+    chainE = -1;
+    chainType = 0;
+    utilityU = -1;
+    utilityType = 0;
+    utilityEntry = -1;
+    readyRelevant = false;
+    // The army has already reserved money for the next production prerequisite.
+    money = libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) - libCCAI_TechWantA[p];
+    gas = libCCAI_port_Stock(p, 1) - libCCAI_TechWantB[p];
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
-        t = libCCAI_port_UnitType(u);
+        t = libCCAI_port_UnitExactType(u);
         makes = libCCAI_port_TypeMakes(t);
+        if (makes == 0) { continue; }
         counted = false;
+        free = libCCAI_port_UnitReady(u) && libCCAI_port_UnitIdle(u);
         for (e = 0; e < makes; e += 1) {
             if (libCCAI_port_MakeKind(t, e) != libCCAI_MAKE_Research) { continue; }
             upgrade = libCCAI_port_MakeProduct(t, e);
+            if (upgrade <= 0 || upgrade > libCCAI_port_UpgTotal || libCCAI_port_UpgradeBegun(p, upgrade)) { continue; }
             w = libCCAI_ug_Worth(upgrade);
-            if (w <= 0) { continue; }
+            if (w <= 0) {
+                if (utilityU < 0 && money > libCCAI_ARMY_Spare && free &&
+                    !libCCAI_ug_Blocked(p, libCCAI_port_UnitBy(u), libCCAI_port_MakeAt(t, e), now) &&
+                    money >= libCCAI_port_MakeCost(t, e, 0) && gas >= libCCAI_port_MakeCost(t, e, 1) &&
+                    libCCAI_ug_UtilityResearch(upgrade) &&
+                    libCCAI_gf_TechCan(p, u, t, e)) { utilityU = u; utilityType = t; utilityEntry = e; }
+                continue;
+            }
+            libCCAI_ug_ProducerEpoch[upgrade] = libCCAI_ug_Census;
             // A structure that researches for the army (built or going up).
             if (!counted) { have += 1; counted = true; }
-            if (!libCCAI_port_UnitReady(u) || libCCAI_port_UnitQueue(u) > 0 || libCCAI_port_UpgradeBegun(p, upgrade)) { continue; }
-            if (w > bestW || (w == bestW && !can && libCCAI_gf_TechCan(p, u, t, e))) {
-                bestW = w;
-                bestU = u;
-                bestE = e;
-                bestType = t;
-                can = libCCAI_gf_TechCan(p, u, t, e);
+            if (!free) { continue; }
+            recipe = libCCAI_port_MakeAt(t, e);
+            maker = libCCAI_port_UnitBy(u);
+            if (libCCAI_gf_TechCan(p, u, t, e)) {
+                if (libCCAI_ug_Blocked(p, maker, recipe, now)) { continue; }
+                readyRelevant = true;
+                if (w <= bestW || money < libCCAI_port_MakeCost(t, e, 0) || gas < libCCAI_port_MakeCost(t, e, 1)) { continue; }
+                bestW = w; bestU = u; bestE = e; bestType = t;
+            }
+            else if (w > chainW && !libCCAI_ug_CoolingDown(p, maker, recipe, now, true)) {
+                chainW = w; chainU = u; chainE = e; chainType = t;
             }
         }
     }
-    if (bestU >= 0 && can) {
-        if (libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) >= libCCAI_port_MakeCost(bestType, bestE, 0) && libCCAI_port_Stock(p, 1) >= libCCAI_port_MakeCost(bestType, bestE, 1)) {
-            if (libCCAI_port_OrderResearch(bestU, libCCAI_port_MakeProduct(bestType, bestE))) { libCCAI_ug_Started[p] += 1; }
+    if (bestU >= 0) {
+        libCCAI_ug_Request(p, bestU, bestType, bestE, false, now);
+        return;
+    }
+    // Other research may spend after the current production chain has been satisfied.
+    if (libCCAI_TechWantA[p] > 0 || libCCAI_TechWantB[p] > 0) { return; }
+    if (chainU >= 0 && now >= libCCAI_ug_ChainAt[p]) {
+        if (libCCAI_gf_TechDo(p, chainType, chainE, chainU, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, false)) {
+            libCCAI_ug_ChainAt[p] = now + 30;
+            libCCAI_ug_Chains[p] = libCCAI_ug_Chains[p] + 1;
+            return;
         }
+        // A failed chain must leave room for other research on the next step.
+        libCCAI_ug_Reject(p, libCCAI_port_UnitBy(chainU), libCCAI_port_MakeAt(chainType, chainE), now, true);
     }
-    else if (bestU >= 0 && now >= libCCAI_ug_ChainAt[p]) {
-        // What the best one asks for (an armory, a lair): the core's chain.
-        libCCAI_ug_ChainAt[p] = now + 30;
-        if (libCCAI_gf_TechDo(p, bestType, bestE, bestU, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, false)) { libCCAI_ug_Chains[p] += 1; }
-    }
-    // A structure that researches for the army, one, a second with one hall more.
-    if (libCCAI_EcoHalls[p] < libCCAI_ug_Halls || now < libCCAI_ug_BuildAt[p]) { return; }
-    // Research structures: as many as halls (2 from the second hall, 3 from the third: the AI was
-    // behind the Elite's upgrades, the user), 3 at most.
-    if (have >= libCCAI_EcoHalls[p] || have >= 3) { return; }
-    libCCAI_ug_BuildAt[p] = now + 20;
-    bestW = 0;
+    canBuild = libCCAI_EcoHalls[p] >= libCCAI_ug_Halls && now >= libCCAI_ug_BuildAt[p];
     bestType = 0;
-    for (i = 0; i < libCCAI_TechKnownCount[p]; i += 1) {
-        t = libCCAI_TechKnown[p * 64 + i];
-        if (!libCCAI_port_TypeIsStructure(t)) { continue; }
-        w = libCCAI_ug_TypeWorth(p, t);
-        if (w > bestW) { bestW = w; bestType = t; }
+    if (canBuild) {
+        libCCAI_ug_BuildAt[p] = now + 20;
+        // Open a missing research branch before starting optional research with unknown targets.
+        bestType = libCCAI_ug_BuildChoice(p, true, now);
+        if (bestType != 0 && libCCAI_ug_TryBuild(p, bestType, count, false, now)) { return; }
     }
+    if (!readyRelevant && chainU < 0 && utilityU >= 0) {
+        libCCAI_ug_Request(p, utilityU, utilityType, utilityEntry, true, now);
+        return;
+    }
+    // Replicate capacity only when relevant producers are occupied.
+    if (!canBuild || bestType != 0 || readyRelevant || chainU >= 0 || have >= libCCAI_EcoHalls[p] || have >= 3) { return; }
+    bestType = libCCAI_ug_BuildChoice(p, false, now);
+    more = have > 0;
     if (bestType == 0) { return; }
-    if (libCCAI_gf_TechDo(p, bestType, -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, have > 0)) { libCCAI_ug_Built[p] += 1; }
+    libCCAI_ug_TryBuild(p, bestType, count, more, now);
 }
 bool libCCAI_ug_Tick_Func(bool testConds, bool runActions) {
     int p;
@@ -169,6 +597,7 @@ bool libCCAI_ug_Tick_Func(bool testConds, bool runActions) {
     return true;
 }
 void libCCAI_ug_Init() {
+    libCCAI_TechManagedResearch = true;
     libCCAI_ug_Tick = TriggerCreate("libCCAI_ug_Tick_Func");
     TriggerAddEventTimePeriodic(libCCAI_ug_Tick, 3.0, c_timeGame);
 }

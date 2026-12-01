@@ -40,6 +40,7 @@ fixed libCCAI_sg_DestY;
 // The standing form of a mobile type (its k in Forms), -1 none.
 int libCCAI_sg_StandingOf(int type) {
     int k;
+    if (libCCAI_fm_Speed[type] <= 0.0) { return -1; }
     for (k = 0; k < 4; k += 1) {
         if (libCCAI_fm_To[type * 4 + k] <= 0) { break; }
         if (libCCAI_fm_Speed[libCCAI_fm_To[type * 4 + k]] <= 0.0) { return k; }
@@ -123,7 +124,14 @@ void libCCAI_sg_Player(int p) {
         if (UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, reach), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterGround), 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { continue; }
         libCCAI_sg_RestUntil[u] = now + libCCAI_sg_Rest;
         libCCAI_sg_PackedAt[u] = now;
-        if (UnitIssueOrder(w, Order(AbilityCommand(libCCAI_fm_Abil[t * 4], 0)), c_orderQueueReplace)) { libCCAI_sg_Packed[p] += 1; }
+        for (k = 0; k < 4; k += 1) {
+            if (libCCAI_fm_To[t * 4 + k] == 0) { break; }
+            if (libCCAI_fm_Speed[libCCAI_fm_To[t * 4 + k]] <= 0.0) { continue; }
+            if (UnitIssueOrder(w, Order(AbilityCommand(libCCAI_fm_Abil[t * 4 + k], 0)), c_orderQueueReplace)) {
+                libCCAI_sg_Packed[p] += 1;
+                break;
+            }
+        }
     }
 }
 bool libCCAI_sg_Tick_Func(bool testConds, bool runActions) {

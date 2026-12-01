@@ -47,6 +47,11 @@ const int libCCAI_COND_Behavior = 4;
 //        (a maker not idle with UnitQueue 0 is busy with an order of its own: turning into its
 //        other shape, lifting off, building an add-on - it takes no training then)
 //   int  libCCAI_port_UnitQueue(int uid)                      things it is making (production only: its queue, a warp-in)
+//   bool libCCAI_port_TrainOpen(int uid)                      idle or a spare parallel training lane
+//   bool libCCAI_port_TrainStarted(int uid)                   the latest training request appears in production
+//   int  libCCAI_port_TrainLanes(int uid)                     simultaneous training lanes (at least one)
+//   bool libCCAI_port_TrainHas(int uid, int type)           a product in any lane or deferred order
+//   bool libCCAI_port_TrainRecipeReady(int uid, int maker, int entry)   the command has charge and no cooldown
 //   int  libCCAI_port_UnitMaking(int uid)                     the type it is making now, or 0
 //   int  libCCAI_port_UnitRemaining(int uid)                  seconds until it, or what it makes, is ready
 //   fixed libCCAI_port_UnitX / UnitY(int uid)
@@ -57,15 +62,17 @@ const int libCCAI_COND_Behavior = 4;
 // Orders:
 //   bool libCCAI_port_OrderGather(int uid, int resource)
 //   bool libCCAI_port_OrderTrain(int uid, int type)           paid at once
+//   bool libCCAI_port_OrderTrainRecipe(int uid, int type, int maker, int entry)  issue the selected make entry
 //   bool libCCAI_port_OrderBuild(int uid, int type, fixed x, fixed y)   may be paid on arrival
-//   bool libCCAI_port_OrderBuildOn(int uid, int type, int resource)
+//   bool libCCAI_port_OrderBuildRecipe(int uid, int type, fixed x, fixed y, int maker, int entry)
+//   bool libCCAI_port_OrderBuildOn(int uid, int type, int resource, int maker, int entry)
 //   bool libCCAI_port_OrderCall(int uid, int type, fixed x, fixed y)   a caller drops a builder of the type at a point
 //   int  libCCAI_port_TypeDeploysInto(int type)                        the type it turns into where it is put down (an MCV into a yard); 0 when it does not
 //   bool libCCAI_port_OrderDeploy(int uid, fixed x, fixed y)           put it down there
 // For the army and the scouts:
 //   int  libCCAI_port_MakeConds(int type, int entry)         how many things the entry asks for (4 at most)
 //   int  libCCAI_port_MakeCondKind(int type, int entry, int index)   libCCAI_COND_*
-//   int  libCCAI_port_MakeCondWhat(int type, int entry, int index)   the unit type (Have, Attached) or the upgrade (Upgrade); 0 unknown
+//   int  libCCAI_port_MakeCondWhat(int player, int type, int entry, int index)   unit type or upgrade; 0 unknown
 //   bool libCCAI_port_CondMet(int player, int uid, int type, int entry, int index)   met for the player and this maker (uid -1: no maker)
 //   int  libCCAI_port_MakeCost(int type, int entry, int kind)   what the entry costs (a research has its own price)
 //   int MakeCondForm(type, entry, index)  the very shape a "have" condition names (MakeCondWhat: the type it counts as)
@@ -77,10 +84,12 @@ const int libCCAI_COND_Behavior = 4;
 //     what it attaches (an add-on beside a barracks; a race whose attachments go on several sides
 //     has several zones): what = zone * 4 + 0 x offset, + 1 y offset, + 2 half size (0: no such
 //     zone), zones 0..3; what 16: the half size of the type's own footprint. 0 when unknown.
-//   void libCCAI_port_BuffGiver(string behavior, string giver)  the race config names who gives a behaviour (game twin only)
+//   void libCCAI_port_BuffGiver(int player, string behavior, string giver)  names a behaviour source for the player (game twin only)
 //   bool libCCAI_port_UnitHasAddon(int uid), bool UpgradeDone(int player, int upgrade), bool UpgradeBegun(int player, int upgrade)
-//   bool libCCAI_port_OrderResearch(int uid, int upgrade), bool OrderAttach(int uid, int type)
-//   bool libCCAI_port_TypeAttacks(int type)                  it fights
+//   bool libCCAI_port_OrderResearchRecipe(int uid, int type, int entry), bool OrderAttach(int uid, int type)
+//   bool libCCAI_port_TypeAttacks(int type)                  it has a weapon and an attack command
+//   bool libCCAI_port_TypeCombatThreat(int type)             it belongs in enemy army intelligence
+//   int  libCCAI_port_TypeFlaggedThreatPlanes(int type)      1 ground, 2 air, 3 both for a persistent catalog threat
 //   int  libCCAI_port_TypeHits(int type)                     a sum: 1 hits ground, 2 hits air, 4 bonus vs armoured, 8 bonus vs light, 16 splash, 32 armoured, 64 light, 128 massive, 512 moves in the air, 1024 casts spells on its own side (heal, shield), 2048 casts spells on the enemy
 //   bool libCCAI_port_SeenFlies(int index)                   that seen unit is in the air
 //   bool libCCAI_port_TypeIsStructure(int type)
@@ -114,7 +123,11 @@ int[4096] libCCAI_port_UnitBorn;
 //   int libCCAI_port_TypeFight(int type, int what)  what 0: damage a second against ground * 10,
 //     1: against air * 10 (the best of its weapons for each: one hit's damage times the hits of an
 //     attack, over the weapon's period), 2: life with shields, 3: the best weapon's range * 10,
-//     4: armour * 10, 5: one hit's damage * 10 (before armour). A twin that does not know gives 0
+//     4: armour * 10, 5: one hit's damage * 10 (before armour),
+//     6-9: bonus DPS * 10 against ground armored, air armored, ground light, air light.
+//     10-11: range * 10 of splash weapons against ground or air (0 when absent).
+//     12-13: range * 10 of the best-DPS weapon against ground or air (0 when absent).
+//     A twin that does not know gives 0
 //     and the core reckons by cost instead. (Per-type tables live in the port: the Runtime twin's
 //     memory budget has no room for them.)
 bool[16] libCCAI_port_WantSet;

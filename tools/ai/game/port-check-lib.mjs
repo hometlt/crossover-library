@@ -2,10 +2,251 @@
 // the published numbers, playing one game through, and judging it.
 // What every published index means.
 import { writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
-import { imageDataToPng } from '../../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
+import { imageDataToPng, LOOPS_PER_SECOND } from '../../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
+import { canonicalReplayRace, openingUnitCounts, openingUnitTypes } from './match-opening.mjs'
 export const ROLES = ['', 'worker', 'hall', 'supply', 'extractor']
+export const TELEMETRY_LIMIT = 825
+const ADAPTATION_FIELDS = [
+  'second', 'visibleFixtureUnits', 'enemyValue', 'enemyAirValue', 'groundSplashValue', 'airSplashValue',
+  'groundArmoredValueWithForecast', 'airArmoredValueWithForecast',
+  'weight', 'antiAirWeight', 'readyWeight', 'readyAntiAirWeight',
+]
+const ADAPTATION_START = { beforeSpawn: 768, afterContact: 784 }
+const LEGACY_ADAPTATION_START = { beforeSpawn: 766, afterContact: 782 }
+const ADAPTATION_LAYOUT_INDEX = 800
+
+export function readArmyAdaptation(published) {
+  const result = { firstSightSecond: published[760] > 0 ? published[760] : null }
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_'
+  const layout = published[ADAPTATION_LAYOUT_INDEX]
+  if (layout !== undefined && layout !== 1) return null
+  const starts = layout === 1 ? ADAPTATION_START : LEGACY_ADAPTATION_START
+  for (const [phase, start] of Object.entries(starts)) {
+    const values = Array.from({ length: 16 }, (_, offset) => published[start + offset])
+    result[phase] = null
+    if (values.some(value => !Number.isSafeInteger(value) || value < 0) || values[0] === 0) continue
+    const name = values.slice(12).map(part => [4096, 64, 1].map(divisor => {
+      const digit = Math.floor(part / divisor) % 64
+      return digit > 0 ? alphabet[digit - 1] : ''
+    }).join('')).join('')
+    result[phase] = {
+      ...Object.fromEntries(ADAPTATION_FIELDS.map((key, offset) => [key, values[offset]])),
+      leadingTypePrefix: name || null,
+    }
+  }
+  return result.beforeSpawn || result.afterContact ? result : null
+}
+
+export function observedAttachments(rawUnits, player, catalog) {
+  const owned = rawUnits.filter(unit => unit.owner === player && /^[1-9]\d*$/u.test(String(unit.tag)))
+  const byTag = new Map(owned.map(unit => [String(unit.tag), unit]))
+  return owned.flatMap(parent => {
+    const addon = byTag.get(String(parent.addOnTag))
+    if (addon === undefined || addon === parent || parent.isFlying === true) return []
+    return [{
+      parentTag: String(parent.tag),
+      parent: catalog.unitNames.get(parent.unitType) ?? String(parent.unitType),
+      addonTag: String(addon.tag),
+      addon: catalog.unitNames.get(addon.unitType) ?? String(addon.unitType),
+      parentProgress: parent.buildProgress ?? null,
+      addonProgress: addon.buildProgress ?? null,
+      orders: (parent.orders ?? []).map(order => ({
+        ability: catalog.abilityNames.get(order.abilityId) ?? String(order.abilityId),
+        progress: order.progress ?? null,
+      })),
+    }]
+  })
+}
+
+export const J1_ROSTER = {
+  Terran: { worker: 'SCV', hall: 'CommandCenter', transport: 'Medivac' },
+  Zerg: { worker: 'Drone', hall: 'Hatchery', transport: 'OverlordTransport' },
+  Protoss: { worker: 'Probe', hall: 'Nexus', transport: 'WarpPrism' },
+}
+const positiveTag = value => /^[1-9]\d*$/u.test(String(value))
+const hasPosition = pos => Number.isFinite(pos?.x) && Number.isFinite(pos?.y)
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+
+export function observedJ1(rawUnits, player, catalog, roster, island, loop) {
+  const owned = rawUnits.filter(unit => unit.owner === player && positiveTag(unit.tag))
+  const type = id => catalog.unitNames.get(id)
+  const buildAbilityId = catalog.unitData?.get(roster.hall)?.abilityId
+  // The interior leaves clearance from the indestructible ring at radius 11.
+  const onIsland = unit => hasPosition(unit.pos) && distance(unit.pos, island) < 8
+  const cargo = []
+  const workers = []
+  const halls = []
+  const loaded = new Set()
+  for (const ship of owned) {
+    for (const passenger of ship.passengers ?? []) {
+      if (!positiveTag(passenger.tag)) continue
+      const worker = String(passenger.tag)
+      loaded.add(worker)
+      if (type(ship.unitType) === roster.transport && type(passenger.unitType) === roster.worker && hasPosition(ship.pos)) {
+        cargo.push({ ship: String(ship.tag), worker, x: ship.pos.x, y: ship.pos.y })
+      }
+    }
+  }
+  for (const unit of owned) {
+    if (!onIsland(unit) || unit.isFlying || unit.isBurrowed) continue
+    const tag = String(unit.tag)
+    const { x, y } = unit.pos
+    if (type(unit.unitType) === roster.worker && unit.health > 0 && !loaded.has(tag)) {
+      const order = unit.orders?.[0]
+      const buildOrder = buildAbilityId > 0 && order?.abilityId === buildAbilityId ? {
+        abilityId: order.abilityId,
+        point: hasPosition(order.targetWorldSpacePos)
+          ? { x: order.targetWorldSpacePos.x, y: order.targetWorldSpacePos.y } : null,
+        targetTag: positiveTag(order.targetUnitTag) ? String(order.targetUnitTag) : null,
+      } : null
+      workers.push({ tag, x, y, buildOrder })
+    }
+    if (type(unit.unitType) === roster.hall && unit.health > 0 && unit.buildProgress > 0 && unit.buildProgress <= 1) {
+      halls.push({ tag, x, y, ready: unit.buildProgress === 1 })
+    }
+  }
+  return { loop, cargo, workers, halls }
+}
+
+export function summarizeJ1(samples, island, trips) {
+  const initialHalls = new Set((samples[0]?.halls ?? []).map(hall => hall.tag))
+  const loaded = new Map()
+  const landed = new Map()
+  const halls = new Map()
+  const builds = new Map()
+  for (const { loop, cargo, workers, halls: observed } of samples) {
+    for (const ship of cargo) {
+      if (distance(ship, island) > 11) loaded.set(ship.worker, { ...ship, loop })
+    }
+    for (const worker of workers) {
+      const load = loaded.get(worker.tag)
+      if (!load || load.loop >= loop) continue
+      if (!landed.has(worker.tag)) {
+        const { tag, x, y } = worker
+        landed.set(tag, { load, landing: { tag, x, y, loop } })
+      }
+      if (worker.buildOrder) {
+        if (!builds.has(worker.tag)) builds.set(worker.tag, [])
+        builds.get(worker.tag).push({ ...worker.buildOrder, loop })
+      }
+    }
+    for (const hall of observed) {
+      if (initialHalls.has(hall.tag)) continue
+      if (!halls.has(hall.tag)) halls.set(hall.tag, { firstSeenLoop: loop, ...hall, startedLoop: null, readyLoop: null })
+      const base = halls.get(hall.tag)
+      if (!hall.ready && base.startedLoop === null) base.startedLoop = loop
+      if (hall.ready && base.readyLoop === null) base.readyLoop = loop
+    }
+  }
+  const deliveries = [...landed.values()]
+  const bases = [...halls.values()]
+  let hallAfterLanding = false
+  let evidence = null
+  for (const delivery of deliveries) {
+    for (const hall of bases) {
+      if (hall.startedLoop === null || hall.readyLoop === null || hall.readyLoop <= hall.startedLoop ||
+          delivery.landing.loop > hall.firstSeenLoop) continue
+      hallAfterLanding = true
+      const order = builds.get(delivery.landing.tag)?.findLast(build => build.loop < hall.readyLoop &&
+        (build.targetTag !== null ? build.targetTag === hall.tag : build.loop <= hall.startedLoop &&
+          build.point !== null && distance(build.point, hall) <= 1))
+      if (order) { evidence = { ...delivery, order, hall }; break }
+    }
+    if (evidence) break
+  }
+  return { pass: trips > 0 && evidence !== null, island, trips: trips ?? null,
+    loadedWorkers: loaded.size, deliveries, bases, hallAfterLanding, buildOrders: Object.fromEntries(builds), evidence }
+}
+
+export function productionAbilityProducts(unitData, upgrades) {
+  const products = new Map()
+  for (const [kind, entries] of [['unit', unitData.values()], ['upgrade', upgrades]]) {
+    for (const { name, abilityId, available } of entries) {
+      if (available === false || !name || !Number.isSafeInteger(abilityId) || abilityId <= 0) continue
+      if (!products.has(abilityId)) products.set(abilityId, new Map())
+      products.get(abilityId).set(JSON.stringify([kind, name]), { name, kind })
+    }
+  }
+  return products
+}
+
+export function observedProductionOrders(rawUnits, player, catalog, products) {
+  const orders = []
+  for (const unit of rawUnits) {
+    const maker = catalog.unitNames.get(unit.unitType)
+    const tag = String(unit.tag)
+    if (unit.owner !== player || unit.buildProgress !== 1 || !maker || !/^[1-9]\d*$/u.test(tag)) continue
+    for (const order of unit.orders ?? []) {
+      const { abilityId, progress } = order
+      const candidates = products.get(abilityId)
+      const ability = catalog.abilityData.get(abilityId)?.linkName
+      if (!ability || !candidates || !Number.isFinite(progress) || progress <= 0 || progress > 1) continue
+      orders.push({ maker, tag, abilityId, ability, progress, products: [...candidates.values()] })
+    }
+  }
+  return orders
+}
 export const LABELS = { 0: 'script alive (4242)', 1: 'own units at 1 s', 2: 'unit model worked out', 3: 'unit types met', 199: 'last stage reached (7 = all)',
+  713: 'last supply order failure code times 1000 plus up to 999 failures',
+  720: 'raid: observed defence openings', 721: 'raid: attacks on workers during an opening', 722: 'raid: opening raids aborted before contact',
+  723: 'ferry: accepted transport morph orders',
+  724: 'paths: rescued fighters delivered to the rally',
+  725: 'paths: failed fighter rescues',
+  726: 'installed ViseAI: player 1 economy active * 1000 + workers',
+  727: 'installed ViseAI: player 2 economy active * 1000 + workers',
+  728: 'army: remembered enemy combat aircraft value',
+  729: 'army: anti-air option type * 10 + ready',
+  730: 'army: options activated by the anti-air response',
+  731: 'player 1: expansion orders using an offset hall position',
+  732: 'player 2: expansion orders using an offset hall position',
+  733: 'upgrades: surplus research orders without affected unit metadata',
+  734: 'player 1 melee profile status (0 no schema, 1 no profile, 2 version, 3 applied, 4 conflict, 5 invalid schema, 6 invalid data)',
+  735: 'player 2 melee profile status (0 no schema, 1 no profile, 2 version, 3 applied, 4 conflict, 5 invalid schema, 6 invalid data)',
+  736: 'support raids held before the final leg for the main attack',
+  737: 'support raids recalled before contact after split or stalled approach',
+  738: 'detachment candidates held in the main army to maintain anti-air coverage',
+  739: 'lookouts, raids and drops recalled to restore anti-air coverage',
+  740: 'combat drop landings with a confirmed full squad on the ground',
+  741: 'combat drops cancelled for short or unstable loading',
+  742: 'combat drops recalled for passenger loss in flight',
+  743: 'ferry trips cancelled for a changed site or a timeout',
+  744: 'ferry workers safely unloaded after a cancelled trip',
+  745: 'technology paths rejected for a prerequisite cycle',
+  746: 'technology paths rejected for exceeding the planner graph limit',
+  747: 'accepted military orders using an alternate producer type',
+  748: 'accepted military orders using an alternate command on the preferred producer type',
+  749: 'enemy workers killed by active independent raiders',
+  750: 'enemy workers killed by active support raiders',
+  751: 'enemy workers killed at the selected site during an opening raid',
+  752: 'isolated fighter transports redirected to pickup',
+  753: 'isolated fighters recovered alive near pickup',
+  754: 'caster movements behind allied cover',
+  755: 'disabled player 1 tactics mask',
+  756: 'player 1 last builder call: handler * 10 + native ability result',
+  757: 'player 2 last builder call: handler * 10 + native ability result',
+  758: 'drop return unload orders at an alternate ground point',
+  759: 'dummy combat units successfully spawned',
+  760: 'game second of first visible dummy combat unit',
+  761: 'peak simultaneous visible dummy combat units',
+  762: 'peak enemy air worth after first dummy contact',
+  763: 'peak enemy armored worth after first dummy contact',
+  764: 'supply expected from observed production and construction',
+  765: 'pending supply construction orders awaiting a structure',
+  766: 'accepted morph orders for a combat drop transport',
+  767: 'last configured training call (1 declined, 2 accepted, 3 blocked, 4 busy, 5 deferred)',
+  [ADAPTATION_LAYOUT_INDEX]: 'adaptation checkpoint layout version',
+  801: 'ViseAI startup P1 (0 no report, 1 waiting for model, 2 delayed model, 3 waiting for map, 4 running, 5 inactive before startup)',
+  802: 'ViseAI startup P2 (same states as P1)',
+  803: 'Generic AIMelee callbacks for P1',
+  804: 'P1 uses the explicitly assigned map race',
+  805: 'P2 uses the explicitly assigned map race',
+  806: 'Effective melee modes (P1 * 10 + P2)',
+  807: 'scenario B: completed resource grants',
+  808: 'scenario B: minerals actually granted',
+  809: 'scenario B: vespene actually granted',
+  810: 'scenario B: last grant game second',
   50: 'resources of the map', 51: 'of them gas', 52: 'map width', 53: 'map height', 54: 'starts that exist (p1 + 10 p2 + 100 p3)', 55: 'start x', 56: 'start y',
   57: 'ground at the start, hundredths of a cliff level', 58: 'path cost start to start (5 below each hall)', 59: 'straight distance start to start',
   60: 'path cost to the map corner (1,1)', 61: 'starts connected', 62: 'start passable (a hall stands on it)', 63: 'hall fits on the start (a hall stands on it)',
@@ -35,6 +276,10 @@ LABELS[176] = 'the maker a starting unit is put down to become: type number (0 n
 LABELS[177] = 'the type that is put down'
 LABELS[194] = 'put-down maker: why it was not put down (0 done or not needed, 3 the engine refused the order, 5 no place near home)'
 LABELS[195] = 'put-down maker: times it was not put down'
+for (const [phase, start] of Object.entries(ADAPTATION_START)) {
+  ADAPTATION_FIELDS.forEach((field, offset) => { LABELS[start + offset] = `army plan ${phase}: ${field}` })
+  for (let offset = 12; offset < 16; offset += 1) LABELS[start + offset] = `army plan ${phase}: leading type prefix`
+}
 for (let site = 0; site < 8; site += 1) LABELS[180 + site] = `site ${site}: ground, hundredths of a cliff level`
 for (let site = 0; site < 16; site += 1) { LABELS[80 + site * 2] = `site ${site}: x * 1000 + y`; LABELS[81 + site * 2] = `site ${site}: valid * 10000 + minerals * 100 + geysers * 10 + start` }
 
@@ -72,48 +317,336 @@ async function saveFrames(api, own, prefix, { minute, loop }) {
   return out
 }
 // The replay of the game so far, written over the last one (the API saves one only while the game runs).
-async function saveReplay(api, file) {
+async function saveReplay(api, report, file, loop, final = false) {
   const response = await api.request({ saveReplay: {} }).catch(() => undefined)
   const data = response?.saveReplay?.data
-  if (!data || data.length === 0) return false
-  writeFileSync(file, Buffer.from(data))
-  return true
+  if (!data || data.length === 0) return
+  const bytes = Buffer.from(data)
+  writeFileSync(file, bytes)
+  report.replay = { file, loop, final, sha256: createHash('sha256').update(bytes).digest('hex') }
 }
+
+export function matchOutcome(results, playerId, ended) {
+  if (!ended) return 'timeout'
+  const result = results?.find(entry => entry.playerId === playerId)?.result
+  if (result === 1 || result === 'Victory') return 'victory'
+  if (result === 2 || result === 'Defeat') return 'defeat'
+  if (result === 3 || result === 'Tie') return 'tie'
+  return 'unverified'
+}
+export function verifyMatchMapRules(script, { race, lobbyRace, opponentRace, difficulty }) {
+  const expected = {
+    ck_Race: JSON.stringify(race),
+    ck_P1Race: JSON.stringify(lobbyRace),
+    ck_OppRace: JSON.stringify(opponentRace),
+    ck_OppDifficulty: String(difficulty),
+    ck_OppSet: 'true',
+    ck_OppMode: '1',
+    ck_ToEnd: 'true',
+    ck_Observer: 'true',
+    ck_InstalledVise: 'true',
+    ck_Dummy: 'false',
+    ck_ScnKind: '0',
+    ck_Probe: '0',
+    ck_DisabledTactics: '0',
+    ck_GrantMinerals: '0',
+    ck_GrantGas: '0',
+    ck_GrantPeriod: '0',
+  }
+  const values = new Map()
+  const declaration = /^(?:const )?(?:int|string|bool) (ck_[A-Za-z0-9]+)\s*=\s*([^;\r\n]+);\r?$/gmu
+  for (const [, key, value] of script.matchAll(declaration)) {
+    if (!Object.hasOwn(expected, key)) continue
+    if (values.has(key)) throw new Error('Duplicate harness setting: ' + key)
+    values.set(key, value.trim())
+  }
+  for (const [key, value] of Object.entries(expected)) {
+    const got = values.get(key)
+    if (got !== value) throw new Error(`Harness setting ${key} is ${got ?? 'missing'}, expected ${value}`)
+  }
+}
+
+export function verifySmokeRoster(report, players) {
+  const byPlayer = {}
+  for (const [id, expected] of Object.entries(players)) {
+    const opening = (report.opening?.units ?? []).filter(unit => unit.owner === Number(id))
+    const startCounts = new Map()
+    for (const unit of opening) startCounts.set(unit.name, (startCounts.get(unit.name) ?? 0) + 1)
+    const missingStart = expected.start.filter(type => !startCounts.has(type))
+    const startingWorkers = expected.workers.reduce((sum, type) => sum + (startCounts.get(type) ?? 0), 0)
+    let peakWorkers = startingWorkers
+    const production = new Set()
+    const army = new Set()
+    for (const sample of report.samples) {
+      const counts = sample['readyNames' + id] ?? {}
+      peakWorkers = Math.max(peakWorkers, expected.workers.reduce((sum, type) => sum + (counts[type] ?? 0), 0))
+      for (const type of expected.production) if (counts[type] > (startCounts.get(type) ?? 0)) production.add(type)
+      for (const type of expected.army) if (counts[type] > (startCounts.get(type) ?? 0)) army.add(type)
+    }
+    byPlayer[id] = {
+      missingStart, startingWorkers, peakWorkers, production: [...production], army: [...army],
+      pass: missingStart.length === 0 && peakWorkers > startingWorkers && production.size > 0 && army.size > 0,
+    }
+  }
+  return { pass: Object.values(byPlayer).every(player => player.pass), byPlayer }
+}
+
+export function summarizeMatchMatrix(rows, difficulty, problems = [], pendingGates = []) {
+  const distinct = values => new Set(values).size
+  const medium = difficulty === 'Medium'
+  if (distinct(rows.map(row => row.versions)) > 1) problems.push('Accepted reports mix different SC2 or package versions')
+  if (!medium && (rows.length !== 6 || distinct(rows.map(row => row.layoutSha256)) !== 2)) {
+    problems.push('Expected six valid reports on two different base maps')
+  }
+  let wins = 0
+  let longWinRaces = 0
+  const byOpponent = {}
+  for (const race of ['Terran', 'Zerg', 'Protoss']) {
+    const games = rows.filter(row => row.opponentRace === race)
+    const victories = games.filter(row => row.outcome === 'victory').length
+    const longWins = games.filter(row => row.longWin).length
+    if (!medium) {
+      if (games.length !== 2 || distinct(games.map(row => row.seed)) !== 2 ||
+          distinct(games.map(row => row.layoutSha256)) !== 2) {
+        problems.push('Expected two games on different maps and with different seeds against ' + race)
+      }
+      if (victories === 0) problems.push('No win against ' + race)
+    }
+    wins += victories
+    longWinRaces += Number(longWins > 0)
+    byOpponent[race] = { games: games.length, victories, longWins }
+  }
+  if (medium) {
+    if (wins === 0) problems.push('No verified victory against Medium')
+  } else {
+    if (wins < 4) problems.push('Fewer than four wins')
+    if (longWinRaces < 2) problems.push('Fewer than two long wins against distinct races')
+  }
+  const matchCriteriaPass = problems.length === 0
+  for (const gate of pendingGates) problems.push('Pending acceptance prerequisite: ' + gate)
+  return { matrixPass: matchCriteriaPass && pendingGates.length === 0, matchCriteriaPass, pendingGates,
+    wins, longWinRaces, byOpponent, problems }
+}
+
+function armyResources(stats, minerals, gas) {
+  const a = stats?.[minerals]
+  const b = stats?.[gas]
+  return Number.isFinite(a) && a >= 0 && Number.isFinite(b) && b >= 0 ? a + b : null
+}
+
+function replayPlayerStats(trackerEvents, playerId, elapsedLoops) {
+  return trackerEvents.filter(event => event.event === 'PlayerStats' && event.playerId === playerId &&
+    Number.isInteger(event.gameloop) && event.gameloop >= 0 && event.gameloop <= elapsedLoops && event.stats)
+    .sort((a, b) => a.gameloop - b.gameloop)
+}
+
+const currentArmy = stats => armyResources(stats, 'mineralsUsedCurrentArmy', 'vespeneUsedCurrentArmy')
+const lostArmy = stats => armyResources(stats, 'mineralsLostArmy', 'vespeneLostArmy')
+const killedArmy = stats => armyResources(stats, 'mineralsKilledArmy', 'vespeneKilledArmy')
+
+function investedArmy(stats) {
+  const deployed = currentArmy(stats)
+  const lost = lostArmy(stats)
+  return deployed !== null && lost !== null ? deployed + lost : null
+}
+
+function counterGrowth(start, end) {
+  return start !== null && end !== null && end >= start ? end - start : null
+}
+
+export function replayLateGame(trackerEvents, elapsedLoops) {
+  const fromLoop = Math.ceil(20 * 60 * LOOPS_PER_SECOND)
+  if (elapsedLoops < fromLoop) return null
+  const measure = ({ gameloop, stats }) => ({
+    loop: gameloop,
+    workers: stats.workersActiveCount ?? null,
+    army: currentArmy(stats),
+  })
+  const players = [1, 2].map(playerId => {
+    const samples = replayPlayerStats(trackerEvents, playerId, elapsedLoops)
+    const first = samples.find(event => event.gameloop < fromLoop && currentArmy(event.stats) !== null)
+    const startingArmy = first ? currentArmy(first.stats) : null
+    const baseline = samples.findLast(event => event.gameloop <= fromLoop)
+    const late = samples.filter(event => event.gameloop >= fromLoop)
+    const end = late.at(-1)
+    const armies = late.map(event => currentArmy(event.stats))
+      .filter(army => army !== null)
+    const peakArmy = armies.reduce((peak, value) => Math.max(peak ?? value, value), null)
+    const priorLoss = lostArmy(baseline?.stats)
+    const endLoss = lostArmy(end?.stats)
+    const activityStart = late[0]
+    const investedAtBoundary = investedArmy(activityStart?.stats)
+    const lateInvestment = late.reduce((peak, event) => {
+      if (event.gameloop <= activityStart.gameloop) return peak
+      const growth = counterGrowth(investedAtBoundary, investedArmy(event.stats))
+      return growth === null ? peak : Math.max(peak ?? 0, growth)
+    }, null)
+    const lateKills = counterGrowth(killedArmy(activityStart?.stats), killedArmy(end?.stats))
+    return {
+      playerId,
+      startingArmy,
+      baseline: baseline ? measure(baseline) : null,
+      last: end ? measure(end) : null,
+      samples: late.length,
+      peakArmy,
+      developedArmy: startingArmy !== null && peakArmy !== null && peakArmy > startingArmy,
+      armyLoss: counterGrowth(priorLoss, endLoss),
+      activityFromLoop: activityStart?.gameloop ?? null,
+      lateKills, lateInvestment,
+    }
+  })
+  const opponent = players[1]
+  const opponentActive = opponent.lateKills > 0 || opponent.lateInvestment > 0
+  return { fromLoop, players, opponentActive, confirmed: opponentActive && players.every(player => player.developedArmy) }
+}
+
+export function verifiedMatchReplay({ header, details, trackerEvents }, expected) {
+  const players = details.players ?? []
+  if (players.length !== 2 || players.some(player => player.control !== 3) ||
+      canonicalReplayRace(players[1].race) !== expected.opponentRace ||
+      (expected.ownRace && canonicalReplayRace(players[0].race) !== expected.ownRace)) {
+    return { error: 'Replay players or their races disagree with the match' }
+  }
+  if (header.version?.build !== expected.dataBuild || header.version?.baseBuild !== expected.baseBuild ||
+      header.elapsedGameLoops !== expected.loop) {
+    return { error: 'Replay build or elapsed loops disagree with the match' }
+  }
+  const resultCodes = { victory: [1, 2], defeat: [2, 1], tie: [3, 3], timeout: [0, 0] }
+  const codes = resultCodes[expected.outcome]
+  if (!codes || players.some((player, index) => player.result !== codes[index])) {
+    return { error: 'Replay result disagrees with the match' }
+  }
+  const army = replayPlayerStats(trackerEvents, 2, header.elapsedGameLoops)
+    .map(({ stats }) => currentArmy(stats))
+    .filter(value => value !== null)
+  const startingArmy = army[0] ?? 0
+  const peakArmy = army.reduce((peak, value) => Math.max(peak, value), startingArmy)
+  if (peakArmy <= startingArmy) {
+    return { error: 'Replay does not show the opponent developing a larger army' }
+  }
+  const ownStartingUnits = openingUnitTypes(trackerEvents, 1)
+  const ownStartingMarkers = (expected.ownStartingMarkers ?? []).filter(type => ownStartingUnits.includes(type))
+  if (expected.ownStartingMarkers?.length && ownStartingMarkers.length === 0) {
+    return { error: 'Replay lacks an expected starting unit for the faction', ownStartingUnits, expected: expected.ownStartingMarkers }
+  }
+  const ownInitialCounts = openingUnitCounts(trackerEvents, 1, 0)
+  for (const [type, count] of Object.entries(expected.ownVariantCounts ?? {})) {
+    const actual = ownInitialCounts[type] ?? 0
+    if (actual !== count) return { error: `Replay starts with ${actual} ${type}; the faction variant requires ${count}` }
+  }
+  return {
+    ownRace: players[0].race, ownStartingUnits, ownStartingMarkers, ownInitialCounts,
+    opponentRace: players[1].race, opponentStartingArmy: startingArmy, opponentPeakArmy: peakArmy,
+    lateGame: replayLateGame(trackerEvents, header.elapsedGameLoops),
+  }
+}
+
 export async function playGame(api, report, { save = () => {}, pauseSecond = 0, hold, framePath, economySeconds = 420, frameMinutes = [], frameDir, toEnd = false, replayPath, watch = 0 } = {}) {
   // While the economy runs: what the game shows of player 1, every ten game seconds.
-  const maxLoops = 16 * (economySeconds + 240)
+  const maxLoops = 16 * (economySeconds + (toEnd ? 0 : 240))
   const framesDue = [...frameMinutes].sort((a, b) => a - b)
   report.frames = []
-  let loop = 0, publishing = false
+  const j1Roster = report.match?.rules?.scenario === 'J1' &&
+    path.basename(report.match.baseMap ?? '').toLowerCase() === 'newkirk.sc2map' && J1_ROSTER[report.faction]
+  const regularObservationStep = Number(process.env.PROBE_STEP) || 160
+  // A transport can cross the ring, or a Drone can start morphing, between normal samples.
+  const ferryObservationStep = 8
+  const fastStep = j1Roster ? Math.min(regularObservationStep, ferryObservationStep) : regularObservationStep
+  const watchedStep = j1Roster ? ferryObservationStep : 32
+  const watchedStepsPerObservation = j1Roster ? 1 : 5
+  let island
+  let nextRegularSample = 0
+  const j1Samples = []
+  let productionProducts
+  if (replayPath !== undefined) {
+    let upgrades = []
+    try {
+      const { data } = await api.request({ data: { upgradeId: true } })
+      if (!data) throw new Error('SC2 did not return upgrade data')
+      upgrades = data.upgrades ?? []
+    } catch (error) {
+      report.productionUpgradeDataError = String(error.message ?? error)
+    }
+    productionProducts = productionAbilityProducts(api.catalog.unitData, upgrades)
+  }
+  let loop = 0, publishing = false, lastResults = null
+  let unchanged = 0, nextReplayLoop = 1
+  const progress = report.progress = { phase: 'step', lastObservedLoop: null, requestedLoops: 0 }
   while (loop < maxLoops && !publishing) {
     // Ten game seconds at a time: the game is stepped, not played, so it runs as fast as it computes.
     // A game played to its end: the API may answer the step after the end with an error.
     let stepped
+    progress.phase = 'step'
+    progress.requestedLoops = 0
     try {
       if (watch > 0) {
-        // Watched: in steps of 32 loops, each held to its share of real time (22.4 loops a second at N times).
-        for (let k = 0; k < 5 && stepped?.status !== 'ended'; k += 1) {
+        // Watched: hold each step to its share of real time (22.4 loops a second at N times).
+        for (let k = 0; k < watchedStepsPerObservation && stepped?.status !== 'ended'; k += 1) {
           const begun = Date.now()
-          stepped = await api.step(32)
-          const due = 32 / 22.4 / watch * 1000 - (Date.now() - begun)
+          const count = Math.min(watchedStep, maxLoops - loop - k * watchedStep)
+          if (count <= 0) break
+          progress.requestedLoops += count
+          stepped = await api.step(count)
+          const due = count / 22.4 / watch * 1000 - (Date.now() - begun)
           if (due > 0) await new Promise(resolve => setTimeout(resolve, due))
         }
       }
-      else stepped = await api.step(Number(process.env.PROBE_STEP) || 160)
+      else {
+        progress.requestedLoops = Math.min(fastStep, maxLoops - loop)
+        stepped = await api.step(progress.requestedLoops)
+      }
     } catch (error) {
       if (toEnd && /already ended/u.test(String(error))) { report.ended = true; break }
       throw error
     }
     // A game played to its end: over when the game says so; its replay kept every game minute.
     if (toEnd && stepped?.status === 'ended') { report.ended = true; break }
-    if (toEnd && replayPath !== undefined && Math.round(loop / 160) % 6 === 0 && await saveReplay(api, replayPath)) report.replay = { file: replayPath, loop }
+    progress.phase = 'observe'
     const observation = await api.observe()
-    loop = observation.observation?.gameLoop ?? loop + 160
+    const observed = observation?.observation?.gameLoop
+    if (!Number.isInteger(observed) || observed < loop) throw new Error(`Invalid SC2 observation loop after ${loop}: ${observed}`)
+    unchanged = observed === progress.lastObservedLoop ? unchanged + 1 : 0
+    progress.lastObservedLoop = observed
+    loop = observed
+    if (toEnd && report.match?.controller === 'installed ViseAI' && report.match.initializedPlayers === undefined && loop > 0) {
+      try {
+        report.match.initializedPlayers = (await api.request({ gameInfo: {} })).gameInfo?.playerInfo ?? []
+        report.match.initializedAtLoop = loop
+      } catch (error) {
+        report.match.initializedPlayers = []
+        report.match.initializedPlayersError = String(error.message ?? error)
+      }
+    }
+    if (toEnd && observation.playerResult?.length > 0) {
+      lastResults = observation.playerResult
+      report.ended = true
+      break
+    }
+    if (unchanged >= 3) throw new Error(`SC2 observation did not advance from loop ${loop} after three steps`)
+    if (unchanged > 0) continue
+    if (replayPath !== undefined && loop >= nextReplayLoop) {
+      progress.phase = 'checkpoint'
+      await saveReplay(api, report, replayPath, loop)
+      nextReplayLoop = loop + 60 * LOOPS_PER_SECOND
+    }
+    progress.phase = 'sample'
     const common = observation.observation.playerCommon
     publishing = (common.vespene ?? 0) >= 100000
     if (!publishing) {
-      const all = await api.units(observation)
       const mine = api.observedPlayerId ?? api.playerId
+      const rawUnits = observation.observation.rawData?.units ?? []
+      if (j1Roster) {
+        if (!island) {
+          const hall = rawUnits.find(unit => unit.owner === mine && unit.buildProgress === 1 && !unit.isFlying &&
+            api.catalog.unitNames.get(unit.unitType) === j1Roster.hall && Number.isFinite(unit.pos?.x))
+          // Match the starter-side mirror of the Newkirk J1 fixture in Scenarios.galaxy.
+          if (hall) island = { x: hall.pos.x > 104 ? 178 : 30, y: 53 }
+        }
+        if (island) j1Samples.push(observedJ1(rawUnits, mine, api.catalog, j1Roster, island, loop))
+        if (loop < nextRegularSample) continue
+        nextRegularSample = loop + regularObservationStep
+      }
+      const all = await api.units(observation)
       const own = all.filter(unit => unit.owner === mine)
       // What of the enemy is in sight: its unit types.
       const enemy = {}
@@ -134,7 +667,6 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
       const gas = (observation.observation.rawData?.units ?? []).filter(raw => raw.owner === mine && (raw.vespeneContents ?? 0) > 0).map(raw => `${api.catalog.unitNames.get(raw.unitType) ?? raw.unitType} ${raw.assignedHarvesters ?? 0}/${raw.idealHarvesters ?? 0} left ${raw.vespeneContents} at ${Math.round(raw.pos?.x ?? 0)},${Math.round(raw.pos?.y ?? 0)}`)
       // For the topology tests (Scenarios.galaxy): nearly empty mineral fields left (a wall), and where the own large
       // units (structures, radius 1.8 or more) stand.
-      const rawUnits = observation.observation.rawData?.units ?? []
       const walls = rawUnits.filter(raw => (raw.mineralContents ?? 0) > 0 && raw.mineralContents <= 20).length
       const big = own.filter(unit => (unit.radius ?? 0) >= 1.8).map(unit => `${unit.name}@${Math.round(unit.pos?.x ?? 0)},${Math.round(unit.pos?.y ?? 0)}`)
       // Probe (topology tests): the four own gatherers nearest the ring of the H and J scenarios (30, 53): where each stands,
@@ -151,8 +683,10 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
       const foe = unit => unit.alliance === 'Enemy' || unit.alliance === 4 || (api.observedPlayerId != null && unit.owner !== mine && unit.owner >= 1 && unit.owner <= 15)
       const foeBig = all.filter(unit => foe(unit) && (unit.radius ?? 0) >= 1.8)
       const front = { units: movers.length, at: mid(movers), aiming: movers.filter(unit => { const t = unit.orders[0]?.target; return t != null && byTag.get(String(t)) !== undefined && foe(byTag.get(String(t))) }).length, idle: movers.filter(unit => unit.orders.length === 0).length, goes, foeBases: mid(foeBig), foeBig: foeBig.length }
-      report.samples.push({ second: Math.round(loop / 16), minerals: common.minerals ?? 0, vespene: common.vespene ?? 0, foodUsed: common.foodUsed ?? 0, foodCap: common.foodCap ?? 0,
-        workers: common.foodWorkers ?? null, idleWorkers: common.idleWorkerCount ?? 0, units: names, doing, aimedAt, gas, walls, big, marks, enemy, probe, front })
+      report.samples.push({ loop, second: Math.round(loop / 16), minerals: common.minerals ?? 0, vespene: common.vespene ?? 0, foodUsed: common.foodUsed ?? 0, foodCap: common.foodCap ?? 0,
+        workers: common.foodWorkers ?? null, idleWorkers: common.idleWorkerCount ?? 0, units: names, doing, aimedAt, gas, walls, big, marks, enemy, probe, front,
+        attachments: observedAttachments(rawUnits, mine, api.catalog),
+        ...(productionProducts && { productionOrders: observedProductionOrders(rawUnits, mine, api.catalog, productionProducts) }) })
       save()
       // Frames at minutes of the game clock (loop / 22.4): the base, the army and the minimap.
       while (framesDue.length > 0 && frameDir !== undefined && loop >= framesDue[0] * 60 * 22.4) {
@@ -170,15 +704,36 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
     }
   }
   if (toEnd) {
+    progress.phase = 'final observation'
     // The result as the game gives it, the replay once more (it may refuse after the end).
     const last = await api.request({ observation: {} }).catch(() => undefined)
-    report.result = last?.observation?.playerResult ?? null
-    if (replayPath !== undefined && await saveReplay(api, replayPath)) report.replay = { file: replayPath, loop, final: true }
+    const finalResults = last?.observation?.playerResult
+    report.result = finalResults?.length > 0 ? finalResults : lastResults
+    if (report.result?.length > 0) report.ended = true
+    const finalLoop = last?.observation?.observation?.gameLoop
+    if (finalLoop !== undefined) {
+      if (!Number.isInteger(finalLoop) || finalLoop < loop) throw new Error(`Invalid final SC2 observation loop after ${loop}: ${finalLoop}`)
+      loop = finalLoop
+      progress.lastObservedLoop = loop
+    }
+    report.elapsedLoops = loop
+    report.gameClockSeconds = loop / LOOPS_PER_SECOND
+    report.outcome = matchOutcome(report.result, report.playerId ?? 1, report.ended)
+    if (replayPath !== undefined) {
+      progress.phase = 'final replay'
+      await saveReplay(api, report, replayPath, loop, !!report.ended)
+    }
     report.status = report.ended ? 'game over' : 'still going at the longest it may run'
     report.checks = []
+    progress.phase = 'finished'
     save()
     return
   }
+  if (replayPath !== undefined) {
+    progress.phase = 'diagnostic replay'
+    await saveReplay(api, report, replayPath, loop)
+  }
+  progress.phase = 'telemetry'
   report.publishingFromSecond = publishing ? Math.round(loop / 16) : null
   // The published numbers: every pair is shown for two loops; read every second loop (each pair
   // once a round) until each index has been read at least three times, and take for each the value
@@ -190,7 +745,7 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
   for (let step = 0; publishing && step < 4000; step += 1) {
     const common = (await api.observe()).observation.playerCommon
     const index = (common.vespene ?? 0) - 100000, value = (common.minerals ?? 0) - 500000
-    if (index >= 0 && index < 720) {
+    if (index >= 0 && index < TELEMETRY_LIMIT) {
       if (report.published[index] !== undefined && report.published[index] !== value) report.unstable = [...(report.unstable ?? []), { index, was: report.published[index], now: value }]
       report.published[index] = value
       passes.set(index, (passes.get(index) ?? 0) + 1)
@@ -203,6 +758,8 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
   }
   for (const [index, seen] of readings) report.published[index] = [...seen].sort((a, b) => b[1] - a[1])[0][0]
   report.values = Object.entries(report.published).map(([index, value]) => ({ index: Number(index), value, meaning: LABELS[index] ?? '' })).filter(entry => entry.meaning !== '' || entry.value !== 0)
+  const adaptation = readArmyAdaptation(report.published)
+  if (adaptation !== null) report.adaptation = adaptation
   report.status = report.published[0] === 4242 ? (report.published[199] === 7 ? 'completed' : 'script stopped early') : 'script did not run'
   // What must hold for any race, judged from the numbers and from what the game itself showed.
   const v = index => report.published[index]
@@ -213,6 +770,16 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
   const doubtful = [...readings].filter(([, seen]) => { const counts = [...seen.values()].sort((a, b) => b - a); return counts.length > 1 && counts[0] < counts[1] * 2 }).map(([index]) => index)
   check('every published number was read clearly', doubtful.length === 0, { doubtful, changedReadings: (report.unstable ?? []).length })
   check('the script ran to the end', v(0) === 4242 && v(199) === 7, { stage: v(199) })
+  if (j1Roster) {
+    report.islandFerry = island ? summarizeJ1(j1Samples, island, v(557)) : { pass: false, reason: 'Starting hall was not observed' }
+    check('a worker crossed by transport and built a new island hall', report.islandFerry.pass, report.islandFerry)
+  }
+  if (report.match?.controller === 'installed ViseAI' || report.match?.controller === 'installed ViseAITest') {
+    check('the installed driver started player 1 economy', v(726) >= 1000, { state: v(726) })
+    if (report.status === 'completed' && !report.checks.every(entry => entry.pass)) report.status = 'failed'
+    report.endOfEconomy = last
+    return
+  }
   check('the unit model was worked out', v(2) === 1 && [10, 20, 30, 40].every(index => v(index) > 0), { types: [v(10), v(20), v(30), v(40)] })
   check('the worker type is the type of the starting workers', v(19) === v(130) && v(130) > 0, { ofType: v(19), workers: v(130) })
   check('the hall type is the type of the starting hall and is placed by a builder', v(29) === 1 && v(26) === 2, { ofType: v(29), kind: v(26) })

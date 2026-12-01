@@ -50,8 +50,6 @@ bool[16] libCCAI_SettingsPlayerByRace;
 bool[16] libCCAI_SettingsPlayerFailed;
 bool[16] libCCAI_SettingsPlayerAuto;
 bool[16] libCCAI_SettingsPlayerFallback;
-unit libCCAI_CapabilityUnit;
-string libCCAI_CapabilityId;
 
 bool libCCAI_gf_TryAbility(int p, unit caster, order command, bool macro, int queue);
 string libCCAI_gf_SettingsMetaKey(int type, string field) {
@@ -454,23 +452,13 @@ string libCCAI_gf_SettingsGameLink(int p, string field, int index) {
     return UserDataGetGameLink(libCCAI_SettingsTypes[libCCAI_SettingsProfiles[profile].type].name, libCCAI_SettingsProfiles[profile].instance, field, index);
 }
 
-bool libCCAI_gf_RegisterCapability(string id, trigger handler) {
-    if (id == null || id == "" || StringLength(id) > 128) { return false; }
-    if (handler == null) { DataTableValueRemove(true, "libCCAI_Settings/capability/" + id); }
-    else { DataTableSetTrigger(true, "libCCAI_Settings/capability/" + id, handler); }
-    return true;
-}
 bool libCCAI_gf_TryCapability(int p, unit u, string id) {
     trigger handler;
     if (!libCCAI_gf_ValidPlayer(p) || id == null || id == "" || u == null) { return false; }
     if (!libCCAI_Enabled[p] || !libCCAI_Busy || libCCAI_CurrentPlayer != p || libCCAI_TaskNotifying || libCCAI_CapabilityUnit != null) { return false; }
     if (!UnitIsAlive(u) || UnitGetOwner(u) != p) { return false; }
-    handler = DataTableGetTrigger(true, "libCCAI_Settings/capability/" + id);
+    handler = libCCAI_gf_CapabilityHandler(id);
     if (handler == null || !libCCAI_gf_TrySpendScan(p)) { return false; }
-    libCCAI_CapabilityUnit = u;
-    libCCAI_CapabilityId = id;
-    TriggerExecute(handler, false, true);
-    libCCAI_CapabilityUnit = null;
-    libCCAI_CapabilityId = null;
+    libCCAI_gf_InvokeCapability(handler, p, u, id, "", null);
     return true;
 }

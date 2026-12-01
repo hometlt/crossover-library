@@ -1,0 +1,138 @@
+const int ck_F3ReleaseSecond = 180;
+int ck_F3Removed;
+int ck_F3KeptMinerals;
+int ck_F3KeptGas;
+point ck_F3Witness;
+bool ck_F3WitnessGround;
+bool ck_F3Denied;
+bool ck_F3Reopened;
+int ck_F3FirstRefusal;
+int ck_F3LastRefusal;
+int ck_F3RefusalSamples;
+int ck_F3ReleasedAt;
+int ck_F3MinedWhileClosed;
+int ck_F3MostHalls;
+int ck_F3MineralsAtStart;
+int[8] ck_F3PreviousWhyCount;
+
+bool ck_F3Fits() {
+    point placed;
+    if (ck_F3Witness == null) { return false; }
+    placed = UnitTypePlacementFromPoint("SupplyDepot", 1, ck_F3Witness, 1.0);
+    return placed != null && DistanceBetweenPoints(placed, ck_F3Witness) <= 0.75;
+}
+
+void ck_F3KeepStarts(point own, point enemy) {
+    unitgroup neutral;
+    unitfilter gas;
+    unitfilter mineral;
+    unit node;
+    point at;
+    bool isGas;
+    int i;
+    gas = UnitFilter(1 << c_targetFilterRawResource, 0, 0, 1 << (c_targetFilterDead - 32));
+    mineral = UnitFilter(1 << c_targetFilterHarvestableResource, 0, 0, 1 << (c_targetFilterDead - 32));
+    neutral = UnitGroup(null, 0, RegionEntireMap(), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    for (i = UnitGroupCount(neutral, c_unitCountAll); i >= 1; i -= 1) {
+        node = UnitGroupUnit(neutral, i);
+        isGas = UnitFilterMatch(node, 1, gas);
+        if (!isGas && !UnitFilterMatch(node, 1, mineral)) { continue; }
+        at = UnitGetPosition(node);
+        if (DistanceBetweenPoints(at, own) <= 13.0 || DistanceBetweenPoints(at, enemy) <= 13.0) {
+            if (isGas) { ck_F3KeptGas += 1; }
+            else { ck_F3KeptMinerals += 1; }
+            continue;
+        }
+        UnitRemove(node);
+        ck_F3Removed += 1;
+    }
+}
+
+void ck_F3Lock() {
+    point own;
+    point target;
+    fixed x;
+    fixed y;
+    fixed offset;
+    region yard;
+    own = PlayerStartLocation(1);
+    ck_F3KeepStarts(own, PlayerStartLocation(2));
+    x = PointGetX(own);
+    y = PointGetY(own);
+    offset = 10.0;
+    if (x > 104.0) { offset = -10.0; }
+    target = Point(x + offset, y);
+    ck_F3Witness = UnitTypePlacementFromPoint("SupplyDepot", 1, target, 12.0);
+    if (!ck_F3Fits() || DistanceBetweenPoints(own, ck_F3Witness) > 26.0) { ck_F3Witness = null; }
+    ck_F3WitnessGround = ck_F3Witness != null && PointPathingPassable(ck_F3Witness);
+    ck_F3MineralsAtStart = libCCAI_port_Gathered(1, 0);
+    yard = RegionRect(x - 30.0, MaxF(0.0, y - 30.0), x + 30.0, y + 30.0);
+    // Change the building layer only. The mining route stays open.
+    PathingModify(yard, c_pathingBuilding, false);
+    PathingUpdate();
+    ck_F3Denied = ck_F3Witness != null && !ck_F3Fits();
+    ck_F3WitnessGround = ck_F3WitnessGround && PointPathingPassable(ck_F3Witness);
+}
+
+bool ck_F3Release_Func(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    ck_F3ReleasedAt = libCCAI_port_Time();
+    ck_F3MinedWhileClosed = libCCAI_port_Gathered(1, 0) - ck_F3MineralsAtStart;
+    PathingReset();
+    PathingUpdate();
+    ck_F3Reopened = ck_F3Fits();
+    return true;
+}
+
+bool ck_F3Sample_Func(bool testConds, bool runActions) {
+    int now;
+    int halls;
+    int role;
+    int slot;
+    int count;
+    bool refused;
+    if (!runActions) { return true; }
+    now = libCCAI_port_Time();
+    if (now <= 0 || now >= ck_F3ReleaseSecond || ck_F3ReleasedAt != 0) { return true; }
+    halls = libCCAI_EcoHalls[1] + libCCAI_EcoHallsUnready[1];
+    if (halls > ck_F3MostHalls) { ck_F3MostHalls = halls; }
+    refused = false;
+    for (role = libCCAI_ROLE_Supply; role <= libCCAI_ROLE_Tech; role += 1) {
+        if (role != libCCAI_ROLE_Supply && role != libCCAI_ROLE_Factory && role != libCCAI_ROLE_Tech) { continue; }
+        slot = 8 + role;
+        count = libCCAI_EcoWhyCount[slot];
+        if (count > ck_F3PreviousWhyCount[role] && libCCAI_EcoWhy[slot] == libCCAI_WHY_NoPlace) { refused = true; }
+        ck_F3PreviousWhyCount[role] = count;
+    }
+    if (!refused) { return true; }
+    if (ck_F3FirstRefusal == 0) { ck_F3FirstRefusal = now; }
+    ck_F3LastRefusal = now;
+    ck_F3RefusalSamples += 1;
+    return true;
+}
+
+void ck_F3Install() {
+    trigger sample;
+    trigger release;
+    sample = TriggerCreate("ck_F3Sample_Func");
+    TriggerAddEventTimePeriodic(sample, 1.0, c_timeGame);
+    release = TriggerCreate("ck_F3Release_Func");
+    TriggerAddEventTimeElapsed(release, IntToFixed(ck_F3ReleaseSecond), c_timeGame);
+}
+
+void ck_PutF3() {
+    ck_Put(811, ck_F3Removed);
+    ck_Put(812, ck_F3KeptMinerals);
+    ck_Put(813, ck_F3KeptGas);
+    ck_Put(814, ck_B(ck_F3Witness != null));
+    ck_Put(815, ck_B(ck_F3Denied));
+    ck_Put(816, ck_B(ck_F3Reopened));
+    ck_Put(817, ck_B(ck_F3WitnessGround));
+    ck_Put(818, ck_F3FirstRefusal);
+    ck_Put(819, ck_F3LastRefusal);
+    ck_Put(820, ck_F3RefusalSamples);
+    ck_Put(821, ck_F3ReleasedAt);
+    ck_Put(822, ck_F3MinedWhileClosed);
+    ck_Put(823, ck_F3MostHalls);
+    ck_Put(824, ck_F3ReleaseSecond);
+}

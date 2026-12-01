@@ -1,0 +1,167 @@
+// Installed ViseAI fixture: exercise a configured handler through the real builder order.
+int vp_Result;
+int vp_Stage;
+int vp_Before;
+int vp_After;
+int vp_Calls;
+int vp_Index;
+const string vp_Context = "libVISE_Settings/capability-call/";
+
+bool vp_CallBuilder(bool testConds, bool runActions) {
+    unit caller;
+    if (!runActions) { return true; }
+    vp_Calls += 1;
+    caller = DataTableGetUnit(true, vp_Context + "Unit");
+    if (caller == null || DataTableGetInt(true, vp_Context + "Player") != 1 ||
+        DataTableGetString(true, vp_Context + "Product") != "SCV" ||
+        DataTableGetPoint(true, vp_Context + "Point") == null ||
+        DataTableGetString(true, vp_Context + "Id") != "test.builder.train") {
+        DataTableSetInt(true, vp_Context + "Result", 2);
+        return true;
+    }
+    if (!UnitIssueOrder(caller, Order(AbilityCommand("CommandCenterTrain", 0)), c_orderQueueReplace)) {
+        DataTableSetInt(true, vp_Context + "Result", 2);
+        return true;
+    }
+    DataTableSetInt(true, vp_Context + "Result", 1);
+    return true;
+}
+
+bool vp_OtherBuilder(bool testConds, bool runActions) {
+    if (runActions) { libVISE_gf_CapabilityReply(libVISE_CAP_Blocked); }
+    return true;
+}
+
+bool vp_NoReply(bool testConds, bool runActions) {
+    return true;
+}
+
+bool vp_Declines(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    if (DataTableValueExists(true, vp_Context + "Point")) {
+        DataTableSetInt(true, vp_Context + "Result", libVISE_CAP_Blocked);
+    }
+    else { DataTableSetInt(true, vp_Context + "Result", libVISE_CAP_Declined); }
+    return true;
+}
+
+int vp_Workers() {
+    return UnitGroupCount(UnitGroup("SCV", 1, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 0), c_unitCountAlive);
+}
+
+bool vp_Init(bool testConds, bool runActions) {
+    if (!runActions) { return true; }
+    PlayerSetRace(1, "Terr");
+    PlayerSetRace(2, "Terr");
+    DataTableSetInt(true, "UniversalAI/Mode/1", 2);
+    DataTableSetInt(true, "UniversalAI/Mode/2", 2);
+    PlayerSetAlliance(1, c_allianceIdPassive, 2, true);
+    PlayerSetAlliance(2, c_allianceIdPassive, 1, true);
+    MeleeInitResources();
+    MeleeInitUnits();
+    MeleeInitAI();
+    return true;
+}
+
+bool vp_Check(bool testConds, bool runActions) {
+    int i;
+    int count;
+    int uid;
+    int requested;
+    unit center;
+    point at;
+    trigger adapter;
+    trigger other;
+    trigger silent;
+    trigger decline;
+    if (!runActions) { return true; }
+    // Simulate an independent CCAI port with incompatible catalog IDs in the shared DataTable.
+    DataTableSetInt(true, "CCAI.type.SCV", 2047);
+    DataTableSetInt(true, "CCAI.upg.TerranInfantryWeaponsLevel1", 511);
+    i = libVISE_port_TypeOf("SCV");
+    if (i <= 0 || libVISE_port_TypeName[i] != "SCV") { return true; }
+    i = libVISE_port_UpgradeOf("TerranInfantryWeaponsLevel1");
+    if (i <= 0 || libVISE_port_UpgName[i] != "TerranInfantryWeaponsLevel1") { return true; }
+    if (DataTableGetInt(true, "CCAI.type.SCV") != 2047 ||
+        DataTableGetInt(true, "CCAI.upg.TerranInfantryWeaponsLevel1") != 511) { return true; }
+    vp_Stage = 1;
+    libVISE_cfg_Apply(1);
+    requested = libVISE_CfgCalled[1];
+    if (requested <= 0 || libVISE_port_TypeName[requested] != "SCV" ||
+        libVISE_port_CallCapability[1] != "test.builder.train") { return true; }
+    vp_Stage = 2;
+    count = libVISE_port_UnitCount(1);
+    uid = -1;
+    for (i = 0; i < count; i += 1) {
+        center = libVISE_port_UnitBy(libVISE_port_UnitAt(1, i));
+        if (center != null && UnitGetType(center) == "CommandCenter") { uid = libVISE_port_UnitAt(1, i); break; }
+    }
+    if (uid < 0) { return true; }
+    at = UnitGetPosition(center);
+    // Registration is explicit. A profile alone has no executable effect.
+    if (libVISE_port_OrderCall(uid, requested, PointGetX(at), PointGetY(at))) { return true; }
+    if (libVISE_port_CallOutcome[1] != 10) { return true; }
+    vp_Stage = 3;
+    adapter = TriggerCreate("vp_CallBuilder");
+    other = TriggerCreate("vp_OtherBuilder");
+    silent = TriggerCreate("vp_NoReply");
+    decline = TriggerCreate("vp_Declines");
+    libVISE_port_CallSet(1, "CommandCenterTrain");
+    if (!libVISE_gf_RegisterCapability("test.builder.train", silent) ||
+        libVISE_port_OrderCall(uid, requested, PointGetX(at), PointGetY(at)) ||
+        libVISE_port_CallOutcome[1] != 30 ||
+        libVISE_gf_UnregisterCapability("test.builder.train", other) ||
+        libVISE_gf_CapabilityHandler("test.builder.train") != silent ||
+        !libVISE_gf_UnregisterCapability("test.builder.train", silent)) { return true; }
+    libVISE_port_CallSet(1, "");
+    DataTableSetPoint(true, vp_Context + "Point", at);
+    if (libVISE_gf_InvokeCapability(decline, 1, center, "test.builder.decline", "", null) != libVISE_CAP_Declined ||
+        DataTableValueExists(true, vp_Context + "Point")) { return true; }
+    if (DataTableValueExists(true, "libVISE_Settings/capability/test.builder.train")) { return true; }
+    DataTableSetTrigger(true, "libVISE_Settings/capability/test.builder.train", adapter);
+    if (!libVISE_gf_RegisterCapability("test.builder.train", adapter) ||
+        libVISE_gf_RegisterCapability("test.builder.train", other) ||
+        !libVISE_gf_RegisterCapability("test.other.builder", other) ||
+        libVISE_gf_CapabilityHandler("test.other.builder") != other ||
+        libVISE_gf_CapabilityHandler("test.builder.train") != adapter) { return true; }
+    vp_Before = vp_Workers();
+    if (!libVISE_port_OrderCall(uid, requested, PointGetX(at), PointGetY(at))) { return true; }
+    if (libVISE_port_CallOutcome[1] != 40) { return true; }
+    if (libVISE_CapabilityUnit != null || libVISE_CapabilityPoint != null || libVISE_CapabilityPlayer != 0) { return true; }
+    if (DataTableValueExists(true, vp_Context + "Unit") || DataTableValueExists(true, vp_Context + "Player") ||
+        DataTableValueExists(true, vp_Context + "Product") || DataTableValueExists(true, vp_Context + "Point") ||
+        DataTableValueExists(true, vp_Context + "Id") || DataTableValueExists(true, vp_Context + "Result")) { return true; }
+    vp_Stage = 4;
+    Wait(24.0, c_timeGame);
+    vp_After = vp_Workers();
+    if (vp_Calls == 1 && vp_After == vp_Before + 1) { vp_Result = 1; vp_Stage = 7; }
+    return true;
+}
+
+bool vp_Publish(bool testConds, bool runActions) {
+    int index;
+    int value;
+    if (!runActions || GameGetMissionTime() < 40.0) { return true; }
+    index = 0;
+    value = 4242;
+    if (vp_Index == 1) { index = 199; value = vp_Stage; }
+    else if (vp_Index == 2) { index = 553; value = vp_Before; }
+    else if (vp_Index == 3) { index = 556; value = vp_After; }
+    else if (vp_Index == 4) { index = 684; value = vp_Calls * 10 + vp_Result; }
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 100000 + index);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 500000 + value);
+    vp_Index = (vp_Index + 1) % 5;
+    return true;
+}
+
+void InitMap() {
+    trigger init;
+    trigger check;
+    trigger publish;
+    init = TriggerCreate("vp_Init");
+    TriggerAddEventMapInit(init);
+    check = TriggerCreate("vp_Check");
+    TriggerAddEventTimeElapsed(check, 3.0, c_timeGame);
+    publish = TriggerCreate("vp_Publish");
+    TriggerAddEventTimePeriodic(publish, 0.125, c_timeGame);
+}

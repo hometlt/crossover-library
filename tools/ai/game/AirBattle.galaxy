@@ -1,0 +1,182 @@
+// A live air attack with a single stock grant on first confirmed player-one contact.
+unitgroup ck_C1Aircraft;
+unitgroup ck_C1BeforeContact;
+unit ck_C1Barracks;
+unit ck_C1Factory;
+unit ck_C1Starport;
+unit ck_C1Engineering;
+int ck_C1Spawned;
+int ck_C1Orders;
+int ck_C1FirstSeen;
+int ck_C1PeakAir;
+int ck_C1Minerals;
+int ck_C1Gas;
+int ck_C1AirChoices;
+int ck_C1GroundChoices;
+int ck_C1MobileHits;
+int ck_C1DefenceHits;
+int ck_C1EnemyHits;
+int ck_C1MobileHitTypes;
+
+point ck_C1Position(fixed forward, fixed lateral) {
+    point home;
+    fixed heading;
+    home = PlayerStartLocation(1);
+    heading = AngleBetweenPoints(home, RegionGetCenter(RegionPlayableMap()));
+    return PointWithOffsetPolar(PointWithOffsetPolar(home, forward, heading), lateral, heading + 90.0);
+}
+
+unit ck_C1Spawn(int owner, string type, fixed forward, fixed lateral) {
+    point at;
+    at = ck_C1Position(forward, lateral);
+    if (!RegionContainsPoint(RegionPlayableMap(), at)) { return null; }
+    return UnitGroupUnit(UnitCreate(1, type, c_unitCreateIgnorePlacement + c_unitCreateIgnoreBirth, owner, at, 0.0), 1);
+}
+
+void ck_C1Setup() {
+    int i;
+    PlayerSetAlliance(1, c_allianceIdPassive, 2, false);
+    PlayerSetAlliance(2, c_allianceIdPassive, 1, false);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 0);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    ck_C1Aircraft = UnitGroupEmpty();
+    ck_C1Barracks = ck_C1Spawn(1, "Barracks", 1.0, -8.0);
+    ck_C1Factory = ck_C1Spawn(1, "Factory", 1.0, 8.0);
+    ck_C1Starport = ck_C1Spawn(1, "Starport", 6.0, -8.0);
+    ck_C1Engineering = ck_C1Spawn(1, "EngineeringBay", 6.0, 8.0);
+    for (i = 0; i < 4; i += 1) {
+        ck_C1Spawn(1, "SupplyDepot", -5.0, IntToFixed(i * 3 - 4));
+    }
+    for (i = 0; i < 6; i += 1) {
+        ck_C1Spawn(1, "Hellion", 7.0, IntToFixed(i * 2 - 5));
+    }
+}
+
+void ck_C1Wave(int count) {
+    int i;
+    unit flyer;
+    for (i = 0; i < count; i += 1) {
+        flyer = ck_C1Spawn(2, "Banshee", 16.0, IntToFixed(i * 3 - 3));
+        if (flyer == null) { continue; }
+        UnitGroupAdd(ck_C1Aircraft, flyer);
+        ck_C1Spawned += 1;
+        if (UnitIssueOrder(flyer, OrderTargetingPoint(AbilityCommand("attack", 0), ck_C1Position(2.0, 0.0)), c_orderQueueReplace)) {
+            ck_C1Orders += 1;
+        }
+    }
+}
+
+bool ck_C1FirstWave(bool testConds, bool runActions) {
+    if (runActions) { ck_C1Wave(3); }
+    return true;
+}
+
+bool ck_C1SecondWave(bool testConds, bool runActions) {
+    if (runActions) { ck_C1Wave(2); }
+    return true;
+}
+
+bool ck_C1CanTrain(unit maker, string id) {
+    int uid;
+    int type;
+    int recipe;
+    if (maker == null || !UnitIsAlive(maker)) { return false; }
+    uid = libCCAI_port_UnitId(maker);
+    type = libCCAI_port_TypeOf(UnitGetType(maker));
+    recipe = libCCAI_gf_TechEntryOf(type, libCCAI_port_TypeOf(id), libCCAI_MAKE_Train);
+    return uid >= 0 && recipe >= 0 && libCCAI_port_TrainOpen(uid) && libCCAI_gf_TechCan(1, uid, type, recipe) &&
+        libCCAI_port_MakeCost(type, recipe, 0) <= ck_C1Minerals && libCCAI_port_MakeCost(type, recipe, 1) <= ck_C1Gas;
+}
+
+bool ck_C1Sight(bool testConds, bool runActions) {
+    int i;
+    unit flyer;
+    unitfilter visible;
+    if (!runActions) { return true; }
+    if (ck_C1FirstSeen == 0) {
+        visible = UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32));
+        for (i = 1; i <= UnitGroupCount(ck_C1Aircraft, c_unitCountAlive); i += 1) {
+            flyer = UnitGroupUnit(ck_C1Aircraft, i);
+            if (!libCCAI_port_EnemyVisible(1, flyer, visible)) { continue; }
+            ck_C1BeforeContact = UnitGroup(null, 1, RegionEntireMap(), UnitFilter(0, 0, 0, 0), 0);
+            ck_C1FirstSeen = libCCAI_port_Time();
+            PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1500);
+            PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000);
+            ck_C1Minerals = libCCAI_port_Stock(1, 0);
+            ck_C1Gas = libCCAI_port_Stock(1, 1);
+            if (ck_C1CanTrain(ck_C1Barracks, "Marine")) { ck_C1AirChoices += 1; }
+            if (ck_C1CanTrain(ck_C1Starport, "VikingFighter")) { ck_C1AirChoices += 1; }
+            if (ck_C1CanTrain(ck_C1Barracks, "Reaper")) { ck_C1GroundChoices += 1; }
+            if (ck_C1CanTrain(ck_C1Factory, "Hellion")) { ck_C1GroundChoices += 1; }
+            break;
+        }
+    }
+    ck_C1PeakAir = MaxI(ck_C1PeakAir, libCCAI_FoeAirWorth[1]);
+    return true;
+}
+
+int ck_C1MobileBit(string id) {
+    if (id == "Marine") { return 1; }
+    if (id == "VikingFighter") { return 2; }
+    if (id == "Thor") { return 4; }
+    if (id == "ThorAP") { return 8; }
+    if (id == "Liberator") { return 16; }
+    if (id == "Cyclone") { return 32; }
+    if (id == "Ghost") { return 64; }
+    if (id == "Battlecruiser") { return 128; }
+    return 0;
+}
+
+bool ck_C1Damage(bool testConds, bool runActions) {
+    unit source;
+    unit victim;
+    string id;
+    int bit;
+    if (!runActions || EventUnitDamageAmount() <= 0.0) { return true; }
+    source = EventUnitDamageSourceUnit();
+    victim = EventUnit();
+    if (source == null || victim == null) { return true; }
+    if (UnitGetOwner(victim) == 1 && UnitGroupHasUnit(ck_C1Aircraft, source)) { ck_C1EnemyHits += 1; }
+    if (ck_C1FirstSeen == 0 || UnitGetOwner(source) != 1 || !UnitGroupHasUnit(ck_C1Aircraft, victim)) { return true; }
+    if (UnitGroupHasUnit(ck_C1BeforeContact, source)) { return true; }
+    id = UnitGetType(source);
+    if (id == "MissileTurret") { ck_C1DefenceHits += 1; }
+    bit = ck_C1MobileBit(id);
+    if (bit != 0) {
+        ck_C1MobileHits += 1;
+        ck_C1MobileHitTypes = ck_C1MobileHitTypes | bit;
+    }
+    return true;
+}
+
+void ck_C1Install() {
+    trigger one;
+    trigger two;
+    trigger sight;
+    trigger damage;
+    one = TriggerCreate("ck_C1FirstWave");
+    two = TriggerCreate("ck_C1SecondWave");
+    sight = TriggerCreate("ck_C1Sight");
+    damage = TriggerCreate("ck_C1Damage");
+    TriggerAddEventTimeElapsed(one, 5.0, c_timeGame);
+    TriggerAddEventTimeElapsed(two, 40.0, c_timeGame);
+    TriggerAddEventTimePeriodic(sight, 0.25, c_timeGame);
+    TriggerAddEventUnitDamaged(damage, null, c_unitDamageTypeAny, c_unitDamageEither, "");
+}
+
+void ck_PutC1() {
+    ck_Put(811, ck_C1Spawned);
+    ck_Put(812, ck_C1Orders);
+    ck_Put(813, ck_C1FirstSeen);
+    ck_Put(814, ck_C1PeakAir);
+    ck_Put(815, ck_C1Minerals);
+    ck_Put(816, ck_C1Gas);
+    ck_Put(817, ck_C1AirChoices);
+    ck_Put(818, ck_C1GroundChoices);
+    ck_Put(819, ck_C1EnemyHits);
+    ck_Put(820, ck_C1MobileHits);
+    ck_Put(821, ck_C1DefenceHits);
+    ck_Put(822, ck_C1Spawned - UnitGroupCount(ck_C1Aircraft, c_unitCountAlive));
+    ck_Put(823, ck_B(ck_C1Engineering != null));
+    ck_Put(824, ck_C1MobileHitTypes);
+}

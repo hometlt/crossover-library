@@ -6,11 +6,11 @@
 //     first), when that is clearly better (fc_Better) than what it shoots now;
 //   - a dear structure (worth fc_Dear or more: a command center) in sight that what of ours stands
 //     within fc_Near can finish in fc_Finish seconds (their damage a second against the ground) is
-//     finished: those units attack it and stay on it (JOB_Away, so a retreat of the army does not
+//     finished: enough units attack it and stay on it (JOB_Away, so a retreat of the army does not
 //     take them), even when the enemy's army comes to save it (the user: the AI let a command
 //     center live that it had nearly killed).
 // Price and life from the catalog (port ArmyValue, TypeFight); nothing named.
-// ponytail: no look at overkill (several units on one nearly dead target), nor at kiting.
+// Predicted damage only influences target reassignment within the current pass.
 
 const fixed libVISE_fc_Slack = 0.5;
 const int libVISE_fc_Better = 150;
@@ -20,19 +20,79 @@ const int libVISE_fc_Finish = 6;
 const fixed libVISE_fc_Look = 14.0;
 trigger libVISE_fc_Tick;
 int[4096] libVISE_fc_Until;
+unit[4096] libVISE_fc_Holder;
 int[16] libVISE_fc_Retargets;
 int[16] libVISE_fc_Finishes;
+int libVISE_fc_Pass;
+int[64] libVISE_fc_PressurePass;
+unit[64] libVISE_fc_PressureTarget;
+fixed[64] libVISE_fc_PressureDamage;
 
+fixed libVISE_fc_Health(unit target) {
+    return UnitGetPropertyFixed(target, c_unitPropLife, c_unitPropCurrent) +
+        UnitGetPropertyFixed(target, c_unitPropShields, c_unitPropCurrent);
+}
 // How much a target is worth killing now: its worth per point of life and shields left.
 int libVISE_fc_Worth(unit e) {
     int t;
     fixed left;
     t = libVISE_port_TypeOf(UnitGetType(e));
     if (t <= 0) { return 0; }
-    left = UnitGetPropertyFixed(e, c_unitPropLife, c_unitPropCurrent) + UnitGetPropertyFixed(e, c_unitPropShields, c_unitPropCurrent);
+    left = libVISE_fc_Health(e);
     if (left < 1.0) { left = 1.0; }
     return FixedToInt(IntToFixed(libVISE_gf_ArmyValue(t) + 25) * 100.0 / left);
 }
+bool libVISE_fc_CanAttack(unit attacker, unit target, int type, abilcmd attack, bool finishing) {
+    int plane;
+    int hits;
+    fixed reach;
+    if (attack == null || target == null || !UnitIsAlive(target)) { return false; }
+    plane = 0;
+    hits = libVISE_port_TypeHits(type);
+    if (UnitTestPlane(target, c_planeAir)) {
+        if ((hits / 2) % 2 == 0) { return false; }
+        plane = 1;
+    }
+    else if (hits % 2 == 0) { return false; }
+    if (finishing) { reach = libVISE_port_DpsReach(type, plane); }
+    else { reach = libVISE_port_ThreatReach(type, plane); }
+    reach = MaxF(1.5, reach + libVISE_fc_Slack);
+    if (DistanceBetweenPoints(UnitGetPosition(attacker), UnitGetPosition(target)) >
+        reach + UnitGetPropertyFixed(target, c_unitPropRadius, c_unitPropCurrent)) { return false; }
+    return UnitOrderIsValid(attacker, OrderTargetingUnit(attack, target));
+}
+
+int libVISE_fc_PressureSlot(unit target) {
+    return (UnitGetTag(target) % 64 + 64) % 64;
+}
+bool libVISE_fc_Covered(unit target) {
+    int slot;
+    if (target == null) { return false; }
+    slot = libVISE_fc_PressureSlot(target);
+    return libVISE_fc_PressurePass[slot] == libVISE_fc_Pass && libVISE_fc_PressureTarget[slot] == target &&
+        libVISE_fc_PressureDamage[slot] >= libVISE_fc_Health(target);
+}
+void libVISE_fc_Commit(unit attacker, unit target, int type, abilcmd attack) {
+    int slot;
+    int plane;
+    int armor;
+    fixed estimate;
+    if (!libVISE_fc_CanAttack(attacker, target, type, attack, true)) { return; }
+    plane = 0;
+    if (UnitTestPlane(target, c_planeAir)) { plane = 1; }
+    armor = libVISE_port_TypeFight(libVISE_port_TypeOf(UnitGetType(target)), 4);
+    // Reserve half a second of baseline DPS, allowing for armor and uncertain shot timing.
+    estimate = MaxF(0.0, IntToFixed(libVISE_port_TypeFight(type, plane) - armor) / 20.0);
+    if (estimate == 0.0) { return; }
+    slot = libVISE_fc_PressureSlot(target);
+    if (libVISE_fc_PressurePass[slot] != libVISE_fc_Pass) {
+        libVISE_fc_PressurePass[slot] = libVISE_fc_Pass;
+        libVISE_fc_PressureTarget[slot] = target;
+        libVISE_fc_PressureDamage[slot] = 0.0;
+    }
+    if (libVISE_fc_PressureTarget[slot] == target) { libVISE_fc_PressureDamage[slot] += estimate; }
+}
+
 void libVISE_fc_Player(int p) {
     int i;
     int j;
@@ -41,78 +101,111 @@ void libVISE_fc_Player(int p) {
     int count;
     int now;
     int w;
+    int candidate;
+    int plane;
     int best;
     int here;
     fixed dps;
-    fixed left;
-    fixed reach;
+    fixed needed;
     unit m;
     unit e;
     unit pick;
     unit cur;
     unit dear;
     unitgroup foes;
+    abilcmd attack;
     now = libVISE_port_Time();
+    libVISE_fc_Pass += 1;
     count = libVISE_port_UnitCount(p);
     // Units kept on a structure being finished: back to the army when their time is up.
     for (i = 0; i < count; i += 1) {
         u = libVISE_port_UnitAt(p, i);
-        if (u >= 0 && u < 4096 && libVISE_fc_Until[u] > 0 && now >= libVISE_fc_Until[u]) {
-            libVISE_fc_Until[u] = 0;
-            if (libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
-        }
+        if (u < 0 || u >= 4096 || libVISE_fc_Until[u] == 0) { continue; }
+        m = libVISE_port_UnitBy(u);
+        if (now < libVISE_fc_Until[u] && m == libVISE_fc_Holder[u]) { continue; }
+        if (m == libVISE_fc_Holder[u] && libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+        libVISE_fc_Until[u] = 0;
+        libVISE_fc_Holder[u] = null;
     }
     // A dear structure in sight nearly done for: can what of ours stands by it finish it in time?
     dear = null;
+    needed = 0.0;
+    plane = 0;
     foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionEntireMap(), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterStructure), 0, 0, 1 << (c_targetFilterDead - 32)), 0);
     for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll) && dear == null; j += 1) {
         e = UnitGroupUnit(foes, j);
         if (libVISE_gf_ArmyValue(libVISE_port_TypeOf(UnitGetType(e))) < libVISE_fc_Dear) { continue; }
-        left = UnitGetPropertyFixed(e, c_unitPropLife, c_unitPropCurrent) + UnitGetPropertyFixed(e, c_unitPropShields, c_unitPropCurrent);
+        needed = (UnitGetPropertyFixed(e, c_unitPropLife, c_unitPropCurrent) +
+            UnitGetPropertyFixed(e, c_unitPropShields, c_unitPropCurrent)) / IntToFixed(libVISE_fc_Finish);
         dps = 0.0;
-        for (w = 0; w < count; w += 1) {
-            if (libVISE_gf_ArmyOptionOf(p, libVISE_port_UnitType(libVISE_port_UnitAt(p, w))) < 0) { continue; }
-            if (libVISE_port_Distance(libVISE_port_UnitX(libVISE_port_UnitAt(p, w)), libVISE_port_UnitY(libVISE_port_UnitAt(p, w)), PointGetX(UnitGetPosition(e)), PointGetY(UnitGetPosition(e))) > libVISE_fc_Near) { continue; }
-            dps += IntToFixed(libVISE_port_TypeFight(libVISE_port_UnitType(libVISE_port_UnitAt(p, w)), 0)) / 10.0;
+        plane = 0;
+        if (UnitTestPlane(e, c_planeAir)) { plane = 1; }
+        for (w = 0; w < count && dps < needed; w += 1) {
+            candidate = libVISE_port_UnitAt(p, w);
+            if (candidate < 0 || candidate >= 4096 || !libVISE_port_UnitReady(candidate)) { continue; }
+            if (libVISE_UnitJob[candidate] == libVISE_JOB_Away && libVISE_fc_Until[candidate] == 0) { continue; }
+            if (libVISE_gf_ArmyOptionOf(p, libVISE_port_UnitType(candidate)) < 0) { continue; }
+            t = libVISE_port_UnitExactType(candidate);
+            if (libVISE_port_TypeFight(t, plane) <= 0) { continue; }
+            m = libVISE_port_UnitBy(candidate);
+            if (m == null || libVISE_port_TacticalBusy(candidate, m) || DistanceBetweenPoints(UnitGetPosition(m), UnitGetPosition(e)) > libVISE_fc_Near) { continue; }
+            attack = libVISE_port_AttackCommand(t);
+            if (libVISE_fc_CanAttack(m, e, t, attack, true)) {
+                dps += IntToFixed(libVISE_port_TypeFight(t, plane)) / 10.0;
+            }
         }
-        if (dps > 0.0 && left <= dps * IntToFixed(libVISE_fc_Finish)) { dear = e; }
+        if (needed > 0.0 && dps >= needed) { dear = e; }
     }
     for (i = 0; i < count; i += 1) {
         u = libVISE_port_UnitAt(p, i);
-        t = libVISE_port_UnitType(u);
-        if (u < 0 || u >= 4096 || libVISE_gf_ArmyOptionOf(p, t) < 0 || !libVISE_port_UnitReady(u) || !libVISE_port_TypeAttacks(t)) { continue; }
+        if (u < 0 || u >= 4096 || !libVISE_port_UnitReady(u) ||
+            libVISE_gf_ArmyOptionOf(p, libVISE_port_UnitType(u)) < 0) { continue; }
+        t = libVISE_port_UnitExactType(u);
+        if (!libVISE_port_TypeAttacks(t)) { continue; }
         if (libVISE_UnitJob[u] == libVISE_JOB_Away && libVISE_fc_Until[u] == 0) { continue; }
         m = libVISE_port_UnitBy(u);
-        if (m == null) { continue; }
-        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(m), libVISE_fc_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
-        if (UnitGroupCount(foes, c_unitCountAll) == 0) { continue; }
-        if (dear != null && DistanceBetweenPoints(UnitGetPosition(dear), UnitGetPosition(m)) <= libVISE_fc_Near) {
-            cur = null;
-            if (UnitOrderCount(m) > 0) { cur = OrderGetTargetUnit(UnitOrder(m, 0)); }
-            if (cur != dear && UnitIssueOrder(m, OrderTargetingUnit(AbilityCommand("attack", 0), dear), c_orderQueueReplace)) {
-                if (libVISE_fc_Until[u] == 0) { libVISE_fc_Finishes[p] += 1; }
-            }
-            libVISE_UnitJob[u] = libVISE_JOB_Away;
-            libVISE_fc_Until[u] = now + 3;
-            continue;
+        if (m == null || libVISE_port_TacticalBusy(u, m)) { continue; }
+        attack = libVISE_port_AttackCommand(t);
+        if (attack == null) { continue; }
+        cur = null;
+        if (UnitOrderCount(m) > 0 && OrderGetAbilityCommand(UnitOrder(m, 0)) == attack) {
+            cur = OrderGetTargetUnit(UnitOrder(m, 0));
         }
-        // Else: the target in reach worth most to kill.
-        reach = IntToFixed(libVISE_port_TypeFight(t, 3)) / 10.0 + libVISE_fc_Slack;
-        if (reach < 1.5) { reach = 1.5; }
+        if (dear != null && needed > 0.0 && libVISE_port_TypeFight(t, plane) > 0 &&
+            DistanceBetweenPoints(UnitGetPosition(dear), UnitGetPosition(m)) <= libVISE_fc_Near &&
+            libVISE_fc_CanAttack(m, dear, t, attack, true)) {
+            if (cur == dear || UnitIssueOrder(m, OrderTargetingUnit(attack, dear), c_orderQueueReplace)) {
+                if (libVISE_fc_Until[u] == 0) { libVISE_fc_Finishes[p] += 1; }
+                libVISE_UnitJob[u] = libVISE_JOB_Away;
+                libVISE_fc_Until[u] = now + 3;
+                libVISE_fc_Holder[u] = m;
+                needed -= IntToFixed(libVISE_port_TypeFight(t, plane)) / 10.0;
+                continue;
+            }
+        }
+        if (libVISE_fc_Until[u] > 0) {
+            libVISE_fc_Until[u] = 0;
+            libVISE_fc_Holder[u] = null;
+            if (libVISE_UnitJob[u] == libVISE_JOB_Away) { libVISE_UnitJob[u] = libVISE_JOB_None; }
+        }
+        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(m), libVISE_fc_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
         pick = null;
         best = 0;
         for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
             e = UnitGroupUnit(foes, j);
-            if (DistanceBetweenPoints(UnitGetPosition(e), UnitGetPosition(m)) > reach + UnitGetPropertyFixed(e, c_unitPropRadius, c_unitPropCurrent)) { continue; }
+            if (e == dear || libVISE_fc_Covered(e) || !libVISE_fc_CanAttack(m, e, t, attack, false)) { continue; }
             here = libVISE_fc_Worth(e);
             if (here > best) { best = here; pick = e; }
         }
-        if (pick == null) { continue; }
-        cur = null;
-        if (UnitOrderCount(m) > 0) { cur = OrderGetTargetUnit(UnitOrder(m, 0)); }
-        if (cur == pick) { continue; }
-        if (cur != null && best * 100 < libVISE_fc_Worth(cur) * libVISE_fc_Better) { continue; }
-        if (UnitIssueOrder(m, OrderTargetingUnit(AbilityCommand("attack", 0), pick), c_orderQueueReplace)) { libVISE_fc_Retargets[p] += 1; }
+        if (pick == null || cur == pick || (cur != dear && !libVISE_fc_Covered(cur) &&
+            libVISE_fc_CanAttack(m, cur, t, attack, false) && best * 100 < libVISE_fc_Worth(cur) * libVISE_fc_Better)) {
+            libVISE_fc_Commit(m, cur, t, attack);
+            continue;
+        }
+        if (UnitIssueOrder(m, OrderTargetingUnit(attack, pick), c_orderQueueReplace)) {
+            libVISE_fc_Retargets[p] += 1;
+            libVISE_fc_Commit(m, pick, t, attack);
+        }
     }
 }
 bool libVISE_fc_Tick_Func(bool testConds, bool runActions) {

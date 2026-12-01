@@ -70,6 +70,7 @@ int[16] libCCAI_EcoHome;
 int[16] libCCAI_EcoExpandSite;
 int[16] libCCAI_EcoExpandRetry;
 int[16] libCCAI_EcoCallUntil;
+int[16] libCCAI_EcoCallNext;
 int[16] libCCAI_EcoDeployUntil;
 // The minerals a wanted hall is waiting for: who else spends should leave them (0: nothing waits).
 int[16] libCCAI_EcoSaving;
@@ -86,8 +87,11 @@ int[16] libCCAI_EcoSavingSeen;
 // Set by whoever shares the workers' makers (larvae that also become the army): no worker is
 // trained while it is set, so that the other gets its turn.
 bool[16] libCCAI_EcoYield;
-// A maker holding a prepared structure: when it was last told to place it and how many times,
-// and how many fitting places EcoPlace is to pass over (set by a caller for one call).
+// Leave one busy producer free on the next economy step when a funded morph is waiting.
+int[16] libCCAI_EcoMorphMaker;
+int[16] libCCAI_EcoMorphBorn;
+int[16] libCCAI_EcoMorphUntil;
+// Cadence of the player's placement scan. Held production is tracked per maker.
 int[16] libCCAI_EcoHeldUntil;
 // The unit sent to become the outpost of a new base (number + 1; 0 none) and until when it is
 // given to get there before it is told again.
@@ -97,7 +101,7 @@ int[16] libCCAI_EcoOutpostUntil;
 // (number + 1; 0 none), and until when it is given.
 int[16] libCCAI_EcoLookUnit;
 int[16] libCCAI_EcoLookUntil;
-int[16] libCCAI_EcoHeldTries;
+// The number of fitting places EcoPlace skips in this call.
 int libCCAI_EcoPlaceSkip;
 // A base in danger (enemy fighters by it outmatching what of ours fights there, set by the army):
 // until when its resources are not gathered, so its workers go to gather at a safe base and come
@@ -132,6 +136,7 @@ const int libCCAI_WHY_SiteTaken = 7;
 const int libCCAI_WHY_NoMoney = 8;
 int[128] libCCAI_EcoWhy;
 int[128] libCCAI_EcoWhyCount;
+int[128] libCCAI_EcoRefusedBuilder;
 // Measured income of the main resource per 100 seconds, and what it was measured from.
 int[16] libCCAI_EcoIncome;
 int[16] libCCAI_EcoIncomeSeen;
@@ -139,6 +144,7 @@ int[16] libCCAI_EcoIncomeTime;
 // Supply the player has lately been using up, per 100 seconds, measured with the income.
 int[16] libCCAI_EcoSupplyGrowth;
 int[16] libCCAI_EcoSupplySeen;
+int[128] libCCAI_EcoPlaceSite;
 // Set by whoever plans the game: gas structures wanted, bases allowed, and the supply other
 // production will use, in thousandths of a supply per second.
 int[16] libCCAI_EcoGasWanted;
@@ -160,9 +166,13 @@ bool[16] libCCAI_EcoArmyFirst;
 int[16] libCCAI_EcoArmyWant;
 int[16] libCCAI_EcoBaseLimit;
 int[16] libCCAI_EcoSupplyRate;
+// Food held for the first aircraft that can reach the army's island objective.
+int[16] libCCAI_EcoIslandSupply;
 // Builds ordered and not yet seen, index player * 8 + slot. Role 0 is a free slot.
+int[8] libCCAI_DbgB; // DBG
 int[128] libCCAI_PendingRole;
 int[128] libCCAI_PendingUnit;
+int[128] libCCAI_PendingCarrier;
 int[128] libCCAI_PendingNode;
 int[128] libCCAI_PendingUntil;
 int[16] libCCAI_EcoHallBlock;
@@ -186,21 +196,23 @@ void libCCAI_gf_EcoBegin(int player) {
     // Two bases until whoever plans the game allows more: a third one early cannot be held.
     libCCAI_EcoBaseLimit[player] = 2;
     libCCAI_EcoSupplyRate[player] = 0;
+    libCCAI_EcoIslandSupply[player] = 0;
     libCCAI_EcoExpandSite[player] = 0;
     libCCAI_EcoExpandRetry[player] = 0;
     libCCAI_EcoCallUntil[player] = 0;
+    libCCAI_EcoCallNext[player] = 0;
     libCCAI_EcoDeployUntil[player] = 0;
     libCCAI_EcoSaving[player] = 0;
     libCCAI_EcoGasNeed[player] = false;
     libCCAI_EcoGasBias[player] = 0;
     libCCAI_EcoBalanceAt[player] = 0;
     libCCAI_EcoYield[player] = false;
+    libCCAI_EcoMorphUntil[player] = 0;
     libCCAI_EcoHeldUntil[player] = 0;
     libCCAI_EcoOutpostUnit[player] = 0;
     libCCAI_EcoOutpostUntil[player] = 0;
     libCCAI_EcoLookUnit[player] = 0;
     libCCAI_EcoLookUntil[player] = 0;
-    libCCAI_EcoHeldTries[player] = 0;
     libCCAI_EcoDangers[player] = 0;
     libCCAI_EcoFled[player] = 0;
     libCCAI_EcoStepped[player] = 0;
@@ -210,6 +222,7 @@ void libCCAI_gf_EcoBegin(int player) {
     for (slot = 0; slot < 8; slot += 1) {
         libCCAI_EcoWhy[player * 8 + slot] = 0;
         libCCAI_EcoWhyCount[player * 8 + slot] = 0;
+        libCCAI_EcoPlaceSite[player * 8 + slot] = 0;
     }
     libCCAI_EcoIncome[player] = 0;
     libCCAI_EcoIncomeSeen[player] = libCCAI_port_Gathered(player, 0);
@@ -255,23 +268,30 @@ bool libCCAI_gf_EcoPendingOnNode(int player, int node) {
     return false;
 }
 // The structure has appeared: its order is no longer pending.
-void libCCAI_gf_EcoPendingSeen(int player, int role, fixed x, fixed y) {
+void libCCAI_gf_EcoPendingSeen(int player, int role, int type, fixed x, fixed y) {
     int slot;
+    int pending;
     fixed dx;
     fixed dy;
     for (slot = 0; slot < 8; slot += 1) {
-        if (libCCAI_PendingRole[player * 8 + slot] != role) { continue; }
-        dx = libCCAI_PendingX[player * 8 + slot] - x;
-        dy = libCCAI_PendingY[player * 8 + slot] - y;
-        if (dx * dx + dy * dy <= 9.0) { libCCAI_PendingRole[player * 8 + slot] = 0; return; }
+        pending = player * 8 + slot;
+        if (libCCAI_PendingRole[pending] == 0) { continue; }
+        if (libCCAI_PendingCarrier[pending] > 0) {
+            if (libCCAI_port_TypeDeploysInto(libCCAI_PendingCarrier[pending]) != type) { continue; }
+        }
+        else if (libCCAI_PendingRole[pending] != role) { continue; }
+        dx = libCCAI_PendingX[pending] - x;
+        dy = libCCAI_PendingY[pending] - y;
+        if (dx * dx + dy * dy <= 9.0) { libCCAI_PendingRole[pending] = 0; return; }
     }
 }
-bool libCCAI_gf_EcoPendingAdd(int player, int role, int uid, fixed x, fixed y, int node, int until) {
+bool libCCAI_gf_EcoPendingAdd(int player, int role, int uid, fixed x, fixed y, int node, int until, int carrier) {
     int slot;
     for (slot = 0; slot < 8; slot += 1) {
         if (libCCAI_PendingRole[player * 8 + slot] != 0) { continue; }
         libCCAI_PendingRole[player * 8 + slot] = role;
         libCCAI_PendingUnit[player * 8 + slot] = uid;
+        libCCAI_PendingCarrier[player * 8 + slot] = carrier;
         libCCAI_PendingNode[player * 8 + slot] = node;
         libCCAI_PendingUntil[player * 8 + slot] = until;
         libCCAI_PendingX[player * 8 + slot] = x;
@@ -296,7 +316,7 @@ bool libCCAI_gf_EcoAfford(int player, int role, int keep) {
     if (role == 6 || role == 7) { a -= libCCAI_EcoSaving[player]; }
     b = libCCAI_port_Stock(player, 1);
     for (slot = 0; slot < 8; slot += 1) {
-        if (libCCAI_PendingRole[player * 8 + slot] == 0) { continue; }
+        if (libCCAI_PendingRole[player * 8 + slot] == 0 || libCCAI_PendingCarrier[player * 8 + slot] > 0) { continue; }
         a -= libCCAI_ModelCostA[player * 8 + libCCAI_PendingRole[player * 8 + slot]];
         b -= libCCAI_ModelCostB[player * 8 + libCCAI_PendingRole[player * 8 + slot]];
     }
@@ -358,6 +378,7 @@ void libCCAI_gf_EcoCensus(int player) {
     int best;
     int node;
     int slot;
+    int pending;
     int now;
     int capacity;
     int room;
@@ -366,6 +387,8 @@ void libCCAI_gf_EcoCensus(int player) {
     int horizon;
     int worker;
     int gasWorker;
+    int workerRecipe;
+    bool learnWorker;
     bool ready;
     fixed x;
     fixed y;
@@ -388,6 +411,7 @@ void libCCAI_gf_EcoCensus(int player) {
     libCCAI_EcoSupplyComing[player] = 0;
     libCCAI_EcoExtractors[player] = 0;
     worker = libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker];
+    learnWorker = worker > 0 && libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Worker] == 0;
     // Supply counts when it comes in time to matter: within one supply build from now.
     horizon = libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Supply] + libCCAI_ECO_BuildSlack;
     count = libCCAI_port_UnitCount(player);
@@ -396,19 +420,30 @@ void libCCAI_gf_EcoCensus(int player) {
         type = libCCAI_port_UnitType(u);
         role = libCCAI_gf_ModelRole(player, type);
         ready = libCCAI_port_UnitReady(u);
+        // A producer can first appear after the starting roster was modelled.
+        if (ready && learnWorker && !libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Worker, type)) {
+            workerRecipe = libCCAI_port_MakeFind(type, worker, libCCAI_MAKE_Train);
+            if (workerRecipe >= 0) { libCCAI_gf_ModelOffer(player, libCCAI_ROLE_Worker, type, workerRecipe); }
+        }
         if (ready && libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Worker, type)) { libCCAI_EcoMakers[player] = libCCAI_EcoMakers[player] + 1; }
         making = libCCAI_port_UnitMaking(u);
         if (making != 0 && making == worker) { libCCAI_EcoQueued[player] = libCCAI_EcoQueued[player] + 1; }
         else if (making != 0 && libCCAI_gf_TypeClass(making) == libCCAI_CLASS_Supplier && libCCAI_port_UnitRemaining(u) <= horizon) {
             libCCAI_EcoSupplyComing[player] = libCCAI_EcoSupplyComing[player] + libCCAI_port_TypeFood(making);
         }
-        if (role != libCCAI_ROLE_Hall && role != libCCAI_ROLE_Supply && role != libCCAI_ROLE_Extractor) { continue; }
+        if (role != libCCAI_ROLE_Hall && role != libCCAI_ROLE_Supply && role != libCCAI_ROLE_Extractor) {
+            if (libCCAI_port_TypeIsStructure(type)) {
+                libCCAI_gf_EcoPendingSeen(player, 0, type, libCCAI_port_UnitX(u), libCCAI_port_UnitY(u));
+            }
+            continue;
+        }
         x = libCCAI_port_UnitX(u);
         y = libCCAI_port_UnitY(u);
-        libCCAI_gf_EcoPendingSeen(player, role, x, y);
-        // Every supply structure going up is supply coming, however long it still takes: counting only those within the horizon ordered
-        // three Orc burrows at once (a Warcraft structure takes long to build) and seven by the fifth minute, 86 supply for 32 used.
-        if (!ready && libCCAI_port_TypeFood(type) > 0) {
+        libCCAI_gf_EcoPendingSeen(player, role, type, x, y);
+        // Count every dedicated supply structure; extending the horizon would duplicate long builds.
+        // A hall is much slower and only replaces a supply order when it will finish in time.
+        if (!ready && libCCAI_port_TypeFood(type) > 0 &&
+            (role != libCCAI_ROLE_Hall || libCCAI_port_UnitRemaining(u) <= horizon)) {
             libCCAI_EcoSupplyComing[player] = libCCAI_EcoSupplyComing[player] + libCCAI_port_TypeFood(type);
         }
         if (role == libCCAI_ROLE_Supply) { continue; }
@@ -459,13 +494,19 @@ void libCCAI_gf_EcoCensus(int player) {
         libCCAI_EcoIncomeTime[player] = now;
     }
     for (slot = 0; slot < 8; slot += 1) {
-        if (libCCAI_PendingRole[player * 8 + slot] != 0 && now > libCCAI_PendingUntil[player * 8 + slot]) {
+        pending = player * 8 + slot;
+        if (libCCAI_PendingRole[pending] == 0) { continue; }
+        if (now > libCCAI_PendingUntil[pending]) {
             // A hall a yard was told to build that never appeared (a yard's reach is short): none again for 40 s, or the yard keeps
             // ordering it every ten seconds and takes nothing else (a Yuri yard stood idle for the army 21.11.2026, 1000 minerals unspent).
             // Any structure that places it, not only a yard put down from a carrier: an Emperor construction yard, given at the start,
             // ordered a refinery far off for 400 s and placed nothing else (26.11.2026).
-            if (libCCAI_PendingRole[player * 8 + slot] == libCCAI_ROLE_Hall && libCCAI_ModelOutpost[player] == 0 && libCCAI_port_TypeIsStructure(libCCAI_port_UnitType(libCCAI_PendingUnit[player * 8 + slot]))) { libCCAI_EcoHallBlock[player] = now + 40; }
-            libCCAI_PendingRole[player * 8 + slot] = 0;
+            if (libCCAI_PendingCarrier[pending] == 0 && libCCAI_PendingRole[pending] == libCCAI_ROLE_Hall && libCCAI_ModelOutpost[player] == 0 && libCCAI_port_TypeIsStructure(libCCAI_port_UnitType(libCCAI_PendingUnit[pending]))) { libCCAI_EcoHallBlock[player] = now + 40; }
+            libCCAI_PendingRole[pending] = 0;
+            continue;
+        }
+        if (libCCAI_PendingCarrier[pending] > 0 && now % 2 == player % 2) {
+            libCCAI_port_ContinueCarrier(player, libCCAI_PendingCarrier[pending], libCCAI_PendingX[pending], libCCAI_PendingY[pending]);
         }
     }
     gasWorker = libCCAI_gf_EcoGasWorker(player);
@@ -502,15 +543,14 @@ void libCCAI_gf_EcoCensus(int player) {
     }
     libCCAI_EcoCapacity[player] = capacity;
 }
-// The node for a worker: gas while it has room, then the emptiest node, the nearest among equals.
-// When every node is full a mineral node may take one more; -1 when there is nothing to gather.
-int libCCAI_gf_EcoPick(int player, int uid) {
+// First use the planned slots, then a third worker at a mineral patch, then spare gas slots.
+int libCCAI_gf_EcoPick(int player, int uid, int spareGas) {
     int k;
     int node;
     int best;
     int score;
     int bestScore;
-    int extra;
+    int phase;
     int load;
     int room;
     int island;
@@ -528,7 +568,8 @@ int libCCAI_gf_EcoPick(int player, int uid) {
     }
     best = -1;
     bestScore = 0;
-    for (extra = 0; extra <= 1 && best < 0; extra += 1) {
+    for (phase = 0; phase <= 2 && best < 0; phase += 1) {
+        if (phase == 2 && spareGas <= 0) { break; }
         for (k = 0; k < libCCAI_EcoNodeCount; k += 1) {
             node = libCCAI_EcoNode[k];
             site = libCCAI_SiteResourceSite[node] - 1;
@@ -537,10 +578,17 @@ int libCCAI_gf_EcoPick(int player, int uid) {
             else if (island >= 0) { continue; }
             load = libCCAI_NodeWorkers[node];
             room = libCCAI_gf_EcoNodeRoom(player, node);
-            if (extra == 1 && libCCAI_SiteResourceGas[node]) { continue; }
+            if (phase == 1) {
+                if (libCCAI_SiteResourceGas[node] || room <= 0) { continue; }
+                room += 1;
+            }
+            else if (phase == 2) {
+                if (!libCCAI_SiteResourceGas[node]) { continue; }
+                room = spareGas;
+            }
             // Gas taken by another kind than the worker is that kind's alone (ghouls sent there stood by the haunted mine, 25.11.2026).
             if (libCCAI_SiteResourceGas[node] && taker != 0 && libCCAI_port_UnitType(uid) != taker) { continue; }
-            if (room == 0 || load >= room + extra) { continue; }
+            if (room <= 0 || load >= room) { continue; }
             score = load * 100 + FloorI(libCCAI_port_Distance(x, y, libCCAI_SiteResourceX[node], libCCAI_SiteResourceY[node]));
             if (libCCAI_SiteResourceGas[node]) { score -= 250; }
             if (best < 0 || score < bestScore) { best = node; bestScore = score; }
@@ -565,9 +613,11 @@ void libCCAI_gf_EcoAssign(int player) {
     int k;
     int u;
     int node;
+    int next;
     int room;
     int free;
     int gasFree;
+    int spareGas;
     int now;
     int danger;
     int refuge;
@@ -589,6 +639,10 @@ void libCCAI_gf_EcoAssign(int player) {
     free = 0;
     gasFree = 0;
     gasWorker = libCCAI_gf_EcoGasWorker(player);
+    spareGas = 0;
+    if (gasWorker == 0 && libCCAI_port_TypeHarvestable(libCCAI_ModelType[player * 8 + libCCAI_ROLE_Extractor])) {
+        spareGas = MinI(3, libCCAI_port_TypeGatherers(libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker], true));
+    }
     now = libCCAI_port_Time();
     for (k = 0; k < libCCAI_EcoNodeCount; k += 1) {
         node = libCCAI_EcoNode[k];
@@ -604,6 +658,7 @@ void libCCAI_gf_EcoAssign(int player) {
         gas = gasWorker != 0 && libCCAI_port_UnitType(u) == gasWorker;
         if ((libCCAI_port_UnitType(u) != libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker] && !gas) || !libCCAI_port_UnitReady(u)) { continue; }
         if (libCCAI_UnitJob[u] == libCCAI_JOB_Away) { continue; }
+        next = -1;
         if (libCCAI_UnitJob[u] == libCCAI_JOB_Build) {
             // A builder is left alone until its build has appeared or failed and it stands idle,
             // or has gone back to gathering by itself (what a worker does whose site turned out
@@ -619,6 +674,11 @@ void libCCAI_gf_EcoAssign(int player) {
                 libCCAI_UnitJob[u] = libCCAI_JOB_None;
             }
             else if ((free > 0 || libCCAI_SiteResourceGas[node]) && libCCAI_NodeWorkers[node] > libCCAI_gf_EcoNodeRoom(player, node)) {
+                if (spareGas > 0 && libCCAI_SiteResourceGas[node]) {
+                    // Keep mining until a preferred slot opens. Reissuing the same order would restart the trip.
+                    next = libCCAI_gf_EcoPick(player, u, 0);
+                    if (next < 0 && libCCAI_NodeWorkers[node] <= spareGas) { continue; }
+                }
                 libCCAI_NodeWorkers[node] = libCCAI_NodeWorkers[node] - 1;
                 libCCAI_UnitJob[u] = libCCAI_JOB_None;
             }
@@ -628,7 +688,8 @@ void libCCAI_gf_EcoAssign(int player) {
             }
             else { continue; }
         }
-        node = libCCAI_gf_EcoPick(player, u);
+        node = next;
+        if (node < 0) { node = libCCAI_gf_EcoPick(player, u, spareGas); }
         // The gas taker goes to gas only, and is left where it is when no gas wants it.
         if (gas && (node < 0 || !libCCAI_SiteResourceGas[node])) { continue; }
         wx = libCCAI_port_UnitX(u);
@@ -688,9 +749,11 @@ void libCCAI_gf_EcoAssign(int player) {
         }
         // A gas structure that is no harvest target (a haunted or entangled gold mine) is taken the race's own way.
         if (!libCCAI_port_OrderGather(u, node) && !(libCCAI_SiteResourceGas[node] && libCCAI_NodeStructure[node] > 0 && libCCAI_port_OrderTakeGas(u, libCCAI_NodeStructure[node] - 1))) { continue; }
-        if (libCCAI_SiteResourceGas[node]) { gasFree -= 1; }
-        else { gasFree = 0; }
-        if (libCCAI_NodeWorkers[node] < libCCAI_gf_EcoNodeRoom(player, node)) { free -= 1; }
+        if (!libCCAI_SiteResourceGas[node]) { gasFree = 0; }
+        if (libCCAI_NodeWorkers[node] < libCCAI_gf_EcoNodeRoom(player, node)) {
+            free -= 1;
+            if (libCCAI_SiteResourceGas[node]) { gasFree -= 1; }
+        }
         libCCAI_UnitJob[u] = libCCAI_JOB_Gather;
         libCCAI_UnitNode[u] = node + 1;
         libCCAI_NodeWorkers[node] = libCCAI_NodeWorkers[node] + 1;
@@ -698,17 +761,23 @@ void libCCAI_gf_EcoAssign(int player) {
 }
 // The unit that makes a role's type, nearest to a place: a mineral gatherer when workers make
 // it, otherwise a maker that is making nothing (it may well have an order: a larva wanders).
-// -1 when there is none.
-int libCCAI_gf_EcoMaker(int player, int role, fixed x, fixed y) {
+// With train set, try the order on each eligible producer and return the one that takes it.
+// -1 when no maker is eligible, -2 when all eligible makers refuse the training order.
+int libCCAI_gf_EcoMaker(int player, int role, fixed x, fixed y, bool train) {
     int count;
     int i;
     int u;
     int type;
     int best;
+    int slot;
+    int after;
     fixed d;
     fixed bestD;
     best = -1;
     bestD = 0.0;
+    slot = player * 8 + role;
+    after = 0;
+    if (!train && libCCAI_EcoWhy[slot] == libCCAI_WHY_OrderRefused) { after = libCCAI_EcoRefusedBuilder[slot]; }
     count = libCCAI_port_UnitCount(player);
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(player, i);
@@ -717,14 +786,23 @@ int libCCAI_gf_EcoMaker(int player, int role, fixed x, fixed y) {
         // The worker that went ahead to look at the hall's site builds the hall.
         if (role == libCCAI_ROLE_Hall && libCCAI_EcoLookUnit[player] == u + 1) { return u; }
         if (type == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker]) {
-            if (libCCAI_UnitJob[u] != libCCAI_JOB_Gather || libCCAI_SiteResourceGas[libCCAI_UnitNode[u] - 1]) { continue; }
+            if (libCCAI_UnitJob[u] != libCCAI_JOB_Gather || libCCAI_UnitNode[u] <= 0 || libCCAI_SiteResourceGas[libCCAI_UnitNode[u] - 1]) { continue; }
         }
-        else if (libCCAI_ModelKind[player * 8 + role] == libCCAI_MAKE_Train) {
+        else if (libCCAI_ModelKind[slot] == libCCAI_MAKE_Train) {
             if (libCCAI_port_UnitQueue(u) > 0) { continue; }
         }
         // A maker that places structures can do so while it trains, one structure at a time.
         else if (libCCAI_gf_EcoPendingOf(player, u)) { continue; }
-        d = libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), x, y);
+        if (train) {
+            if (libCCAI_port_OrderTrain(u, libCCAI_ModelType[slot])) { return u; }
+            best = -2;
+            continue;
+        }
+        if (after > 0) {
+            // Continue after the last rejected builder, wrapping the unit registry.
+            d = IntToFixed((u + 4096 - after) % 4096);
+        }
+        else { d = libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), x, y); }
         if (best < 0 || d < bestD) { best = u; bestD = d; }
     }
     return best;
@@ -739,6 +817,9 @@ void libCCAI_gf_EcoCall(int player) {
     int count;
     int i;
     int k;
+    int at;
+    int side;
+    int start;
     int u;
     int reach;
     fixed x;
@@ -747,19 +828,24 @@ void libCCAI_gf_EcoCall(int player) {
     reach = libCCAI_CfgCallReach[player];
     if (reach < 4) { reach = 6; }
     count = libCCAI_port_UnitCount(player);
+    start = libCCAI_EcoCallNext[player];
     for (i = 0; i < count; i += 1) {
-        u = libCCAI_port_UnitAt(player, i);
+        at = (start / 4 + i) % count;
+        u = libCCAI_port_UnitAt(player, at);
         if (libCCAI_port_UnitType(u) != libCCAI_CfgCaller[player] || !libCCAI_port_UnitReady(u)) { continue; }
         // Four sides of the caller, a little inside its reach; the first the engine takes.
         for (k = 0; k < 4; k += 1) {
+            side = (start + k) % 4;
             x = libCCAI_port_UnitX(u);
             y = libCCAI_port_UnitY(u);
-            if (k == 0) { x += IntToFixed(reach - 3); }
-            else if (k == 1) { x -= IntToFixed(reach - 3); }
-            else if (k == 2) { y += IntToFixed(reach - 3); }
+            if (side == 0) { x += IntToFixed(reach - 3); }
+            else if (side == 1) { x -= IntToFixed(reach - 3); }
+            else if (side == 2) { y += IntToFixed(reach - 3); }
             else { y -= IntToFixed(reach - 3); }
             if (!libCCAI_port_Passable(x, y)) { continue; }
             if (libCCAI_port_OrderCall(u, libCCAI_CfgCalled[player], x, y)) {
+                // If no builder arrives, the next request starts at a different candidate.
+                libCCAI_EcoCallNext[player] = at * 4 + side + 1;
                 libCCAI_EcoCallUntil[player] = libCCAI_port_Time() + libCCAI_ECO_CallWait;
                 return;
             }
@@ -794,6 +880,15 @@ void libCCAI_gf_EcoTrainBuilder(int player, int role) {
         }
     }
 }
+void libCCAI_gf_EcoRequestBuilder(int player, int role) {
+    libCCAI_gf_EcoTrainBuilder(player, role);
+    if (libCCAI_CfgCalled[player] != 0 && libCCAI_gf_ModelIsMaker(player, role, libCCAI_CfgCalled[player])) { libCCAI_gf_EcoCall(player); }
+}
+bool libCCAI_gf_EcoMorphHeld(int player, int maker, int now) {
+    return libCCAI_EcoMorphMaker[player] == maker + 1 && now < libCCAI_EcoMorphUntil[player] &&
+        libCCAI_EcoMorphBorn[player] == libCCAI_port_UnitBorn[maker];
+}
+
 // The gas taker that is not the worker is trained for the gas structures standing, two more for the building it also does
 // (three acolytes for six haunted mines left the Undead without gas, 25.11.2026).
 void libCCAI_gf_EcoTrainGasTakers(int player) {
@@ -803,6 +898,7 @@ void libCCAI_gf_EcoTrainGasTakers(int player) {
     int have;
     int want;
     int count;
+    int now;
     taker = libCCAI_gf_EcoGasWorker(player);
     if (taker == 0 || libCCAI_EcoExtractors[player] == 0) { return; }
     if (libCCAI_port_Stock(player, 0) < libCCAI_port_TypeCost(taker, 0) || libCCAI_port_Stock(player, 1) < libCCAI_port_TypeCost(taker, 1)) { return; }
@@ -815,31 +911,39 @@ void libCCAI_gf_EcoTrainGasTakers(int player) {
         if (libCCAI_port_UnitType(u) == taker || libCCAI_port_UnitMaking(u) == taker) { have += 1; }
     }
     if (have >= want) { return; }
+    now = libCCAI_port_Time();
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(player, i);
         if (!libCCAI_port_UnitReady(u) || libCCAI_port_UnitQueue(u) > 0 || libCCAI_port_MakeFind(libCCAI_port_UnitType(u), taker, libCCAI_MAKE_Train) < 0) { continue; }
+        if (have > 0 && libCCAI_gf_EcoMorphHeld(player, u, now)) { continue; }
         if (libCCAI_port_OrderTrain(u, taker)) { return; }
     }
 }
-bool libCCAI_gf_EcoBuild(int player, int role, fixed x, fixed y, int node) {
+bool libCCAI_gf_EcoBuildRecipe(int player, int role, fixed x, fixed y, int node, int maker, int entry) {
     int u;
     int until;
+    int carrier;
+    int slot;
     fixed reach;
+    fixed distance;
     bool ok;
     if (libCCAI_gf_EcoPendingCount(player, 0) == 0) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoSlot); return false; }
-    u = libCCAI_gf_EcoMaker(player, role, x, y);
+    u = libCCAI_gf_EcoMaker(player, role, x, y, false);
     if (u < 0) {
-        libCCAI_gf_EcoTrainBuilder(player, role);
-        if (libCCAI_CfgCalled[player] != 0 && libCCAI_gf_ModelIsMaker(player, role, libCCAI_CfgCalled[player])) { libCCAI_gf_EcoCall(player); }
+        libCCAI_gf_EcoRequestBuilder(player, role);
         libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoMaker);
         return false;
     }
     if (role == libCCAI_ROLE_Hall && libCCAI_port_Time() < libCCAI_EcoHallBlock[player]) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_OutOfReach); return false; }
+    slot = player * 8 + role;
+    carrier = 0;
+    if (node < 0) { carrier = libCCAI_port_BuildCarrier(u, libCCAI_ModelType[slot], maker, entry); }
+    distance = libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), x, y);
     // A yard prepares a hall for a base far off and holds it, waiting for ground its build radius never reaches, for the rest
     // of the game, and takes nothing else (an Allied yard held a refinery 400 s, 2600 minerals unspent, 21.11.2026):
     // a hall is not ordered from a yard that stands more than 30 from the site (not for a race that founds its bases with an outpost: its
     // platforms place anywhere in the build radius of what stands, and Scrin stopped growing with this, 21.11.2026).
-    if (role == libCCAI_ROLE_Hall && libCCAI_ModelOutpost[player] == 0 && libCCAI_ModelRange[player * 8 + role] == 0 && libCCAI_ModelKind[player * 8 + role] == libCCAI_MAKE_Build && libCCAI_port_TypeIsStructure(libCCAI_port_UnitType(u)) && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), x, y) > 30.0) {
+    if (carrier == 0 && role == libCCAI_ROLE_Hall && libCCAI_ModelOutpost[player] == 0 && libCCAI_ModelRange[slot] == 0 && libCCAI_ModelKind[slot] == libCCAI_MAKE_Build && libCCAI_port_TypeIsStructure(libCCAI_port_UnitType(u)) && distance > 30.0) {
         libCCAI_gf_EcoNote(player, role, libCCAI_WHY_OutOfReach);
         return false;
     }
@@ -847,15 +951,25 @@ bool libCCAI_gf_EcoBuild(int player, int role, fixed x, fixed y, int node) {
     // from the maker's edge to the structure's edge.
     // ponytail: 4 stands for half a hall plus half a structure on a node; a radius fact from the
     // port when a maker of another size places things on nodes.
-    reach = IntToFixed(libCCAI_ModelRange[player * 8 + role]);
+    reach = IntToFixed(libCCAI_ModelRange[slot]);
     if (node >= 0) { reach += 4.0; }
-    if (libCCAI_ModelRange[player * 8 + role] > 0 && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), x, y) > reach) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_OutOfReach); return false; }
-    until = libCCAI_port_Time() + libCCAI_ECO_BuildSlack + FloorI(libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), x, y) / 2.0);
-    if (node >= 0) { ok = libCCAI_port_OrderBuildOn(u, libCCAI_ModelType[player * 8 + role], node); }
-    else { ok = libCCAI_port_OrderBuild(u, libCCAI_ModelType[player * 8 + role], x, y); }
-    if (!ok) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_OrderRefused); return false; }
-    if (!libCCAI_gf_EcoPendingAdd(player, role, u, x, y, node, until)) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoSlot); return false; }
-    libCCAI_EcoWhy[player * 8 + role] = 0;
+    if (libCCAI_ModelRange[slot] > 0 && distance > reach) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_OutOfReach); return false; }
+    until = libCCAI_port_Time() + libCCAI_ECO_BuildSlack + FloorI(distance / 2.0);
+    if (carrier > 0) { until += MaxI(24, libCCAI_ModelTime[slot]) + libCCAI_ECO_BuildSlack; }
+    if (node >= 0) { ok = libCCAI_port_OrderBuildOn(u, libCCAI_ModelType[slot], node, maker, entry); }
+    else { ok = libCCAI_port_OrderBuildRecipe(u, libCCAI_ModelType[slot], x, y, maker, entry); }
+    if (!ok) {
+        libCCAI_EcoRefusedBuilder[slot] = 0;
+        if (libCCAI_ModelRange[slot] == 0 && libCCAI_port_UnitType(u) == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker]) {
+            libCCAI_EcoRefusedBuilder[slot] = u + 1;
+        }
+        libCCAI_gf_EcoNote(player, role, libCCAI_WHY_OrderRefused);
+        return false;
+    }
+    if (!libCCAI_gf_EcoPendingAdd(player, role, u, x, y, node, until, carrier)) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoSlot); return false; }
+    if (role >= 6) { libCCAI_DbgB[0] = libCCAI_DbgB[0] + 1; libCCAI_DbgB[1] = u; libCCAI_DbgB[2] = libCCAI_port_Time(); libCCAI_DbgB[3] = FloorI(x) * 1000 + FloorI(y); } // DBG
+    libCCAI_EcoWhy[slot] = 0;
+    libCCAI_EcoRefusedBuilder[slot] = 0;
     if (libCCAI_UnitJob[u] == libCCAI_JOB_Gather) {
         libCCAI_NodeWorkers[libCCAI_UnitNode[u] - 1] = libCCAI_NodeWorkers[libCCAI_UnitNode[u] - 1] - 1;
         libCCAI_UnitJob[u] = libCCAI_JOB_Build;
@@ -866,12 +980,20 @@ bool libCCAI_gf_EcoBuild(int player, int role, fixed x, fixed y, int node) {
     }
     return true;
 }
+bool libCCAI_gf_EcoBuild(int player, int role, fixed x, fixed y, int node) {
+    return libCCAI_gf_EcoBuildRecipe(player, role, x, y, node, 0, -1);
+}
 // Order one of a role's type from an idle maker (a role that is trained, not placed).
 bool libCCAI_gf_EcoTrainOne(int player, int role) {
     int u;
-    u = libCCAI_gf_EcoMaker(player, role, 0.0, 0.0);
-    if (u < 0) { return false; }
-    return libCCAI_port_OrderTrain(u, libCCAI_ModelType[player * 8 + role]);
+    u = libCCAI_gf_EcoMaker(player, role, 0.0, 0.0, true);
+    if (u >= 0) {
+        libCCAI_EcoWhy[player * 8 + role] = 0;
+        return true;
+    }
+    if (u == -2) { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_OrderRefused); }
+    else { libCCAI_gf_EcoNote(player, role, libCCAI_WHY_NoMaker); }
+    return false;
 }
 // Ground kept for attachments: a structure of this type at a place stays off the zones its own
 // player's structures keep for what they will attach (a barracks' add-on spot: depots and the next
@@ -966,8 +1088,12 @@ bool libCCAI_gf_EcoPlace(int player, int role, int site) {
     yard = false;
     if (reach == 0 && libCCAI_ModelKind[player * 8 + role] == libCCAI_MAKE_Build && libCCAI_ModelMaker[(player * 8 + role) * 4] == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] && libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0) { reach = 13; yard = true; }
     if (reach > 0) {
-        u = libCCAI_gf_EcoMaker(player, role, hx, hy);
-        if (u < 0) { return false; }
+        u = libCCAI_gf_EcoMaker(player, role, hx, hy, false);
+        if (u < 0) {
+            // Placement starts at a limited-range builder, so request it before searching.
+            libCCAI_gf_EcoRequestBuilder(player, role);
+            return false;
+        }
         hx = libCCAI_port_UnitX(u);
         hy = libCCAI_port_UnitY(u);
         first = 3;
@@ -1045,6 +1171,28 @@ bool libCCAI_gf_EcoPlace(int player, int role, int site) {
     }
     return false;
 }
+// Try home and at most one other safe base. Each role advances its own fallback cursor.
+bool libCCAI_gf_EcoPlaceNearBases(int player, int role) {
+    int home;
+    int site;
+    int slot;
+    int i;
+    int now;
+    home = libCCAI_EcoHome[player] - 1;
+    if (home < 0) { return false; }
+    if (libCCAI_gf_EcoPlace(player, role, home)) { return true; }
+    slot = player * 8 + role;
+    site = libCCAI_EcoPlaceSite[slot];
+    now = libCCAI_port_Time();
+    for (i = 0; i < libCCAI_SiteCount; i += 1) {
+        site = (site + 1) % libCCAI_SiteCount;
+        if (site == home || libCCAI_SiteOwner[site] != player + 1 || !libCCAI_SiteHallReady[site] ||
+            now < libCCAI_SiteDangerUntil[site]) { continue; }
+        libCCAI_EcoPlaceSite[slot] = site;
+        return libCCAI_gf_EcoPlace(player, role, site);
+    }
+    return false;
+}
 // Another yard wanted, with this many standing: a yard prepares and places one structure at a time (the charge of the
 // place command), so a second one comes when the one there has no room left or 1200 minerals lie over (2500 before);
 // one for each hall and one more, and one more again while 2500 lie unspent, four at most. (GDI and Scrin stood on
@@ -1098,14 +1246,18 @@ void libCCAI_gf_EcoDeploy(int player) {
     if (yards > 0) { libCCAI_EcoYardFull[player] = 0; }
     libCCAI_EcoDeployUntil[player] = libCCAI_port_Time() + 12;
 }
-// A maker that has prepared a structure places it, wanted or not by now: while it holds one it
-// can prepare nothing else. Tried at another place each time the last was not taken.
+// Place a prepared structure even if the current plan changed, to free its queue.
 int libCCAI_DbgHeldType;
 int libCCAI_DbgHeldFail;
 int libCCAI_DbgHeldOk;
 int libCCAI_DbgHeldRole;
-int[16] libCCAI_EcoHeldType;
-int[16] libCCAI_EcoHeldSince;
+// Different yards can hold different products in the same scan. A new unit or
+// owner must not inherit the age or placement cursor of its previous occupant.
+int[4096] libCCAI_EcoHeldType;
+int[4096] libCCAI_EcoHeldSince;
+int[4096] libCCAI_EcoHeldTries;
+int[4096] libCCAI_EcoHeldBorn;
+int[4096] libCCAI_EcoHeldOwner;
 void libCCAI_gf_EcoPlaceHeld(int player) {
     int count;
     int i;
@@ -1115,38 +1267,49 @@ void libCCAI_gf_EcoPlaceHeld(int player) {
     int k;
     int node;
     int site;
-    bool held;
-    if (libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] == 0 || libCCAI_EcoHome[player] == 0 || libCCAI_port_Time() < libCCAI_EcoHeldUntil[player]) { return; }
-    held = false;
+    int now;
+    now = libCCAI_port_Time();
+    if (libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] == 0 ||
+        libCCAI_EcoHome[player] == 0 || now < libCCAI_EcoHeldUntil[player]) { return; }
     count = libCCAI_port_UnitCount(player);
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(player, i);
-        if (libCCAI_port_UnitType(u) != libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] || !libCCAI_port_UnitReady(u)) { continue; }
+        if (u < 0 || u >= 4096) { continue; }
+        if (libCCAI_port_UnitType(u) != libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed]) {
+            libCCAI_EcoHeldType[u] = 0;
+            continue;
+        }
+        if (!libCCAI_port_UnitReady(u)) { continue; }
         type = libCCAI_port_UnitHolding(u);
-        if (type == 0) { continue; }
-        held = true;
+        if (type == 0) {
+            libCCAI_EcoHeldType[u] = 0;
+            continue;
+        }
         role = 0;
         for (k = libCCAI_ROLE_Hall; k < 8; k += 1) {
             if (k != libCCAI_ROLE_Deployed && libCCAI_ModelType[player * 8 + k] == type) { role = k; }
         }
-        libCCAI_EcoHeldUntil[player] = libCCAI_port_Time() + 3;
+        libCCAI_EcoHeldUntil[player] = now + 3;
         libCCAI_DbgHeldType = type;
         // A structure placed and still held on the next pass: the yard keeps its mark (the mod's trigger does not clear it for this ability) and the
         // economy would place a free one again and again, every time the charge is back (an Allied yard: eleven power plants and no army, 21.11.2026).
-        if (libCCAI_port_PlacedAt > 0 && libCCAI_port_PlacedType == type && libCCAI_port_Time() - libCCAI_port_PlacedAt >= 12) {
-            libCCAI_port_PlacedAt = 0;
-            libCCAI_port_PlacedType = 0;
-            if (role != libCCAI_ROLE_Hall && libCCAI_port_ClearMarks(u, type)) { continue; }
+        if (libCCAI_port_PlacementExpired(u, type) && role != libCCAI_ROLE_Hall && libCCAI_port_ClearMarks(u, type)) {
+            libCCAI_EcoHeldType[u] = 0;
+            continue;
         }
-        // Held and not placed for a minute: let it go, and leave the gas structures alone for a while when it was one.
-        if (libCCAI_EcoHeldType[player] != type) { libCCAI_EcoHeldType[player] = type; libCCAI_EcoHeldSince[player] = libCCAI_port_Time(); }
-        else if (libCCAI_port_Time() - libCCAI_EcoHeldSince[player] > 60) {
-            libCCAI_EcoHeldSince[player] = libCCAI_port_Time();
-            if (role == libCCAI_ROLE_Extractor) { libCCAI_EcoGasHold[player] = libCCAI_port_Time() + 240; }
-            // the discard ability is taken but frees nothing here (seen on the Allied yard): the marks are removed outright
+        if (libCCAI_EcoHeldType[u] != type || libCCAI_EcoHeldBorn[u] != libCCAI_port_UnitBorn[u] ||
+            libCCAI_EcoHeldOwner[u] != player) {
+            libCCAI_EcoHeldType[u] = type;
+            libCCAI_EcoHeldBorn[u] = libCCAI_port_UnitBorn[u];
+            libCCAI_EcoHeldOwner[u] = player;
+            libCCAI_EcoHeldSince[u] = now;
+            libCCAI_EcoHeldTries[u] = 0;
+        }
+        else if (now - libCCAI_EcoHeldSince[u] > 60) {
+            if (role == libCCAI_ROLE_Extractor) { libCCAI_EcoGasHold[player] = now + 240; }
             libCCAI_port_OrderDiscard(u);
             libCCAI_port_ClearMarks(u, type);
-            libCCAI_EcoHeldType[player] = 0;
+            libCCAI_EcoHeldType[u] = 0;
             continue;
         }
         // A structure no slot of the model points at any more (the army's slots move on): a free
@@ -1179,19 +1342,20 @@ void libCCAI_gf_EcoPlaceHeld(int player) {
             }
             continue;
         }
-        libCCAI_EcoPlaceSkip = libCCAI_EcoHeldTries[player] - (libCCAI_EcoHeldTries[player] / 8) * 8;
+        libCCAI_EcoPlaceSkip = libCCAI_EcoHeldTries[u];
         libCCAI_DbgHeldRole = role;
         if (libCCAI_gf_EcoPlace(player, role, libCCAI_EcoHome[player] - 1)) { libCCAI_DbgHeldOk += 1; libCCAI_EcoYardFull[player] = 0; libCCAI_port_OrderPlace(u, type, libCCAI_EcoPlaceX, libCCAI_EcoPlaceY); }
-        else { libCCAI_DbgHeldFail += 1; libCCAI_EcoYardFull[player] += 1; }
+        else { libCCAI_DbgHeldFail += 1; libCCAI_EcoYardFull[player] = libCCAI_EcoYardFull[player] + 1; }
         libCCAI_EcoPlaceSkip = 0;
-        libCCAI_EcoHeldTries[player] = libCCAI_EcoHeldTries[player] + 1;
+        libCCAI_EcoHeldTries[u] = (libCCAI_EcoHeldTries[u] + 1) % 8;
     }
-    if (!held) { libCCAI_EcoHeldTries[player] = 0; libCCAI_EcoHeldType[player] = 0; }
 }
 // Step 3: supply ahead of need. Leaves in EcoReserve the money that must wait for it: once
 // supply is needed nothing, not even a worker, may take that money first. A poor player would
 // otherwise train itself into the cap while it saves.
 void libCCAI_gf_EcoSupply(int player) {
+    int base;
+    int supply;
     int provides;
     int cap;
     int used;
@@ -1201,8 +1365,10 @@ void libCCAI_gf_EcoSupply(int player) {
     int byMoney;
     int slot;
     libCCAI_EcoReserve = 0;
-    provides = libCCAI_ModelProvides[player * 8 + libCCAI_ROLE_Supply];
-    if (libCCAI_ModelType[player * 8 + libCCAI_ROLE_Supply] == 0 || provides <= 0 || libCCAI_EcoHome[player] == 0) { return; }
+    base = player * 8;
+    supply = base + libCCAI_ROLE_Supply;
+    provides = libCCAI_ModelProvides[supply];
+    if (libCCAI_ModelType[supply] == 0 || provides <= 0 || libCCAI_EcoHome[player] == 0) { return; }
     cap = libCCAI_port_SupplyCap(player);
     used = libCCAI_port_SupplyUsed(player);
     coming = libCCAI_EcoSupplyComing[player] + provides * libCCAI_gf_EcoPendingCount(player, libCCAI_ROLE_Supply);
@@ -1210,55 +1376,48 @@ void libCCAI_gf_EcoSupply(int player) {
     // The workers that can be trained before new supply would stand: as many as the makers
     // manage and as the money on hand plus the income of that time pays for. Plus what others
     // announced they will use.
-    horizon = libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Supply] + libCCAI_ECO_BuildSlack;
+    horizon = libCCAI_ModelTime[supply] + libCCAI_ECO_BuildSlack;
     // A race whose structures come from a yard (one at a time) waits in the yard's line behind other structures: supply is ordered earlier
     // (Scrin: 142 trainings refused for supply against 11 made, the cap reached at 7 minutes).
-    if (libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0) { horizon = horizon * 2; }
+    if (libCCAI_ModelType[base + libCCAI_ROLE_Deployed] != 0) { horizon = horizon * 2; }
     need = 0;
-    if (libCCAI_EcoWorkers[player] + libCCAI_EcoQueued[player] < libCCAI_EcoCapacity[player] && libCCAI_ModelCostA[player * 8 + libCCAI_ROLE_Worker] > 0) {
-        need = (libCCAI_EcoMakers[player] * horizon + libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Worker] - 1) / libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Worker];
+    if (libCCAI_EcoWorkers[player] + libCCAI_EcoQueued[player] < libCCAI_EcoCapacity[player] &&
+        libCCAI_ModelCostA[base + libCCAI_ROLE_Worker] > 0 && libCCAI_ModelTime[base + libCCAI_ROLE_Worker] > 0) {
+        need = (libCCAI_EcoMakers[player] * horizon + libCCAI_ModelTime[base + libCCAI_ROLE_Worker] - 1) / libCCAI_ModelTime[base + libCCAI_ROLE_Worker];
         byMoney = libCCAI_port_Stock(player, 0) + libCCAI_EcoIncome[player] * horizon / 100;
         for (slot = 0; slot < 8; slot += 1) {
-            if (libCCAI_PendingRole[player * 8 + slot] != 0) { byMoney -= libCCAI_ModelCostA[player * 8 + libCCAI_PendingRole[player * 8 + slot]]; }
+            if (libCCAI_PendingRole[base + slot] != 0 && libCCAI_PendingCarrier[base + slot] == 0) { byMoney -= libCCAI_ModelCostA[base + libCCAI_PendingRole[base + slot]]; }
         }
-        byMoney = byMoney / libCCAI_ModelCostA[player * 8 + libCCAI_ROLE_Worker];
+        byMoney = byMoney / libCCAI_ModelCostA[base + libCCAI_ROLE_Worker];
         if (byMoney < 0) { byMoney = 0; }
         if (byMoney < need) { need = byMoney; }
-        need = need * libCCAI_ModelSupply[player * 8 + libCCAI_ROLE_Worker];
+        need = need * libCCAI_ModelSupply[base + libCCAI_ROLE_Worker];
     }
     need += (libCCAI_EcoSupplyRate[player] * horizon + 999) / 1000;
     byMoney = (libCCAI_EcoSupplyGrowth[player] * horizon + 99) / 100;
     if (byMoney > need) { need = byMoney; }
-    // A yard that takes a preparing order and does nothing with it (the structure is offered only once the supply structure
-    // stands: Allied power plant): the supply structure first, whatever the need.
-    if (libCCAI_port_PrepStuck && libCCAI_ModelKind[player * 8 + libCCAI_ROLE_Supply] != libCCAI_MAKE_Train) {
-        slot = 0;
-        for (horizon = 0; horizon < libCCAI_port_UnitCount(player); horizon += 1) {
-            if (libCCAI_port_UnitType(libCCAI_port_UnitAt(player, horizon)) == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Supply]) { slot += 1; }
+    need += libCCAI_EcoIslandSupply[player];
+    // The first supply structure can unlock a yard's other recipes.
+    if (libCCAI_ModelKind[supply] != libCCAI_MAKE_Train &&
+        (libCCAI_port_PrepStuck[player] || (libCCAI_ModelType[base + libCCAI_ROLE_Deployed] != 0 &&
+         libCCAI_port_Time() >= 30 && libCCAI_gf_EcoPendingCount(player, libCCAI_ROLE_Supply) == 0))) {
+        slot = libCCAI_port_UnitCount(player);
+        for (horizon = 0; horizon < slot; horizon += 1) {
+            if (libCCAI_port_UnitType(libCCAI_port_UnitAt(player, horizon)) == libCCAI_ModelType[supply]) { break; }
         }
-        if (slot == 0) { need = 100000; }
-        else { libCCAI_port_PrepStuck = false; }
-    }
-    // A yard race puts its first supply structure up at once: the structures of its army are offered only once it stands (Allied: the power
-    // plant came at 2:40 with 450 minerals lying by and the first barracks at 4:10).
-    if (libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0 && libCCAI_ModelKind[player * 8 + libCCAI_ROLE_Supply] != libCCAI_MAKE_Train && libCCAI_port_Time() >= 30 && libCCAI_gf_EcoPendingCount(player, libCCAI_ROLE_Supply) == 0) {
-        slot = 0;
-        for (horizon = 0; horizon < libCCAI_port_UnitCount(player); horizon += 1) {
-            if (libCCAI_port_UnitType(libCCAI_port_UnitAt(player, horizon)) == libCCAI_ModelType[player * 8 + libCCAI_ROLE_Supply]) { slot += 1; }
-        }
-        if (slot == 0) { need = 100000; }
+        if (horizon == slot) { need = 100000; }
+        else { libCCAI_port_PrepStuck[player] = false; }
     }
     // Room for exactly what will be trained is just enough; anything less is ordered now.
     if (cap + coming - used > need) { return; }
     if (!libCCAI_gf_EcoAfford(player, libCCAI_ROLE_Supply, 0)) {
-        libCCAI_EcoReserve = libCCAI_ModelCostA[player * 8 + libCCAI_ROLE_Supply];
+        libCCAI_EcoReserve = libCCAI_ModelCostA[supply];
+        libCCAI_gf_EcoNote(player, libCCAI_ROLE_Supply, libCCAI_WHY_NoMoney);
         return;
     }
-    if (libCCAI_ModelKind[player * 8 + libCCAI_ROLE_Supply] == libCCAI_MAKE_Train) { libCCAI_gf_EcoTrainOne(player, libCCAI_ROLE_Supply); return; }
-    if (libCCAI_gf_EcoPlace(player, libCCAI_ROLE_Supply, libCCAI_EcoHome[player] - 1)) {
-        libCCAI_gf_EcoBuild(player, libCCAI_ROLE_Supply, libCCAI_EcoPlaceX, libCCAI_EcoPlaceY, -1);
-    }
-    else { libCCAI_gf_EcoNote(player, libCCAI_ROLE_Supply, libCCAI_WHY_NoPlace); }
+    if (libCCAI_ModelKind[supply] == libCCAI_MAKE_Train) { libCCAI_gf_EcoTrainOne(player, libCCAI_ROLE_Supply); return; }
+    if (!libCCAI_gf_EcoPlaceNearBases(player, libCCAI_ROLE_Supply)) { libCCAI_gf_EcoNote(player, libCCAI_ROLE_Supply, libCCAI_WHY_NoPlace); return; }
+    libCCAI_gf_EcoBuild(player, libCCAI_ROLE_Supply, libCCAI_EcoPlaceX, libCCAI_EcoPlaceY, -1);
 }
 // How many workers the player wants.
 // Workers without a stop up to ECO_WorkersAim (the user: 60, the bases to be founded for them): while
@@ -1284,24 +1443,10 @@ int libCCAI_gf_EcoFreeSites(int player) {
 int[16] libCCAI_EcoWeight;
 int libCCAI_gf_EcoWorkerWeight(int player) {
     int type;
-    int i;
-    int n;
-    int cap;
-    string abil;
-    string name;
     if (libCCAI_EcoWeight[player] > 0) { return libCCAI_EcoWeight[player]; }
-    libCCAI_EcoWeight[player] = 1;
     type = libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker];
-    if (type <= 0 || type >= 2048) { return 1; }
-    name = libCCAI_port_TypeName[type];
-    n = CatalogFieldValueCount(c_gameCatalogUnit, name, "AbilArray", c_playerAny);
-    for (i = 0; i < n; i += 1) {
-        abil = CatalogFieldValueGet(c_gameCatalogUnit, name, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
-        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilHarvest) { continue; }
-        cap = StringToInt(CatalogFieldValueGet(c_gameCatalogAbil, abil, "ResourceAmountCapacity[Minerals]", c_playerAny));
-        if (cap >= 20) { libCCAI_EcoWeight[player] = MaxI(1, cap / 20); }
-        break;
-    }
+    if (type <= 0) { return 1; }
+    libCCAI_EcoWeight[player] = libCCAI_port_WorkerWeight(type);
     return libCCAI_EcoWeight[player];
 }
 int libCCAI_gf_EcoWorkerPriority(int player) {
@@ -1340,50 +1485,87 @@ void libCCAI_gf_EcoTrain(int player) {
     int target;
     int used;
     int cap;
-    if (libCCAI_EcoYield[player]) { return; }
-    if (libCCAI_EcoHoldWorkers[player] && libCCAI_EcoWorkers[player] >= 16) { return; }
-    target = libCCAI_gf_EcoWorkerTarget(player);
+    int slot;
+    int now;
+    bool recovering;
     have = libCCAI_EcoWorkers[player] + libCCAI_EcoQueued[player];
+    recovering = have == 0;
+    if (!recovering && libCCAI_EcoYield[player]) { return; }
+    if (libCCAI_EcoHoldWorkers[player] && libCCAI_EcoWorkers[player] >= 16) { return; }
+    slot = player * 8 + libCCAI_ROLE_Worker;
+    target = libCCAI_gf_EcoWorkerTarget(player);
+    if (recovering) {
+        // With no one left to gather, the first worker gets the actual bank before
+        // planned spending. A queued worker already counts toward recovery.
+        if (libCCAI_port_Stock(player, 0) < libCCAI_ModelCostA[slot] ||
+            libCCAI_port_Stock(player, 1) < libCCAI_ModelCostB[slot]) { return; }
+        target = MaxI(1, target);
+    }
     used = libCCAI_port_SupplyUsed(player);
     cap = libCCAI_port_SupplyCap(player);
+    if (!recovering && cap > used) { cap = MaxI(used, cap - libCCAI_EcoIslandSupply[player]); }
     count = libCCAI_port_UnitCount(player);
+    now = libCCAI_port_Time();
     for (i = 0; i < count && have < target; i += 1) {
         u = libCCAI_port_UnitAt(player, i);
         if (!libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Worker, libCCAI_port_UnitType(u)) || !libCCAI_port_UnitReady(u) || libCCAI_port_UnitBusy(u)) { continue; }
+        if (!recovering && libCCAI_gf_EcoMorphHeld(player, u, now)) { continue; }
         // A maker the army asks for a carrier (a crawler) is left free for it: workers took every free moment and none was made until the eighth minute.
-        if (libCCAI_port_TypeIsCarrier(libCCAI_port_UnitType(u)) && libCCAI_port_Time() - libCCAI_port_CarrierWantedAt < 8) { continue; }
-        if (used + libCCAI_ModelSupply[player * 8 + libCCAI_ROLE_Worker] > cap) { return; }
-        // The more workers, the more money has to lie over before one more (a low priority: the army's units come first).
-        if (!libCCAI_gf_EcoAfford(player, libCCAI_ROLE_Worker, libCCAI_EcoReserve + (100 - libCCAI_gf_EcoWorkerPriority(player)) * 2)) { return; }
-        if (!libCCAI_port_OrderTrain(u, libCCAI_ModelType[player * 8 + libCCAI_ROLE_Worker])) { continue; }
+        if (!recovering && libCCAI_port_TypeIsCarrier(libCCAI_port_UnitType(u)) && now < libCCAI_port_CarrierWantedUntil[player]) { continue; }
+        if (used + libCCAI_ModelSupply[slot] > cap) { return; }
+        // Once someone can gather again, normal worker priority and reservations apply.
+        if (!recovering && !libCCAI_gf_EcoAfford(player, libCCAI_ROLE_Worker, libCCAI_EcoReserve + (100 - libCCAI_gf_EcoWorkerPriority(player)) * 2)) { return; }
+        if (!libCCAI_port_OrderTrain(u, libCCAI_ModelType[slot])) { continue; }
+        if (recovering) { return; }
         have += 1;
-        used += libCCAI_ModelSupply[player * 8 + libCCAI_ROLE_Worker];
+        used += libCCAI_ModelSupply[slot];
     }
 }
 int[512] libCCAI_EcoGasLast;
 int[512] libCCAI_EcoGasTries;
 int[512] libCCAI_EcoGasSkip;
-// Step 5: the gas structures asked for, on free gas nodes of held bases.
+int[16] libCCAI_EcoGasAttemptAt;
+const int libCCAI_ECO_GasSitesPerStep = 4;
+
 void libCCAI_gf_EcoGas(int player) {
+    int now;
+    int slot;
     int node;
     int site;
-    if (libCCAI_ModelType[player * 8 + libCCAI_ROLE_Extractor] == 0 || libCCAI_port_Time() < libCCAI_EcoGasHold[player]) { return; }
+    int tried;
+    int failure;
+    bool ordered;
+    now = libCCAI_port_Time();
+    slot = player * 8 + libCCAI_ROLE_Extractor;
+    if (libCCAI_ModelType[slot] == 0 || now < libCCAI_EcoGasHold[player] ||
+        now < libCCAI_EcoGasAttemptAt[player]) { return; }
     if (libCCAI_EcoExtractors[player] + libCCAI_gf_EcoPendingCount(player, libCCAI_ROLE_Extractor) >= libCCAI_EcoGasWanted[player]) { return; }
     if (!libCCAI_gf_EcoAfford(player, libCCAI_ROLE_Extractor, libCCAI_EcoReserve)) { return; }
-    for (node = 0; node < libCCAI_SiteResourceCount; node += 1) {
+    tried = 0;
+    for (node = 0; node < libCCAI_SiteResourceCount && tried < libCCAI_ECO_GasSitesPerStep; node += 1) {
         if (!libCCAI_SiteResourceGas[node] || libCCAI_NodeStructure[node] != 0) { continue; }
         site = libCCAI_SiteResourceSite[node] - 1;
         if (site < 0 || libCCAI_SiteOwner[site] != player + 1 || !libCCAI_SiteHallReady[site]) { continue; }
         if (libCCAI_port_ResourceAmount(node) <= 0 || libCCAI_gf_EcoPendingOnNode(player, node)) { continue; }
-        // A node ordered five times in a row that gave no structure (a yard that cannot reach it) is left for a while: each new order took the
-        // yard from its other work (the Soviet yard repeated it and never built the factory, 21.11.2026).
-        if (libCCAI_port_Time() < libCCAI_EcoGasSkip[node]) { continue; }
-        if (libCCAI_port_Time() < libCCAI_EcoGasLast[node] + 40) { libCCAI_EcoGasTries[node] += 1; }
-        else { libCCAI_EcoGasTries[node] = 0; }
-        if (libCCAI_EcoGasTries[node] >= 4) { libCCAI_EcoGasSkip[node] = libCCAI_port_Time() + 120; libCCAI_EcoGasTries[node] = 0; continue; }
-        libCCAI_EcoGasLast[node] = libCCAI_port_Time();
-        libCCAI_gf_EcoBuild(player, libCCAI_ROLE_Extractor, libCCAI_SiteResourceX[node], libCCAI_SiteResourceY[node], node);
-        return;
+        if (now < libCCAI_EcoGasSkip[node]) { continue; }
+        if (now >= libCCAI_EcoGasLast[node] + 40) { libCCAI_EcoGasTries[node] = 0; }
+        // Repeated orders that never produce a structure must not monopolize a shared yard.
+        if (libCCAI_EcoGasTries[node] >= 4) {
+            libCCAI_EcoGasSkip[node] = now + 120;
+            libCCAI_EcoGasTries[node] = 0;
+            continue;
+        }
+        // The economy can ask for gas before and after supply in the same step.
+        libCCAI_EcoGasAttemptAt[player] = now + 1;
+        tried += 1;
+        ordered = libCCAI_gf_EcoBuild(player, libCCAI_ROLE_Extractor, libCCAI_SiteResourceX[node], libCCAI_SiteResourceY[node], node);
+        if (!ordered) {
+            failure = libCCAI_EcoWhy[slot];
+            if (failure != libCCAI_WHY_OutOfReach && failure != libCCAI_WHY_OrderRefused) { return; }
+        }
+        libCCAI_EcoGasLast[node] = now;
+        libCCAI_EcoGasTries[node] = libCCAI_EcoGasTries[node] + 1;
+        if (ordered) { return; }
     }
 }
 // Mineral walls in the way of a base (TECH_COVERAGE_TESTS.md H): a site the ground does not reach from home, with
@@ -1636,10 +1818,70 @@ const int libCCAI_WHY_Ferry = 10;
 bool[16] libCCAI_EcoCanFerry;
 int[16] libCCAI_EcoFerryShips;
 int[16] libCCAI_EcoFerrySite;
+bool libCCAI_gf_EcoFerryBuilderReady(int u, fixed x, fixed y) {
+    fixed ux;
+    fixed uy;
+    if (u < 0 || !libCCAI_port_UnitAlive(u)) { return false; }
+    ux = libCCAI_port_UnitX(u);
+    uy = libCCAI_port_UnitY(u);
+    return libCCAI_port_Distance(ux, uy, x, y) <= 12.0 && libCCAI_port_PathCost(ux, uy, x, y) >= 0;
+}
 fixed libCCAI_gf_EcoFerryCost(int player) {
     if (libCCAI_EcoFerryShips[player] > 0) { return 40.0; }
     return 80.0;
 }
+fixed libCCAI_EcoHallSpotX;
+fixed libCCAI_EcoHallSpotY;
+// A common site centre describes the resource group. A different hall may need a nearby
+// centre; keep that placement local to this order and leave the shared site unchanged.
+bool libCCAI_gf_EcoHallSpot(int player, int site) {
+    int hall;
+    int dx;
+    int dy;
+    int radius;
+    int node;
+    fixed x;
+    fixed y;
+    fixed rx;
+    fixed ry;
+    hall = libCCAI_ModelType[player * 8 + libCCAI_ROLE_Hall];
+    libCCAI_EcoHallSpotX = libCCAI_SiteX[site];
+    libCCAI_EcoHallSpotY = libCCAI_SiteY[site];
+    if (hall == 0) { return false; }
+    if (libCCAI_port_Fits(player, hall, libCCAI_EcoHallSpotX, libCCAI_EcoHallSpotY)) { return true; }
+    for (radius = 1; radius <= 2; radius += 1) {
+        for (dy = -radius; dy <= radius; dy += 1) {
+            for (dx = -radius; dx <= radius; dx += 1) {
+                if (dx > -radius && dx < radius && dy > -radius && dy < radius) { continue; }
+                x = libCCAI_SiteX[site] + IntToFixed(dx);
+                y = libCCAI_SiteY[site] + IntToFixed(dy);
+                if (!libCCAI_port_Fits(player, hall, x, y)) { continue; }
+                if (libCCAI_port_PathCost(x, y, libCCAI_SiteX[site], libCCAI_SiteY[site]) < 0) { continue; }
+                for (node = 0; node < libCCAI_SiteResourceCount; node += 1) {
+                    if (libCCAI_SiteResourceSite[node] != site + 1) { continue; }
+                    rx = x - libCCAI_SiteResourceX[node];
+                    ry = y - libCCAI_SiteResourceY[node];
+                    if (rx * rx + ry * ry < 9.0) { break; }
+                }
+                if (node < libCCAI_SiteResourceCount) { continue; }
+                libCCAI_EcoHallSpotX = x;
+                libCCAI_EcoHallSpotY = y;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+int[16] libCCAI_EcoShiftedHallOrders;
+bool libCCAI_gf_EcoOrderHallAtSite(int player, int site) {
+    bool shifted;
+    shifted = libCCAI_EcoHallSpotX != libCCAI_SiteX[site] || libCCAI_EcoHallSpotY != libCCAI_SiteY[site];
+    if (!libCCAI_gf_EcoBuild(player, libCCAI_ROLE_Hall, libCCAI_EcoHallSpotX, libCCAI_EcoHallSpotY, -1)) { return false; }
+    if (shifted) { libCCAI_EcoShiftedHallOrders[player] = libCCAI_EcoShiftedHallOrders[player] + 1; }
+    return true;
+}
+
 // The free site that is cheapest to reach from a held one, as a fully cautious force would
 // walk it; -1 when there is none.
 int libCCAI_gf_EcoChooseSite(int player) {
@@ -1671,7 +1913,7 @@ int libCCAI_gf_EcoChooseSite(int player) {
         }
         if (libCCAI_SiteOwner[site] != 0 || libCCAI_EcoSiteBan[player * 64 + site]) { continue; }
         if (libCCAI_port_Time() < libCCAI_EcoWallSkip[player * 64 + site]) { continue; }
-        if (rock < 0 && !libCCAI_port_Fits(player, libCCAI_ModelType[player * 8 + libCCAI_ROLE_Hall], libCCAI_SiteX[site], libCCAI_SiteY[site])) { continue; }
+        if (rock < 0 && !libCCAI_gf_EcoHallSpot(player, site)) { continue; }
         to = libCCAI_gf_AreaAt(libCCAI_SiteX[site], libCCAI_SiteY[site]);
         walled = rock < 0 && libCCAI_gf_EcoWallNear(site);
         // Shut off from home on the ground (the engine's own walk from a free spot of the home base): a mineral wall
@@ -1761,7 +2003,12 @@ void libCCAI_gf_EcoExpandOutpost(int player, int site) {
             libCCAI_gf_EcoNote(player, libCCAI_ROLE_Hall, libCCAI_WHY_NoMoney);
             return;
         }
-        libCCAI_gf_EcoBuild(player, libCCAI_ROLE_Hall, libCCAI_SiteX[site], libCCAI_SiteY[site], -1);
+        if (!libCCAI_gf_EcoHallSpot(player, site)) {
+            libCCAI_gf_EcoNote(player, libCCAI_ROLE_Hall, libCCAI_WHY_SiteTaken);
+            libCCAI_EcoExpandSite[player] = 0;
+            return;
+        }
+        libCCAI_gf_EcoOrderHallAtSite(player, site);
         return;
     }
     if (carrier < 0) { libCCAI_gf_EcoNote(player, libCCAI_ROLE_Hall, libCCAI_WHY_NoMaker); return; }
@@ -1804,7 +2051,7 @@ bool libCCAI_gf_EcoLook(int player, int site) {
     now = libCCAI_port_Time();
     u = libCCAI_EcoLookUnit[player] - 1;
     if (u < 0) {
-        u = libCCAI_gf_EcoMaker(player, libCCAI_ROLE_Hall, libCCAI_SiteX[site], libCCAI_SiteY[site]);
+        u = libCCAI_gf_EcoMaker(player, libCCAI_ROLE_Hall, libCCAI_SiteX[site], libCCAI_SiteY[site], false);
         if (u < 0) { libCCAI_gf_EcoNote(player, libCCAI_ROLE_Hall, libCCAI_WHY_NoMaker); return true; }
         if (!libCCAI_port_OrderMove(u, libCCAI_SiteX[site], libCCAI_SiteY[site])) { return false; }
         if (libCCAI_UnitJob[u] == libCCAI_JOB_Gather) { libCCAI_NodeWorkers[libCCAI_UnitNode[u] - 1] = libCCAI_NodeWorkers[libCCAI_UnitNode[u] - 1] - 1; }
@@ -1834,16 +2081,37 @@ bool libCCAI_gf_EcoClaim(int player) {
         if (!libCCAI_SiteValid[site] || libCCAI_SiteOwner[site] != 0 || libCCAI_EcoSiteBan[player * 64 + site]) { continue; }
         for (own = 0; own < libCCAI_SiteCount; own += 1) {
             if (libCCAI_SiteOwner[own] != player + 1 || libCCAI_port_Distance(libCCAI_SiteX[own], libCCAI_SiteY[own], libCCAI_SiteX[site], libCCAI_SiteY[site]) > libCCAI_ECO_ClaimRange) { continue; }
-            if (libCCAI_port_Fits(player, libCCAI_ModelType[player * 8 + libCCAI_ROLE_Hall], libCCAI_SiteX[site], libCCAI_SiteY[site])) { libCCAI_EcoClaimOk[player] = true; }
+            libCCAI_EcoClaimOk[player] = libCCAI_gf_EcoHallSpot(player, site);
             break;
         }
     }
     return libCCAI_EcoClaimOk[player];
 }
+bool libCCAI_gf_EcoFindHallRecipe(int player, int hall) {
+    int i;
+    int count;
+    int unitId;
+    int maker;
+    int recipe;
+    count = libCCAI_port_UnitCount(player);
+    for (i = 0; i < count; i += 1) {
+        unitId = libCCAI_port_UnitAt(player, i);
+        if (!libCCAI_port_UnitReady(unitId)) { continue; }
+        maker = libCCAI_port_UnitType(unitId);
+        recipe = libCCAI_port_ExpansionRecipe(maker, hall);
+        if (recipe < 0) { continue; }
+        libCCAI_gf_ModelOffer(player, libCCAI_ROLE_Hall, maker, recipe);
+        return true;
+    }
+    return false;
+}
+
 void libCCAI_gf_EcoExpand(int player) {
     int slack;
     int site;
     int k;
+    int hall;
+    int hallSlot;
     libCCAI_EcoSaving[player] = 0;
     // The worker that went to look and was not used in time (or was lost) goes back to work.
     if (libCCAI_EcoLookUnit[player] != 0 && (libCCAI_port_Time() > libCCAI_EcoLookUntil[player] || !libCCAI_port_UnitAlive(libCCAI_EcoLookUnit[player] - 1))) {
@@ -1851,10 +2119,20 @@ void libCCAI_gf_EcoExpand(int player) {
         libCCAI_EcoLookUnit[player] = 0;
     }
     if (libCCAI_EcoHallsUnready[player] + libCCAI_gf_EcoPendingCount(player, libCCAI_ROLE_Hall) > 0) { return; }
-    if (libCCAI_ModelType[player * 8 + libCCAI_ROLE_Hall] == 0 || libCCAI_port_Time() < libCCAI_EcoRushUntil[player]) { return; }
+    hallSlot = player * 8 + libCCAI_ROLE_Hall;
+    hall = libCCAI_ModelType[hallSlot];
+    if (hall == 0 || libCCAI_port_Time() < libCCAI_EcoRushUntil[player]) { return; }
     if (libCCAI_EcoHalls[player] == 0 || libCCAI_EcoHalls[player] >= libCCAI_EcoBaseLimit[player]) { return; }
     if (libCCAI_EcoCapacity[player] >= libCCAI_ECO_MaxWorkers || libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Worker] <= 0) { return; }
-    slack = libCCAI_EcoMakers[player] * libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Hall] / libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Worker];
+    if (libCCAI_ModelTime[hallSlot] == 0) {
+        if (libCCAI_port_Time() < libCCAI_EcoExpandRetry[player]) { return; }
+        if (!libCCAI_gf_EcoFindHallRecipe(player, hall)) {
+            libCCAI_EcoExpandRetry[player] = libCCAI_port_Time() + 10;
+            libCCAI_gf_EcoNote(player, libCCAI_ROLE_Hall, libCCAI_WHY_NoMaker);
+            return;
+        }
+    }
+    slack = libCCAI_EcoMakers[player] * libCCAI_ModelTime[hallSlot] / libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Worker];
     // (With over 900 minerals in the bank a new base is founded whether or not the workers fill the
     // bases yet: the user, new bases came slowly.)
     if (libCCAI_EcoWorkers[player] + libCCAI_EcoQueued[player] + slack < libCCAI_EcoCapacity[player] && libCCAI_port_Stock(player, 0) <= 900 && !(libCCAI_port_Stock(player, 0) > libCCAI_ECO_ClaimMoney && !libCCAI_EcoArmyFirst[player] && libCCAI_gf_EcoClaim(player))) { return; }
@@ -1893,7 +2171,7 @@ void libCCAI_gf_EcoExpand(int player) {
         libCCAI_EcoBlockWant[player] = 0;
         libCCAI_EcoFerrySite[player] = site + 1;
         k = libCCAI_EcoLookUnit[player] - 1;
-        if (k < 0 || !libCCAI_port_UnitAlive(k) || libCCAI_port_Distance(libCCAI_port_UnitX(k), libCCAI_port_UnitY(k), libCCAI_SiteX[site], libCCAI_SiteY[site]) > 10.0) {
+        if (!libCCAI_gf_EcoFerryBuilderReady(k, libCCAI_SiteX[site], libCCAI_SiteY[site])) {
             libCCAI_gf_EcoNote(player, libCCAI_ROLE_Hall, libCCAI_WHY_Ferry);
             return;
         }
@@ -1905,12 +2183,13 @@ void libCCAI_gf_EcoExpand(int player) {
         else { libCCAI_EcoBlockWant[player] = 0; if (libCCAI_gf_EcoWalled(player, site)) { return; } }
     }
     if (libCCAI_ModelOutpost[player] != 0) { libCCAI_gf_EcoExpandOutpost(player, site); return; }
+    // Release a blocked site before its reserved minerals can delay army structures.
+    if (!libCCAI_gf_EcoHallSpot(player, site)) { libCCAI_gf_EcoNote(player, libCCAI_ROLE_Hall, libCCAI_WHY_SiteTaken); libCCAI_EcoExpandSite[player] = 0; return; }
     if (!libCCAI_gf_EcoAfford(player, libCCAI_ROLE_Hall, libCCAI_EcoReserve)) {
         libCCAI_gf_EcoSave(player);
         libCCAI_gf_EcoNote(player, libCCAI_ROLE_Hall, libCCAI_WHY_NoMoney);
         return;
     }
-    if (!libCCAI_port_Fits(player, libCCAI_ModelType[player * 8 + libCCAI_ROLE_Hall], libCCAI_SiteX[site], libCCAI_SiteY[site])) { libCCAI_gf_EcoNote(player, libCCAI_ROLE_Hall, libCCAI_WHY_SiteTaken); libCCAI_EcoExpandSite[player] = 0; return; }
     if (libCCAI_gf_EcoLook(player, site)) { libCCAI_gf_EcoSave(player); return; }
     // Enemy fighters in sight by the site: no hall now (it would only be lost); asked again later.
     slack = libCCAI_port_SeenRefresh(player);
@@ -1923,7 +2202,7 @@ void libCCAI_gf_EcoExpand(int player) {
             return;
         }
     }
-    if (libCCAI_gf_EcoBuild(player, libCCAI_ROLE_Hall, libCCAI_SiteX[site], libCCAI_SiteY[site], -1)) { libCCAI_EcoExpandSite[player] = 0; }
+    if (libCCAI_gf_EcoOrderHallAtSite(player, site)) { libCCAI_EcoExpandSite[player] = 0; }
 }
 int[16] libCCAI_EcoLearnAt;
 int[16] libCCAI_EcoLearnN;
@@ -1937,7 +2216,7 @@ void libCCAI_gf_EcoLearn(int player) {
     for (i = 0; i < libCCAI_port_UnitCount(player); i += 1) {
         u = libCCAI_port_UnitAt(player, i);
         if (libCCAI_port_UnitType(u) != libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] || !libCCAI_port_UnitReady(u)) { continue; }
-        if (libCCAI_port_OrderLearn(u)) { libCCAI_EcoLearnAt[player] = libCCAI_port_Time() + 20; libCCAI_EcoLearnN[player] += 1; return; }
+        if (libCCAI_port_OrderLearn(u)) { libCCAI_EcoLearnAt[player] = libCCAI_port_Time() + 20; libCCAI_EcoLearnN[player] = libCCAI_EcoLearnN[player] + 1; return; }
     }
     libCCAI_EcoLearnAt[player] = libCCAI_port_Time() + 20;
 }
@@ -1961,19 +2240,26 @@ void libCCAI_gf_EcoBalance(int player) {
     else if (libCCAI_EcoGasBias[player] > 0 && gas > 200) { libCCAI_EcoGasBias[player] = libCCAI_EcoGasBias[player] - 1; }
     else if (libCCAI_EcoGasBias[player] < 0 && gas < 150) { libCCAI_EcoGasBias[player] = libCCAI_EcoGasBias[player] + 1; }
 }
-void libCCAI_gf_EcoStep(int player) {
-    if (player < 0 || player > 15 || !libCCAI_EcoActive[player]) { return; }
+void libCCAI_gf_EcoMaintain(int player) {
     libCCAI_gf_EcoBalance(player);
     libCCAI_gf_EcoCensus(player);
+    if (libCCAI_EcoWorkers[player] + libCCAI_EcoQueued[player] == 0) { libCCAI_gf_EcoTrain(player); }
     libCCAI_gf_EcoAssign(player);
     libCCAI_gf_EcoDeploy(player);
     libCCAI_gf_EcoLearn(player);
     libCCAI_gf_EcoPlaceHeld(player);
+}
+void libCCAI_gf_EcoStep(int player) {
+    int cap;
+    if (player < 0 || player > 15 || !libCCAI_EcoActive[player]) { return; }
+    if (libCCAI_DbgB[2] > 0 && libCCAI_port_Time() == libCCAI_DbgB[2] + 2) { if (libCCAI_port_UnitIdle(libCCAI_DbgB[1]) || libCCAI_port_UnitGathering(libCCAI_DbgB[1])) { libCCAI_DbgB[4] = libCCAI_DbgB[4] + 1; } else { libCCAI_DbgB[5] = libCCAI_DbgB[5] + 1; } } // DBG
+    libCCAI_gf_EcoMaintain(player);
     // The first gas structure before supply: a yard that prepares every structure in one queue was always busy with power plants and barracks
     // when the gas came last, and the Allied had no gas for 500 s and no army above infantry (25.11.2026).
-    if (libCCAI_EcoExtractors[player] == 0) { libCCAI_gf_EcoGas(player); }
+    cap = libCCAI_port_SupplyCap(player);
+    if (libCCAI_EcoExtractors[player] == 0 && (libCCAI_port_SupplyUsed(player) < cap || cap >= libCCAI_port_SupplyMax(player))) { libCCAI_gf_EcoGas(player); }
     libCCAI_gf_EcoSupply(player);
-    libCCAI_gf_EcoTrain(player);
+    if (libCCAI_EcoWorkers[player] + libCCAI_EcoQueued[player] > 0) { libCCAI_gf_EcoTrain(player); }
     libCCAI_gf_EcoTrainGasTakers(player);
     libCCAI_gf_EcoGas(player);
     libCCAI_gf_EcoExpand(player);
