@@ -39,7 +39,7 @@ KEEP: обе ignored области .temp/shared-rts-20261130 и .temp/vise-tib-
 
 ## Удаление архивных копий снимка от 01.12
 
-[Комплект восстановления Library](<C:/Projects/ModKit/.temp/Owners/crossover-library/legacy-temp/library-worktree-recovery-20261201>)
+[Комплект восстановления Library](<C:/Projects/ModKit/.temp/Owners/crossover-library/retained/library-worktree-recovery-20261201>)
 содержит `working-files.zip`, `git-and-overlay.zip` и `staged-objects.pack`.
 Все три совпали по SHA-256 с прежними файлами в `MODDING-ARCHIVE` и с
 сохранённой квитанцией. Все 223 записи манифеста вычитаны из ZIP и
