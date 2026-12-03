@@ -46,3 +46,20 @@ KEEP: обе ignored области .temp/shared-rts-20261130 и .temp/vise-tib-
 проверены по размеру и SHA-256. Базовый коммит
 `d234a908048ef09489da15ab441e96cf401b9f6d` доступен в репозитории Library.
 Исходные архивные дубли удалены. Остальные журналы старого снимка сохранены.
+
+## Восстановление проверки Extension Generic
+
+[Манифест Library](<C:/Projects/ModKit/.temp/Owners/crossover-library/retained/allraces-extension-generic-20261203/manifest.json>)
+сопоставляет 50 последних файлов `extension-generic` с членами
+`recovery.tar.zst`. Старый каталог снят после полной сверки SHA-256.
+Для повторной проверки извлеките `compare-common-data.mjs`,
+`common-resolved-before.json` и `common-resolved-final.json` в одну
+рабочую папку. Добавьте к ним сохранённый
+[`common-data-transfer.json`](<C:/Projects/ModKit/.temp/Owners/crossover-library/retained/shared-assets-20261130/common-data-transfer.json>)
+и выполните `node compare-common-data.mjs` из этой папки. Скрипт пишет
+локальный `common-resolved-comparison.json`.
+
+Проверка из архива подтвердила 55 неизменённых записей, пять штатных и
+11 пользовательских веток маскировки. Пропущенных записей и неожиданных
+различий нет. Отдельно учтено удаление повторяющихся условий
+`NotUncloakableUnit`. Установка мода и игровой прогон сюда не входили.
