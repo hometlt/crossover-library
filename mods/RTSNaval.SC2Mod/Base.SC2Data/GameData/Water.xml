@@ -24,10 +24,19 @@
            what the pathfinder cannot: units created, dropped or morphed in the wrong place.
 
          Wiring a unit: ships get Mover RTSFleetSurface (submarines RTSFleetSubmarine) and BehaviorArray RTSNaval;
-         amphibious units Mover RTSAmphibious and BehaviorArray RTSAmphibious (a unit with the Hover attribute
-         needs only the Mover: the attribute already keeps it from drowning); shipyards PlacementFootprint
+         amphibious units Mover RTSAmphibious and BehaviorArray RTSAmphibious; shipyards PlacementFootprint
          RTSFootprint3x3Water and Footprint RTSFootprint3x3ContourWater. Submarines are naval units with the Buried and Cloaked flags (seen only by detectors),
-         like burrowed units. -->
+         like burrowed units.
+
+         Hover units need no wiring: a unit with the Hover attribute does not drown (RTSTargetIsHover), and at map
+         start the trigger Hover Movers (library RNAV) gives Mover RTSAmphibious to every unit type that has the
+         attribute and the Ground mover, stock or modded. A map with water must therefore initialise LibRNAV. -->
+
+    <!-- Stock workers hover; the stock data does not say so. -->
+    <CUnit id="SCV"><Attributes index="Hover" value="1"/></CUnit>
+    <CUnit id="MULE"><Attributes index="Hover" value="1"/></CUnit>
+    <CUnit id="Probe"><Attributes index="Hover" value="1"/></CUnit>
+    <CUnit id="Drone"><Attributes index="Hover" value="1"/></CUnit>
 
     <!-- Footprints. Platform: the deep-water shape only. Mark: DropOff over the platform's cells. -->
     <CFootprint id="RTSFootprintWater1x1">
@@ -251,6 +260,7 @@
     </CBehaviorBuff>
     <CEffectDamage id="RTSDrown">
         <ValidatorArray value="RTSTargetIsLandUnit"/>
+        <ValidatorArray value="RTSTargetStandsOnDeepWater"/>
         <ImpactLocation Value="TargetUnit"/>
         <Flags index="Kill" value="1"/>
         <Flags index="NoKillCredit" value="1"/>
@@ -276,6 +286,15 @@
     <CValidatorUnitCompareBehaviorCount id="RTSTargetIsNaval"><WhichUnit Value="Target"/><Behavior value="RTSNaval"/><Compare value="GE"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="RTSTargetIsAmphibious"><WhichUnit Value="Target"/><Behavior value="RTSAmphibious"/><Compare value="GE"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="RTSTargetIsOutOfWater"><WhichUnit Value="Target"/><Behavior value="RTSInWater"/><Compare value="Eq"/><Value value="0"/></CValidatorUnitCompareBehaviorCount>
+    <!-- The unit itself stands on water: the platform search also reaches a unit on the shore whose Radius is larger
+         than its InnerRadius (tanks, MCVs), because the pathfinder lets it come as near as the InnerRadius. -->
+    <CValidatorLocationPathable id="RTSTargetStandsOnDeepWater">
+        <WhichLocation Value="TargetUnit"/>
+        <Types index="Ground" value="0"/>
+        <Types index="Building" value="0"/>
+        <Types index="WaterShallow" value="0"/>
+        <Types index="WaterDeep" value="1"/>
+    </CValidatorLocationPathable>
     <!-- Hover units (the Hover attribute, stock or modded) float over water and never drown. -->
     <CValidatorUnitFilters id="RTSTargetIsHover"><WhichUnit Value="Target"/><Filters value="Hover;"/></CValidatorUnitFilters>
     <CValidatorCombine id="RTSTargetIsWaterUnit">

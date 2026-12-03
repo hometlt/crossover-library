@@ -1,0 +1,58 @@
+include "TriggerLibs/NativeLib"
+include "LibRNAV_h"
+void libRNAV_InitLibraries () {
+    libNtve_InitVariables();
+}
+
+bool libRNAV_gt_HoverMovers_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    string lv_unittype;
+    // Automatic Variable Declarations
+    int auto5A0E0005_catalog;
+    int auto5A0E0005_i;
+    playergroup auto5A0E000B_g;
+    int auto5A0E000B_var;
+    // Variable Initialization
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    auto5A0E0005_catalog = c_gameCatalogUnit;
+    auto5A0E0005_i = 1;
+    for ( ; auto5A0E0005_i <= CatalogEntryCount(c_gameCatalogUnit); auto5A0E0005_i += 1 ) {
+        lv_unittype = CatalogEntryGet(auto5A0E0005_catalog, auto5A0E0005_i);
+        if ((CatalogFieldValueGet(c_gameCatalogUnit, lv_unittype, "Attributes[Hover]", c_playerAny) == "1") && (CatalogFieldValueGet(c_gameCatalogUnit, lv_unittype, "Mover", c_playerAny) == "Ground")) {
+            auto5A0E000B_g = PlayerGroupAll();
+            auto5A0E000B_var = -1;
+            while (true) {
+                auto5A0E000B_var = PlayerGroupNextPlayer(auto5A0E000B_g, auto5A0E000B_var);
+                if (auto5A0E000B_var < 0) {
+                    break;
+                }
+                CatalogFieldValueSet(c_gameCatalogUnit, lv_unittype, "Mover", auto5A0E000B_var, "RTSAmphibious");
+            }
+        }
+    }
+    return true;
+}
+
+void libRNAV_gt_HoverMovers_Init () {
+    libRNAV_gt_HoverMovers = TriggerCreate("libRNAV_gt_HoverMovers_Func");
+    TriggerAddEventMapInit(libRNAV_gt_HoverMovers);
+}
+
+void libRNAV_InitTriggers () {
+    libRNAV_gt_HoverMovers_Init();
+}
+
+bool libRNAV_InitLib_completed = false;
+void libRNAV_InitLib () {
+    if (libRNAV_InitLib_completed) {
+        return;
+    }
+    libRNAV_InitLib_completed = true;
+    libRNAV_InitLibraries();
+    libRNAV_InitTriggers();
+}
+
+

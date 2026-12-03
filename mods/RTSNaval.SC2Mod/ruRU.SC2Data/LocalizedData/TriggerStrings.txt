@@ -1,0 +1,3 @@
+﻿Category/Name/lib_RNAV_5A0E0002=Вода
+Trigger/Name/lib_RNAV_5A0E0001=Движение Hover-юнитов по воде
+Variable/Name/lib_RNAV_5A0E0003=тип юнита

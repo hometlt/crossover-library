@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TriggerData>
+    <Library Id="RNAV">
+        <Root>
+            <Item Type="Category" Library="RNAV" Id="5A0E0002" />
+        </Root>
+        <Element Type="Category" Id="5A0E0002">
+            <Item Type="Trigger" Library="RNAV" Id="5A0E0001" />
+        </Element>
+        <Element Type="Trigger" Id="5A0E0001">
+            <Variable Type="Variable" Library="RNAV" Id="5A0E0003" />
+            <Event Type="FunctionCall" Library="RNAV" Id="5A0E0004" />
+            <Action Type="FunctionCall" Library="RNAV" Id="5A0E0005" />
+        </Element>
+        <Element Type="Variable" Id="5A0E0003">
+            <VariableType>
+                <Type Value="gamelink" />
+                <GameType Value="Unit" />
+            </VariableType>
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E0004">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000120" />
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E0005">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="B6E64ADB" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0006" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0007" />
+            <FunctionCall Type="FunctionCall" Library="RNAV" Id="5A0E0008" />
+        </Element>
+        <Element Type="Param" Id="5A0E0006">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="A6DB4F62" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000533" />
+        </Element>
+        <Element Type="Param" Id="5A0E0007">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6E41F08A" />
+            <Variable Type="Variable" Library="RNAV" Id="5A0E0003" />
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E0008">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000137" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="132D0A8E" />
+            <FunctionCall Type="FunctionCall" Library="RNAV" Id="5A0E0009" />
+            <FunctionCall Type="FunctionCall" Library="RNAV" Id="5A0E000A" />
+            <FunctionCall Type="FunctionCall" Library="RNAV" Id="5A0E000B" />
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E0009">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E000C" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E000D" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E000E" />
+        </Element>
+        <Element Type="Param" Id="5A0E000C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <FunctionCall Type="FunctionCall" Library="RNAV" Id="5A0E000F" />
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E000F">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000383" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0010" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0011" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0012" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0013" />
+        </Element>
+        <Element Type="Param" Id="5A0E0010">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000747" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000533" />
+        </Element>
+        <Element Type="Param" Id="5A0E0011">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000748" />
+            <Variable Type="Variable" Library="RNAV" Id="5A0E0003" />
+        </Element>
+        <Element Type="Param" Id="5A0E0012">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000749" />
+            <Value>Attributes[Hover]</Value>
+            <ValueType Type="catalogfieldpath" />
+            <ValueContext Value="CUnit" />
+        </Element>
+        <Element Type="Param" Id="5A0E0013">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000750" />
+            <Preset Type="PresetValue" Library="Ntve" Id="2999701E" />
+        </Element>
+        <Element Type="Param" Id="5A0E000D">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="5A0E000E">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Value>1</Value>
+            <ValueType Type="string" />
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E000A">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="C439C375" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000003" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0014" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0015" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0016" />
+        </Element>
+        <Element Type="Param" Id="5A0E0014">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="ABB380C4" />
+            <FunctionCall Type="FunctionCall" Library="RNAV" Id="5A0E0017" />
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E0017">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000383" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0018" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0019" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E001A" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E001B" />
+        </Element>
+        <Element Type="Param" Id="5A0E0018">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000747" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000533" />
+        </Element>
+        <Element Type="Param" Id="5A0E0019">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000748" />
+            <Variable Type="Variable" Library="RNAV" Id="5A0E0003" />
+        </Element>
+        <Element Type="Param" Id="5A0E001A">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000749" />
+            <Value>Mover</Value>
+            <ValueType Type="catalogfieldpath" />
+            <ValueContext Value="CUnit" />
+        </Element>
+        <Element Type="Param" Id="5A0E001B">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="00000750" />
+            <Preset Type="PresetValue" Library="Ntve" Id="2999701E" />
+        </Element>
+        <Element Type="Param" Id="5A0E0015">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="51567265" />
+            <Preset Type="PresetValue" Library="Ntve" Id="1E7A4625" />
+        </Element>
+        <Element Type="Param" Id="5A0E0016">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="4A15EC5F" />
+            <Value>Ground</Value>
+            <ValueType Type="string" />
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E000B">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="5084725D" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="00000004" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E001C" />
+            <FunctionCall Type="FunctionCall" Library="RNAV" Id="5A0E001D" />
+        </Element>
+        <Element Type="Param" Id="5A0E001C">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="42AB3EFD" />
+            <FunctionCall Type="FunctionCall" Library="RNAV" Id="5A0E001E" />
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E001E">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="00000192" />
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E001D">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="03D7A0F2" />
+            <SubFunctionType Type="SubFuncType" Library="Ntve" Id="DEA91B62" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E001F" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0020" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0021" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0022" />
+            <Parameter Type="Param" Library="RNAV" Id="5A0E0023" />
+        </Element>
+        <Element Type="Param" Id="5A0E001F">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="229F5A76" />
+            <Preset Type="PresetValue" Library="Ntve" Id="00000533" />
+        </Element>
+        <Element Type="Param" Id="5A0E0020">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="6414D178" />
+            <Variable Type="Variable" Library="RNAV" Id="5A0E0003" />
+        </Element>
+        <Element Type="Param" Id="5A0E0021">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="479AF09B" />
+            <Value>Mover</Value>
+            <ValueType Type="catalogfieldpath" />
+            <ValueContext Value="CUnit" />
+        </Element>
+        <Element Type="Param" Id="5A0E0022">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="8C112760" />
+            <FunctionCall Type="FunctionCall" Library="RNAV" Id="5A0E0024" />
+        </Element>
+        <Element Type="FunctionCall" Id="5A0E0024">
+            <FunctionDef Type="FunctionDef" Library="Ntve" Id="8570CA61" />
+        </Element>
+        <Element Type="Param" Id="5A0E0023">
+            <ParameterDef Type="ParamDef" Library="Ntve" Id="B3F30050" />
+            <Value>RTSAmphibious</Value>
+            <ValueType Type="string" />
+        </Element>
+    </Library>
+</TriggerData>

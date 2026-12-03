@@ -2,6 +2,7 @@
 <Components>
     <DataComponent Type="gada">GameData</DataComponent>
     <DataComponent Type="info">DocumentInfo</DataComponent>
+    <DataComponent Type="trig">Triggers</DataComponent>
     <DataComponent Type="text" Locale="enUS">GameText</DataComponent>
     <DataComponent Type="text" Locale="ruRU">GameText</DataComponent>
 </Components>
