@@ -36,3 +36,13 @@ KEEP: обе ignored области .temp/shared-rts-20261130 и .temp/vise-tib-
 ## Docs-only пакет и ограничения
 
 Пакет к согласованному коммиту: только docs/SHARED_RTS_RETENTION_2026-11-30.md. Общий индекс не менялся; в нём остались чужие восемь staged файлов RTSAircraft/RTSPower. Никаких runtime/data/игровых правок, сборок, игровых или Editor тестов, Git stage/commit/reset/checkout и очистки не выполнялось. Старый HANDOFF_SHARED_RTS_OWNER_2026-11-30.md и C:/MODDING/RTS_SHARED_CLEANUP_BLOCKER_2026-11-30.md сохраняются как история прерванного ENOSPC; данный документ уточняет их состояние. Риск возможной утраты отсутствовавших в частичной копии рецептов/сырых свидетельств остаётся открытым.
+
+## Удаление архивных копий снимка от 01.12
+
+[Комплект восстановления Library](<C:/Projects/ModKit/.temp/Owners/crossover-library/legacy-temp/library-worktree-recovery-20261201>)
+содержит `working-files.zip`, `git-and-overlay.zip` и `staged-objects.pack`.
+Все три совпали по SHA-256 с прежними файлами в `MODDING-ARCHIVE` и с
+сохранённой квитанцией. Все 223 записи манифеста вычитаны из ZIP и
+проверены по размеру и SHA-256. Базовый коммит
+`d234a908048ef09489da15ab441e96cf401b9f6d` доступен в репозитории Library.
+Исходные архивные дубли удалены. Остальные журналы старого снимка сохранены.
