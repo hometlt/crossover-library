@@ -246,6 +246,7 @@
     <CEffectEnumArea id="RTSWaterPlatform16x16" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="15.5" RectangleHeight="15.5"/></CEffectEnumArea>
     <CEffectSet id="RTSWaterPlatformSet">
         <EffectArray value="RTSInWater"/>
+        <EffectArray value="RTSOnDeepWater"/>
         <EffectArray value="RTSDrown"/>
     </CEffectSet>
     <CEffectApplyBehavior id="RTSInWater">
@@ -258,6 +259,27 @@
         <MaxStackCount value="1"/>
         <MaxStackCountPerCaster value="1"/>
     </CBehaviorBuff>
+    <!-- The unit stands on water (its centre, unlike RTSInWater): its actor can show it, see RTSWaterCushion. -->
+    <CEffectApplyBehavior id="RTSOnDeepWater">
+        <ValidatorArray value="RTSTargetStandsOnDeepWater"/>
+        <WhichUnit Value="Target"/>
+        <Behavior value="RTSOnDeepWater"/>
+    </CEffectApplyBehavior>
+    <CBehaviorBuff id="RTSOnDeepWater">
+        <InfoFlags index="Hidden" value="1"/>
+        <Duration value="1"/>
+        <MaxStackCount value="1"/>
+        <MaxStackCountPerCaster value="1"/>
+    </CBehaviorBuff>
+    <!-- Air cushion for a land vehicle with the Hover attribute: an inflatable skirt under it while it is on water. The unit's
+         own cushion actor is a child with its Scale and HostSiteOps; the unit actor creates it on Behavior.RTSOnDeepWater.On. -->
+    <CModel id="RTSWaterCushion"><Model value="Assets\Units\RTSWaterCushion.m3"/></CModel>
+    <CActorModel id="RTSWaterCushion" parent="ModelAddition">
+        <On Terms="Behavior.RTSOnDeepWater.Off" Send="AnimBracketStop BSD"/>
+        <Inherits index="BaseModelScale" value="0"/>
+        <Inherits index="Scale" value="0"/>
+        <Model value="RTSWaterCushion"/>
+    </CActorModel>
     <CEffectDamage id="RTSDrown">
         <ValidatorArray value="RTSTargetIsLandUnit"/>
         <ValidatorArray value="RTSTargetStandsOnDeepWater"/>
