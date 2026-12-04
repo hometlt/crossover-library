@@ -242,4 +242,9 @@
     <CBehaviorBuff id="DisruptorPush">
         <EditorCategories value="AbilityorEffectType:Units,Race:Prot"/>
     </CBehaviorBuff>
+    <!-- The hovering shade may cross water, but if it ends there the Adept stays where it is: the teleport is skipped,
+         the shade is still removed and the selection returns to the Adept. -->
+    <CEffectTeleport id="AdeptPhaseShiftTeleport">
+        <ValidatorArray value="RTSTargetPointNotOnDeepWater"/>
+    </CEffectTeleport>
 </Catalog>

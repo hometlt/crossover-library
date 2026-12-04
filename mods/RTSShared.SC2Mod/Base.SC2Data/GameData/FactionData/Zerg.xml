@@ -128,4 +128,8 @@
         <EditorCategories value="Race:Zerg,AbilityorEffectType:Units"/>
     </CBehaviorBuff>
     <CUnit id="Drone"/>
+    <!-- A flying Locust does not land on deep water (RTSNaval). -->
+    <CAbilMorph id="LocustMPFlyingMorphToGround">
+        <ValidatorArray value="RTSCasterNotOnDeepWater"/>
+    </CAbilMorph>
 </Catalog>

@@ -366,6 +366,41 @@
         <CombineArray value="RTSTargetIsWaterUnit"/>
         <Negate value="1"/>
     </CValidatorCombine>
+    <!-- Amphibious movement for gliding walkers (Scaler movers such as the Colossus): water instead of cliffs, same height. -->
+    <CMoverAvoid id="RTSAmphibiousGlide" parent="Ground">
+        <HeightMap value="Glide"/>
+        <PathMode value="Amphibious"/>
+    </CMoverAvoid>
+    <!-- Landing on deep water is refused like landing over a chasm: add RTSCasterNotOnDeepWater to the ValidatorArray of every
+         morph that turns an air unit into a ground unit which cannot stand on water. -->
+    <CValidatorLocationPathable id="RTSCasterStandsOnDeepWater">
+        <WhichLocation Value="CasterUnit"/>
+        <Types index="Ground" value="0"/>
+        <Types index="Building" value="0"/>
+        <Types index="WaterShallow" value="0"/>
+        <Types index="WaterDeep" value="1"/>
+    </CValidatorLocationPathable>
+    <CValidatorCombine id="RTSCasterNotOnDeepWater">
+        <ResultFailed value="CantLandLocationInvalid"/>
+        <CombineArray value="RTSCasterStandsOnDeepWater"/>
+        <Negate value="1"/>
+    </CValidatorCombine>
+    <!-- The target point of an effect is not on deep water (teleports of land units). -->
+    <CValidatorLocationPathable id="RTSTargetPointOnDeepWater">
+        <WhichLocation Value="TargetPoint"/>
+        <Types index="Ground" value="0"/>
+        <Types index="Building" value="0"/>
+        <Types index="WaterShallow" value="0"/>
+        <Types index="WaterDeep" value="1"/>
+    </CValidatorLocationPathable>
+    <CValidatorCombine id="RTSTargetPointNotOnDeepWater">
+        <CombineArray value="RTSTargetPointOnDeepWater"/>
+        <Negate value="1"/>
+    </CValidatorCombine>
+    <!-- Stock Viking: no landing on water. -->
+    <CAbilMorph id="AssaultMode">
+        <ValidatorArray value="RTSCasterNotOnDeepWater"/>
+    </CAbilMorph>
     <!-- Submarines: ground units on water (Float), seen only by detectors as Buried and Cloaked units. -->
     <CMoverAvoid id="RTSFleetSubmarine" parent="Ground">
         <PathMode value="Float"/>
