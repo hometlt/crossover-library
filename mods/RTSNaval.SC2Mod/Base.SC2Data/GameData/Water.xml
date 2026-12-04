@@ -24,7 +24,7 @@
            what the pathfinder cannot: units created, dropped or morphed in the wrong place.
 
          Wiring a unit: ships get Mover RTSFleetSurface (submarines RTSFleetSubmarine) and BehaviorArray RTSNaval;
-         amphibious units Mover RTSAmphibious and BehaviorArray RTSAmphibious; shipyards PlacementFootprint
+         amphibious units Mover RTSAmphibious and BehaviorArray RTSAmphibious (swimmers also BehaviorArray RTSSwimmer); shipyards PlacementFootprint
          RTSFootprint3x3Water and Footprint RTSFootprint3x3ContourWater. Submarines are naval units with the Buried and Cloaked flags (seen only by detectors),
          like burrowed units.
 
@@ -247,6 +247,7 @@
     <CEffectSet id="RTSWaterPlatformSet">
         <EffectArray value="RTSInWater"/>
         <EffectArray value="RTSOnDeepWater"/>
+        <EffectArray value="RTSSwimming"/>
         <EffectArray value="RTSDrown"/>
     </CEffectSet>
     <CEffectApplyBehavior id="RTSInWater">
@@ -272,13 +273,44 @@
         <MaxStackCountPerCaster value="1"/>
     </CBehaviorBuff>
     <!-- Air cushion for a land vehicle with the Hover attribute: an inflatable skirt under it while it is on water. The unit's
-         own cushion actor is a child with its Scale and HostSiteOps; the unit actor creates it on Behavior.RTSOnDeepWater.On. -->
+         own cushion actor is a child with its Scale and HostSiteOps; the unit actor creates it on Behavior.RTSOnDeepWater.On.
+         The cushion lifts its unit's model by RTSWaterCushionLift while it is up (HostSiteOpsAdd sent to _Unit, as the stock YoinkImpactAnim does): a child's HostSiteOps offset must add
+         the opposite height (-0.3) to keep the cushion on the water. -->
+    <CActorSiteOpLocalOffset id="RTSWaterCushionLift"><LocalOffset value="0,0,0.3"/></CActorSiteOpLocalOffset>
     <CModel id="RTSWaterCushion"><Model value="Assets\Units\RTSWaterCushion.m3"/></CModel>
     <CActorModel id="RTSWaterCushion" parent="ModelAddition">
+        <On Terms="ActorCreation" Target="_Unit" Send="HostSiteOpsAdd ::Host RTSWaterCushionLift"/>
+        <On Terms="Behavior.RTSOnDeepWater.Off" Target="_Unit" Send="HostSiteOpsRemove ::Host RTSWaterCushionLift"/>
         <On Terms="Behavior.RTSOnDeepWater.Off" Send="AnimBracketStop BSD"/>
         <Inherits index="BaseModelScale" value="0"/>
         <Inherits index="Scale" value="0"/>
         <Model value="RTSWaterCushion"/>
+    </CActorModel>
+    <!-- Swimmers (infantry and animals that swim, BehaviorArray RTSSwimmer next to Mover and BehaviorArray RTSAmphibious):
+         on deep water the unit sinks into it (RTSSwimSink, sent to _Unit) and a ripple circles it. -->
+    <CEffectApplyBehavior id="RTSSwimming">
+        <ValidatorArray value="RTSTargetIsSwimmer"/>
+        <ValidatorArray value="RTSTargetStandsOnDeepWater"/>
+        <WhichUnit Value="Target"/>
+        <Behavior value="RTSSwimming"/>
+    </CEffectApplyBehavior>
+    <CBehaviorBuff id="RTSSwimming">
+        <InfoFlags index="Hidden" value="1"/>
+        <Duration value="1"/>
+        <MaxStackCount value="1"/>
+        <MaxStackCountPerCaster value="1"/>
+    </CBehaviorBuff>
+    <CActorSiteOpLocalOffset id="RTSSwimSink"><LocalOffset value="0,0,-0.3"/></CActorSiteOpLocalOffset>
+    <CActorSiteOpLocalOffset id="RTSSwimRippleOffset"><LocalOffset value="0,0,0.3"/></CActorSiteOpLocalOffset>
+    <CActorModel id="RTSSwimming" parent="ModelAddition">
+        <On Terms="Behavior.RTSSwimming.On" Send="Create"/>
+        <On Terms="ActorCreation" Target="_Unit" Send="HostSiteOpsAdd ::Host RTSSwimSink"/>
+        <On Terms="Behavior.RTSSwimming.Off" Target="_Unit" Send="HostSiteOpsRemove ::Host RTSSwimSink"/>
+        <On Terms="Behavior.RTSSwimming.Off" Send="AnimBracketStop BSD"/>
+        <HostSiteOps Ops="SOpAttachOrigin RTSSwimRippleOffset"/>
+        <Inherits index="BaseModelScale" value="0"/>
+        <Inherits index="Scale" value="0"/>
+        <Model value="WaterRippleSmall"/>
     </CActorModel>
     <CEffectDamage id="RTSDrown">
         <ValidatorArray value="RTSTargetIsLandUnit"/>
@@ -290,6 +322,9 @@
 
     <!-- Markers. RTSNaval also checks every second that its unit is over water. -->
     <CBehaviorBuff id="RTSAmphibious">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RTSSwimmer">
         <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="RTSNaval">
@@ -307,6 +342,7 @@
     <!-- Validators (target unit). -->
     <CValidatorUnitCompareBehaviorCount id="RTSTargetIsNaval"><WhichUnit Value="Target"/><Behavior value="RTSNaval"/><Compare value="GE"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="RTSTargetIsAmphibious"><WhichUnit Value="Target"/><Behavior value="RTSAmphibious"/><Compare value="GE"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSTargetIsSwimmer"><WhichUnit Value="Target"/><Behavior value="RTSSwimmer"/><Compare value="GE"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="RTSTargetIsOutOfWater"><WhichUnit Value="Target"/><Behavior value="RTSInWater"/><Compare value="Eq"/><Value value="0"/></CValidatorUnitCompareBehaviorCount>
     <!-- The unit itself stands on water: the platform search also reaches a unit on the shore whose Radius is larger
          than its InnerRadius (tanks, MCVs), because the pathfinder lets it come as near as the InnerRadius. -->
