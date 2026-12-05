@@ -102,6 +102,90 @@ void libRNAV_gt_ShoreMorph_Init () {
     TriggerAddEventUnitBehaviorChange(libRNAV_gt_ShoreMorph, null, "RTSNearShore", c_unitBehaviorChangeDestroy);
 }
 
+bool libRNAV_gt_WaterUnloadOrder_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    abilcmd lv_command;
+    string lv_key;
+
+    // Automatic Variable Declarations
+    // Variable Initialization
+    lv_command = OrderGetAbilityCommand(EventUnitOrder());
+    lv_key = ("RTSWaterUnload" + IntToString(UnitGetTag(EventUnit())));
+
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+
+    if ((AbilityClass(AbilityCommandGetAbility(lv_command)) == c_classIdCAbilTransport) && ((AbilityCommandGetCommand(lv_command) == 1) || (AbilityCommandGetCommand(lv_command) == 2))) {
+        DataTableSetAbilCmd(true, lv_key, lv_command);
+        return true;
+    }
+    DataTableValueRemove(true, lv_key);
+    return true;
+}
+
+//--------------------------------------------------------------------------------------------------
+void libRNAV_gt_WaterUnloadOrder_Init () {
+    libRNAV_gt_WaterUnloadOrder = TriggerCreate("libRNAV_gt_WaterUnloadOrder_Func");
+    TriggerAddEventUnitOrder(libRNAV_gt_WaterUnloadOrder, null, null);
+}
+
+//--------------------------------------------------------------------------------------------------
+bool libRNAV_gt_WaterUnload_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_transport;
+    string lv_key;
+    abilcmd lv_command;
+    unit lv_passenger;
+    string lv_type;
+    string lv_mover;
+    order lv_order;
+
+    // Automatic Variable Declarations
+    unitgroup auto5A0E00E2_g;
+    int auto5A0E00E2_u;
+
+    // Variable Initialization
+    lv_transport = EventUnit();
+    lv_key = ("RTSWaterUnload" + IntToString(UnitGetTag(lv_transport)));
+    lv_mover = "";
+
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+
+    if ((DataTableValueExists(true, lv_key) == false)) {
+        return true;
+    }
+    lv_command = DataTableGetAbilCmd(true, lv_key);
+    DataTableValueRemove(true, lv_key);
+    if ((PointPathingPassable(UnitGetPosition(lv_transport)) == true)) {
+        return true;
+    }
+    auto5A0E00E2_g = UnitCargoGroup(lv_transport);
+    auto5A0E00E2_u = UnitGroupCount(auto5A0E00E2_g, c_unitCountAll);
+    for (;; auto5A0E00E2_u -= 1) {
+        lv_passenger = UnitGroupUnitFromEnd(auto5A0E00E2_g, auto5A0E00E2_u);
+        if (lv_passenger == null) { break; }
+        lv_type = UnitGetType(lv_passenger);
+        lv_mover = CatalogFieldValueGet(c_gameCatalogUnit, lv_type, "Mover", UnitGetOwner(lv_passenger));
+        if (((lv_mover == "RTSAmphibious") || (lv_mover == "RTSAmphibiousGlide"))) {
+            lv_order = Order(AbilityCommand(AbilityCommandGetAbility(lv_command), 3));
+            OrderSetTargetPassenger(lv_order, lv_passenger);
+            UnitIssueOrder(lv_transport, lv_order, c_orderQueueAddToEnd);
+        }
+    }
+    return true;
+}
+
+//--------------------------------------------------------------------------------------------------
+void libRNAV_gt_WaterUnload_Init () {
+    libRNAV_gt_WaterUnload = TriggerCreate("libRNAV_gt_WaterUnload_Func");
+    TriggerAddEventUnitBecomesIdle(libRNAV_gt_WaterUnload, null, true);
+}
+
 void libRNAV_gt_HoverMovers_Init () {
     libRNAV_gt_HoverMovers = TriggerCreate("libRNAV_gt_HoverMovers_Func");
     TriggerAddEventMapInit(libRNAV_gt_HoverMovers);
@@ -110,6 +194,8 @@ void libRNAV_gt_HoverMovers_Init () {
 void libRNAV_InitTriggers () {
     libRNAV_gt_HoverMovers_Init();
     libRNAV_gt_ShoreMorph_Init();
+    libRNAV_gt_WaterUnloadOrder_Init();
+    libRNAV_gt_WaterUnload_Init();
 }
 
 bool libRNAV_InitLib_completed = false;
