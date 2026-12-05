@@ -1,3 +1,4 @@
 include "TriggerLibs/natives"
 trigger libRNAV_gt_HoverMovers;
+trigger libRNAV_gt_ShoreMorph;
 

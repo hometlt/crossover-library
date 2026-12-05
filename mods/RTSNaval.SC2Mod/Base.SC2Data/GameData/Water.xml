@@ -38,7 +38,7 @@
     <CUnit id="Probe"><Attributes index="Hover" value="1"/></CUnit>
     <CUnit id="Drone"><Attributes index="Hover" value="1"/></CUnit>
 
-    <!-- Footprints. Platform: the deep-water shape only. Mark: DropOff over the platform's cells. -->
+    <!-- Footprints. Platform: the deep-water shape only. Mark: DropOff over the platform's cells, and no creep there. -->
     <CFootprint id="RTSFootprintWater1x1">
         <Layers index="Check" Area="0,0,1,1"><Rows index="0" value="."/></Layers>
         <Layers index="Place" Area="0,0,1,1"><Rows index="0" value="."/></Layers>
@@ -47,7 +47,7 @@
     </CFootprint>
     <CFootprint id="RTSFootprintWaterMark1x1">
         <Layers index="Check" Area="0,0,1,1"><Rows index="0" value="."/></Layers>
-        <Layers index="Place" Area="0,0,1,1"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="x"/></Layers>
+        <Layers index="Place" Area="0,0,1,1"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/><Positive index="NoCreep" value="1"/><Positive index="NoCreepPermanent" value="1"/></Sets><Rows index="0" value="x"/></Layers>
         <EditorCategories value="FootprintGroup:SpecificDoodads"/>
     </CFootprint>
     <CFootprint id="RTSFootprintWater2x2">
@@ -58,7 +58,7 @@
     </CFootprint>
     <CFootprint id="RTSFootprintWaterMark2x2">
         <Layers index="Check" Area="-1,-1,1,1"><Rows index="0" value=".."/><Rows index="1" value=".."/></Layers>
-        <Layers index="Place" Area="-1,-1,1,1"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="xx"/><Rows index="1" value="xx"/></Layers>
+        <Layers index="Place" Area="-1,-1,1,1"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/><Positive index="NoCreep" value="1"/><Positive index="NoCreepPermanent" value="1"/></Sets><Rows index="0" value="xx"/><Rows index="1" value="xx"/></Layers>
         <EditorCategories value="FootprintGroup:SpecificDoodads"/>
     </CFootprint>
     <CFootprint id="RTSFootprintWater4x4">
@@ -69,7 +69,7 @@
     </CFootprint>
     <CFootprint id="RTSFootprintWaterMark4x4">
         <Layers index="Check" Area="-2,-2,2,2"><Rows index="0" value="...."/><Rows index="1" value="...."/><Rows index="2" value="...."/><Rows index="3" value="...."/></Layers>
-        <Layers index="Place" Area="-2,-2,2,2"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="xxxx"/><Rows index="1" value="xxxx"/><Rows index="2" value="xxxx"/><Rows index="3" value="xxxx"/></Layers>
+        <Layers index="Place" Area="-2,-2,2,2"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/><Positive index="NoCreep" value="1"/><Positive index="NoCreepPermanent" value="1"/></Sets><Rows index="0" value="xxxx"/><Rows index="1" value="xxxx"/><Rows index="2" value="xxxx"/><Rows index="3" value="xxxx"/></Layers>
         <EditorCategories value="FootprintGroup:SpecificDoodads"/>
     </CFootprint>
     <CFootprint id="RTSFootprintWater8x8">
@@ -80,7 +80,7 @@
     </CFootprint>
     <CFootprint id="RTSFootprintWaterMark8x8">
         <Layers index="Check" Area="-4,-4,4,4"><Rows index="0" value="........"/><Rows index="1" value="........"/><Rows index="2" value="........"/><Rows index="3" value="........"/><Rows index="4" value="........"/><Rows index="5" value="........"/><Rows index="6" value="........"/><Rows index="7" value="........"/></Layers>
-        <Layers index="Place" Area="-4,-4,4,4"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="xxxxxxxx"/><Rows index="1" value="xxxxxxxx"/><Rows index="2" value="xxxxxxxx"/><Rows index="3" value="xxxxxxxx"/><Rows index="4" value="xxxxxxxx"/><Rows index="5" value="xxxxxxxx"/><Rows index="6" value="xxxxxxxx"/><Rows index="7" value="xxxxxxxx"/></Layers>
+        <Layers index="Place" Area="-4,-4,4,4"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/><Positive index="NoCreep" value="1"/><Positive index="NoCreepPermanent" value="1"/></Sets><Rows index="0" value="xxxxxxxx"/><Rows index="1" value="xxxxxxxx"/><Rows index="2" value="xxxxxxxx"/><Rows index="3" value="xxxxxxxx"/><Rows index="4" value="xxxxxxxx"/><Rows index="5" value="xxxxxxxx"/><Rows index="6" value="xxxxxxxx"/><Rows index="7" value="xxxxxxxx"/></Layers>
         <EditorCategories value="FootprintGroup:SpecificDoodads"/>
     </CFootprint>
     <CFootprint id="RTSFootprintWater16x16">
@@ -91,7 +91,7 @@
     </CFootprint>
     <CFootprint id="RTSFootprintWaterMark16x16">
         <Layers index="Check" Area="-8,-8,8,8"><Rows index="0" value="................"/><Rows index="1" value="................"/><Rows index="2" value="................"/><Rows index="3" value="................"/><Rows index="4" value="................"/><Rows index="5" value="................"/><Rows index="6" value="................"/><Rows index="7" value="................"/><Rows index="8" value="................"/><Rows index="9" value="................"/><Rows index="10" value="................"/><Rows index="11" value="................"/><Rows index="12" value="................"/><Rows index="13" value="................"/><Rows index="14" value="................"/><Rows index="15" value="................"/></Layers>
-        <Layers index="Place" Area="-8,-8,8,8"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/></Sets><Rows index="0" value="xxxxxxxxxxxxxxxx"/><Rows index="1" value="xxxxxxxxxxxxxxxx"/><Rows index="2" value="xxxxxxxxxxxxxxxx"/><Rows index="3" value="xxxxxxxxxxxxxxxx"/><Rows index="4" value="xxxxxxxxxxxxxxxx"/><Rows index="5" value="xxxxxxxxxxxxxxxx"/><Rows index="6" value="xxxxxxxxxxxxxxxx"/><Rows index="7" value="xxxxxxxxxxxxxxxx"/><Rows index="8" value="xxxxxxxxxxxxxxxx"/><Rows index="9" value="xxxxxxxxxxxxxxxx"/><Rows index="10" value="xxxxxxxxxxxxxxxx"/><Rows index="11" value="xxxxxxxxxxxxxxxx"/><Rows index="12" value="xxxxxxxxxxxxxxxx"/><Rows index="13" value="xxxxxxxxxxxxxxxx"/><Rows index="14" value="xxxxxxxxxxxxxxxx"/><Rows index="15" value="xxxxxxxxxxxxxxxx"/></Layers>
+        <Layers index="Place" Area="-8,-8,8,8"><Sets index="0" Character="x"><Positive index="GroundNoSpawn" value="0"/><Positive index="NoBuild" value="0"/><Positive index="DropOff" value="1"/><Positive index="NoCreep" value="1"/><Positive index="NoCreepPermanent" value="1"/></Sets><Rows index="0" value="xxxxxxxxxxxxxxxx"/><Rows index="1" value="xxxxxxxxxxxxxxxx"/><Rows index="2" value="xxxxxxxxxxxxxxxx"/><Rows index="3" value="xxxxxxxxxxxxxxxx"/><Rows index="4" value="xxxxxxxxxxxxxxxx"/><Rows index="5" value="xxxxxxxxxxxxxxxx"/><Rows index="6" value="xxxxxxxxxxxxxxxx"/><Rows index="7" value="xxxxxxxxxxxxxxxx"/><Rows index="8" value="xxxxxxxxxxxxxxxx"/><Rows index="9" value="xxxxxxxxxxxxxxxx"/><Rows index="10" value="xxxxxxxxxxxxxxxx"/><Rows index="11" value="xxxxxxxxxxxxxxxx"/><Rows index="12" value="xxxxxxxxxxxxxxxx"/><Rows index="13" value="xxxxxxxxxxxxxxxx"/><Rows index="14" value="xxxxxxxxxxxxxxxx"/><Rows index="15" value="xxxxxxxxxxxxxxxx"/></Layers>
         <EditorCategories value="FootprintGroup:SpecificDoodads"/>
     </CFootprint>
     <!-- Building footprints refuse DropOff, so land buildings are not placed on water. A mod cannot amend the class
@@ -228,13 +228,13 @@
     <CBehaviorBuff id="RTSWaterPlatform1x1">
         <InfoFlags index="Hidden" value="1"/>
         <Period value="0.5"/>
-        <PeriodicEffect value="RTSWaterPlatform1x1"/>
+        <PeriodicEffect value="RTSWaterPulse1x1"/>
         <InitialEffect value="RTSWaterMark1x1"/>
     </CBehaviorBuff>
-    <CBehaviorBuff id="RTSWaterPlatform2x2" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform2x2"/><InitialEffect value="RTSWaterMark2x2"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSWaterPlatform4x4" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform4x4"/><InitialEffect value="RTSWaterMark4x4"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSWaterPlatform8x8" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform8x8"/><InitialEffect value="RTSWaterMark8x8"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSWaterPlatform16x16" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPlatform16x16"/><InitialEffect value="RTSWaterMark16x16"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSWaterPlatform2x2" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPulse2x2"/><InitialEffect value="RTSWaterMark2x2"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSWaterPlatform4x4" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPulse4x4"/><InitialEffect value="RTSWaterMark4x4"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSWaterPlatform8x8" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPulse8x8"/><InitialEffect value="RTSWaterMark8x8"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSWaterPlatform16x16" parent="RTSWaterPlatform1x1"><PeriodicEffect value="RTSWaterPulse16x16"/><InitialEffect value="RTSWaterMark16x16"/></CBehaviorBuff>
     <CEffectEnumArea id="RTSWaterPlatform1x1">
         <ImpactLocation Value="CasterUnit"/>
         <SearchFilters value="Ground;Self,Structure,Missile,UnderConstruction,Dead,Hidden,Invulnerable"/>
@@ -244,6 +244,21 @@
     <CEffectEnumArea id="RTSWaterPlatform4x4" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="3.5" RectangleHeight="3.5"/></CEffectEnumArea>
     <CEffectEnumArea id="RTSWaterPlatform8x8" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="7.5" RectangleHeight="7.5"/></CEffectEnumArea>
     <CEffectEnumArea id="RTSWaterPlatform16x16" parent="RTSWaterPlatform1x1"><AreaArray index="0" RectangleWidth="15.5" RectangleHeight="15.5"/></CEffectEnumArea>
+    <!-- The pulse also reaches 1.5 cells around the platform: RTSNearShore for the shore morph (see below). -->
+    <CEffectSet id="RTSWaterPulse1x1"><EffectArray value="RTSWaterPlatform1x1"/><EffectArray value="RTSShore1x1"/></CEffectSet>
+    <CEffectSet id="RTSWaterPulse2x2"><EffectArray value="RTSWaterPlatform2x2"/><EffectArray value="RTSShore2x2"/></CEffectSet>
+    <CEffectSet id="RTSWaterPulse4x4"><EffectArray value="RTSWaterPlatform4x4"/><EffectArray value="RTSShore4x4"/></CEffectSet>
+    <CEffectSet id="RTSWaterPulse8x8"><EffectArray value="RTSWaterPlatform8x8"/><EffectArray value="RTSShore8x8"/></CEffectSet>
+    <CEffectSet id="RTSWaterPulse16x16"><EffectArray value="RTSWaterPlatform16x16"/><EffectArray value="RTSShore16x16"/></CEffectSet>
+    <CEffectEnumArea id="RTSShore1x1">
+        <ImpactLocation Value="CasterUnit"/>
+        <SearchFilters value="Ground;Self,Structure,Missile,UnderConstruction,Dead,Hidden"/>
+        <AreaArray RectangleWidth="4" RectangleHeight="4" Effect="RTSNearShore"/>
+    </CEffectEnumArea>
+    <CEffectEnumArea id="RTSShore2x2" parent="RTSShore1x1"><AreaArray index="0" RectangleWidth="5" RectangleHeight="5"/></CEffectEnumArea>
+    <CEffectEnumArea id="RTSShore4x4" parent="RTSShore1x1"><AreaArray index="0" RectangleWidth="7" RectangleHeight="7"/></CEffectEnumArea>
+    <CEffectEnumArea id="RTSShore8x8" parent="RTSShore1x1"><AreaArray index="0" RectangleWidth="11" RectangleHeight="11"/></CEffectEnumArea>
+    <CEffectEnumArea id="RTSShore16x16" parent="RTSShore1x1"><AreaArray index="0" RectangleWidth="19" RectangleHeight="19"/></CEffectEnumArea>
     <CEffectSet id="RTSWaterPlatformSet">
         <EffectArray value="RTSInWater"/>
         <EffectArray value="RTSOnDeepWater"/>
@@ -401,6 +416,64 @@
     <CAbilMorph id="AssaultMode">
         <ValidatorArray value="RTSCasterNotOnDeepWater"/>
     </CAbilMorph>
+    <!-- Shore morph: a ground unit whose mover cannot enter water (a cliff jumper, a scaler) crosses it in a water form,
+         another unit type with an amphibious mover. The platform pulse keeps RTSNearShore on units marked RTSShoreMorph
+         within 1.5 cells of the water. The Shore Morph trigger (category Water) handles RTSNearShore: when it starts or
+         is refreshed and the target of the unit's current order cannot be reached by its own mover, the trigger saves the
+         orders, runs RTSShoreToWater and gives the orders back; when it ends, the same with RTSShoreToLand. A unit loses its
+         orders when its type changes, so the morph is done by the trigger, not by an ability or a behavior alone.
+         RTSNaval names no unit. A mod that integrates a unit marks it and fills the two effect sets, for a unit Unit:
+           CUnit Unit: BehaviorArray RTSShoreMorph, TechAliasArray Alias_Unit
+           CUnit UnitRTSWater parent Unit: Mover RTSAmphibious (RTSAmphibiousGlide for gliders), BehaviorArray RTSAmphibious
+             and RTSShoreWaterForm (and RTSSwimmer for a swimmer)
+           CActorUnit UnitRTSWater parent (the actor of Unit), unitName UnitRTSWater
+           CValidatorUnitType RTSShoreIsUnit and RTSShoreIsUnitRTSWater, parent RTSShoreUnitType, Value the unit
+           CEffectMorph RTSShoreToWaterUnit and RTSShoreToLandUnit, parent RTSShoreMorphTemplate, with the validator of the
+             source form and MorphUnit the other form; then RTSShoreToWater and RTSShoreToLand list them. A CEffectSet runs
+             only its first 8 effects: a mod with more units lists its morphs in its own sets of at most 8 and adds those sets.
+         The water form is another unit type: everything that names the land type must name it too. Unit type validators
+         use Type TechAlias with Value Alias_Unit (both forms carry the alias); upgrades list the water form and repeat
+         their Unit and Actor references for it; unit count requirements count both forms. -->
+    <CBehaviorBuff id="RTSShoreMorph">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RTSShoreWaterForm">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RTSNearShore">
+        <InfoFlags index="Hidden" value="1"/>
+        <Duration value="1"/>
+        <MaxStackCount value="1"/>
+        <MaxStackCountPerCaster value="1"/>
+    </CBehaviorBuff>
+    <CEffectApplyBehavior id="RTSNearShore">
+        <ValidatorArray value="RTSTargetIsShoreMorpher"/>
+        <WhichUnit Value="Target"/>
+        <Behavior value="RTSNearShore"/>
+    </CEffectApplyBehavior>
+    <CEffectSet id="RTSShoreToWater">
+        <ValidatorArray value="RTSTargetInShoreLandForm"/>
+    </CEffectSet>
+    <CEffectSet id="RTSShoreToLand">
+        <ValidatorArray value="RTSTargetInShoreWaterForm"/>
+        <ValidatorArray value="RTSTargetNotOnDeepWater"/>
+    </CEffectSet>
+    <CEffectMorph id="RTSShoreMorphTemplate" default="1">
+        <WhichUnit Value="Target"/>
+        <MorphFlags index="IgnoreFacing" value="1"/>
+        <MorphFlags index="IgnorePlacement" value="1"/>
+    </CEffectMorph>
+    <CValidatorUnitType id="RTSShoreUnitType" default="1">
+        <WhichUnit Value="Target"/>
+        <Find value="1"/>
+    </CValidatorUnitType>
+    <CValidatorUnitCompareBehaviorCount id="RTSTargetIsShoreMorpher"><WhichUnit Value="Target"/><Behavior value="RTSShoreMorph"/><Compare value="GE"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSTargetInShoreWaterForm"><WhichUnit Value="Target"/><Behavior value="RTSShoreWaterForm"/><Compare value="GE"/><Value value="1"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorUnitCompareBehaviorCount id="RTSTargetInShoreLandForm"><WhichUnit Value="Target"/><Behavior value="RTSShoreWaterForm"/><Compare value="Eq"/><Value value="0"/></CValidatorUnitCompareBehaviorCount>
+    <CValidatorCombine id="RTSTargetNotOnDeepWater">
+        <CombineArray value="RTSTargetStandsOnDeepWater"/>
+        <Negate value="1"/>
+    </CValidatorCombine>
     <!-- Submarines: ground units on water (Float), seen only by detectors as Buried and Cloaked units. -->
     <CMoverAvoid id="RTSFleetSubmarine" parent="Ground">
         <PathMode value="Float"/>

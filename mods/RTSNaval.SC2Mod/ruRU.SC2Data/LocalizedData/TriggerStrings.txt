@@ -1,3 +1,10 @@
 ﻿Category/Name/lib_RNAV_5A0E0002=Вода
 Trigger/Name/lib_RNAV_5A0E0001=Движение Hover-юнитов по воде
 Variable/Name/lib_RNAV_5A0E0003=тип юнита
+Trigger/Name/lib_RNAV_5A0E0033=Морф у берега
+Variable/Name/lib_RNAV_5A0E0025=юнит
+Variable/Name/lib_RNAV_5A0E0026=число приказов
+Variable/Name/lib_RNAV_5A0E0027=приказы
+Variable/Name/lib_RNAV_5A0E0028=номер
+Variable/Name/lib_RNAV_5A0E0029=тип до морфа
+Variable/Name/lib_RNAV_5A0E002A=эффект морфа

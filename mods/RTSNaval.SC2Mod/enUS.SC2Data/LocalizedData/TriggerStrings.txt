@@ -1,3 +1,10 @@
 ﻿Category/Name/lib_RNAV_5A0E0002=Water
 Trigger/Name/lib_RNAV_5A0E0001=Hover Movers
 Variable/Name/lib_RNAV_5A0E0003=unit type
+Trigger/Name/lib_RNAV_5A0E0033=Shore Morph
+Variable/Name/lib_RNAV_5A0E0025=unit
+Variable/Name/lib_RNAV_5A0E0026=count
+Variable/Name/lib_RNAV_5A0E0027=orders
+Variable/Name/lib_RNAV_5A0E0028=index
+Variable/Name/lib_RNAV_5A0E0029=typeBefore
+Variable/Name/lib_RNAV_5A0E002A=morphEffect

@@ -36,6 +36,72 @@ bool libRNAV_gt_HoverMovers_Func (bool testConds, bool runActions) {
     return true;
 }
 
+bool libRNAV_gt_ShoreMorph_Func (bool testConds, bool runActions) {
+    // Variable Declarations
+    unit lv_unit;
+    int lv_count;
+    order[16] lv_orders;
+    int lv_index;
+    string lv_typeBefore;
+    string lv_morphEffect;
+    // Automatic Variable Declarations
+    int auto5A0E002F_ae;
+    const int auto5A0E002F_ai = 1;
+    int auto5A0E0032_ae;
+    const int auto5A0E0032_ai = 1;
+    // Variable Initialization
+    lv_unit = EventUnit();
+    lv_count = MinI(UnitOrderCount(lv_unit), 16);
+    lv_typeBefore = UnitGetType(lv_unit);
+    lv_morphEffect = "RTSShoreToLand";
+    // Actions
+    if (!runActions) {
+        return true;
+    }
+    if ((EventUnitBehaviorChange() != c_unitBehaviorChangeDestroy)) {
+        if ((UnitHasBehavior2(lv_unit, "RTSShoreWaterForm") == true)) {
+            return true;
+        }
+        if ((lv_count == 0)) {
+            return true;
+        }
+        if ((OrderGetTargetType(UnitOrder(lv_unit, 0)) == c_orderTargetNone)) {
+            return true;
+        }
+        if ((UnitPathableToPoint(lv_unit, OrderGetTargetPosition(UnitOrder(lv_unit, 0)), 0.0, 0.0) == true)) {
+            return true;
+        }
+        lv_morphEffect = "RTSShoreToWater";
+    }
+    auto5A0E002F_ae = (lv_count-1);
+    lv_index = 0;
+    for ( ; ( (auto5A0E002F_ai >= 0 && lv_index <= auto5A0E002F_ae) || (auto5A0E002F_ai < 0 && lv_index >= auto5A0E002F_ae) ) ; lv_index += auto5A0E002F_ai ) {
+        lv_orders[lv_index] = UnitOrder(lv_unit, lv_index);
+    }
+    UnitCreateEffectUnit(lv_unit, lv_morphEffect, lv_unit);
+    if ((UnitGetType(lv_unit) == lv_typeBefore)) {
+        return true;
+    }
+    auto5A0E0032_ae = (lv_count-1);
+    lv_index = 0;
+    for ( ; ( (auto5A0E0032_ai >= 0 && lv_index <= auto5A0E0032_ae) || (auto5A0E0032_ai < 0 && lv_index >= auto5A0E0032_ae) ) ; lv_index += auto5A0E0032_ai ) {
+        if ((lv_index == 0)) {
+            UnitIssueOrder(lv_unit, lv_orders[lv_index], c_orderQueueReplace);
+        }
+        else {
+            UnitIssueOrder(lv_unit, lv_orders[lv_index], c_orderQueueAddToEnd);
+        }
+    }
+    return true;
+}
+
+void libRNAV_gt_ShoreMorph_Init () {
+    libRNAV_gt_ShoreMorph = TriggerCreate("libRNAV_gt_ShoreMorph_Func");
+    TriggerAddEventUnitBehaviorChange(libRNAV_gt_ShoreMorph, null, "RTSNearShore", c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libRNAV_gt_ShoreMorph, null, "RTSNearShore", c_unitBehaviorChangeRefresh);
+    TriggerAddEventUnitBehaviorChange(libRNAV_gt_ShoreMorph, null, "RTSNearShore", c_unitBehaviorChangeDestroy);
+}
+
 void libRNAV_gt_HoverMovers_Init () {
     libRNAV_gt_HoverMovers = TriggerCreate("libRNAV_gt_HoverMovers_Func");
     TriggerAddEventMapInit(libRNAV_gt_HoverMovers);
@@ -43,6 +109,7 @@ void libRNAV_gt_HoverMovers_Init () {
 
 void libRNAV_InitTriggers () {
     libRNAV_gt_HoverMovers_Init();
+    libRNAV_gt_ShoreMorph_Init();
 }
 
 bool libRNAV_InitLib_completed = false;
