@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "discoverRaces": true,
+  "embedData": true,
+  "includeAllTextLocales": true,
+  "dependencies": [
+    "file:Mods/crossover-allraces/dist/AllRaces-PvP2-Integrated-Data.SC2Mod"
+  ],
+  "raceOverrides": [
+    {
+      "id": "Gen",
+      "value": 2,
+      "icon": "Assets\\icons\\genetron-color.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Genetron",
+        "ruRU": "Genetron"
+      }
+    },
+    {
+      "id": "Xayi",
+      "value": 3,
+      "icon": "Assets\\icons\\xayid-color.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Xayid",
+        "ruRU": "Xayid"
+      }
+    },
+    {
+      "id": "Keir",
+      "value": 4,
+      "icon": "Assets\\icons\\keiron-color.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Keiron",
+        "ruRU": "Keiron"
+      }
+    },
+    {
+      "id": "UED",
+      "value": 5,
+      "icon": "Assets\\Icons\\ueds.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "UED",
+        "ruRU": "UED"
+      }
+    },
+    {
+      "id": "ZHBR",
+      "value": 6,
+      "icon": "Assets\\icons\\hybrid-color.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Hybrids",
+        "ruRU": "Hybrids"
+      }
+    },
+    {
+      "id": "UPLL",
+      "value": 7,
+      "icon": "Assets\\Icons\\upl.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "UPL",
+        "ruRU": "UPL"
+      }
+    },
+    {
+      "id": "Synd",
+      "value": 8,
+      "icon": "Assets\\Icons\\Synoid.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Synoid",
+        "ruRU": "Synoid"
+      }
+    },
+    {
+      "id": "TerU",
+      "value": 9,
+      "icon": "Assets\\Textures\\decal_terran_0050_02.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Umojan",
+        "ruRU": "Umojan"
+      }
+    },
+    {
+      "id": "PrTD",
+      "value": 10,
+      "icon": "Assets\\Icons\\taldarim-color.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Tal'Darim",
+        "ruRU": "Tal'Darim"
+      }
+    },
+    {
+      "id": "BWTe",
+      "value": 11,
+      "icon": "Assets\\Textures\\icon-1v1-BWTerran.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "BWTerran",
+        "ruRU": "BWTerran"
+      }
+    },
+    {
+      "id": "BWZe",
+      "value": 12,
+      "icon": "Assets\\Textures\\icon-1v1-BWZerg.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "BWZerg",
+        "ruRU": "BWZerg"
+      }
+    },
+    {
+      "id": "BWPr",
+      "value": 13,
+      "icon": "Assets\\Textures\\icon-1v1-BWProtoss.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "BWProtoss",
+        "ruRU": "BWProtoss"
+      }
+    },
+    {
+      "id": "Terr",
+      "value": 14,
+      "icon": "Assets\\Textures\\ui_glues_help_armyicon_terran.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Terran",
+        "ruRU": "Terran"
+      }
+    },
+    {
+      "id": "Zerg",
+      "value": 15,
+      "icon": "Assets\\Textures\\ui_glues_help_armyicon_zerg.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Zerg",
+        "ruRU": "Zerg"
+      }
+    },
+    {
+      "id": "Prot",
+      "value": 16,
+      "icon": "Assets\\Textures\\ui_glues_help_armyicon_protoss.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Protoss",
+        "ruRU": "Protoss"
+      }
+    },
+    {
+      "id": "Dragon",
+      "value": 18,
+      "icon": "Assets\\UI\\lobbyrace-dragon.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Dragon",
+        "ruRU": "Dragon"
+      }
+    },
+    {
+      "id": "Luxoria",
+      "value": 19,
+      "icon": "Assets\\Icons\\Luxoria\\Lux_Icon.dds",
+      "names": {
+        "deDE": "Luxoria",
+        "enGB": "Luxoria",
+        "enUS": "Luxoria",
+        "esES": "Luxoria",
+        "esMX": "Luxoria",
+        "frFR": "Luxoria",
+        "itIT": "Luxoria",
+        "koKR": "룩소리아",
+        "plPL": "Luksoria",
+        "ptBR": "Luxoria",
+        "ruRU": "Люксория",
+        "zhCN": "卢克索里亚",
+        "zhTW": "盧克索里亞"
+      },
+      "random": false
+    }
+  ],
+  "overlays": [
+    {
+      "file": "ued-ai.json",
+      "race": "UED"
+    }
+  ],
+  "strings": {
+    "deDE": {
+      "Attribute016/Name": "Fraktion",
+      "Attribute016/Value001/Name": "Standard",
+      "Attribute016/Value017/Name": "Zufällig"
+    },
+    "enUS": {
+      "DocInfo/DescLong": "New playable Factions: <n/>- Keiron, Genetron, Xayid (Scion Custom Races)<n/>- Void Forces (Zero Custom Races)<n/>- Brood War Zerg, Protoss, Terran (SC:Evo)<n/>- UPL (UEDFL Campaign)<n/>- UED, Dragons, Synoid, Umojan, Tal'Darim, Luxoria<n/>Discord: https://discord.gg/2RbcjRkddw<n/>Co-op mod with custom races: \"ALL RACES COOP\""
+    },
+    "esES": {
+      "Attribute016/Name": "Facción",
+      "Attribute016/Value001/Name": "Predeterminada",
+      "Attribute016/Value017/Name": "Aleatoria"
+    },
+    "esMX": {
+      "Attribute016/Name": "Facción",
+      "Attribute016/Value001/Name": "Predeterminada",
+      "Attribute016/Value017/Name": "Aleatoria"
+    },
+    "frFR": {
+      "Attribute016/Name": "Faction",
+      "Attribute016/Value001/Name": "Par défaut",
+      "Attribute016/Value017/Name": "Aléatoire"
+    },
+    "itIT": {
+      "Attribute016/Name": "Fazione",
+      "Attribute016/Value001/Name": "Predefinita",
+      "Attribute016/Value017/Name": "Casuale"
+    },
+    "koKR": {
+      "Attribute016/Name": "진영",
+      "Attribute016/Value001/Name": "기본",
+      "Attribute016/Value017/Name": "무작위"
+    },
+    "plPL": {
+      "Attribute016/Name": "Frakcja",
+      "Attribute016/Value001/Name": "Domyślna",
+      "Attribute016/Value017/Name": "Losowa"
+    },
+    "ptBR": {
+      "Attribute016/Name": "Facção",
+      "Attribute016/Value001/Name": "Padrão",
+      "Attribute016/Value017/Name": "Aleatória"
+    },
+    "ruRU": {
+      "Attribute016/Name": "Фракция",
+      "Attribute016/Value001/Name": "По умолчанию",
+      "Attribute016/Value017/Name": "Случайная",
+      "DocInfo/DescLong": "Игровые фракции:<n/>- Кейрон, Генетрон и Ксайид (Scion Custom Races)<n/>- Силы Пустоты (Zero Custom Races)<n/>- Зерги, протоссы и терраны Brood War (SC:Evo)<n/>- UPL (кампания UEDFL)<n/>- UED, Драконы, Синойды, Умоджан, Талдарим и Люксория<n/>Discord: https://discord.gg/2RbcjRkddw<n/>Кооперативный мод с авторскими расами — ALL RACES COOP"
+    },
+    "zhCN": {
+      "Attribute016/Name": "阵营",
+      "Attribute016/Value001/Name": "默认",
+      "Attribute016/Value017/Name": "随机"
+    },
+    "zhTW": {
+      "Attribute016/Name": "陣營",
+      "Attribute016/Value001/Name": "預設",
+      "Attribute016/Value017/Name": "隨機"
+    }
+  }
+}

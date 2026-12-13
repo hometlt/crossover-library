@@ -85,15 +85,6 @@
         <TintRacially value="1"/>
         <Universal value="1"/>
     </CButton>
-    <CModel id="RTSDeployZoneVisual" parent="UIFeedback">
-        <Model value="Assets\models\CNCNodRadius.m3"/>
-        <ScaleMax value="2.100000,2.100000,2.100000"/>
-        <ScaleMin value="2.100000,2.100000,2.100000"/>
-    </CModel>
-    <CModel id="RTSDeployZone">
-        <Model value="Assets\Models\Deployment_Zone.m3"/>
-        <EditorCategories value="Race:Neut"/>
-    </CModel>
     <CEffectRemoveBehavior id="DeployableRB">
         <EditorCategories value="Race:Nod"/>
         <BehaviorLink value="RTSDeployable"/>
@@ -117,9 +108,9 @@
         <On Terms="Behavior.RTSConstructionRadiusMedium.Destroy" Send="Destroy"/>
         <PowerSource value="RTSConstructionRadius"/>
         <VisualArray value=""/>
-        <VisualArray value="RTSDeployZoneVisual"/>
-        <!--        <VisualArray value="RTSDeployZoneMedium"/>-->
         <VisualArray value="RTSDeployZoneMedium"/>
+        <!--        <VisualArray value="RTSDeployZoneMedium"/>-->
+        <VisualArray value=""/>
     </CActorPower>
     <CActorPower id="RTSPowerRefinery">
         <On Terms="Behavior.RTSConstructionRadiusRefinery.Create" Send="Create"/>
@@ -139,79 +130,70 @@
         <EditorCategories value=""/>
         <On Terms="ActorOrphan" Send="Destroy"/>
         <On Terms="ActorCreation" Send="SplatEmitterAddBlob"/>
-        <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,181,0,0"/>
+        <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,255,255,255"/>
         <On Terms="Behavior.RTSConstructionRadius.Create; ValidateUnit CasterNotDead;ValidatePlayer IsPlayer" Send="Create"/>
         <On Terms="Behavior.RTSConstructionRadius.Destroy" Send="Destroy"/>
         <On Terms="Behavior.RTSConstructionRadius.Enable; ValidatePlayer IsPlayer" Send="Create"/>
         <On Terms="Behavior.RTSConstructionRadius.Disable" Send="Destroy"/>
         <!--        <On Terms="Behavior.RTSConstructionRadius.Create; ValidateUnit CasterNotDead" Send="Create"/>-->
         <MaxScale value="0.225,0.225"/>
-        <ScaleDeltaTime value="0.015000,0.015000"/>
+        <ScaleDeltaTime value="0.15,0.15"/>
     </CActorBlob>
     <CActorBlob id="RTSDeployZone15">
         <EditorCategories value=""/>
         <On Terms="ActorOrphan" Send="Destroy"/>
         <On Terms="ActorCreation" Send="SplatEmitterAddBlob"/>
-        <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,181,0,0"/>
+        <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,255,255,255"/>
         <On Terms="Behavior.RTSConstructionRadius.Create; ValidateUnit CasterNotDead;ValidatePlayer IsPlayer" Send="Create"/>
         <On Terms="Behavior.RTSConstructionRadius.Destroy" Send="Destroy"/>
         <On Terms="Behavior.RTSConstructionRadius.Enable;ValidatePlayer IsPlayer" Send="Create"/>
         <On Terms="Behavior.RTSConstructionRadius.Disable" Send="Destroy"/>
         <!--        <On Terms="Behavior.RTSConstructionRadius.Create; ValidateUnit CasterNotDead" Send="Create"/>-->
         <MaxScale value="0.250000,0.250000"/>
-        <ScaleDeltaTime value="0.015000,0.015000"/>
+        <ScaleDeltaTime value="0.15,0.15"/>
     </CActorBlob>
     <CActorBlob id="RTSDeployZoneMedium">
         <EditorCategories value=""/>
         <On Terms="ActorOrphan" Send="Destroy"/>
         <On Terms="ActorCreation" Send="SplatEmitterAddBlob"/>
-        <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,181,0,0"/>
+        <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,255,255,255"/>
         <On Terms="Behavior.RTSConstructionRadiusMedium.Create; ValidateUnit CasterNotDead; ValidatePlayer IsPlayer" Send="Create"/>
         <On Terms="Behavior.RTSConstructionRadiusMedium.Destroy" Send="Destroy"/>
         <On Terms="Behavior.RTSConstructionRadiusMedium.Enable; ValidatePlayer IsPlayer" Send="Create"/>
         <On Terms="Behavior.RTSConstructionRadiusMedium.Disable" Send="Destroy"/>
         <MaxScale value="0.1724137931,0.1724137931"/>
-        <ScaleDeltaTime value="0.015000,0.015000"/>
+        <ScaleDeltaTime value="0.15,0.15"/>
     </CActorBlob>
     <CActorBlob id="RTSDeployZoneRefinery">
         <EditorCategories value=""/>
         <On Terms="ActorOrphan" Send="Destroy"/>
         <On Terms="ActorCreation" Send="SplatEmitterAddBlob"/>
-        <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,181,0,0"/>
+        <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,255,255,255"/>
         <On Terms="Behavior.RTSConstructionRadiusRefinery.Create; ValidateUnit CasterNotDead; ValidatePlayer IsPlayer" Send="Create"/>
         <On Terms="Behavior.RTSConstructionRadiusRefinery.Destroy" Send="Destroy"/>
         <On Terms="Behavior.RTSConstructionRadiusRefinery.Enable; ValidatePlayer IsPlayer" Send="Create"/>
         <On Terms="Behavior.RTSConstructionRadiusRefinery.Disable" Send="Destroy"/>
         <MaxScale value="0.15,0.15"/>
-        <ScaleDeltaTime value="0.015000,0.015000"/>
+        <ScaleDeltaTime value="0.15,0.15"/>
     </CActorBlob>
     <CActorBlob id="RTSDeployZoneSmall">
         <EditorCategories value=""/>
         <On Terms="ActorOrphan" Send="Destroy"/>
         <On Terms="ActorCreation" Send="SplatEmitterAddBlob"/>
-        <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,181,0,0"/>
+        <On Terms="ActorCreation" Target="::Scene" Send="SplatEmitterUpdateTint 255,255,255,255"/>
         <On Terms="Behavior.RTSConstructionRadiusMedium.Create; ValidateUnit CasterNotDead; ValidatePlayer IsPlayer" Send="Create"/>
         <On Terms="Behavior.RTSConstructionRadiusMedium.Destroy" Send="Destroy"/>
         <On Terms="Behavior.RTSConstructionRadiusMedium.Enable; ValidatePlayer IsPlayer" Send="Create"/>
         <On Terms="Behavior.RTSConstructionRadiusMedium.Disable" Send="Destroy"/>
         <MaxScale value="0.1034482759,0.1034482759"/>
-        <ScaleDeltaTime value="0.015000,0.015000"/>
+        <ScaleDeltaTime value="0.15,0.15"/>
     </CActorBlob>
-    <CActorSplat id="RTSDeployZoneVisual">
-        <FogVisibility value="Visible"/>
-        <Host Subject="_Selectable"/>
-        <HostSiteOps Ops="SOpShadow"/>
-        <FadeIn value="0.000000"/>
-        <FadeOut value="0.000000"/>
-        <HoldTime value="-1.000000"/>
-        <Layer value="PowerLayer"/>
-    </CActorSplat>
     <CActorGlobalConfig id="SYSTEM_ActorConfig">
         <SplatEmitterInit>
             <TextureResolution value="512,512"/>
-            <ProjectorModel value="RTSDeployZone"/>
+            <ProjectorModel value="RTSPowerFieldNeutral"/>
             <MaskBlobPath value="Assets\Textures\stetmannpowerfieldmask.dds"/>
-            <ScaleDeltaTime value="0.010000,0.010000"/>
+            <ScaleDeltaTime value="0.1,0.1"/>
             <ScaleUpdateTime value="30"/>
             <MaxBlobScale value="0.110000,0.110000"/>
             <Tint value="255,255,255,255"/>
@@ -579,4 +561,8 @@
     <CRequirementCountBehavior parent="CBU" default="1" id="##unit##@ConstructionInProgressCBU" />
     <CRequirementAnd default="1" id="##unit##@Build"/>
     <CRequirementOr parent="ConstructionInProgressOrBetter" default="1" id="##unit##@ConstructionInProgressOrBetter"/>
+    <CModel id="RTSPowerFieldNeutral">
+            <Model value="Assets\Coop\Stetmann\Effects\PowerRadius_Stetmann\PowerRadius_Stetmann.m3"/>
+            <EditorCategories value="Race:Neut"/>
+        </CModel>
 </Catalog>

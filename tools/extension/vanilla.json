@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "dependencies": [
+    "file:Mods/VoidMulti.SC2Mod"
+  ],
+  "races": [
+    {
+      "id": "Terr",
+      "value": 14,
+      "icon": "Assets\\Textures\\ui_glues_help_armyicon_terran.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Terran",
+        "ruRU": "Terr"
+      }
+    },
+    {
+      "id": "Zerg",
+      "value": 15,
+      "icon": "Assets\\Textures\\ui_glues_help_armyicon_zerg.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Zerg",
+        "ruRU": "Zerg"
+      }
+    },
+    {
+      "id": "Prot",
+      "value": 16,
+      "icon": "Assets\\Textures\\ui_glues_help_armyicon_protoss.dds",
+      "startingWorkers": 8,
+      "names": {
+        "enUS": "Protoss",
+        "ruRU": "Prot"
+      }
+    }
+  ],
+  "overlays": []
+}

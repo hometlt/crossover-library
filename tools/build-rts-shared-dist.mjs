@@ -10,7 +10,7 @@ const root=fileURLToPath(new URL('../',import.meta.url))
 const work=process.env.CROSSOVER_ALLRACES_WORK ?? root
 const replacements=JSON.parse(await readFile(new URL('./rts-shared-replacements.json',import.meta.url),'utf8'))
 const {replaceDocumentHeaderDependencies}=await import(pathToFileURL(path.resolve(modkit,'starcraft2/dist/modules/mod/codecs/document-metadata/core/document-header.js')).href)
-const dist=path.join(root,'dist')
+const dist=path.resolve(process.env.CROSSOVER_LIBRARY_DIST ?? path.join(root,'dist'))
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
 /** The mechanics mods next to RTSShared (25.11.2026): each is packed into dist on its own, and every packed archive
  *  names the others by their dist paths, so a packed chain never reaches back to the source folders. */

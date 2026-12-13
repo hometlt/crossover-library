@@ -1,0 +1,1 @@
+UI/MenuBar/DiscordButton=Assets\Icons\ui_console_icon_discord.dds

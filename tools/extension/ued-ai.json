@@ -1,0 +1,1661 @@
+{
+  "elements": {
+    "FunctionCall:BBBE7D20": {
+      "id": "BBBE7D20",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "3A1227AB",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "3E58BF36",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ],
+      "subFunctions": [
+        {
+          "id": "9EEB2339",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "AD43BC93",
+        "type": "SubFuncType"
+      }
+    },
+    "Param:3E58BF36": {
+      "id": "3E58BF36",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "9A8F1093",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "UED",
+      "valueType": {
+        "type": "gamelink",
+        "gameType": "Race"
+      },
+      "catalogRefs": [
+        {
+          "catalog": "Race",
+          "entry": "UED",
+          "path": ""
+        }
+      ]
+    },
+    "FunctionCall:9EEB2339": {
+      "id": "9EEB2339",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000116",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "AF675DFF",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "ADF3793F",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "B5FBDDF2",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "363CE97C",
+        "type": "SubFuncType"
+      }
+    },
+    "Param:AF675DFF": {
+      "id": "AF675DFF",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000183",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "00000065",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "Param:ADF3793F": {
+      "id": "ADF3793F",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000184",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "00000068",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "Param:B5FBDDF2": {
+      "id": "B5FBDDF2",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000182",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "valueType": {
+        "type": "trigger"
+      },
+      "valueElement": {
+        "id": "D3FED390",
+        "library": "ARMP",
+        "type": "Trigger"
+      }
+    },
+    "Trigger:D3FED390": {
+      "id": "D3FED390",
+      "type": "Trigger",
+      "library": "ARMP",
+      "events": [],
+      "conditions": [],
+      "actions": [
+        {
+          "id": "36E5DCC1",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        },
+        {
+          "id": "5446484A",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        }
+      ],
+      "localVariables": [
+        {
+          "id": "0DE6C5CA",
+          "library": "ARMP",
+          "type": "Variable"
+        },
+        {
+          "id": "B98EEA82",
+          "library": "ARMP",
+          "type": "Variable"
+        },
+        {
+          "id": "3DF1F8E5",
+          "library": "ARMP",
+          "type": "Variable"
+        }
+      ]
+    },
+    "Variable:0DE6C5CA": {
+      "id": "0DE6C5CA",
+      "type": "Variable",
+      "library": "ARMP",
+      "variableType": {
+        "type": "unitgroup"
+      },
+      "initialValue": {
+        "id": "148E2CAC",
+        "library": "ARMP",
+        "type": "Param"
+      }
+    },
+    "Param:148E2CAC": {
+      "id": "148E2CAC",
+      "type": "Param",
+      "library": "ARMP",
+      "functionCall": {
+        "id": "7AA6AA2F",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:7AA6AA2F": {
+      "id": "7AA6AA2F",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000104",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      }
+    },
+    "Variable:B98EEA82": {
+      "id": "B98EEA82",
+      "type": "Variable",
+      "library": "ARMP",
+      "variableType": {
+        "type": "unitgroup"
+      },
+      "initialValue": {
+        "id": "94FFF77D",
+        "library": "ARMP",
+        "type": "Param"
+      }
+    },
+    "Param:94FFF77D": {
+      "id": "94FFF77D",
+      "type": "Param",
+      "library": "ARMP",
+      "functionCall": {
+        "id": "A53BBAFA",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:A53BBAFA": {
+      "id": "A53BBAFA",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000104",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      }
+    },
+    "Variable:3DF1F8E5": {
+      "id": "3DF1F8E5",
+      "type": "Variable",
+      "library": "ARMP",
+      "variableType": {
+        "type": "int"
+      },
+      "initialValue": {
+        "id": "82513AE4",
+        "library": "ARMP",
+        "type": "Param"
+      }
+    },
+    "Param:82513AE4": {
+      "id": "82513AE4",
+      "type": "Param",
+      "library": "ARMP",
+      "variable": {
+        "id": "19A999DA",
+        "library": "ARMP",
+        "type": "Variable"
+      }
+    },
+    "FunctionCall:36E5DCC1": {
+      "id": "36E5DCC1",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000242",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "4CD20142",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "F2FF0E00",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:4CD20142": {
+      "id": "4CD20142",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000419",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "2.0",
+      "valueType": {
+        "type": "fixed"
+      }
+    },
+    "Param:F2FF0E00": {
+      "id": "F2FF0E00",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000420",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "EC544EA4",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "FunctionCall:5446484A": {
+      "id": "5446484A",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "71596144",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "subFunctions": [
+        {
+          "id": "794CF501",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        },
+        {
+          "id": "06D76AED",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        },
+        {
+          "id": "0C2ED70A",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        },
+        {
+          "id": "80F32DBE",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        },
+        {
+          "id": "0C48A98C",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        }
+      ]
+    },
+    "FunctionCall:794CF501": {
+      "id": "794CF501",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000242",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "84BDB0C6",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "25CE2401",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "A1B37466",
+        "type": "SubFuncType"
+      }
+    },
+    "Param:84BDB0C6": {
+      "id": "84BDB0C6",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000419",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "4.0",
+      "valueType": {
+        "type": "fixed"
+      }
+    },
+    "Param:25CE2401": {
+      "id": "25CE2401",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000420",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "EC544EA4",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "FunctionCall:06D76AED": {
+      "id": "06D76AED",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000136",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "ECA1E452",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "F8D0FDED",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "A1B37466",
+        "type": "SubFuncType"
+      }
+    },
+    "Param:ECA1E452": {
+      "id": "ECA1E452",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000219",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "variable": {
+        "id": "0DE6C5CA",
+        "library": "ARMP",
+        "type": "Variable"
+      }
+    },
+    "Param:F8D0FDED": {
+      "id": "F8D0FDED",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000220",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "C9DF2974",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:C9DF2974": {
+      "id": "C9DF2974",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000359",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "4E888D51",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "CEF86312",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "28A3148E",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "DC604B87",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "414A2EDD",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:4E888D51": {
+      "id": "4E888D51",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000691",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "OperationHeadquarters",
+      "valueType": {
+        "type": "gamelink",
+        "gameType": "Unit"
+      },
+      "catalogRefs": [
+        {
+          "catalog": "Unit",
+          "entry": "OperationHeadquarters",
+          "path": ""
+        }
+      ]
+    },
+    "Param:CEF86312": {
+      "id": "CEF86312",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000692",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "variable": {
+        "id": "3DF1F8E5",
+        "library": "ARMP",
+        "type": "Variable"
+      }
+    },
+    "Param:28A3148E": {
+      "id": "28A3148E",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000693",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "2E11F6AA",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:2E11F6AA": {
+      "id": "2E11F6AA",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000356",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      }
+    },
+    "Param:DC604B87": {
+      "id": "DC604B87",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000695",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "-;Missile,Dead,Hidden",
+      "valueType": {
+        "type": "unitfilter"
+      }
+    },
+    "Param:414A2EDD": {
+      "id": "414A2EDD",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000694",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "1468BD55",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "FunctionCall:0C2ED70A": {
+      "id": "0C2ED70A",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "C4DC760C",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "356FD088",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ],
+      "subFunctions": [
+        {
+          "id": "F7400CDC",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        },
+        {
+          "id": "3A1E806F",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "A1B37466",
+        "type": "SubFuncType"
+      }
+    },
+    "Param:356FD088": {
+      "id": "356FD088",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "F96B466D",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "variable": {
+        "id": "0DE6C5CA",
+        "library": "ARMP",
+        "type": "Variable"
+      }
+    },
+    "FunctionCall:F7400CDC": {
+      "id": "F7400CDC",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000136",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "C18E52DB",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "B1872907",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "9441B8B5",
+        "type": "SubFuncType"
+      }
+    },
+    "Param:C18E52DB": {
+      "id": "C18E52DB",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000219",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "variable": {
+        "id": "B98EEA82",
+        "library": "ARMP",
+        "type": "Variable"
+      }
+    },
+    "Param:B1872907": {
+      "id": "B1872907",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000220",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "A3DC153C",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:A3DC153C": {
+      "id": "A3DC153C",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000359",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "536465B8",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "265CE83A",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "1D3680BD",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "31B711B8",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "31A777EB",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:536465B8": {
+      "id": "536465B8",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000691",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "BeaconUED",
+      "valueType": {
+        "type": "gamelink",
+        "gameType": "Unit"
+      },
+      "catalogRefs": [
+        {
+          "catalog": "Unit",
+          "entry": "BeaconUED",
+          "path": ""
+        }
+      ]
+    },
+    "Param:265CE83A": {
+      "id": "265CE83A",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000692",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "variable": {
+        "id": "3DF1F8E5",
+        "library": "ARMP",
+        "type": "Variable"
+      }
+    },
+    "Param:1D3680BD": {
+      "id": "1D3680BD",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000693",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "399035C1",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:399035C1": {
+      "id": "399035C1",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000030",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "AEDA4536",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "D61AAE98",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:AEDA4536": {
+      "id": "AEDA4536",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000049",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "C6139A23",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:C6139A23": {
+      "id": "C6139A23",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000083",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "8746EB98",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:8746EB98": {
+      "id": "8746EB98",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000144",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "50A1E3E9",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:50A1E3E9": {
+      "id": "50A1E3E9",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "19CE733E",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      }
+    },
+    "Param:D61AAE98": {
+      "id": "D61AAE98",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000050",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "10.0",
+      "valueType": {
+        "type": "fixed"
+      }
+    },
+    "Param:31B711B8": {
+      "id": "31B711B8",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000695",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "-;Missile,Dead,Hidden",
+      "valueType": {
+        "type": "unitfilter"
+      }
+    },
+    "Param:31A777EB": {
+      "id": "31A777EB",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000694",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "1",
+      "valueType": {
+        "type": "int"
+      }
+    },
+    "FunctionCall:3A1E806F": {
+      "id": "3A1E806F",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000137",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "subFunctions": [
+        {
+          "id": "ECDE45A5",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        },
+        {
+          "id": "1A2701F9",
+          "library": "ARMP",
+          "type": "FunctionCall"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "9441B8B5",
+        "type": "SubFuncType"
+      }
+    },
+    "FunctionCall:ECDE45A5": {
+      "id": "ECDE45A5",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000089",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "704015CF",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "9047B184",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "16F6AB01",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "00000004",
+        "type": "SubFuncType"
+      }
+    },
+    "Param:704015CF": {
+      "id": "704015CF",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000156",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "B8CC2ED4",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:B8CC2ED4": {
+      "id": "B8CC2ED4",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "19CE733E",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      }
+    },
+    "Param:9047B184": {
+      "id": "9047B184",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000157",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "72C7F4D2",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:72C7F4D2": {
+      "id": "72C7F4D2",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "43F16BA5",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "FF2170C3",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "F2719701",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:FF2170C3": {
+      "id": "FF2170C3",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "B796880B",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "WarpUEDBeacon",
+      "valueTypeInfo": "2",
+      "valueType": {
+        "type": "abilcmd"
+      }
+    },
+    "Param:F2719701": {
+      "id": "F2719701",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "32BBED47",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "EFEC6028",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:EFEC6028": {
+      "id": "EFEC6028",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "307ED312",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "ACFBE416",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:ACFBE416": {
+      "id": "ACFBE416",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "17F291FD",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "173ED095",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:173ED095": {
+      "id": "173ED095",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000030",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "F54F029C",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "B9F14A00",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:F54F029C": {
+      "id": "F54F029C",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000049",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "83B58C5A",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:83B58C5A": {
+      "id": "83B58C5A",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000083",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "E0951FE5",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:E0951FE5": {
+      "id": "E0951FE5",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000144",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "2B463BF5",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:2B463BF5": {
+      "id": "2B463BF5",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "19CE733E",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      }
+    },
+    "Param:B9F14A00": {
+      "id": "B9F14A00",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000050",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "7.0",
+      "valueType": {
+        "type": "fixed"
+      }
+    },
+    "Param:16F6AB01": {
+      "id": "16F6AB01",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000158",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "00000041",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "FunctionCall:1A2701F9": {
+      "id": "1A2701F9",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "C439C375",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "4D53E875",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "54E171FD",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "9E78D140",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "00000003",
+        "type": "SubFuncType"
+      }
+    },
+    "Param:4D53E875": {
+      "id": "4D53E875",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "ABB380C4",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "D9D4382E",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:D9D4382E": {
+      "id": "D9D4382E",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "83B4BF45",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "19D9FD56",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "96A0E530",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:19D9FD56": {
+      "id": "19D9FD56",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "4A5B3C88",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "0E62911C",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "Param:96A0E530": {
+      "id": "96A0E530",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "62D9DA63",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "variable": {
+        "id": "B98EEA82",
+        "library": "ARMP",
+        "type": "Variable"
+      }
+    },
+    "Param:54E171FD": {
+      "id": "54E171FD",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "51567265",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "1E7A4625",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "Param:9E78D140": {
+      "id": "9E78D140",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "4A15EC5F",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "0",
+      "valueType": {
+        "type": "int"
+      }
+    },
+    "FunctionCall:80F32DBE": {
+      "id": "80F32DBE",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "DDB3F038",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "B1CD082A",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "326C805E",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "A1B37466",
+        "type": "SubFuncType"
+      }
+    },
+    "Param:B1CD082A": {
+      "id": "B1CD082A",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "B0B64DCE",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "00000064",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "Param:326C805E": {
+      "id": "326C805E",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "4CF40F24",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "variable": {
+        "id": "0DE6C5CA",
+        "library": "ARMP",
+        "type": "Variable"
+      }
+    },
+    "FunctionCall:0C48A98C": {
+      "id": "0C48A98C",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "C439C375",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "393B8D1F",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "14031FD0",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "7A2A7264",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ],
+      "subFunctionType": {
+        "library": "Ntve",
+        "id": "20298AEC",
+        "type": "SubFuncType"
+      }
+    },
+    "Param:393B8D1F": {
+      "id": "393B8D1F",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "ABB380C4",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "A01B1994",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:A01B1994": {
+      "id": "A01B1994",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "83B4BF45",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "C1DDDC13",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "672B1AB3",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:C1DDDC13": {
+      "id": "C1DDDC13",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "4A5B3C88",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "0E62911C",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "Param:672B1AB3": {
+      "id": "672B1AB3",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "62D9DA63",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "8687B6AF",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:8687B6AF": {
+      "id": "8687B6AF",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000359",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      },
+      "parameters": [
+        {
+          "id": "6288C285",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "CA9C253A",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "F8DE8FED",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "7A9C6698",
+          "library": "ARMP",
+          "type": "Param"
+        },
+        {
+          "id": "29061E83",
+          "library": "ARMP",
+          "type": "Param"
+        }
+      ]
+    },
+    "Param:6288C285": {
+      "id": "6288C285",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000691",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "00000231",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "Param:CA9C253A": {
+      "id": "CA9C253A",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000692",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "variable": {
+        "id": "3DF1F8E5",
+        "library": "ARMP",
+        "type": "Variable"
+      }
+    },
+    "Param:F8DE8FED": {
+      "id": "F8DE8FED",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000693",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "functionCall": {
+        "id": "50666AD9",
+        "library": "ARMP",
+        "type": "FunctionCall"
+      }
+    },
+    "FunctionCall:50666AD9": {
+      "id": "50666AD9",
+      "type": "FunctionCall",
+      "library": "ARMP",
+      "functionDef": {
+        "id": "00000356",
+        "library": "Ntve",
+        "type": "FunctionDef"
+      }
+    },
+    "Param:7A9C6698": {
+      "id": "7A9C6698",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000695",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "PreventDefeat;Missile,Dead,Hidden",
+      "valueType": {
+        "type": "unitfilter"
+      }
+    },
+    "Param:29061E83": {
+      "id": "29061E83",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "00000694",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "1",
+      "valueType": {
+        "type": "int"
+      }
+    },
+    "Param:14031FD0": {
+      "id": "14031FD0",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "51567265",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "preset": {
+        "id": "40567BEE",
+        "library": "Ntve",
+        "type": "PresetValue"
+      }
+    },
+    "Param:7A2A7264": {
+      "id": "7A2A7264",
+      "type": "Param",
+      "library": "ARMP",
+      "parameterDef": {
+        "id": "4A15EC5F",
+        "library": "Ntve",
+        "type": "ParamDef"
+      },
+      "value": "0",
+      "valueType": {
+        "type": "int"
+      }
+    }
+  },
+  "patches": [
+    {
+      "parent": "Category:74C1DC67",
+      "field": "items",
+      "refs": [
+        {
+          "type": "Trigger",
+          "id": "D3FED390",
+          "library": "ARMP"
+        }
+      ]
+    },
+    {
+      "parent": "FunctionCall:EA9AF53E",
+      "field": "subFunctions",
+      "refs": [
+        {
+          "type": "FunctionCall",
+          "id": "BBBE7D20",
+          "library": "ARMP"
+        }
+      ]
+    }
+  ],
+  "strings": {
+    "enUS": {
+      "Trigger/Name/lib_ARMP_D3FED390": "UED AI Controller"
+    },
+    "ruRU": {
+      "Trigger/Name/lib_ARMP_D3FED390": "UED AI Controller"
+    }
+  }
+}
