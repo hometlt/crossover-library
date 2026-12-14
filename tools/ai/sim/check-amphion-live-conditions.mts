@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
-const [root,input,wasmPath,output,ai,factsPath]=process.argv.slice(2)
+const [root,input,wasmPath,output,ai,factsPath,race='Xayi']=process.argv.slice(2)
 const mk=path=>import(pathToFileURL(root+'/'+path).href)
 const base='modkit-extensions-blizzard/starcraft2/modules/'
 const rt='multiverse/runtime/'
@@ -25,14 +25,27 @@ const port=await readFile(ai+'/EnginePortSC2.galaxy','utf8')
 const army=await readFile(ai+'/Army.galaxy','utf8')
 const roles=await readFile(ai+'/PortRoles.galaxy','utf8')
 const {getCapturedGalaxyType}=await mk(base+'galaxy/services/runtime/boolean-projection.ts')
-const ability='CatalystPitResearch'
-const research=facts.Xayi.studies.filter(r=>r.command.startsWith(ability+','))
+const controls={
+ Xayi:{ability:'CatalystPitResearch',maker:'CatalystPit',link:'SunkenWarren',structure:'SunkenWarren'},
+ Zerg:{ability:'SpireResearch',maker:'Spire',link:'Alias_Lair',structure:'Lair',alternate:'Hive'}
+}
+const control=controls[race]
+assert.ok(control,'Expected Xayi or Zerg')
+const {ability,maker,link,structure,alternate}=control
+const research=facts[race].studies.filter(r=>r.maker===maker&&r.command.startsWith(ability+','))
+const alias=link!==structure
+const unitCatalog=map.catalogs.find(c=>c.name==='Unit')
+const techMembers=alias?unitCatalog.techAliases.filter(row=>row.aliases.includes(link)):[{id:structure,aliases:[]}]
+assert.ok(techMembers.some(row=>row.id===structure))
+if(alternate)assert.ok(techMembers.some(row=>row.id===alternate))
 const catalogs=map.catalogs.filter(c=>['Abil','Unit','Requirement','RequirementNode'].includes(c.name)).map(c=>{
- const id={Abil:ability,Unit:'SunkenWarren'}[c.name]
- if(id===undefined)return c
- const group=c.classes.find(g=>g.ids.includes(id))
- assert.equal(group.scope,c.name==='Abil'?'CAbilResearch':'CUnit')
- return {...c,ids:[id],classes:[{...group,ids:[id]}]}
+ const ids={Abil:[ability],Unit:techMembers.map(row=>row.id)}[c.name]
+ if(ids===undefined)return c
+ const selected=new Set(ids)
+ const classes=c.classes.map(g=>({...g,ids:g.ids.filter(id=>selected.has(id))})).filter(g=>g.ids.length)
+ assert.equal(classes.reduce((total,g)=>total+g.ids.length,0),ids.length)
+ if(c.name==='Abil')assert.equal(classes[0].scope,'CAbilResearch')
+ return {...c,ids,classes}
 })
 const abil=catalogs.find(c=>c.name==='Abil')
 const rows=research.map(r=>({id:ability,scope:'CAbilResearch',command:Number(r.command.split('Research').at(-1))-1,
@@ -71,8 +84,8 @@ native bool CatalogFieldExists(string scope,string field);
 native string IntToString(int value);
 native int StringFind(string source,string needle,bool caseSensitive);
 // The fixture supplies the known unit and upgrade IDs to the port.
-int libCCAI_port_TypeByLink(string id){if(id=="SunkenWarren"){return 9;}return 0;}
-int libCCAI_port_UpgradeOf(string id){if(id=="XayidFlyerAttacksLevel1"){return 7;}return 0;}
+int libCCAI_port_TypeByLink(string id){if(id=="${link}"){return 9;}return 0;}
+int libCCAI_port_UpgradeOf(string id){if(id=="${research[0].upgrade}"){return 7;}return 0;}
 bool libCCAI_port_NameIs(string id,string link){return id==link;}
 int libCCAI_port_MakeAt(int type,int entry){if(type==10 && entry==0){return 1;}return -1;}
 native int TechTreeUnitCount(int player,string id,int state);
@@ -80,7 +93,7 @@ native int TechTreeUpgradeCount(int player,string id,int state);
 native abilcmd AbilityCommand(string id,int index);
 native order Order(abilcmd command);
 native bool UnitIssueOrder(unit maker,order job,int mode);
-int TechTreeUnitAliasCount(int player,string id,int state){return 0;}
+${alias?'native int TechTreeUnitAliasCount(int player,string id,int state);':'int TechTreeUnitAliasCount(int player,string id,int state){return 0;}'}
 unit libCCAI_port_UnitBy(int uid){return null;}
 bool UnitHasBehavior2(unit who,string name){return false;}
 unit UnitAddOnChild(unit who,int slot){return null;}
@@ -92,25 +105,25 @@ string UnitGetType(unit who){return "";}
  techCan,
  `
 bool Read(){
- libCCAI_port_MakeAbil[1]="CatalystPitResearch";
+ libCCAI_port_MakeAbil[1]="${ability}";
  libCCAI_port_MakeCommand[1]=1;
  libCCAI_port_MakeOwnerOf[1]=10;
  libCCAI_port_ReadConds(1);
  return libCCAI_port_CondTotal[1]==2 &&
   libCCAI_port_CondKindOf[4]==libCCAI_COND_Have && libCCAI_port_CondWhatOf[4]==9 &&
-  libCCAI_port_CondNameOf[4]=="SunkenWarren" &&
+  libCCAI_port_CondNameOf[4]=="${link}" &&
   libCCAI_port_CondKindOf[5]==libCCAI_COND_Upgrade && libCCAI_port_CondWhatOf[5]==7 &&
-  libCCAI_port_CondNameOf[5]=="XayidFlyerAttacksLevel1";
+  libCCAI_port_CondNameOf[5]=="${research[0].upgrade}";
 }
 bool Ready(int player){
  return libCCAI_gf_TechCan(player,-1,10,0);
 }
 bool IssueFirst(unit lab){
- return UnitIssueOrder(lab,Order(AbilityCommand("CatalystPitResearch",0)),c_orderQueueReplace);
+ return UnitIssueOrder(lab,Order(AbilityCommand("${ability}",0)),c_orderQueueReplace);
 }
 bool IssueNext(int player,unit lab){
  if(!Ready(player)){return false;}
- return UnitIssueOrder(lab,Order(AbilityCommand("CatalystPitResearch",1)),c_orderQueueReplace);
+ return UnitIssueOrder(lab,Order(AbilityCommand("${ability}",1)),c_orderQueueReplace);
 }
 `].join('\n')
 const captured=captureGalaxyRuntimeSources([{fileName:'amphion-readconds.galaxy',includeNames:[],text:source}],{root:'amphion-readconds.galaxy',prelude:[]})
@@ -119,18 +132,20 @@ const fn=name=>captured.value.modules[0].functions.find(row=>row.name===name)
 const values=Object.fromEntries(['CatalogFieldValueGet','CatalogFieldValueCount','CatalogEntryIsValid','CatalogEntryClass','CatalogEntryScope','CatalogFieldExists','IntToString','StringFind'].map(name=>[name,fn(name)]))
 const {prepareSc2ResearchProfile,lowerSc2ResearchQueue}=await mk(base+'runtime/services/galaxy-research-natives.ts')
 const {SyntaxKind}=await mk(base+'galaxy/language-core/types.ts')
-const natives=Object.fromEntries(['TechTreeUnitCount','TechTreeUpgradeCount','AbilityCommand','Order','UnitIssueOrder'].map(name=>[name,fn(name)]))
+const natives=Object.fromEntries(['TechTreeUnitCount','TechTreeUpgradeCount','AbilityCommand','Order','UnitIssueOrder',
+ ...(alias?['TechTreeUnitAliasCount']:[])].map(name=>[name,fn(name)]))
 const players={capacity:1,active:[1,2],players:[{nativeId:1,address:'sample/player/one'},{nativeId:2,address:'sample/player/two'}]}
 const owner={packageId:'sample/world',path:'pure.uvb'}
 const ns=data.schema.namespace
-const lab=ns+'/unit/catalyst-pit'
-const warren=ns+'/unit/sunken-warren'
+const lab=ns+'/unit/lab'
+const techUnits=techMembers.map((row,index)=>({...row,def:ns+'/unit/condition-'+index}))
+const structureDef=id=>techUnits.find(row=>row.id===id).def
 const technologies=new Map(research.map((r,i)=>[r.upgrade,ns+'/research/upgrade-'+i]))
-const jobs=prepareSc2ResearchProfile(research,{units:new Map([['CatalystPit',lab]]),technologies})
+const jobs=prepareSc2ResearchProfile(research,{units:new Map([[maker,lab]]),technologies})
 const queue=lowerSc2ResearchQueue({owner,players:players.players.map(p=>p.address),recipes:jobs.recipes})
 const train={producers:4,research:jobs.commands,
- techUnits:[{id:'SunkenWarren',def:warren,aliases:[]}],
- entries:[{ability:'UnusedControlTrain',index:0,producer:lab,product:lab,productId:'CatalystPit',minerals:0,vespene:0,loops:1,queue:1,spawn:{dx:'0',dy:'-1'}}]}
+ techUnits,
+ entries:[{ability:'UnusedControlTrain',index:0,producer:lab,product:lab,productId:maker,minerals:0,vespene:0,loops:1,queue:1,spawn:{dx:'0',dy:'-1'}}]}
 const {quantizeSignedFixedDecimal}=await mk('multiverse/specs/tools/uv-fixed-point.mjs')
 const profile=createSc2SourceProfile({captured:captured.value,nullableStrings:true,stringConcatenation:true,
  quantizeNativeDecimal:s=>quantizeSignedFixedDecimal(s,{fractionalBits:12,totalBits:32,rounding:'nearest-even'}),
@@ -192,7 +207,7 @@ world.spaces[0].startPositions=[]
 const {quantizeFixed64Decimal:q}=await mk('multiverse/specs/tools/uv-fixed-point.mjs')
 const schema={...data.schema,kinds:[...data.schema.kinds,{kind:'unit',version:1,fields:[{name:'healthMax',type:'fixed64',required:true}]},{kind:'research',version:1,fields:[]}]}
 const defs={...data.definitions,definitions:[...data.definitions.definitions,
- ...['catalyst-pit','sunken-warren'].map(name=>({kind:'unit',kindVersion:1,name,fields:{healthMax:q('1000')}})),
+ ...[lab,...techUnits.map(row=>row.def)].map(address=>({kind:'unit',kindVersion:1,name:address.split('/').at(-1),fields:{healthMax:q('1000')}})),
  ...research.map((_,i)=>({kind:'research',kindVersion:1,name:'upgrade-'+i,fields:{}}))]}
 const {receipt}=await verifiedScalarComposition(true,false,{bytes,requires:module.requires.intrinsics,
  registry,granted:['read','mutate','control','present']},true,scenario,world,schema,defs,
@@ -225,9 +240,9 @@ try{
  }
  check('decoded prerequisites',galaxy('Read'),true)
  call('fund',player)
- place(warren,otherPlayer,'3')
+ place(structureDef(structure),otherPlayer,'3')
  check('opponent structure does not satisfy gate',next(),false)
- const firstWarren=place(warren,player,'4')
+ const firstStructure=place(structureDef(structure),player,'4')
  check('own structure without upgrade',next(),false)
  check('blocked orders did not debit minerals',stock(false),BigInt(q('500')))
  check('issue first level',galaxy('IssueFirst',optional),true)
@@ -235,9 +250,10 @@ try{
  finishRecipe(0)
  check('both prerequisites satisfied',ready(),true)
  check('player two cannot reuse player one research',galaxy('Ready',2n),false)
- check('destroy own structure',call('destroy',firstWarren),true)
+ check('destroy own structure',call('destroy',firstStructure),true)
  check('loss of own structure reblocks order',next(),false)
- place(warren,player,'5')
+ place(structureDef(alternate??structure),player,'5')
+ if(alternate)check('alternate completed structure satisfies alias',ready(),true)
  check('issue second level',next(),true)
  check('duplicate while pending',next(),false)
  check('mineral price paid for both levels',stock(false),BigInt(q('225')))
@@ -247,7 +263,7 @@ try{
 }finally{kernel.dispose()}
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 const report={catalog:sha(catalogBytes),facts:sha(factsBytes),map:map.input,wasm:sha(wasm),port:sha(port),army:sha(army),roles:sha(roles),
- uvb:sha(bytes),recipe:rows[1],
+ uvb:sha(bytes),race,recipe:rows[1],structureRequirement:link,forms:techMembers.map(row=>row.id),
  sourceFunctions:['ReadConds','ReadCondAlternatives','MakeConds','CondLeafMet','CondMet','TechCan'],
  world:'WASM entity and research queues',passes}
 await writeFile(output,JSON.stringify(report,null,2)+'\n',{flag:'wx'})
