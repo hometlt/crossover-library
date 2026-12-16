@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { rename } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
+import './sc2-env.mjs'
 import { Sc2Api } from '../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
 const [manifestPath, output, portText = '5697'] = process.argv.slice(2)
 if (!manifestPath || !output || !path.isAbsolute(manifestPath) || !path.isAbsolute(output)) throw new Error('Usage: ABS_MANIFEST ABS_OUTPUT [PORT]')

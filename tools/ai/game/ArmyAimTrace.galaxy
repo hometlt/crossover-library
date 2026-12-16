@@ -1,0 +1,44 @@
+// Observe the existing army state equally in the control and candidate.
+int ck_AimTraceMode = -1;
+int ck_AimTraceAttacks;
+int ck_AimTraceRetreats;
+fixed ck_AimTraceX;
+fixed ck_AimTraceY;
+
+bool ck_AimTrace(bool testConds, bool runActions) {
+    int mode;
+    int attacks;
+    int retreats;
+    fixed x;
+    fixed y;
+    if (!runActions || !libCCAI_EcoActive[1]) { return true; }
+    mode = libCCAI_ArmyMode[1];
+    attacks = libCCAI_ArmyAttacks[1];
+    retreats = libCCAI_ArmyRetreats[1];
+    x = libCCAI_ArmyAimX[1];
+    y = libCCAI_ArmyAimY[1];
+    if (mode == ck_AimTraceMode && attacks == ck_AimTraceAttacks && retreats == ck_AimTraceRetreats &&
+        (mode != libCCAI_ARMY_Attack || libCCAI_port_Distance(x, y, ck_AimTraceX, ck_AimTraceY) <= 2.0)) { return true; }
+    ck_AimTraceMode = mode;
+    ck_AimTraceAttacks = attacks;
+    ck_AimTraceRetreats = retreats;
+    ck_AimTraceX = x;
+    ck_AimTraceY = y;
+    TriggerDebugOutput(3, StringToText("VISE AIM player=1 loop=" + IntToString(FixedToInt(GameGetMissionTime() * 16.0)) +
+        " mode=" + IntToString(mode) + " plan=" + IntToString(libCCAI_ArmyPlan[1]) +
+        " attacks=" + IntToString(attacks) + " retreats=" + IntToString(retreats) +
+        " reason=" + IntToString(libCCAI_ArmyWhyNot[1]) + " island=" + IntToString(libCCAI_ArmyIslandTarget[1]) +
+        " x16=" + IntToString(FixedToInt(16.0 * x)) + " y16=" + IntToString(FixedToInt(16.0 * y)) +
+        " frontX16=" + IntToString(FixedToInt(16.0 * libCCAI_ArmyMidX[1])) +
+        " frontY16=" + IntToString(FixedToInt(16.0 * libCCAI_ArmyMidY[1])) +
+        " foeX16=" + IntToString(FixedToInt(16.0 * libCCAI_ArmyFoeX[1])) +
+        " foeY16=" + IntToString(FixedToInt(16.0 * libCCAI_ArmyFoeY[1])) +
+        " localFoe=" + IntToString(libCCAI_ArmyLocal[1]) + " own=" + IntToString(libCCAI_OwnValue[1])), false);
+    return true;
+}
+
+void ck_InstallAimTrace() {
+    TriggerDebugEnableType(3, true);
+    TriggerDebugSetTypeFile(3, "vise-army-aim-amphion.txt");
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_AimTrace"), 1.0, c_timeGame);
+}

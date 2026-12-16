@@ -1,23 +1,31 @@
 
 int[4] sim_Type;
+bool[4] sim_Unfinished;
 bool[4] sim_Busy;
 int[4] sim_Need;
 int sim_Time;
 int sim_Minerals;
 int sim_Gas;
+int sim_BuildGas;
 int sim_LastUID;
 int sim_LastForm;
 int sim_OrderCalls;
 bool sim_Refuse;
 int sim_RefuseMaker = -1;
 const int libCCAI_MAKE_Build = 2;
+const int libCCAI_MAKE_Attach = 3;
+const int libCCAI_COND_Attached = 2;
+bool sim_AddonExists;
+bool sim_GlobalTech;
+bool sim_AttachRecipe;
+bool sim_AttachTech;
 int[16] libCCAI_TechKnownCount;
 int[1024] libCCAI_TechKnown;
 int[16] libCCAI_EcoMorphMaker;
 int[16] libCCAI_EcoMorphBorn;
 int[16] libCCAI_EcoMorphUntil;
 int[4] libCCAI_port_UnitBorn;
-int[16] libCCAI_TechHold;
+int[16] libCCAI_TechMorphHoldUnit;
 int[16] libCCAI_TechWantA;
 int[16] libCCAI_TechWantB;
 int[16] libCCAI_TechLast;
@@ -25,56 +33,298 @@ int[16] libCCAI_TechMorphs;
 int[16] libCCAI_TechMorphAt;
 int[16] libCCAI_TechMorphPendingForm;
 int[16] libCCAI_TechMorphRejected;
+fixed[2] libCCAI_SiteX;
+fixed[2] libCCAI_SiteY;
 
-bool libCCAI_port_TypeIsStructure(int type) { return type > 0 && type <= 4; }
+bool sim_CatalogMode;
+int sim_TypeLimit;
+bool[128] sim_Structure;
+int[256] sim_Price;
+bool[128] sim_Completed;
+int sim_RecipeCount;
+int[64] sim_From;
+int[64] sim_To;
+int[64] sim_Use;
+bool[64] sim_FeeOnly;
+int[128] sim_Fee;
+int[256] sim_NodeKind;
+int[256] sim_NodeLink;
+int[256] sim_NodeUnlock;
+int[256] sim_NodeState;
+int[256] sim_OperandCount;
+int[2048] sim_Operands;
+int sim_AliasCount;
+int[256] sim_Alias;
+int[256] sim_AliasMember;
+int[4] sim_MorphingInto;
+int[64] libCCAI_port_MorphQueue;
+int[64] libCCAI_port_MorphFirst;
+int[24] libCCAI_port_CondQueue;
+const int c_gameCatalogUnit = 1;
+const int c_gameCatalogAbil = 2;
+const int c_gameCatalogRequirement = 3;
+const int c_gameCatalogRequirementNode = 4;
+const int c_classIdCRequirementAnd = 1;
+const int c_classIdCRequirementCountUnit = 2;
+const int c_playerAny = 16;
+const int c_techCountCompleteOnly = 1;
+
+int MaxI(int a, int b) { if (a > b) { return a; } return b; }
+bool libCCAI_port_Flag(int catalog, int ability, int field) { return sim_FeeOnly[ability - 1]; }
+int CatalogFieldValueGetAsInt(int catalog, int ability, int field, int player) {
+    return sim_Fee[(ability - 1) * 2 + field - 8];
+}
+
+bool libCCAI_port_TypeKnown(int type) { return type > 0 && type < sim_TypeLimit; }
+bool libCCAI_port_TypeIsStructure(int type) {
+    if (sim_CatalogMode) { return libCCAI_port_TypeKnown(type) && sim_Structure[type]; }
+    return type > 0 && type <= 4;
+}
+int libCCAI_port_TypeOf(int token) {
+    if (libCCAI_port_TypeKnown(token)) { return token; }
+    return 0;
+}
+int libCCAI_port_TypeByLink(int token) {
+    int i;
+    for (i = 0; i < sim_AliasCount; i += 1) {
+        if (sim_Alias[i] == token) { return sim_AliasMember[i]; }
+    }
+    return 0;
+}
+bool CatalogEntryIsValid(int catalog, int id) {
+    if (id <= 0) { return false; }
+    if (catalog == c_gameCatalogUnit) { return libCCAI_port_TypeKnown(id); }
+    return id < 256 && sim_NodeKind[id] > 0;
+}
+int CatalogEntryClass(int catalog, int id) { return sim_NodeKind[id]; }
+int libCCAI_port_MorphInfoCount(int ability) {
+    if (ability > 0 && ability <= sim_RecipeCount) { return 1; }
+    return 0;
+}
+int CatalogFieldValueCount(int catalog, int id, int field, int player) {
+    int count;
+    int i;
+    if (catalog == c_gameCatalogRequirementNode) { return sim_OperandCount[id]; }
+    count = 0;
+    for (i = 0; i < sim_RecipeCount; i += 1) {
+        if (sim_From[i] == id) { count += 1; }
+    }
+    return count;
+}
+bool CatalogFieldExists(int id, int field) { return true; }
+int CatalogEntryScope(int catalog, int id) { return id; }
+int CatalogFieldValueGet(int catalog, int id, int field, int player) {
+    int i;
+    int nth;
+    if (catalog == c_gameCatalogAbil) {
+        if (field == 1) { return sim_Use[id - 1]; }
+        return sim_To[id - 1];
+    }
+    if (catalog == c_gameCatalogRequirement) { return id; }
+    if (catalog == c_gameCatalogRequirementNode) {
+        if (field == 4) { return sim_NodeState[id]; }
+        if (field == 5) { return sim_NodeLink[id]; }
+        if (field == 6) { return sim_NodeUnlock[id]; }
+        return sim_Operands[id * 8 + field - 100];
+    }
+    nth = field - 200;
+    for (i = 0; i < sim_RecipeCount; i += 1) {
+        if (sim_From[i] != id) { continue; }
+        if (nth == 0) { return i + 1; }
+        nth -= 1;
+    }
+    return 0;
+}
+int TechTreeUnitCount(int player, int type, int mode) {
+    int i;
+    if (sim_Completed[type]) { return 1; }
+    for (i = 0; i < 4; i += 1) {
+        if (sim_Type[i] == type && !sim_Unfinished[i]) { return 1; }
+    }
+    return 0;
+}
+int TechTreeUnitAliasCount(int player, int token, int mode) {
+    int i;
+    for (i = 0; i < sim_AliasCount; i += 1) {
+        if (sim_Alias[i] == token && TechTreeUnitCount(player, sim_AliasMember[i], mode) > 0) { return 1; }
+    }
+    return 0;
+}
+int libCCAI_port_TypeCost(int type, int kind) {
+    if (sim_CatalogMode) { return sim_Price[type * 2 + kind]; }
+    if (kind == 0) { return 150 * (type - 1); }
+    return 100 * (type - 1);
+}
+
+// INSERT CATALOG ROUTINES
+
 bool libCCAI_port_MorphPending(int player, int form) { return false; }
 bool libCCAI_port_MorphBegun(int player, int form) {
     int i;
-    for (i = 0; i < 4; i += 1) { if (sim_Type[i] == form) { return true; } }
+    for (i = 0; i < 4; i += 1) {
+        if (sim_Type[i] == form || (sim_CatalogMode && sim_MorphingInto[i] == form)) { return true; }
+    }
     return false;
 }
 int libCCAI_port_UnitAt(int player, int index) { return index; }
 int libCCAI_port_UnitExactType(int uid) { return sim_Type[uid]; }
+fixed libCCAI_port_UnitX(int uid) { if (uid == 0) { return 4.0; } return 40.0; }
+fixed libCCAI_port_UnitY(int uid) { return 0.0; }
+fixed libCCAI_port_Distance(fixed x, fixed y, fixed tx, fixed ty) { if (x > tx) { return x - tx; } return tx - x; }
 int libCCAI_port_UnitType(int uid) {
     if (sim_Type[uid] == 2 || sim_Type[uid] == 3) { return 1; }
     return sim_Type[uid];
 }
 int libCCAI_port_StructureMorphNext(int type, int goal) {
+    if (sim_CatalogMode && type != goal) { return libCCAI_port_WalkStructureMorphs(type, goal); }
     if (type == 1 && (goal == 2 || goal == 3)) { return 2; }
     if (type == 2 && goal == 3) { return 3; }
     return 0;
 }
-bool libCCAI_port_UnitReady(int uid) { return sim_Type[uid] > 0; }
+bool libCCAI_port_UnitReady(int uid) { return sim_Type[uid] > 0 && !sim_Unfinished[uid]; }
 bool libCCAI_port_UnitBusy(int uid) { return sim_Busy[uid]; }
-int libCCAI_port_StructureMorphGate(int player, int from, int form) { return sim_Need[form]; }
-int libCCAI_port_MorphCost(int from, int form, int kind) {
-    if (kind == 0) { return 150; }
-    return 100;
+int libCCAI_port_StructureMorphGate(int player, int from, int form) {
+    if (sim_CatalogMode) { return sim_CatalogMorphGate(player, from, form); }
+    return sim_Need[form];
 }
 int libCCAI_gf_ArmyMoney(int player, int keep) { return sim_Minerals - keep; }
-int libCCAI_port_Stock(int player, int kind) { return sim_Gas; }
+int libCCAI_gf_EcoSpendableGas(int player) {
+    if (sim_Gas < sim_BuildGas) { return 0; }
+    return sim_Gas - sim_BuildGas;
+}
 int libCCAI_port_Time() { return sim_Time; }
 int libCCAI_gf_TechMakerOf(int player, int product, int kind) { return -1; }
 bool libCCAI_gf_TechGasUnavailable(int player, int gas) { return false; }
 bool libCCAI_port_OrderMorph(int uid, int form) {
+    int from;
+    int minerals;
+    int gas;
     sim_OrderCalls += 1;
     sim_LastUID = uid;
     sim_LastForm = form;
-    return !sim_Refuse && sim_RefuseMaker != uid;
+    if (sim_Refuse || sim_RefuseMaker == uid) { return false; }
+    if (!sim_CatalogMode) { return true; }
+    from = sim_Type[uid];
+    if (sim_Busy[uid] || libCCAI_port_StructureMorphGate(1, from, form) != 0) { return false; }
+    minerals = libCCAI_port_MorphCost(from, form, 0);
+    gas = libCCAI_port_MorphCost(from, form, 1);
+    if (sim_Minerals < minerals || sim_Gas < gas) { return false; }
+    sim_Minerals -= minerals;
+    sim_Gas -= gas;
+    sim_Busy[uid] = true;
+    sim_MorphingInto[uid] = form;
+    return true;
+}
+
+int libCCAI_port_MakeConds(int type, int entry) {
+    if (entry == 0) { return 2; }
+    return 1;
+}
+int libCCAI_port_MakeCondKind(int type, int entry, int index) {
+    if (entry == 0 && index == 0) { return libCCAI_COND_Attached; }
+    return 1;
+}
+int libCCAI_port_MakeCondWhat(int player, int type, int entry, int index) { return 5; }
+int libCCAI_gf_TechEntryOf(int type, int product, int kind) {
+    if (product == 5 && kind == libCCAI_MAKE_Attach && sim_AttachRecipe) { return 1; }
+    return -1;
+}
+bool libCCAI_port_CondMet(int player, int uid, int type, int entry, int index) {
+    if (entry == 1) { return sim_AttachTech; }
+    if (index == 0) { return sim_AddonExists; }
+    return sim_GlobalTech;
 }
 
 // INSERT ROUTINE
 
 void sim_SetUnit(int index, int type, bool busy) { sim_Type[index] = type; sim_Busy[index] = busy; }
+void sim_SetUnfinished(int index, bool unfinished) { sim_Unfinished[index] = unfinished; }
 void sim_Resources(int minerals, int gas) { sim_Minerals = minerals; sim_Gas = gas; }
+void sim_ReserveGas(int gas) { sim_BuildGas = gas; }
 void sim_Clock(int now) { sim_Time = now; }
 void sim_Gate(int form, int prerequisite) { sim_Need[form] = prerequisite; }
 void sim_SetRefused(bool refused) { sim_Refuse = refused; }
 void sim_RefuseUnit(int uid) { sim_RefuseMaker = uid; }
-int sim_Request() { return libCCAI_gf_TechStructureMorph(1, 3, 0, 4); }
+int sim_Request() { libCCAI_TechMorphHoldUnit[1] = 0; return libCCAI_gf_TechStructureMorph(1, 3, 0, 4); }
+int sim_RequestLocal() { return libCCAI_gf_TechStructureMorphGoalAt(1, 3, 0, 4, true, 0); }
 int sim_Accepted() { return libCCAI_TechMorphs[1]; }
 int sim_Rejected() { return libCCAI_TechMorphRejected[1]; }
 int sim_LastOrder() { return sim_LastUID * 10 + sim_LastForm; }
 int sim_Orders() { return sim_OrderCalls; }
 int sim_Want() { return libCCAI_TechWantA[1] * 1000 + libCCAI_TechWantB[1]; }
-int sim_Hold() { return libCCAI_TechHold[1]; }
+int sim_Hold() { return libCCAI_TechMorphHoldUnit[1]; }
+void sim_LoadCatalog(int types) {
+    int i;
+    sim_CatalogMode = true;
+    sim_TypeLimit = types;
+    sim_RecipeCount = 0;
+    sim_AliasCount = 0;
+    for (i = 0; i < 256; i += 1) { sim_NodeKind[i] = 0; }
+}
+void sim_CatalogType(int type, bool structure, int minerals, int gas) {
+    sim_Structure[type] = structure;
+    sim_Price[type * 2] = minerals;
+    sim_Price[type * 2 + 1] = gas;
+}
+void sim_CatalogRecipe(int from, int to, int use, bool feeOnly, int minerals, int gas) {
+    sim_From[sim_RecipeCount] = from;
+    sim_To[sim_RecipeCount] = to;
+    sim_Use[sim_RecipeCount] = use;
+    sim_FeeOnly[sim_RecipeCount] = feeOnly;
+    sim_Fee[sim_RecipeCount * 2] = minerals;
+    sim_Fee[sim_RecipeCount * 2 + 1] = gas;
+    sim_RecipeCount += 1;
+}
+void sim_CatalogNode(int id, int kind, int link, int unlock, bool complete, int operands) {
+    sim_NodeKind[id] = kind;
+    sim_NodeLink[id] = link;
+    sim_NodeUnlock[id] = unlock;
+    sim_NodeState[id] = 0;
+    if (complete) { sim_NodeState[id] = 1; }
+    sim_OperandCount[id] = operands;
+}
+void sim_CatalogOperand(int node, int index, int operand) { sim_Operands[node * 8 + index] = operand; }
+void sim_CatalogAlias(int token, int member) {
+    sim_Alias[sim_AliasCount] = token;
+    sim_AliasMember[sim_AliasCount] = member;
+    sim_AliasCount += 1;
+}
+void sim_ResetCatalogProbe(int origin) {
+    int i;
+    for (i = 0; i < sim_TypeLimit; i += 1) { sim_Completed[i] = false; }
+    for (i = 0; i < 4; i += 1) {
+        sim_Type[i] = 0;
+        sim_MorphingInto[i] = 0;
+        sim_Unfinished[i] = false;
+        sim_Busy[i] = false;
+    }
+    sim_Type[0] = origin;
+    sim_Time = 100;
+    sim_Minerals = 2000;
+    sim_Gas = 2000;
+    sim_BuildGas = 0;
+    sim_Refuse = false;
+    sim_RefuseMaker = -1;
+    sim_OrderCalls = 0;
+    libCCAI_EcoMorphUntil[1] = 0;
+    libCCAI_TechMorphAt[1] = 0;
+    libCCAI_TechMorphPendingForm[1] = 0;
+    libCCAI_TechMorphs[1] = 0;
+}
+int sim_RequestGoal(int goal) { return libCCAI_gf_TechStructureMorph(1, goal, 0, 4); }
+void sim_CompleteTech(int type) { sim_Completed[type] = true; }
+void sim_FinishMorph() {
+    sim_Type[0] = sim_MorphingInto[0];
+    sim_MorphingInto[0] = 0;
+    sim_Busy[0] = false;
+}
+int sim_Origin() { return sim_Type[0]; }
+int sim_MineralsLeft() { return sim_Minerals; }
+int sim_GasLeft() { return sim_Gas; }
+bool sim_NeedsAddon(bool attached, bool globalTech, bool recipe, bool attachTech) {
+    sim_AddonExists = attached;
+    sim_GlobalTech = globalTech;
+    sim_AttachRecipe = recipe;
+    sim_AttachTech = attachTech;
+    return libCCAI_gf_ArmyNeedsAddon(1, 0, 1, 0);
+}

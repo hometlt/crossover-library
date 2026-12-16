@@ -1,28 +1,29 @@
 // Upgrades: a tactics script of the universal AI (game build only), for any race.
 //
 // This owns optional research when enabled; the core still researches unlocks in tech chains.
-// It keeps the army's upgrades going from ug_From on:
+// It keeps the army's upgrades going from ug_From on, or earlier for a funded field army:
 //   - an upgrade is worth the army units it affects (the catalog's explicit list, or direct unit effects):
 //     every free structure that can research one starts the one worth most, when the money is
 //     there beyond what the economy keeps (ArmyKeep) and its gas;
 //   - one whose requirement is missing (level 2 asks for an armory or a lair) has that got (the
 //     core's chain, TechDo), one at a time;
-//   - with ug_Halls halls, the structure whose research is worth most to the army (of the types
+//   - with ug_Halls halls or the early budget, the structure whose research is worth most to the army (of the types
 //     the player can build) is built when there is none: a second one with one hall more.
 // Nothing is named: a forge, an engineering bay, an evolution chamber all come out of this.
 // Available research and prerequisite chains are ranked separately. Research without unit
 // metadata uses surplus only after the ranked choices.
 
-// From 8:00 (was 3:30: two engineering bays and their upgrades stood at 4:00 and 5:00 while the army was 4 units at
-// 7:00 against the enemy's 14: the user, too early a move to tech), and not while the army is behind.
+// Default 8:00. Avoid opening multiple optional branches before that point.
 const int libCCAI_ug_From = 480;
 const int libCCAI_ug_Halls = 2;
 const int libCCAI_ug_Planned = 12;
 trigger libCCAI_ug_Tick;
 // Owned army units and the next production mix, weighted by type for this step.
 int[2048] libCCAI_ug_Count;
-int[2048] libCCAI_ug_PlannedWeight;
+int[480] libCCAI_ug_PlannedWeight;
 int[2048] libCCAI_ug_CountEpoch;
+int[2048] libCCAI_ug_FieldEpoch;
+int[512] libCCAI_ug_BeneficiaryEpoch;
 int[2048] libCCAI_ug_AffectedEpoch;
 int[2048] libCCAI_ug_Forms;
 int[2048] libCCAI_ug_FormEpoch;
@@ -132,7 +133,6 @@ void libCCAI_ug_AddWeight(int exactType, int weight) {
     if (libCCAI_ug_CountEpoch[type] != libCCAI_ug_Census) {
         libCCAI_ug_CountEpoch[type] = libCCAI_ug_Census;
         libCCAI_ug_Count[type] = 0;
-        libCCAI_ug_PlannedWeight[type] = 0;
     }
     libCCAI_ug_Count[type] = libCCAI_ug_Count[type] + weight;
 }
@@ -252,6 +252,7 @@ int libCCAI_ug_ReadTraining(string reference, string operation, fixed value, str
     if (operation == "Subtract") { after = before - value; }
     else if (operation == "Add") { after = before + value; }
     else if (operation == "Multiply") { after = before * value; }
+    else if (operation == "AddBaseMultiply") { after = before + before * value; }
     else if (operation == "Set") { after = value; }
     if (after < 0.0 || after >= before) { return count; }
     units = info + ".Unit";
@@ -259,8 +260,8 @@ int libCCAI_ug_ReadTraining(string reference, string operation, fixed value, str
     for (i = 0; i < n; i += 1) {
         product = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, units + "[" + IntToString(i) + "]", c_playerAny));
         if (product <= 0) { continue; }
-        DataTableSetInt(true, key + "Train/" + IntToString(count), product);
-        count += 1;
+        DataTableSetBool(true, key + "Train/" + abil + "/" + IntToString(command - 1), true);
+        return count + 1;
     }
     return count;
 }
@@ -308,10 +309,12 @@ void libCCAI_ug_ReadDirect(int upgrade, string name, string key) {
 }
 
 // What an upgrade is worth now: the player's fighters it affects.
-int libCCAI_ug_Worth(int upgrade) {
+int libCCAI_ug_Worth(int p, int upgrade) {
     int k;
     int n;
     int t;
+    int at;
+    int recipe;
     int exactType;
     int worth;
     string name;
@@ -335,6 +338,7 @@ int libCCAI_ug_Worth(int upgrade) {
         t = libCCAI_port_TypeBase(t);
         if (t <= 0 || t >= 2048 || libCCAI_ug_CountEpoch[t] != libCCAI_ug_Census || libCCAI_ug_AffectedEpoch[t] == libCCAI_ug_Valuation) { continue; }
         libCCAI_ug_AffectedEpoch[t] = libCCAI_ug_Valuation;
+        if (libCCAI_ug_FieldEpoch[t] == libCCAI_ug_Census) { libCCAI_ug_BeneficiaryEpoch[upgrade] = libCCAI_ug_Census; }
         worth += libCCAI_ug_Count[t];
     }
     if (direct && (libCCAI_ug_WeaponEffects[upgrade] || libCCAI_ug_LinkedEffects[upgrade]) && libCCAI_ug_FormCensus == libCCAI_ug_Census) {
@@ -345,17 +349,19 @@ int libCCAI_ug_Worth(int upgrade) {
             if (libCCAI_ug_HasAffectedWeapon(exactType, key, libCCAI_ug_LinkedEffects[upgrade])) {
                 // Unresolved spell effects retain the surplus path until a weapon link is known.
                 libCCAI_ug_WeaponEffects[upgrade] = true;
+                if (libCCAI_ug_FieldEpoch[t] == libCCAI_ug_Census) { libCCAI_ug_BeneficiaryEpoch[upgrade] = libCCAI_ug_Census; }
                 worth += libCCAI_ug_FormWeight[exactType];
             }
         }
     }
-    // A shorter train time matters to future production, not to fighters already complete.
-    if (direct && n == 0 && !libCCAI_ug_WeaponEffects[upgrade]) {
-        for (k = 0; k < libCCAI_ug_TrainingCount[upgrade]; k += 1) {
-            t = libCCAI_port_TypeBase(DataTableGetInt(true, key + "Train/" + IntToString(k)));
-            if (t <= 0 || t >= 2048 || libCCAI_ug_CountEpoch[t] != libCCAI_ug_Census || libCCAI_ug_AffectedEpoch[t] == libCCAI_ug_Valuation) { continue; }
-            libCCAI_ug_AffectedEpoch[t] = libCCAI_ug_Valuation;
-            worth += libCCAI_ug_PlannedWeight[t];
+    // Only forecast production through the affected ability and command benefits from faster training.
+    if (direct && n == 0 && !libCCAI_ug_WeaponEffects[upgrade] && libCCAI_ug_TrainingCount[upgrade] > 0) {
+        for (at = p * 30; at < p * 30 + libCCAI_OptCount[p]; at += 1) {
+            if (libCCAI_ug_PlannedWeight[at] <= 0) { continue; }
+            recipe = libCCAI_port_MakeAt(libCCAI_OptReadyMaker[at], libCCAI_OptReadyEntry[at]);
+            if (recipe < 0 || libCCAI_port_MakeKindOf[recipe] != libCCAI_MAKE_Train) { continue; }
+            if (DataTableGetBool(true, key + "Train/" + libCCAI_port_MakeAbil[recipe] + "/" +
+                IntToString(libCCAI_port_MakeCommand[recipe]))) { worth += libCCAI_ug_PlannedWeight[at]; }
         }
     }
     libCCAI_ug_WorthEpoch[upgrade] = libCCAI_ug_Census;
@@ -382,7 +388,7 @@ int libCCAI_ug_TypeWorth(int p, int type, bool uncoveredOnly) {
         if (upgrade <= 0 || upgrade > libCCAI_port_UpgTotal) { continue; }
         if (uncoveredOnly && libCCAI_ug_ProducerEpoch[upgrade] == libCCAI_ug_Census) { continue; }
         if (libCCAI_port_UpgradeBegun(p, upgrade)) { continue; }
-        w = libCCAI_ug_Worth(upgrade);
+        w = libCCAI_ug_Worth(p, upgrade);
         if (w > best) { best = w; }
     }
     return best;
@@ -398,7 +404,7 @@ int libCCAI_ug_BuildChoice(int p, bool uncoveredOnly, int now) {
     int bestType;
     bestScore = 0;
     bestType = 0;
-    for (i = 0; i < libCCAI_TechKnownCount[p]; i += 1) {
+    for (i = 0; i < libCCAI_TechResearchKnownCount[p]; i += 1) {
         type = libCCAI_TechKnown[p * 64 + i];
         if (!libCCAI_port_TypeIsStructure(type) || now < DataTableGetInt(true, libCCAI_ug_BuildWaitKey(p, type))) { continue; }
         score = libCCAI_ug_TypeWorth(p, type, uncoveredOnly);
@@ -407,7 +413,42 @@ int libCCAI_ug_BuildChoice(int p, bool uncoveredOnly, int now) {
     return bestType;
 }
 bool libCCAI_ug_TryBuild(int p, int type, int count, bool more, int now) {
+    int mk;
+    int maker;
+    int uid;
+    if (!more && libCCAI_gf_TechStudyWait(p, type, count, 0, false)) {
+        libCCAI_ug_BuildAt[p] = now + 3;
+        return true;
+    }
+    // Other structures can occupy the only yard until their paid preparation is placed.
+    // Review the first lab again when the yard has had a chance to free its queue.
+    if (!more && libCCAI_EcoHalls[p] == 1 && libCCAI_ModelType[p * 8 + libCCAI_ROLE_Deployed] > 0) {
+        mk = libCCAI_gf_TechPreferReadyMaker(p, type, libCCAI_MAKE_Build, count);
+        if (mk >= 0) {
+            maker = libCCAI_TechKnown[p * 64 + mk / 256];
+            if (maker == libCCAI_ModelType[p * 8 + libCCAI_ROLE_Deployed]) {
+                uid = libCCAI_gf_TechUnitForEntry(p, maker, mk % 256, false, count, true);
+                if (uid >= 0 && (libCCAI_port_UnitPreparing(uid) > 0 || libCCAI_port_UnitHolding(uid) > 0)) {
+                    libCCAI_ug_BuildAt[p] = now + 3;
+                    return false;
+                }
+            }
+        }
+    }
     if (!libCCAI_gf_TechDo(p, type, -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, more)) {
+        // A reachable first lab short of gas can be reviewed on the next research tick.
+        if (!more) {
+            mk = libCCAI_gf_TechPreferReadyMaker(p, type, libCCAI_MAKE_Build, count);
+            if (mk >= 0) {
+                maker = libCCAI_TechKnown[p * 64 + mk / 256];
+                if (libCCAI_port_MakeCost(maker, mk % 256, 1) > libCCAI_gf_EcoSpendableGas(p) &&
+                    libCCAI_gf_TechHasReady(p, maker, count)) {
+                    libCCAI_ug_BuildAt[p] = now + 3;
+                    DataTableSetInt(true, libCCAI_ug_BuildWaitKey(p, type), now + 3);
+                    return false;
+                }
+            }
+        }
         // Keep the next build window open to a different research branch.
         DataTableSetInt(true, libCCAI_ug_BuildWaitKey(p, type), now + 60);
         return false;
@@ -428,11 +469,13 @@ void libCCAI_ug_AddPlan(int p, int now) {
     int share;
     int assigned;
     int next;
-    int type;
     first = p * 30;
     end = first + libCCAI_OptCount[p];
     total = 0;
-    for (at = first; at < end; at += 1) { total += libCCAI_ug_PlanWeight(at, now); }
+    for (at = first; at < end; at += 1) {
+        libCCAI_ug_PlannedWeight[at] = 0;
+        total += libCCAI_ug_PlanWeight(at, now);
+    }
     if (total <= 0) { return; }
     share = 0;
     assigned = 0;
@@ -440,12 +483,36 @@ void libCCAI_ug_AddPlan(int p, int now) {
         share += libCCAI_ug_PlanWeight(at, now);
         next = libCCAI_ug_Planned * share / total;
         if (next > assigned) {
-            type = libCCAI_port_TypeBase(libCCAI_OptType[at]);
             libCCAI_ug_AddWeight(libCCAI_OptType[at], next - assigned);
-            if (type > 0 && type < 2048) { libCCAI_ug_PlannedWeight[type] = libCCAI_ug_PlannedWeight[type] + next - assigned; }
+            libCCAI_ug_PlannedWeight[at] = next - assigned;
             assigned = next;
         }
     }
+}
+
+// A busy research facility can use the build window for an independent global prerequisite.
+bool libCCAI_ug_CanPlanBusy(int p, int uid, int type, int entry) {
+    int n;
+    int i;
+    int kind;
+    int form;
+    bool needsBuilding;
+    needsBuilding = false;
+    n = libCCAI_port_MakeConds(type, entry);
+    for (i = 0; i < n; i += 1) {
+        if (libCCAI_port_CondMet(p, uid, type, entry, i)) { continue; }
+        if (libCCAI_port_MakeCondAlternativePending(p, type, entry, i)) { continue; }
+        kind = libCCAI_port_MakeCondKind(type, entry, i);
+        if (kind == libCCAI_COND_Upgrade) {
+            if (!libCCAI_port_UpgradeQueued(p, libCCAI_port_MakeCondWhat(p, type, entry, i))) { return false; }
+            continue;
+        }
+        if (kind != libCCAI_COND_Have) { return false; }
+        form = libCCAI_gf_TechConditionForm(p, type, entry, i);
+        if (form <= 0) { return false; }
+        if (!libCCAI_port_MorphBegun(p, form)) { needsBuilding = true; }
+    }
+    return needsBuilding;
 }
 
 void libCCAI_ug_Player(int p) {
@@ -472,18 +539,31 @@ void libCCAI_ug_Player(int p) {
     int utilityEntry;
     int money;
     int gas;
+    int costGas;
+    int shortGas;
+    int shortGasWeight;
+    int demandGas;
+    int demandWeight;
+    int pendingGas;
+    int preparing;
+    int pendingWeight;
     int worker;
     int now;
     int recipe;
     unit maker;
+    bool ready;
     bool free;
     bool counted;
     bool readyRelevant;
     bool canBuild;
     bool more;
     now = libCCAI_port_Time();
+    libCCAI_EcoUpgradeGasTarget[p] = 0;
+    libCCAI_StudyUntil[p] = 0;
     if (!libCCAI_ug_Resolve(p, now)) { return; }
-    if (now < libCCAI_ug_From || libCCAI_EcoHome[p] == 0 || libCCAI_EcoArmyFirst[p] || libCCAI_bo_Active(p)) { return; }
+    if (libCCAI_EcoHome[p] == 0 || libCCAI_EcoArmyFirst[p] || libCCAI_bo_Active(p)) { return; }
+    if (now < libCCAI_ug_From && (!libCCAI_gf_TechEarlyStudy(p, false) ||
+        libCCAI_TechWantA[p] > 0 || libCCAI_TechWantB[p] > 0)) { return; }
     worker = libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker];
     count = libCCAI_port_UnitCount(p);
     libCCAI_ug_Census += 1;
@@ -492,11 +572,14 @@ void libCCAI_ug_Player(int p) {
         exactType = libCCAI_port_UnitExactType(u);
         t = libCCAI_port_TypeBase(exactType);
         if (t <= 0 || t >= 2048 || t == worker || libCCAI_port_TypeIsStructure(t) || !libCCAI_port_UnitReady(u)) { continue; }
+        if (libCCAI_gf_ModelEconomyBuilder(p, t)) { continue; }
         if (libCCAI_port_TypeAttacks(t)) {
             // Expensive fighters contribute more, with a cap so a few units cannot crowd out the army.
             libCCAI_ug_AddWeight(exactType, MaxI(1, MinI(6, libCCAI_gf_ArmyValue(t) / 100)));
         }
         else if (libCCAI_gf_ArmyOptionOf(p, t) >= 0) { libCCAI_ug_AddWeight(exactType, 1); }
+        else { continue; }
+        libCCAI_ug_FieldEpoch[t] = libCCAI_ug_Census;
     }
     // Share a fixed forecast across production-ready options in proportion to the live army plan.
     libCCAI_ug_AddPlan(p, now);
@@ -514,21 +597,43 @@ void libCCAI_ug_Player(int p) {
     utilityType = 0;
     utilityEntry = -1;
     readyRelevant = false;
+    shortGas = 0;
+    shortGasWeight = 0;
+    demandGas = 0;
+    demandWeight = 0;
+    pendingGas = 0;
+    pendingWeight = 0;
     // The army has already reserved money for the next production prerequisite.
     money = libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) - libCCAI_TechWantA[p];
-    gas = libCCAI_port_Stock(p, 1) - libCCAI_TechWantB[p];
+    gas = libCCAI_gf_EcoSpendableGas(p) - libCCAI_TechWantB[p];
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
         t = libCCAI_port_UnitExactType(u);
+        preparing = 0;
+        if (libCCAI_port_TypeIsStructure(t)) {
+            preparing = libCCAI_port_UnitPreparing(u);
+            if (preparing == 0) { preparing = libCCAI_port_UnitHolding(u); }
+        }
+        if (preparing > 0) {
+            e = libCCAI_gf_TechStudyPreview(p, preparing);
+            if (e >= 0) {
+                w = libCCAI_ug_Worth(p, libCCAI_port_MakeProduct(preparing, e));
+                if (w > pendingWeight) {
+                    pendingWeight = w;
+                    pendingGas = libCCAI_port_MakeCost(preparing, e, 1);
+                }
+            }
+        }
         makes = libCCAI_port_TypeMakes(t);
         if (makes == 0) { continue; }
         counted = false;
-        free = libCCAI_port_UnitReady(u) && libCCAI_port_UnitIdle(u);
+        ready = libCCAI_port_UnitReady(u);
+        free = ready && libCCAI_port_UnitIdle(u);
         for (e = 0; e < makes; e += 1) {
             if (libCCAI_port_MakeKind(t, e) != libCCAI_MAKE_Research) { continue; }
             upgrade = libCCAI_port_MakeProduct(t, e);
             if (upgrade <= 0 || upgrade > libCCAI_port_UpgTotal || libCCAI_port_UpgradeBegun(p, upgrade)) { continue; }
-            w = libCCAI_ug_Worth(upgrade);
+            w = libCCAI_ug_Worth(p, upgrade);
             if (w <= 0) {
                 if (utilityU < 0 && money > libCCAI_ARMY_Spare && free &&
                     !libCCAI_ug_Blocked(p, libCCAI_port_UnitBy(u), libCCAI_port_MakeAt(t, e), now) &&
@@ -540,22 +645,62 @@ void libCCAI_ug_Player(int p) {
             libCCAI_ug_ProducerEpoch[upgrade] = libCCAI_ug_Census;
             // A structure that researches for the army (built or going up).
             if (!counted) { have += 1; counted = true; }
-            if (!free) { continue; }
+            if (!ready) {
+                if (w > pendingWeight && libCCAI_gf_TechStudyPending(p, u, t, e)) {
+                    pendingWeight = w;
+                    pendingGas = libCCAI_port_MakeCost(t, e, 1);
+                }
+                continue;
+            }
             recipe = libCCAI_port_MakeAt(t, e);
             maker = libCCAI_port_UnitBy(u);
             if (libCCAI_gf_TechCan(p, u, t, e)) {
+                if (!free) { continue; }
                 if (libCCAI_ug_Blocked(p, maker, recipe, now)) { continue; }
+                // The plan can prepare the laboratory. Leave the purchase budget
+                // to the first beneficiary until one is on the field. Faster
+                // training itself helps create that first unit.
+                if (libCCAI_ug_BeneficiaryEpoch[upgrade] != libCCAI_ug_Census &&
+                    libCCAI_ug_TrainingCount[upgrade] == 0) { continue; }
                 readyRelevant = true;
-                if (w <= bestW || money < libCCAI_port_MakeCost(t, e, 0) || gas < libCCAI_port_MakeCost(t, e, 1)) { continue; }
+                costGas = libCCAI_port_MakeCost(t, e, 1);
+                if (costGas > 0 && gas < costGas) {
+                    // Gas income has a longer lead time than the next army order.
+                    // Publish demand even if minerals are temporarily short.
+                    if (w > demandWeight || (w == demandWeight && costGas < demandGas)) {
+                        demandGas = costGas;
+                        demandWeight = w;
+                    }
+                    if (money >= libCCAI_port_MakeCost(t, e, 0) &&
+                        (w > shortGasWeight || (w == shortGasWeight && costGas < shortGas))) {
+                        shortGas = costGas;
+                        shortGasWeight = w;
+                    }
+                    continue;
+                }
+                if (money < libCCAI_port_MakeCost(t, e, 0) || gas < costGas) { continue; }
+                if (w <= bestW) { continue; }
                 bestW = w; bestU = u; bestE = e; bestType = t;
             }
-            else if (w > chainW && !libCCAI_ug_CoolingDown(p, maker, recipe, now, true)) {
+            else if (w > chainW && !libCCAI_ug_CoolingDown(p, maker, recipe, now, true) &&
+                     (free || libCCAI_ug_CanPlanBusy(p, u, t, e))) {
                 chainW = w; chainU = u; chainE = e; chainType = t;
             }
         }
     }
     if (bestU >= 0) {
         libCCAI_ug_Request(p, bestU, bestType, bestE, false, now);
+        return;
+    }
+    if (demandGas > 0) { libCCAI_EcoUpgradeGasTarget[p] = libCCAI_TechWantB[p] + demandGas; }
+    if (shortGas > 0) {
+        if (libCCAI_gf_TechStudyWait(p, 0, count, shortGas, false)) { return; }
+    }
+    if (pendingGas > 0 && libCCAI_gf_TechStudyWait(p, 0, count, pendingGas, true)) { return; }
+    if (now < libCCAI_ug_From && !libCCAI_gf_TechEarlyStudy(p, true)) {
+        if (have == 0 && now >= libCCAI_ug_BuildAt[p] && libCCAI_ModelType[p * 8 + libCCAI_ROLE_Deployed] > 0) {
+            libCCAI_gf_TechStudyReview(p, libCCAI_ug_BuildChoice(p, true, now), count);
+        }
         return;
     }
     // Other research may spend after the current production chain has been satisfied.
@@ -569,14 +714,15 @@ void libCCAI_ug_Player(int p) {
         // A failed chain must leave room for other research on the next step.
         libCCAI_ug_Reject(p, libCCAI_port_UnitBy(chainU), libCCAI_port_MakeAt(chainType, chainE), now, true);
     }
-    canBuild = libCCAI_EcoHalls[p] >= libCCAI_ug_Halls && now >= libCCAI_ug_BuildAt[p];
+    canBuild = (libCCAI_EcoHalls[p] >= libCCAI_ug_Halls || libCCAI_gf_TechEarlyStudy(p, true)) && now >= libCCAI_ug_BuildAt[p];
     bestType = 0;
-    if (canBuild) {
+    if (canBuild && (libCCAI_EcoHalls[p] >= libCCAI_ug_Halls || have == 0)) {
         libCCAI_ug_BuildAt[p] = now + 20;
         // Open a missing research branch before starting optional research with unknown targets.
         bestType = libCCAI_ug_BuildChoice(p, true, now);
         if (bestType != 0 && libCCAI_ug_TryBuild(p, bestType, count, false, now)) { return; }
     }
+    if (now < libCCAI_ug_From) { return; }
     if (!readyRelevant && chainU < 0 && utilityU >= 0) {
         libCCAI_ug_Request(p, utilityU, utilityType, utilityEntry, true, now);
         return;

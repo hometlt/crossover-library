@@ -4,6 +4,7 @@ import { rename } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
+import './sc2-env.mjs'
 import { Sc2Api } from '../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
 const [matchReportPath, output, portText = '5697'] = process.argv.slice(2)
 if (!matchReportPath || !output || !path.isAbsolute(matchReportPath) || !path.isAbsolute(output)) throw new Error('Usage: ABS_MATCH_REPORT ABS_OUTPUT [PORT]')

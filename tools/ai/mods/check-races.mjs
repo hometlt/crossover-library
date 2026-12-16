@@ -3,7 +3,9 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { parseCatalogXmlElements } from 'file:///C:/MODDING/modkit-extensions-blizzard/starcraft2/dist/modules/data/shared/catalog-engine/xml/index.js'
+import { modkit } from '../workspace.mjs'
+import { OPENING_ROLES } from '../game/race-config.mjs'
+const { parseCatalogXmlElements } = await import(modkit('modkit-extensions-blizzard/starcraft2/dist/modules/data/shared/catalog-engine/xml/index.js'))
 
 const args = process.argv.slice(2)
 const [catalogPath, ...options] = args
@@ -78,12 +80,37 @@ for (const file of paths) {
           problems.push(cell + ' references missing ' + kind + ': ' + value)
         }
       }
+      const openingRows = schemaFields.get('OpeningCount').count
+      let openingLength = 0
+      for (let index = 0; index < openingRows; index += 1) {
+        const count = Number(at('OpeningCount', index) ?? 0)
+        const unit = at('OpeningUnit', index)
+        const role = at('OpeningRole', index) ?? ''
+        if (count === 0 && empty(unit) && role === '') continue
+        const row = 'Opening row ' + (index + 1)
+        if (index !== openingLength) problems.push(row + ' follows an empty row')
+        openingLength = index + 1
+        if (!Number.isInteger(count) || count < 1 || count > 200) problems.push(row + ' needs a count from 1 to 200')
+        if (empty(unit) === (role === '')) problems.push(row + ' needs exactly one unit or role')
+        if (role !== '' && !OPENING_ROLES.includes(role)) problems.push(row + ' has unknown role: ' + role)
+      }
       const calls = ['Builder', 'BuilderCaller', 'BuilderAbility', 'BuilderCallCapability'].map(name => at(name))
       const reach = Number(at('BuilderReach') ?? 0)
       if (calls.some(value => !empty(value)) || reach !== 0) {
         if (empty(calls[0]) || empty(calls[1]) || (empty(calls[2]) && empty(calls[3])) ||
             (calls[3]?.length ?? 0) > 128 || !Number.isInteger(reach) || reach < 4 || reach > 500) {
           problems.push('Incomplete builder declaration')
+        }
+      }
+      for (let index = 0; index < schemaFields.get('BusyCharge').count; index += 1) {
+        if (!empty(at('BusyReturn', index)) && empty(at('BusyCharge', index))) {
+          problems.push('BusyReturn without BusyCharge: ' + index)
+        }
+        if (!empty(at('BusyMode', index)) && empty(at('BusyCharge', index))) {
+          problems.push('BusyMode without BusyCharge: ' + index)
+        }
+        if (!empty(at('BusyCharge', index)) && empty(at('BusyBehavior', index))) {
+          problems.push('BusyCharge without BusyBehavior: ' + index)
         }
       }
       for (let index = 0; index < schemaFields.get('BuffBehavior').count; index += 1) {

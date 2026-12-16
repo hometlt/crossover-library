@@ -11,7 +11,7 @@
 //   2 flying to the site (a move);
 //   3 put down by the site (UnloadAt, command 2); once out, the worker is the economy's builder there;
 //   4 delivered: until the hall stands, or the builder is lost (then again);
-//   5 cancelled with a passenger aboard: return to the pickup area and confirm unloading.
+//   5 cancelled after boarding or takeoff: keep both jobs until the passenger returns or is lost.
 // Only for a race whose halls its workers build (EcoCanFerry): a hall that comes from a yard or a carrier is not ferried.
 // A worker takes a ground route if it exists and known air defences cover the direct flight.
 // Disconnected sites use safe air waypoints. One worker a trip, with no escort.
@@ -24,6 +24,7 @@ const int libCCAI_fy_ReturnWindow = 60;
 const int libCCAI_fy_RetryPeriod = 6;
 const int libCCAI_fy_CargoGrace = 3;
 const fixed libCCAI_fy_Near = 4.0;
+const fixed libCCAI_fy_ReloadRange = 16.0;
 trigger libCCAI_fy_Tick;
 // Per player: the transport type found (0 none, -1 not looked for yet), the type that trains it and its entry;
 // the ship and the worker (uid + 1), the state and since when; trips that put a worker down.
@@ -54,6 +55,7 @@ int[16] libCCAI_fy_Trips;
 int[16] libCCAI_fy_Log;
 int[16] libCCAI_fy_Ticks;
 int[16] libCCAI_fy_Seen;
+bool[16] libCCAI_fy_Reloaded;
 int[16] libCCAI_fy_Finds;
 void libCCAI_fy_Mark(int p, int code) { libCCAI_fy_Log[p] = (libCCAI_fy_Log[p] % 100000000) * 10 + code; }
 bool[16] libCCAI_fy_Read;
@@ -132,7 +134,7 @@ void libCCAI_fy_Morph(int p, int count, int now) {
             need = libCCAI_port_MorphMissingUnit(p, ability);
             if (need == 0) {
                 if (libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) < libCCAI_port_MorphCost(maker, form, 0) ||
-                    libCCAI_port_Stock(p, 1) < libCCAI_port_MorphCost(maker, form, 1)) { return; }
+                    libCCAI_gf_EcoSpendableGas(p) < libCCAI_port_MorphCost(maker, form, 1)) { return; }
                 if (libCCAI_port_OrderMorph(uid, form)) {
                     if (j == 0) { libCCAI_fy_MorphOrders[p] = libCCAI_fy_MorphOrders[p] + 1; }
                     libCCAI_fy_MorphAt[p] = now + 15;
@@ -195,7 +197,7 @@ void libCCAI_fy_Find(int p, unit worker, int workerSize, int count) {
             return;
         }
         if (libCCAI_fy_MorphFrom[p] != 0) { continue; }
-        k = libCCAI_dr_MorphTransportForm(t, p, 0, 0, worker, workerSize);
+        k = libCCAI_dr_MorphTransportForm(t, p, 0, 0, 0, worker, workerSize);
         if (k != 0) {
             libCCAI_fy_Type[p] = k;
             libCCAI_fy_MorphFrom[p] = t;
@@ -235,7 +237,8 @@ bool libCCAI_fy_Handoff(int p, unit passenger, int site, int now) {
     int u;
     u = libCCAI_fy_Worker[p] - 1;
     if (site < 0 || passenger == null || libCCAI_port_UnitBy(u) != passenger || UnitGetOwner(passenger) != p ||
-        UnitTransport(passenger) != null || !libCCAI_gf_EcoFerryBuilderReady(u, libCCAI_SiteX[site], libCCAI_SiteY[site])) { return false; }
+        UnitTransport(passenger) != null || UnitTestState(passenger, c_unitStateInsideTransport) ||
+        !libCCAI_gf_EcoFerryBuilderReady(u, libCCAI_SiteX[site], libCCAI_SiteY[site])) { return false; }
     libCCAI_fy_Seen[p] = 0;
     libCCAI_EcoLookUnit[p] = libCCAI_fy_Worker[p];
     libCCAI_EcoLookUntil[p] = now + 150;
@@ -251,20 +254,45 @@ bool libCCAI_fy_Handoff(int p, unit passenger, int site, int now) {
     return true;
 }
 
-bool libCCAI_fy_FlightCargo(int p, unit ship, unit passenger, int site, int now) {
-    if (libCCAI_dr_Aboard(ship, passenger)) {
-        libCCAI_fy_Seen[p] = 0;
-        return true;
+// Recover a passenger who landed away from the destination without changing the original return site.
+bool libCCAI_fy_Reload(int p, unit ship, unit passenger, string abil, int now) {
+    point at;
+    point pickup;
+    order load;
+    if (libCCAI_fy_Reloaded[p] || passenger == null || !UnitIsAlive(passenger) ||
+        libCCAI_port_UnitBy(libCCAI_fy_Worker[p] - 1) != passenger ||
+        UnitTransport(passenger) != null || UnitTestState(passenger, c_unitStateInsideTransport)) { return false; }
+    at = UnitGetPosition(ship);
+    pickup = UnitGetPosition(passenger);
+    if (at == null || pickup == null || DistanceBetweenPoints(at, pickup) > libCCAI_fy_ReloadRange ||
+        !libCCAI_dr_AirLeg(p, PointGetX(at), PointGetY(at), PointGetX(pickup), PointGetY(pickup))) { return false; }
+    load = OrderTargetingUnit(AbilityCommand(abil, 0), passenger);
+    if (!UnitOrderIsValid(ship, load) || !UnitIssueOrder(ship, load, c_orderQueueReplace)) { return false; }
+    libCCAI_fy_Reloaded[p] = true;
+    libCCAI_fy_Mark(p, 0);
+    libCCAI_fy_Seen[p] = 0;
+    libCCAI_fy_Turn[p] = 0;
+    libCCAI_fy_State[p] = 1;
+    libCCAI_fy_Since[p] = now;
+    libCCAI_fy_ActAt[p] = now + libCCAI_fy_LoadTime;
+    return true;
+}
+
+void libCCAI_fy_Offboard(int p, unit ship, unit passenger, string abil, int site, int now) {
+    // A single cargo observation can be stale while the simulation settles the order.
+    if (site >= 0 && libCCAI_fy_Seen[p] > 0 && now > libCCAI_fy_Seen[p]) {
+        if (libCCAI_fy_Handoff(p, passenger, site, now)) { return; }
+        if (now - libCCAI_fy_Seen[p] >= libCCAI_fy_CargoGrace && libCCAI_fy_Reload(p, ship, passenger, abil, now)) { return; }
     }
-    // Check again on the next tick before treating a lost cargo observation as a landing.
-    if (libCCAI_fy_Seen[p] > 0 && now > libCCAI_fy_Seen[p] && libCCAI_fy_Handoff(p, passenger, site, now)) { return false; }
     libCCAI_fy_MissingCargo(p, now);
-    return false;
 }
 void libCCAI_fy_Abort(int p, unit ship, unit passenger, int now) {
     libCCAI_fy_Aborts[p] = libCCAI_fy_Aborts[p] + 1;
     libCCAI_fy_RetryAt[p] = now + 24;
-    if (!libCCAI_dr_Aboard(ship, passenger)) {
+    // Flight and unloading can show an empty hold before the passenger queries agree.
+    if (libCCAI_fy_State[p] == 1 && libCCAI_fy_Seen[p] == 0 && !libCCAI_dr_Aboard(ship, passenger) &&
+        (passenger == null || (UnitTransport(passenger) == null &&
+         !UnitTestState(passenger, c_unitStateInsideTransport)))) {
         if (ship != null) { UnitIssueOrder(ship, Order(AbilityCommand("stop", 0)), c_orderQueueReplace); }
         libCCAI_fy_Release(p);
         return;
@@ -433,18 +461,26 @@ point libCCAI_fy_ReturnTarget(int p, unit ship, int now) {
     return null;
 }
 
+bool libCCAI_fy_AtReturnSite(point at, point spot) {
+    return at != null && spot != null && DistanceBetweenPoints(at, spot) <= 12.0 &&
+        libCCAI_dr_SameLandingGround(at, spot);
+}
+
 void libCCAI_fy_Return(int p, unit ship, unit passenger, string abil, int now) {
     point spot;
     point waypoint;
     point at;
     if (!libCCAI_dr_Aboard(ship, passenger)) {
-        if (UnitIsAlive(passenger) && UnitTransport(passenger) == null) {
+        if (libCCAI_fy_Seen[p] > 0 && now > libCCAI_fy_Seen[p] && passenger != null &&
+            libCCAI_port_UnitBy(libCCAI_fy_Worker[p] - 1) == passenger && UnitGetOwner(passenger) == p &&
+            UnitIsAlive(passenger) && UnitTransport(passenger) == null &&
+            !UnitTestState(passenger, c_unitStateInsideTransport)) {
             at = UnitGetPosition(passenger);
             spot = libCCAI_fy_ReturnSpot[p];
-            if ((spot != null && DistanceBetweenPoints(at, spot) <= 12.0) ||
-                DistanceBetweenPoints(at, Point(libCCAI_fy_PickupX[p], libCCAI_fy_PickupY[p])) <= 12.0 ||
+            if (libCCAI_fy_AtReturnSite(at, spot) ||
+                libCCAI_fy_AtReturnSite(at, Point(libCCAI_fy_PickupX[p], libCCAI_fy_PickupY[p])) ||
                 (libCCAI_ArmyRallySet[p] &&
-                 DistanceBetweenPoints(at, Point(libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p])) <= 12.0)) {
+                 libCCAI_fy_AtReturnSite(at, Point(libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p])))) {
                 libCCAI_fy_Recovered[p] = libCCAI_fy_Recovered[p] + 1;
                 libCCAI_fy_Release(p);
                 return;
@@ -539,11 +575,6 @@ void libCCAI_fy_Player(int p) {
     if (libCCAI_fy_State[p] == 5) { libCCAI_fy_Return(p, ship, w, abil, now); return; }
     siteOpen = site >= 0 && libCCAI_SiteOwner[site] == 0 && libCCAI_EcoCanFerry[p] &&
         (libCCAI_fy_State[p] == 0 || libCCAI_fy_Destination[p] == site + 1);
-    if (libCCAI_fy_State[p] == 2) {
-        i = -1;
-        if (siteOpen) { i = site; }
-        if (!libCCAI_fy_FlightCargo(p, ship, w, i, now)) { return; }
-    }
     if (!siteOpen) {
         if (libCCAI_fy_State[p] >= 1 && libCCAI_fy_State[p] <= 3) { libCCAI_fy_Abort(p, ship, w, now); }
         else if (libCCAI_fy_State[p] != 0) { libCCAI_fy_Release(p); }
@@ -557,7 +588,7 @@ void libCCAI_fy_Player(int p) {
         if (libCCAI_fy_PreferGround(p, site)) { return; }
         for (i = 0; i < count; i += 1) {
             shipId = libCCAI_port_UnitAt(p, i);
-            if (shipId < 0 || libCCAI_UnitJob[shipId] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(shipId)) { continue; }
+            if (shipId < 0 || libCCAI_UnitAirGuard[shipId] || libCCAI_UnitJob[shipId] == libCCAI_JOB_Away || !libCCAI_port_UnitReady(shipId)) { continue; }
             ship = libCCAI_port_UnitBy(shipId);
             abil = libCCAI_dr_UnitTransport(ship);
             if (abil == "" || UnitCargoValue(ship, c_unitCargoUnitCount) > 0) {
@@ -590,11 +621,11 @@ void libCCAI_fy_Player(int p) {
         }
         if (ship == null) {
             if (libCCAI_fy_MorphFrom[p] != 0) { libCCAI_fy_Morph(p, count, now); return; }
-            if (libCCAI_fy_Maker[p] == 0) { return; }
+            if (libCCAI_fy_Maker[p] == 0 || libCCAI_gf_ArmyTrainingPending(p, libCCAI_fy_Type[p], count) ||
+                libCCAI_gf_ArmyTrainUnit(p, libCCAI_fy_Type[p], count, false)) { return; }
             if (libCCAI_gf_ArmyHas(p, libCCAI_fy_Maker[p], count) == 0) { libCCAI_gf_TechDo(p, libCCAI_fy_Maker[p], -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, false); return; }
             u = libCCAI_gf_TechUnitOf(p, libCCAI_fy_Maker[p], false, count);
-            if (u >= 0 && !libCCAI_gf_TechCan(p, u, libCCAI_fy_Maker[p], libCCAI_fy_Entry[p])) { libCCAI_gf_TechDo(p, libCCAI_fy_Maker[p], libCCAI_fy_Entry[p], u, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, false); return; }
-            libCCAI_gf_ArmyMakeUnit(p, libCCAI_fy_Type[p], count);
+            if (u >= 0 && !libCCAI_gf_TechCan(p, u, libCCAI_fy_Maker[p], libCCAI_fy_Entry[p])) { libCCAI_gf_TechDo(p, libCCAI_fy_Maker[p], libCCAI_fy_Entry[p], u, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, false); }
             return;
         }
         if (libCCAI_UnitNode[u] > 0) { libCCAI_NodeWorkers[libCCAI_UnitNode[u] - 1] = libCCAI_NodeWorkers[libCCAI_UnitNode[u] - 1] - 1; }
@@ -602,6 +633,7 @@ void libCCAI_fy_Player(int p) {
         libCCAI_UnitJob[libCCAI_fy_Ship[p] - 1] = libCCAI_JOB_Away;
         libCCAI_fy_Worker[p] = u + 1;
         libCCAI_fy_Passenger[p] = w;
+        libCCAI_fy_Reloaded[p] = false;
         libCCAI_fy_TransportUnit[p] = ship;
         libCCAI_fy_Destination[p] = site + 1;
         libCCAI_fy_PickupX[p] = PointGetX(UnitGetPosition(w));
@@ -633,9 +665,12 @@ void libCCAI_fy_Player(int p) {
             libCCAI_fy_ActAt[p] = now + libCCAI_fy_RetryPeriod;
             return;
         }
+        if (now - libCCAI_fy_Since[p] >= 4 * libCCAI_fy_LoadTime) {
+            libCCAI_fy_Abort(p, ship, w, now);
+            return;
+        }
         libCCAI_fy_Seen[p] = 0;
-        if (now - libCCAI_fy_Since[p] >= 4 * libCCAI_fy_LoadTime) { libCCAI_fy_Abort(p, ship, w, now); }
-        else if (now - libCCAI_fy_Since[p] >= libCCAI_fy_LoadTime && now >= libCCAI_fy_ActAt[p]) {
+        if (now - libCCAI_fy_Since[p] >= libCCAI_fy_LoadTime && now >= libCCAI_fy_ActAt[p]) {
             UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), w), c_orderQueueReplace);
             libCCAI_fy_ActAt[p] = now + libCCAI_fy_RetryPeriod;
         }
@@ -643,6 +678,8 @@ void libCCAI_fy_Player(int p) {
     }
     // 2: fly to a free spot by the site, then unload onto that side of any barrier.
     if (libCCAI_fy_State[p] == 2) {
+        if (!libCCAI_dr_Aboard(ship, w)) { libCCAI_fy_Offboard(p, ship, w, abil, site, now); return; }
+        libCCAI_fy_Seen[p] = 0;
         if (now - libCCAI_fy_Since[p] >= libCCAI_fy_FlightTime) { libCCAI_fy_Abort(p, ship, w, now); return; }
         if (now < libCCAI_fy_ActAt[p]) { return; }
         if (libCCAI_fy_PreferGround(p, site)) { libCCAI_fy_Abort(p, ship, w, now); return; }
@@ -672,7 +709,7 @@ void libCCAI_fy_Player(int p) {
             }
             return;
         }
-        if (!libCCAI_fy_Handoff(p, w, site, now)) { libCCAI_fy_MissingCargo(p, now); }
+        libCCAI_fy_Offboard(p, ship, w, abil, site, now);
         return;
     }
     // 4: delivered: again when the economy let the builder go before a hall stood.

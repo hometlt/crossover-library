@@ -1,0 +1,96 @@
+// One registered construction queue in an isolated port probe. The maker pays when
+// preparation begins. Placing the foundation consumes the charge without another debit.
+int[512] SimYard_Entry;
+int[512] SimYard_Maker;
+int[512] SimYard_Duration;
+int[512] SimYard_First;
+int[512] SimYard_Second;
+int[512] SimYard_Release;
+
+int[512] SimYard_Origin;
+int[512] SimYard_PaidLoop;
+int[512] SimYard_PlacedLoop;
+int[512] SimYard_PlacedEntry;
+int SimYard_Record(int uid, int field) {
+    if (field == 0) { return SimYard_Origin[uid] - 1; }
+    if (field == 1) { return SimYard_PaidLoop[uid]; }
+    if (field == 4) { return SimYard_PlacedEntry[uid]; }
+    if (field == 5) {
+        if (SimYard_Origin[uid] <= 0) { return 0; }
+        return libCCAI_port_MakeTime(SimEco_Type[SimYard_Origin[uid] - 1], SimYard_PlacedEntry[uid]);
+    }
+    return SimYard_PlacedLoop[uid];
+}
+
+bool Sim_EcoYardConfigure(int uid, int maker, int entry, int loops, int first, int second) {
+    if (SimYard_Release[uid] != 0) { return false; }
+    SimYard_Maker[uid] = maker;
+    SimYard_Entry[uid] = entry;
+    SimYard_Duration[uid] = loops;
+    SimYard_First[uid] = first;
+    SimYard_Second[uid] = second;
+    return true;
+}
+
+bool Sim_EcoYardTrain(int uid, int product, int maker, int entry, int size, int food) {
+    if (SimEco_Queue[uid] != 0 || SimEco_Type[uid] != maker || size < 1 || food > 0 ||
+        SimEco_UnitTotal + size > SimEco_UnitLimit) { return false; }
+    SimEco_BatchSize[uid] = size;
+    SimEco_BatchFood[uid] = food;
+    if (libCCAI_port_OrderTrainRecipe(uid, product, maker, entry)) { return true; }
+    SimEco_BatchSize[uid] = 1;
+    return false;
+}
+
+bool SimYard_Prepare(int uid, int type, int maker, int entry) {
+    int player;
+    int u;
+    player = SimEco_Owner[uid];
+    if (player < 0 || !SimEco_Ready[uid] || SimEco_Type[uid] != maker || maker != SimYard_Maker[uid] ||
+        entry != SimYard_Entry[uid] || SimYard_Duration[uid] <= 0 || SimYard_Release[uid] != 0 ||
+        SimEco_Queue[uid] > 0 || SimEco_Act[uid] != SimEco_ACT_Idle ||
+        libCCAI_port_MakeKind(maker, entry) != libCCAI_MAKE_Build ||
+        libCCAI_port_MakeProduct(maker, entry) != type) { return false; }
+    if (SimYard_First[uid] > 0) {
+        for (u = 0; u < SimEco_UnitTotal; u += 1) {
+            if (SimEco_Owner[u] == player && SimEco_Ready[u] &&
+                (SimEco_Type[u] == SimYard_First[uid] || SimEco_Type[u] == SimYard_Second[uid])) { break; }
+        }
+        if (u == SimEco_UnitTotal) { return false; }
+    }
+    if (SimEco_Stock[player * 2] < libCCAI_port_TypeCost(type, 0) ||
+        SimEco_Stock[player * 2 + 1] < libCCAI_port_TypeCost(type, 1)) { return false; }
+    SimEco_Stock[player * 2] -= libCCAI_port_TypeCost(type, 0);
+    SimEco_Stock[player * 2 + 1] -= libCCAI_port_TypeCost(type, 1);
+    SimYard_Release[uid] = SimEco_Loop + SimYard_Duration[uid];
+    return true;
+}
+
+int libCCAI_port_UnitPreparing(int uid) {
+    if (SimYard_Release[uid] <= SimEco_Loop) { return 0; }
+    return libCCAI_port_MakeProduct(SimYard_Maker[uid], SimYard_Entry[uid]);
+}
+
+int libCCAI_port_UnitHolding(int uid) {
+    if (SimYard_Release[uid] <= 0 || SimEco_Loop < SimYard_Release[uid]) { return 0; }
+    return libCCAI_port_MakeProduct(SimYard_Maker[uid], SimYard_Entry[uid]);
+}
+
+void SimYard_Foundation(int uid, int made) {
+    SimYard_Origin[made] = uid + 1;
+    SimYard_PlacedEntry[made] = SimYard_Entry[uid];
+    SimYard_PaidLoop[made] = SimYard_Release[uid] - SimYard_Duration[uid];
+    SimYard_PlacedLoop[made] = SimEco_Loop;
+    SimEco_Timer[made] = Sim_TrainLoops(SimYard_Maker[uid], SimYard_Entry[uid]);
+    SimYard_Release[uid] = 0;
+}
+
+bool libCCAI_port_OrderPlace(int uid, int type, fixed x, fixed y) {
+    int made;
+    if (type <= 0 || libCCAI_port_UnitHolding(uid) != type || SimEco_Type[uid] != SimYard_Maker[uid] ||
+        SimEco_Owner[uid] < 0 || !SimEco_Ready[uid] || !libCCAI_port_Fits(SimEco_Owner[uid], type, x, y)) { return false; }
+    made = SimEco_Spawn(SimEco_Owner[uid], type, x, y, false, -1);
+    if (made < 0) { return false; }
+    SimYard_Foundation(uid, made);
+    return true;
+}

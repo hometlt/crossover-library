@@ -6,8 +6,8 @@
 //   - an ability on the enemy (CAbilEffectTarget whose filters do not exclude enemies) is an area
 //     one when its effects (followed through sets, persistents and missiles) search an area
 //     (CEffectEnumArea), else a single-target one:
-//       area: on the enemy unit in reach with the most affected enemies within the catalog radius, when they are
-//         cs_Crowd or more and fewer than cs_Own of ours are there;
+//       area: at least cs_Crowd enemies, excluding points that would hit our side.
+//         If no enemy centre qualifies, also try points between nearby enemies;
 //       single: on the most dangerous enemy in reach (the highest worth: a tank, a battlecruiser),
 //         when it is worth cs_Worth or more;
 //   - an ability with no target (CAbilEffectInstant) when cs_Crowd enemies or more are within
@@ -20,7 +20,7 @@
 const fixed libCCAI_cs_Near = 7.0;
 const fixed libCCAI_cs_Blast = 2.5;
 const int libCCAI_cs_Crowd = 2;
-const int libCCAI_cs_Own = 2;
+const int libCCAI_cs_Own = 1;
 const int libCCAI_cs_Rest = 3;
 const int libCCAI_cs_Worth = 100;
 const fixed libCCAI_cs_CoverThreat = 8.0;
@@ -98,6 +98,14 @@ bool libCCAI_cs_Area(string abil, int slot) {
             for (k = 0; k < n && tail < 16; k += 1) { libCCAI_cs_Queue[tail] = CatalogFieldValueGet(c_gameCatalogEffect, e, "PeriodicEffectArray[" + IntToString(k) + "]", c_playerAny); tail += 1; }
             link = CatalogFieldValueGet(c_gameCatalogEffect, e, "InitialEffect", c_playerAny);
             if (tail < 16 && link != null && link != "") { libCCAI_cs_Queue[tail] = link; tail += 1; }
+            link = CatalogFieldValueGet(c_gameCatalogEffect, e, "FinalEffect", c_playerAny);
+            if (tail < 16 && link != null && link != "") { libCCAI_cs_Queue[tail] = link; tail += 1; }
+            link = CatalogFieldValueGet(c_gameCatalogEffect, e, "ExpireEffect", c_playerAny);
+            if (tail < 16 && link != null && link != "") { libCCAI_cs_Queue[tail] = link; tail += 1; }
+        }
+        if (cls == c_classIdCEffectUseCalldown) {
+            link = CatalogFieldValueGet(c_gameCatalogEffect, e, "CalldownEffect", c_playerAny);
+            if (tail < 16 && link != null && link != "") { libCCAI_cs_Queue[tail] = link; tail += 1; }
         }
         if (cls == c_classIdCEffectLaunchMissile) {
             link = CatalogFieldValueGet(c_gameCatalogEffect, e, "ImpactEffect", c_playerAny);
@@ -171,17 +179,22 @@ void libCCAI_cs_Learn(int type) {
     }
 }
 // Consider catalogued enemy-unit spells only against a visible caster.
-bool libCCAI_cs_SpellReachesUnit(int type, int owner, unit target, fixed distance, fixed margin) {
+fixed libCCAI_cs_SpellRange(int type, int owner, unit target) {
     int i;
     int slot;
-    if (type <= 0 || type >= 2048) { return false; }
+    fixed reach = 0.0;
+    if (type <= 0 || type >= 2048) { return 0.0; }
     if (!libCCAI_cs_Known[type]) { libCCAI_cs_Learn(type); }
     for (i = 0; i < 4; i += 1) {
         slot = type * 4 + i;
-        if (libCCAI_cs_TargetFilter[slot] == null || distance > libCCAI_cs_Range[slot] + margin) { continue; }
-        if (UnitFilterMatch(target, owner, libCCAI_cs_TargetFilter[slot])) { return true; }
+        if (libCCAI_cs_TargetFilter[slot] == null || libCCAI_cs_Range[slot] <= reach) { continue; }
+        if (UnitFilterMatch(target, owner, libCCAI_cs_TargetFilter[slot])) { reach = libCCAI_cs_Range[slot]; }
     }
-    return false;
+    return reach;
+}
+bool libCCAI_cs_SpellReachesUnit(int type, int owner, unit target, fixed distance, fixed margin) {
+    fixed reach = libCCAI_cs_SpellRange(type, owner, target);
+    return reach > 0.0 && distance <= reach + margin;
 }
 
 unitgroup libCCAI_cs_Foes(int p, point at, fixed r) {
@@ -212,15 +225,64 @@ int libCCAI_cs_AreaWorth(int player, int slot, point target) {
     foes = libCCAI_cs_AreaHits(player, libCCAI_cs_Foes(player, target, radius), filter);
     if (foes < libCCAI_cs_Crowd) { return 0; }
     mobile = UnitFilter(0, 0, (1 << c_targetFilterStructure) + (1 << c_targetFilterMissile), 1 << (c_targetFilterDead - 32));
-    if (filter == null) {
-        friends = UnitGroup(null, player, RegionCircle(target, radius), mobile, 0);
-    }
-    else {
-        friends = UnitGroupAlliance(player, c_unitAllianceAlly, RegionCircle(target, radius), mobile, 0);
-    }
+    friends = UnitGroup(null, player, RegionCircle(target, radius), mobile, 0);
+    if (libCCAI_cs_AreaHits(player, friends, filter) >= libCCAI_cs_Own) { return 0; }
+    friends = UnitGroupAlliance(player, c_unitAllianceAlly, RegionCircle(target, radius), mobile, 0);
     if (libCCAI_cs_AreaHits(player, friends, filter) >= libCCAI_cs_Own) { return 0; }
     return foes;
 }
+
+// Point orders can cover two targets whose centres are farther apart than the effect radius.
+order libCCAI_cs_AreaBetween(int player, int slot, unit caster, abilcmd command, unitgroup foes) {
+    int i;
+    int j;
+    int worth;
+    int best = 0;
+    int remaining = 32;
+    fixed distance;
+    fixed radius = libCCAI_cs_AreaRadius[slot];
+    point origin;
+    point start;
+    point end;
+    point middle;
+    unit first;
+    unit second;
+    unitgroup neighbors;
+    unitfilter filter;
+    order candidate;
+    order selected = null;
+    if (radius <= 0.0) { return null; }
+    origin = UnitGetPosition(caster);
+    filter = libCCAI_cs_AreaFilter[slot];
+    for (i = 1; i <= UnitGroupCount(foes, c_unitCountAll); i += 1) {
+        first = UnitGroupUnit(foes, i);
+        if (filter != null && !UnitFilterMatch(first, player, filter)) { continue; }
+        start = UnitGetPosition(first);
+        neighbors = libCCAI_cs_Foes(player, start, 2.0 * radius);
+        for (j = 1; j <= UnitGroupCount(neighbors, c_unitCountAll); j += 1) {
+            second = UnitGroupUnit(neighbors, j);
+            if (second == first || (filter != null && !UnitFilterMatch(second, player, filter))) { continue; }
+            end = UnitGetPosition(second);
+            distance = DistanceBetweenPoints(start, end);
+            if (distance >= 2.0 * radius) { continue; }
+            // Evaluate a pair once if both endpoints are inside the caster's search circle.
+            if (DistanceBetweenPoints(origin, end) <= libCCAI_cs_Range[slot] && UnitGetTag(second) < UnitGetTag(first)) { continue; }
+            middle = Point((PointGetX(start) + PointGetX(end)) / 2.0, (PointGetY(start) + PointGetY(end)) / 2.0);
+            if (DistanceBetweenPoints(origin, middle) > libCCAI_cs_Range[slot]) { continue; }
+            // Bound the extra region queries in a dense fight.
+            if (remaining == 0) { return selected; }
+            remaining -= 1;
+            worth = libCCAI_cs_AreaWorth(player, slot, middle);
+            if (worth <= best) { continue; }
+            candidate = OrderTargetingPoint(command, middle);
+            if (!UnitOrderIsValid(caster, candidate)) { continue; }
+            selected = candidate;
+            best = worth;
+        }
+    }
+    return selected;
+}
+
 // Move just past an armed ally, away from the nearest visible threat. The regular army
 // order stays queued so the caster rejoins the advance when the short move completes.
 void libCCAI_cs_Cover(int p, int uid, unit caster, int type, int now) {
@@ -259,10 +321,15 @@ void libCCAI_cs_Cover(int p, int uid, unit caster, int type, int now) {
     for (i = 1; i <= UnitGroupCount(group, c_unitCountAll); i += 1) {
         other = UnitGroupUnit(group, i);
         enemyType = libCCAI_port_TypeOf(UnitGetType(other));
-        if (libCCAI_port_TypeFight(enemyType, plane) <= 0) { continue; }
         anchor = UnitGetPosition(other);
         d = DistanceBetweenPoints(at, anchor);
-        enemyReach = libCCAI_port_ThreatReach(enemyType, plane) + 1.0;
+        if (d >= threatDistance) { continue; }
+        enemyReach = libCCAI_cs_SpellRange(enemyType, UnitGetOwner(other), caster);
+        if (libCCAI_port_TypeFight(enemyType, plane) > 0) {
+            enemyReach = MaxF(enemyReach, libCCAI_port_ThreatReach(enemyType, plane));
+        }
+        else if (enemyReach <= 0.0 || d > enemyReach + 1.0) { continue; }
+        enemyReach += 1.0;
         if (d <= MaxF(libCCAI_cs_CoverThreat, enemyReach) && d < threatDistance) {
             threatDistance = d;
             threatReach = enemyReach;
@@ -365,6 +432,7 @@ void libCCAI_cs_Player(int p) {
             // through its own frontline even if the engine accepts the queued order.
             foes = libCCAI_cs_Foes(p, UnitGetPosition(w), libCCAI_cs_Range[at]);
             best = 0;
+            selected = null;
             for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
                 e = UnitGroupUnit(foes, j);
                 target = UnitGetPosition(e);
@@ -384,7 +452,10 @@ void libCCAI_cs_Player(int p) {
                 best = n;
                 selected = candidate;
             }
-            if (best > 0 && libCCAI_port_TryTacticalOrder(u, w, selected, now)) {
+            if (selected == null && libCCAI_cs_Kind[at] == 2) {
+                selected = libCCAI_cs_AreaBetween(p, at, w, command, foes);
+            }
+            if (selected != null && libCCAI_port_TryTacticalOrder(u, w, selected, now)) {
                 libCCAI_cs_Cast[p] += 1;
                 libCCAI_cs_RestUntil[u] = now + libCCAI_cs_Rest;
                 break;

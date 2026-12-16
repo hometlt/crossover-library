@@ -52,6 +52,11 @@ const int libCCAI_COND_Behavior = 4;
 //   int  libCCAI_port_TrainLanes(int uid)                     simultaneous training lanes (at least one)
 //   bool libCCAI_port_TrainHas(int uid, int type)           a product in any lane or deferred order
 //   bool libCCAI_port_TrainRecipeReady(int uid, int maker, int entry)   the command has charge and no cooldown
+//   bool libCCAI_port_TrainRecipeCheck(int uid, int maker, int entry, bool recordStarvation)   optionally omit charge demand
+//   int  libCCAI_port_TrainBatch(int uid, int type, int maker, int entry)   batch handle for the native recipe, 0 for a single unit
+//   int  libCCAI_port_TrainBatchCost(int batch, int perUnit, int kind)       minerals or gas for the whole command
+//   int  libCCAI_port_TrainBatchSupply(int batch, int perUnit)              total food rounded once
+//   int  libCCAI_port_TrainBatchCount(int batch, int type)                  number of this type in the batch (1 for a single-unit command)
 //   int  libCCAI_port_UnitMaking(int uid)                     the type it is making now, or 0
 //   int  libCCAI_port_UnitRemaining(int uid)                  seconds until it, or what it makes, is ready
 //   fixed libCCAI_port_UnitX / UnitY(int uid)
@@ -76,7 +81,11 @@ const int libCCAI_COND_Behavior = 4;
 //   bool libCCAI_port_CondMet(int player, int uid, int type, int entry, int index)   met for the player and this maker (uid -1: no maker)
 //   int  libCCAI_port_MakeCost(int type, int entry, int kind)   what the entry costs (a research has its own price)
 //   int MakeCondForm(type, entry, index)  the very shape a "have" condition names (MakeCondWhat: the type it counts as)
+//   int StructureMorphs(from), int StructureMorphAt(index)  snapshot of reachable forms, starting at index 0 with from
+//   int MakeCondAlternativeForm(type, entry, index, alternative)  exact unit type; 0 end, -1 skip branch
+//   bool MakeCondAlternativePending(player, type, entry, index)  after CondMet fails, whether an alternate is queued
 //   int MorphCost(from, form, kind), bool MorphBegun(player, form), bool OrderMorph(uid, form)  a unit changed into a dearer shape
+//   int StructureMorphTime(int from, int form)              seconds until the direct morph's stats take effect, or zero if unknown
 //   void libCCAI_port_UpgradeSkip(string id)  the race config names an upgrade never to research (game twin only)
 //   bool libCCAI_port_TypeGathers(int type)  the type gathers resources (a worker)
 //   bool libCCAI_port_AttachRoom(int player, int type, fixed x, fixed y)  the add-on a structure of this type builds fits beside it there
@@ -86,23 +95,28 @@ const int libCCAI_COND_Behavior = 4;
 //     zone), zones 0..3; what 16: the half size of the type's own footprint. 0 when unknown.
 //   void libCCAI_port_BuffGiver(int player, string behavior, string giver)  names a behaviour source for the player (game twin only)
 //   bool libCCAI_port_UnitHasAddon(int uid), bool UpgradeDone(int player, int upgrade), bool UpgradeBegun(int player, int upgrade)
+//   bool libCCAI_port_UpgradeQueued(int player, int upgrade)    queued or completed in the tech tree, independent of config skips
 //   bool libCCAI_port_OrderResearchRecipe(int uid, int type, int entry), bool OrderAttach(int uid, int type)
 //   bool libCCAI_port_TypeAttacks(int type)                  it has a weapon and an attack command
 //   bool libCCAI_port_TypeCombatThreat(int type)             it belongs in enemy army intelligence
 //   int  libCCAI_port_TypeFlaggedThreatPlanes(int type)      1 ground, 2 air, 3 both for a persistent catalog threat
+//   int  libCCAI_port_ProductionHits(int player, int type)   current targeting planes after that player's weapon unlocks
 //   int  libCCAI_port_TypeHits(int type)                     a sum: 1 hits ground, 2 hits air, 4 bonus vs armoured, 8 bonus vs light, 16 splash, 32 armoured, 64 light, 128 massive, 512 moves in the air, 1024 casts spells on its own side (heal, shield), 2048 casts spells on the enemy
 //   bool libCCAI_port_SeenFlies(int index)                   that seen unit is in the air
 //   bool libCCAI_port_TypeIsStructure(int type)
 //   bool libCCAI_port_UnitAlive(int uid)
 //   bool libCCAI_port_UnitGathering(int uid)                 its order is to gather
 //   bool libCCAI_port_OrderMove(int uid, fixed x, fixed y)
+//   bool libCCAI_port_KeepMove(int uid, fixed x, fixed y)   keep or issue the move after any front tactical order
 //   bool libCCAI_port_OrderAttackTo(int uid, fixed x, fixed y)   go there fighting what is met
 //   int  libCCAI_port_SeenRefresh(int player)                the enemy units the player sees now; then by index:
 //   fixed libCCAI_port_SeenX / SeenY(int index), int SeenType(int index), bool SeenStructure(int index)
+//   int  libCCAI_port_VisibleStructureAt(int player, fixed x, fixed y)  local check at a visible position: type, 0 absent, -1 unknown type
 // A maker may have to prepare a structure before it places it (a construction yard): OrderBuild
 // starts the preparing, answers true while it runs, and places the structure once it is ready,
 // so the core just orders the same structure again until it stands.
 //   int libCCAI_port_UnitHolding(int uid)   the type of the structure it has prepared and can place now; 0 none
+//   int libCCAI_port_UnitPreparing(int uid)   paid product still in preparation; never a completed prerequisite
 //   bool libCCAI_port_OrderPlace(int uid, int type, fixed x, fixed y), OrderPlaceOn(int uid, int type, int resource),
 //   bool libCCAI_port_OrderRelease(int uid, int type)   let a held structure (unit) out; never start a preparation
 // A unit's type is the type it is counted as: a type in another shape (a structure that walks, a
@@ -127,6 +141,7 @@ int[4096] libCCAI_port_UnitBorn;
 //     6-9: bonus DPS * 10 against ground armored, air armored, ground light, air light.
 //     10-11: range * 10 of splash weapons against ground or air (0 when absent).
 //     12-13: range * 10 of the best-DPS weapon against ground or air (0 when absent).
+//   fixed libCCAI_port_TypeSpeed(int type)  base movement speed from the catalogue (0 when unknown).
 //     A twin that does not know gives 0
 //     and the core reckons by cost instead. (Per-type tables live in the port: the Runtime twin's
 //     memory budget has no room for them.)

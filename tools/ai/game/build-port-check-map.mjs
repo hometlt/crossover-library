@@ -10,9 +10,11 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { writeRaceConfig } from './race-config.mjs'
+import { raceProfileXml, readRaceConfig, writeRaceConfig } from './race-config.mjs'
 import { disabledTacticOptions } from './tactic-options.mjs'
 import { packPortCheckMap } from './port-check-archive.mjs'
+import { AIR_BATTLE_BUDGET_TELEMETRY_END, parseAirContactBudget } from './match-observation.mjs'
+import { addViseExecutionProof, VISE_EXECUTION_CATALOG, VISE_EXECUTION_FLAG } from './vise-execution.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 // The order the game build includes the AI in.
@@ -38,14 +40,23 @@ const opponentSet = process.argv.includes('--opponent-set')
 const keepScript = process.argv.includes('--keep-script')
 const dummy = process.argv.includes('--dummy')
 const opponentMode = dummy ? 2 : Number(option('opponent-mode')[0] ?? '1')
-// --scenario=H1|H2|H3|H4|I1|I2|I3|I4|J1|J2|J5: a test topology put on the map at map init (Scenarios.galaxy).
-const SCENARIOS = { H1: 1, H2: 2, H3: 3, H4: 4, I1: 11, I2: 12, I3: 13, I4: 14, J1: 21, J2: 22, J5: 25, F1: 31, F2: 32, F3: 33, C1Battle: 41, C2Battle: 42, C6AirRaid: 43 }
+// --scenario=H1|H2|H3|H4|I1|I2|I3|I4|J1|J2|J5|J1Cancel: a test topology put on the map at map init (Scenarios.galaxy).
+const SCENARIOS = { H1: 1, H2: 2, H3: 3, H4: 4, I1: 11, I2: 12, I3: 13, I4: 14, J1: 21, J2: 22, J5: 25, J1Cancel: 26, F1: 31, F2: 32, F3: 33, F4GasRecovery: 34, F5GasCommitment: 35, F6HallRecovery: 36, F7YardRecovery: 37, F8DepletedExpansion: 38, F9ExhaustedHome: 39, F10DepletedGas: 40, C1Battle: 41, C2Battle: 42, C6AirRaid: 43, C7AirLanding: 44, C6LocalMix: 45, C6GuardGap: 46, C8NovaMotion: 47, C9AreaDamage: 48, C9FriendlyArea: 49, C9LongFlight: 50, C9AreaOverlap: 51, C10AreaAim: 52, C11AirLoss: 53, F11AddonRecovery: 54 }
 const scenarioName = option('scenario')[0] ?? ''
 const stagedBattles = {
   C1Battle: { file: 'AirBattle.galaxy', setup: 'ck_C1Setup', install: 'ck_C1Install', publish: 'ck_PutC1' },
   C6AirRaid: { file: 'MixedAirRaid.galaxy', setup: 'ck_C6Setup', install: 'ck_C6Install', publish: 'ck_PutC6' },
+  C7AirLanding: { file: 'AirLanding.galaxy', setup: 'ck_C7Setup', install: 'ck_C7Install', publish: 'ck_PutC7' },
+  C11AirLoss: { file: 'AirLoss.galaxy', install: 'ck_C11Install', publish: 'ck_PutC11' },
 }
-const stagedBattle = stagedBattles[scenarioName === 'C2Battle' ? 'C1Battle' : scenarioName]
+const battleAliases = { C2Battle: 'C1Battle', C6LocalMix: 'C6AirRaid', C6GuardGap: 'C6AirRaid' }
+const stagedBattle = stagedBattles[battleAliases[scenarioName] ?? scenarioName]
+const contactBudgets = option('air-contact-budget')
+if (contactBudgets.length > 1 || (contactBudgets.length === 1 &&
+    !['C1Battle', 'C2Battle'].includes(scenarioName))) {
+  throw new Error('--air-contact-budget requires one C1Battle or C2Battle challenge')
+}
+const airContactBudget = parseAirContactBudget(contactBudgets[0])
 if (scenarioName !== '' && !Object.hasOwn(SCENARIOS, scenarioName)) throw new Error(`unknown scenario ${scenarioName}; known: ${Object.keys(SCENARIOS).join(', ')}`)
 // --grant=<minerals>:<gas>:<period>: resources for player 1 every period game seconds (scenario B).
 const grant = (option('grant')[0] ?? '0:0:0').split(':').map(Number)
@@ -92,18 +103,94 @@ const prelude = preludeRaw.replace('const string ck_OppRace = "";', `const strin
   .replace('bool ck_InstalledVise = false;', '') + `\nbool ck_InstalledVise = ${installedVise};\n`
 const ready = option('script')[0]
 const fixtureCatalog = option('fixture-catalog')[0]
+const openingGoals = option('opening-goals')
+let fixtureCatalogXml
+if (openingGoals.length > 0) {
+  if (openingGoals.length !== 1 || !installedVise || modded || !['Terr', 'Prot', 'Zerg'].includes(p1Race) ||
+      fixtureCatalog !== undefined) {
+    throw new Error('--opening-goals needs one stock player-one faction on a generated ViseAI map')
+  }
+  const opening = JSON.parse(openingGoals[0])
+  if (!Array.isArray(opening) || opening.length === 0) throw new Error('--opening-goals expects a non-empty JSON array')
+  fixtureCatalogXml = raceProfileXml({ races: { [p1Race]: { opening } } }, [p1Race])
+  const schema = 'file:Mods/crossover-library/mods/ViseAIData.SC2Mod'
+  if (!dependencies.includes(schema)) dependencies.push(schema)
+}
 const disabledTactics = disabledTacticOptions(process.argv.slice(2))
 const mapFixture = stagedBattle ?? {
   F1: { file: 'LockedExpansion.galaxy', setup: 'ck_F1Setup', publish: 'ck_PutF1' },
   F2: { file: 'NoGas.galaxy', setup: 'ck_F2RemoveGas', install: 'ck_F2InstallSample', publish: 'ck_PutF2' },
   F3: { file: 'CrampedBase.galaxy', setup: 'ck_F3Lock', install: 'ck_F3Install', publish: 'ck_PutF3' },
-}[scenarioName]
-if (mapFixture && !stagedBattle && (!installedVise || ready !== undefined || toEnd || !dummy || grant.some(Boolean) || seconds > 0 && seconds < 360)) {
-  throw new Error(scenarioName + ' needs installed ViseAI, --dummy, no grants and at least 360 seconds')
+  F4GasRecovery: { file: 'GasRecovery.galaxy', install: 'ck_F4Install', publish: 'ck_PutF4' },
+  F5GasCommitment: { file: 'GasCommitment.galaxy', install: 'ck_F5Install', publish: 'ck_PutF5' },
+  F6HallRecovery: { file: 'HallRecovery.galaxy', install: 'ck_F6Install', publish: 'ck_PutF6', telemetryEnd: 821 },
+  F7YardRecovery: { file: 'YardRecovery.galaxy', install: 'ck_F7Install', publish: 'ck_PutF7', telemetryEnd: 821 },
+  C8NovaMotion: { file: 'NovaMotion.galaxy', setup: 'ck_C8Setup', install: 'ck_C8Install', publish: 'ck_PutC8' },
+  C9AreaDamage: { file: 'AreaDamage.galaxy', setup: 'ck_C9Setup', install: 'ck_C9Install', publish: 'ck_PutC9', telemetryEnd: 847 },
+  C9LongFlight: { file: 'AreaDamage.galaxy', setup: 'ck_C9Setup', install: 'ck_C9Install', publish: 'ck_PutC9', telemetryEnd: 848 },
+  C9AreaOverlap: { file: 'AreaDamage.galaxy', setup: 'ck_C9Setup', install: 'ck_C9Install', publish: 'ck_PutC9', telemetryEnd: 850 },
+  C10AreaAim: { file: 'AreaAim.galaxy', install: 'ck_C10Install', publish: 'ck_PutC10', telemetryEnd: 822 },
+  F8DepletedExpansion: { file: 'DepletedExpansion.galaxy', install: 'ck_F8Install', publish: 'ck_PutF8', telemetryEnd: 820 },
+  F9ExhaustedHome: { file: 'ExhaustedHome.galaxy', install: 'ck_F9Install', publish: 'ck_PutF9', telemetryEnd: 821 },
+  F10DepletedGas: { file: 'DepletedGas.galaxy', install: 'ck_F10Install', publish: 'ck_PutF10', minSeconds: 270 },
+  F11AddonRecovery: { file: 'AddonRecovery.galaxy', install: 'ck_F11Install', publish: 'ck_PutF11', telemetryEnd: 815, minSeconds: 145 },
+  J1Cancel: { file: 'FerryCancel.galaxy', setup: 'ck_JCancelSetup', install: 'ck_JCancelInstall', publish: 'ck_PutJCancel' },
+}[scenarioName === 'C9FriendlyArea' ? 'C9AreaDamage' : scenarioName]
+const areaFixture = ['C8NovaMotion', 'C9AreaDamage', 'C9FriendlyArea', 'C9LongFlight', 'C9AreaOverlap'].includes(scenarioName)
+const areaAim = scenarioName === 'C10AreaAim'
+const stockEconomyFixture = ['F6HallRecovery', 'F8DepletedExpansion', 'F9ExhaustedHome', 'F10DepletedGas', 'F11AddonRecovery'].includes(scenarioName)
+const yardRecovery = scenarioName === 'F7YardRecovery'
+const fixtureMinimum = mapFixture?.minSeconds ??
+  (areaAim ? 60 : areaFixture ? 120 : scenarioName === 'F9ExhaustedHome' ? 210 : stockEconomyFixture ? 180 : yardRecovery ? 240 : 360)
+if (mapFixture && !stagedBattle && (!installedVise || ready !== undefined || toEnd || !dummy || grant.some(Boolean) || seconds > 0 && seconds < fixtureMinimum)) {
+  throw new Error(scenarioName + ' needs installed ViseAI, --dummy, no grants and at least ' + fixtureMinimum + ' seconds')
+}
+if (scenarioName === 'F4GasRecovery' && (modded || p1Race !== 'Terr' || dummyArmy.length > 0 ||
+    disabledTactics.mask !== 0 || !/[/\\]Amphion\.SC2Map$/iu.test(base) || seconds < 900)) {
+  throw new Error('F4GasRecovery needs stock Terran, Amphion, a passive opponent and at least 900 seconds')
+}
+if (scenarioName === 'F5GasCommitment' && (modded || installedViseTest || p1Race !== 'Terr' || dummyArmy.length > 0 ||
+    disabledTactics.mask !== 0 || openingGoals.length > 0 || !/[/\\]Amphion\.SC2Map$/iu.test(base) || seconds < 360)) {
+  throw new Error('F5GasCommitment needs stock Terran, Amphion, a passive opponent and at least 360 seconds')
+}
+if (stockEconomyFixture && (modded || installedViseTest || p1Race !== 'Terr' || opponentRace !== 'Prot' ||
+    dummyArmy.length > 0 || disabledTactics.mask !== 0 || openingGoals.length > 0 ||
+    !/[/\\]Amphion\.SC2Map$/iu.test(base) || seconds < fixtureMinimum)) {
+  throw new Error(scenarioName + ' needs stock Terran, a passive Protoss, Amphion and at least ' + fixtureMinimum + ' seconds')
+}
+if (yardRecovery && (race !== 'Empire' || installedViseTest || p1Race !== 'Terr' || opponentRace !== 'Prot' ||
+    dummyArmy.length > 0 || disabledTactics.mask !== 0 || openingGoals.length > 0 ||
+    !/[/\\]Amphion\.SC2Map$/iu.test(base) || seconds < fixtureMinimum)) {
+  throw new Error('F7YardRecovery needs Empire, a passive Protoss, Amphion and at least 240 seconds')
+}
+if (areaFixture && (modded || installedViseTest || p1Race !== 'Terr' || opponentRace !== 'Prot' ||
+    dummyArmy.length > 0 || disabledTactics.mask !== 0 || openingGoals.length > 0 ||
+    !/[/\\]Amphion\.SC2Map$/iu.test(base) || seconds < 120)) {
+  throw new Error(scenarioName + ' needs stock Terran, a passive Protoss, Amphion and at least 120 seconds')
+}
+if (areaAim && (modded || installedViseTest || p1Race !== 'Prot' || opponentRace !== 'Terr' ||
+    dummyArmy.length > 0 || disabledTactics.mask !== 0 || openingGoals.length > 0 ||
+    !/[/\\]Amphion\.SC2Map$/iu.test(base) || seconds < fixtureMinimum)) {
+  throw new Error('C10AreaAim needs stock Protoss, a passive Terran, Amphion and at least 60 seconds')
+}
+if (scenarioName === 'C9LongFlight') {
+  fixtureCatalogXml = `<Catalog>
+    <CMoverMissile id="FungalGrowthWeapon">
+        <MotionPhases index="0" Speed="2" MaxSpeed="2"/>
+    </CMoverMissile>
+</Catalog>
+`
+}
+if (scenarioName === 'J1Cancel' && (modded || !['Terr', 'Prot', 'Zerg'].includes(p1Race) ||
+    dummyArmy.length > 0 || disabledTactics.mask !== 0 || !/[/\\]Newkirk\.SC2Map$/iu.test(base))) {
+  throw new Error('J1Cancel needs the Newkirk base map and an unmodified stock ViseAI controller')
 }
 if (stagedBattle && (!installedVise || ready !== undefined || toEnd || dummy || grant.some(Boolean) ||
     dummyArmy.length > 0 || p1Race !== 'Terr' || opponentRace !== 'Terr' || modded || opponentMode !== 2 || seconds > 0 && seconds < 120)) {
   throw new Error(scenarioName + ' needs installed ViseAI, Terran versus Terran, opponent mode 2, no dummy or grants and at least 120 seconds')
+}
+if (scenarioName === 'C11AirLoss' && (installedViseTest || disabledTactics.mask !== 0 || !/[/\\]Amphion\.SC2Map$/iu.test(base))) {
+  throw new Error('C11AirLoss needs Amphion with the ordinary ViseAI and its default tactics')
 }
 if (disabledTactics.mask !== 0 && (ready !== undefined || keepScript)) {
   throw new Error('--disable-tactics requires a generated harness script')
@@ -114,15 +201,60 @@ if (fixtureCatalog !== undefined && (ready === undefined || keepScript)) {
 let script = ''
 if (ready !== undefined && !keepScript) script = await readFile(ready, 'utf8')
 if (ready === undefined && !keepScript) {
-  // Regenerate RaceConfig only when the harness actually embeds it.
-  if (!installedVise) writeRaceConfig()
+  // A map streamed to the caller must leave the generated source on disk alone.
+  const config = installedVise ? undefined : out === '-' ? readRaceConfig() : writeRaceConfig()
+  const configFile = join(here, '..', 'RaceConfig.galaxy')
   const parts = [...(installedVise ? [] : BUILD.map(name => join(here, '..', name))), join(here, 'PortCheckMap.galaxy')]
   script = '// Engine port check of the universal AI: generated, do not edit.\n'
   if (modded) script += `include "TriggerLibs/NativeLib"\n${libraries.map(name => `include "${name}"\n`).join('')}`
   for (const part of parts) {
-    let text = await readFile(part, 'utf8')
+    let text = part === configFile ? config : await readFile(part, 'utf8')
     if (mapFixture) {
       let fixture = (await readFile(join(here, mapFixture.file), 'utf8')).trim()
+      if (scenarioName === 'C9FriendlyArea') {
+        for (const [anchor, replacement] of [
+          ['TechTreeUpgradeAddLevel(2, "PsiStormTech", 1);', 'TechTreeUpgradeAddLevel(1, "PsiStormTech", 1);'],
+          ['"HighTemplar", c_unitCreateIgnoreBirth, 2, casterAt', '"HighTemplar", c_unitCreateIgnoreBirth, 1, casterAt'],
+          ['TriggerAddEventPlayerEffectUsed(effect, 2, "PsiStormPersistent");',
+            'TriggerAddEventPlayerEffectUsed(effect, 1, "PsiStormPersistent");'],
+        ]) {
+          if (fixture.split(anchor).length !== 2) throw new Error('C9FriendlyArea anchor changed: ' + anchor)
+          fixture = fixture.replace(anchor, replacement)
+        }
+      }
+      if (scenarioName === 'C9LongFlight') {
+        fixture = fixture.replaceAll('\r\n', '\n')
+        const flight = (await readFile(join(here, 'AreaLongFlight.galaxy'), 'utf8')).trim()
+        for (const [anchor, replacement] of [
+          ['bool ck_C9Observe(bool testConds, bool runActions) {', flight + '\n\n$&'],
+          ['    ck_C9Sample(stage, tick);', '    ck_C9ObserveLateFlight(stage, tick);\n$&'],
+          ['    int base;\n    for (i = 0; i < 3;', '    int base;\n    ck_Put(847, ck_C9LatePrediction);\n    for (i = 0; i < 3;'],
+        ]) {
+          if (fixture.split(anchor).length !== 2) throw new Error('C9LongFlight anchor changed: ' + anchor)
+          fixture = fixture.replace(anchor, replacement)
+        }
+      }
+      if (scenarioName === 'C9AreaOverlap') {
+        fixture = fixture.replaceAll('\r\n', '\n')
+        const overlap = (await readFile(join(here, 'AreaOverlap.galaxy'), 'utf8')).trim()
+        for (const [anchor, replacement] of [
+          ['void ck_C9TryCast(int stage, int tick) {', overlap + '\n\n$&'],
+          ['        libCCAI_gf_AreaThreat("FixtureAirField", 2, null, ck_C9Centre, 0.0, ck_C9Radius(stage), 3.0, false);',
+            '        ck_C9PlaceOverlap(libCCAI_port_UnitId(ck_C9Fighter));\n$&\n' +
+            '        if (ck_C9OverlapStaged == 1) {\n' +
+            '            libCCAI_gf_AreaThreat("FixtureOverlapField", 2, null, ck_C9OverlapCentre, 0.0, ck_C9OverlapRadius, 3.0, false);\n' +
+            '        }'],
+          ['    at = UnitGetPosition(ck_C9Fighter);', '$&\n    target = null;'],
+          ['    if (ck_C9Dodge[stage] > 0 && (stage != 1 || ck_C9Impact[stage] == 0)) {',
+            '    ck_C9WatchOverlap(stage, tick, at, target);\n$&'],
+          ['    int base;\n    for (i = 0; i < 3;',
+            '    int base;\n    ck_Put(847, ck_C9OverlapStaged);\n    ck_Put(848, ck_C9OverlapTarget);\n' +
+            '    ck_Put(849, ck_C9OverlapClear);\n    for (i = 0; i < 3;'],
+        ]) {
+          if (fixture.split(anchor).length !== 2) throw new Error('C9AreaOverlap anchor changed: ' + anchor)
+          fixture = fixture.replace(anchor, replacement)
+        }
+      }
       if (scenarioName === 'C2Battle') {
         const airSpawn = 'ck_C1Spawn(2, "Banshee", 16.0, IntToFixed(i * 3 - 3))'
         const wave = 'void ck_C1Wave(int count) {'
@@ -145,18 +277,82 @@ if (ready === undefined && !keepScript) {
 
 ${wave}`)
       }
+      if (scenarioName === 'C6LocalMix') {
+        for (const [anchor, replacement] of [
+          ['front = ck_C6Site(ck_C6Front);', 'front = ck_C6Site(ck_C6Rear);'],
+          ['int ck_C6LocalChoice;', 'int ck_C6LocalChoice;\nint ck_C6LocalGround;'],
+          ['bool ck_C6Observe(bool testConds, bool runActions) {', `int ck_C6GroundAtRear() {
+    int i;
+    int tanks;
+    unit seen;
+    unitgroup local;
+    local = libCCAI_port_VisibleEnemies(1, RegionCircle(ck_C6Site(ck_C6Rear), 20.0), 0, 0);
+    tanks = 0;
+    for (i = 1; i <= UnitGroupCount(local, c_unitCountAll); i += 1) {
+        seen = UnitGroupUnit(local, i);
+        if (UnitGetType(seen) == "SiegeTank" || UnitGetType(seen) == "SiegeTankSieged") { tanks += 1; }
+    }
+    return tanks;
+}
+
+bool ck_C6Observe(bool testConds, bool runActions) {`],
+          ['    if (ck_C6FirstMixed == 0 && air > 0 && air * 2 < total) {', `    if (ck_C6FirstMixed == 0 && air > 0 && air * 2 < total &&
+        ck_C6GroundAtRear() >= 4) {
+        ck_C6LocalGround = ck_C6GroundAtRear();`],
+          ['ck_Put(823, ck_B(ck_C6NewHall != null));', 'ck_Put(823, ck_B(ck_C6NewHall != null));\n    ck_Put(824, ck_C6LocalGround);'],
+          ['PointWithOffsetPolar(front, 8.0, heading)', 'PointWithOffsetPolar(front, 14.0, heading)'],
+          ['ck_C6GroundOrders += 1;', 'ck_C6GroundOrders += 1;\n            VisRevealArea(1, RegionCircle(at, 2.0), 90.0, false);'],
+        ]) {
+          if (fixture.split(anchor).length !== 2) throw new Error('C6LocalMix anchor changed: ' + anchor)
+          fixture = fixture.replace(anchor, replacement)
+        }
+      }
+      if (scenarioName === 'C6GuardGap') {
+        const guardFixture = (await readFile(join(here, 'AirGuardGap.galaxy'), 'utf8')).trim()
+        for (const [anchor, replacement] of [
+          ['bool ck_C6Observe(bool testConds, bool runActions) {',
+            guardFixture + '\n\nbool ck_C6Observe(bool testConds, bool runActions) {'],
+          ['        ck_C6BeforeRaid = UnitGroup("MissileTurret"',
+            '        ck_C6CreateGuard();\n        ck_C6BeforeRaid = UnitGroup("MissileTurret"'],
+          ['    if (!ck_C6SecondWave', '    ck_C6ObserveGuardGap(now);\n    if (!ck_C6SecondWave'],
+          ['    ck_Put(823, ck_B(ck_C6NewHall != null));',
+            '    ck_Put(823, ck_B(ck_C6NewHall != null));\n    ck_Put(824, ck_C6GuardSamples * 1000 + ck_C6GuardGap);'],
+        ]) {
+          if (fixture.split(anchor).length !== 2) throw new Error('C6GuardGap anchor changed: ' + anchor)
+          fixture = fixture.replace(anchor, () => replacement)
+        }
+      }
+      if (airContactBudget) {
+        const budgetFixture = (await readFile(join(here, 'AirBattleBudget.galaxy'), 'utf8')).trim()
+        const hooks = [
+          ['c_playerPropOperSetTo, 1500);', 'c_playerPropOperSetTo, ' + airContactBudget.minerals + ');'],
+          ['c_playerPropOperSetTo, 1000);', 'c_playerPropOperSetTo, ' + airContactBudget.gas + ');'],
+          ['bool ck_C1Sight(bool testConds, bool runActions) {',
+            budgetFixture + '\n\nbool ck_C1Sight(bool testConds, bool runActions) {'],
+          ['ck_C1Gas = libCCAI_port_Stock(1, 1);', 'ck_C1Gas = libCCAI_port_Stock(1, 1);\n            ck_BudgetObserveContact();'],
+          ['void ck_PutC1() {', 'void ck_PutC1() {\n    ck_PutAirContactBudget();'],
+        ]
+        for (const [anchor, replacement] of hooks) {
+          if (fixture.split(anchor).length !== 2) throw new Error('Air contact budget hook changed: ' + anchor)
+          fixture = fixture.replace(anchor, () => replacement)
+        }
+      }
       const start = 'bool ck_Melee_Func(bool testConds, bool runActions) {'
       const publish = 'bool ck_CheckInstalled_Func(bool testConds, bool runActions) {\n    if (!runActions) { return true; }'
       text = text.replaceAll('\r\n', '\n')
       for (const [anchor, replacement] of [
-        ['const int ck_TelemetryLimit = 811;', 'const int ck_TelemetryLimit = 825;'],
+        ['const int ck_TelemetryLimit = 811;', 'const int ck_TelemetryLimit = ' +
+          (airContactBudget ? AIR_BATTLE_BUDGET_TELEMETRY_END : mapFixture.telemetryEnd ?? 825) + ';'],
         [start, fixture + '\n\n' + start],
-        ['    ck_Scenario();', '    ck_Scenario();\n    ' + mapFixture.setup + '();'],
+        ...(mapFixture.setup ? [['    ck_Scenario();', '    ck_Scenario();\n    ' + mapFixture.setup + '();']] : []),
         ...(mapFixture.install ? [
           ['    MeleeInitAI();', '    MeleeInitAI();\n    ' + mapFixture.install + '();'],
         ] : []),
         ...(stagedBattle ? [
           ['    if (ck_OppMode == 2 && !ck_Dummy) {', `    if (ck_OppMode == 2 && !ck_Dummy && ck_ScnKind != ${SCENARIOS[scenarioName]}) {`],
+        ] : []),
+        ...(areaAim ? [
+          ['    if (ck_Dummy) {\n        ck_DummyT =', `    if (ck_Dummy && ck_ScnKind != ${SCENARIOS.C10AreaAim}) {\n        ck_DummyT =`],
         ] : []),
         [publish, publish + '\n    ' + mapFixture.publish + '();'],
       ]) {
@@ -176,13 +372,56 @@ ${wave}`)
     script = script.replace('const int ck_DisabledTactics = 0;', 'const int ck_DisabledTactics = ' + disabledTactics.mask + ';')
   }
 }
+const macroSamples = "int ck_MacroSampleCount;\nint[180] ck_MacroSampleLoops;\nint[180] ck_MacroSampleOrders;\nbool ck_SampleMacro(bool testConds, bool runActions) {\n    if (!runActions || ck_Done || ck_MacroSampleCount >= 180) { return true; }\n    if (!libCCAI_port_MacroOrderTrace[1]) { return true; }\n    ck_MacroSampleLoops[ck_MacroSampleCount] = FixedToInt(GameGetMissionTime() * 16.0);\n    ck_MacroSampleOrders[ck_MacroSampleCount] = libCCAI_port_MacroAcceptedOrders[1];\n    ck_MacroSampleCount += 1;\n    return true;\n}\nvoid ck_PutMacroSamples() {\n    int i;\n    ck_Put(825, ck_MacroSampleCount);\n    for (i = 0; i < ck_MacroSampleCount; i += 1) {\n        ck_Put(826 + 2 * i, ck_MacroSampleLoops[i]);\n        ck_Put(827 + 2 * i, ck_MacroSampleOrders[i]);\n    }\n}"
+if (process.argv.includes('--macro-order-trace')) {
+  const start = '    MeleeInitAI();'
+  if (!installedVise || script.split(start).length !== 2) throw new Error('Macro tracing needs a generated ViseAI melee map')
+  script = script.replace(start, '    DataTableSetBool(true, "UniversalAI/MacroOrderTrace/1", true);\n' + start)
+  if (!process.argv.includes('--to-end')) {
+    if (mapFixture || seconds > 900) throw new Error('Macro sampling needs a regular diagnostic of at most 900 engine seconds')
+    const check = 'bool ck_CheckInstalled_Func(bool testConds, bool runActions) {\n    if (!runActions) { return true; }'
+    // Existing reports keep their map bytes when macro tracing is disabled.
+    script = script.replaceAll('\r\n', '\n')
+    const replacements = [
+      ['const int ck_TelemetryLimit = 811;', 'const int ck_TelemetryLimit = 1186;'],
+      [check, check + '\n    ck_PutMacroSamples();'],
+      ['void InitMap() {', 'void InitMap() {\n    TriggerAddEventTimePeriodic(TriggerCreate("ck_SampleMacro"), 5.0, c_timeGame);'],
+    ]
+    for (const [anchor, replacement] of replacements) {
+      if (script.split(anchor).length !== 2) throw new Error('Macro sampling anchor changed: ' + anchor)
+      script = script.replace(anchor, replacement)
+    }
+    script = script.replace(check, macroSamples + '\n\n' + check)
+  }
+}
+for (const [flag, file, install] of [
+  ['--army-mix-trace', 'ArmyMixTrace.galaxy', 'ck_InstallMixTrace'],
+  ['--army-aim-trace', 'ArmyAimTrace.galaxy', 'ck_InstallAimTrace'],
+]) {
+  if (!process.argv.includes(flag)) continue
+  const init = 'void InitMap() {'
+  if (!installedVise || !toEnd || ready !== undefined || keepScript || script.split(init).length !== 2) {
+    throw new Error(flag + ' needs a generated ViseAI match to the end')
+  }
+  const trace = await readFile(join(here, file), 'utf8')
+  script = script.replace(init, () => trace + '\n' + init + '\n    ' + install + '();')
+}
 if (installedVise) script = script.replaceAll('libCCAI_', 'libVISE_')
-const { bytes, mapScript, fileCount } = await packPortCheckMap(base, { script: keepScript ? undefined : script, dependencies, fixtureCatalog })
+if (process.argv.includes(VISE_EXECUTION_FLAG)) {
+  if (!installedVise || installedViseTest || !toEnd || ready !== undefined || keepScript ||
+      scenarioName || dummy || grant.some(Boolean) || disabledTactics.mask ||
+      fixtureCatalog !== undefined || fixtureCatalogXml !== undefined) {
+    throw new Error(VISE_EXECUTION_FLAG + ' requires a generated ordinary ViseAI match with standard rules')
+  }
+  script = addViseExecutionProof(script)
+  fixtureCatalogXml = VISE_EXECUTION_CATALOG
+}
+const { bytes, mapScript, fileCount } = await packPortCheckMap(base, { script: keepScript ? undefined : script, dependencies, fixtureCatalog, fixtureCatalogXml })
 if (out === '-') {
   process.stdout.write(bytes)
 } else {
   await mkdir(dirname(out), { recursive: true })
   await writeFile(out, bytes)
   if (!process.argv.includes('--no-script-sidecar')) await writeFile(`${out}.MapScript.galaxy`, mapScript)
-  console.log(JSON.stringify({ out, base, race, dependencies, libraries, files: fileCount, scriptBytes: mapScript.length, sha256: createHash('sha256').update(bytes).digest('hex') }))
+  console.log(JSON.stringify({ out, base, race, dependencies, libraries, files: fileCount, scriptBytes: mapScript.length, fixtureCatalogXml, sha256: createHash('sha256').update(bytes).digest('hex') }))
 }

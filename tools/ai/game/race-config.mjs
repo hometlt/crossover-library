@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const SOURCE = path.join(here, '..', 'race-config.json'), TARGET = path.join(here, '..', 'RaceConfig.galaxy')
 const ROLES = { hall: 'libCCAI_ROLE_Hall', supply: 'libCCAI_ROLE_Supply', extractor: 'libCCAI_ROLE_Extractor' }
+export const OPENING_ROLES = Object.freeze(['Hall', 'Worker', 'Supply', 'Extractor', 'Maker', 'Army'])
 
 const id = (value, where) => {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_]+$/u.test(value)) throw new Error(`race-config.json: ${where} must be a unit or ability id, got ${JSON.stringify(value)}`)
@@ -30,18 +31,40 @@ export function raceConfigGalaxy(config) {
     'void libCCAI_cfg_Apply(int player) {\n    string race;\n    libCCAI_gf_ConfigClear(player);\n    race = PlayerRace(player);\n    if (libCCAI_cfg_ApplyProfile(player, race)) { return; }\n'
   for (const [race, entry] of Object.entries(config.races ?? {})) {
     id(race, 'a race id')
-    only(entry, ['note', 'scouts', 'roles', 'builder', 'buffs', 'support', 'skipUpgrades', 'carriers', 'opening'], `race ${race}`)
+    only(entry, ['note', 'scouts', 'roles', 'builder', 'buffs', 'support', 'skipUpgrades', 'carriers', 'opening', 'busyBehaviors'], `race ${race}`)
     const lines = []
+    const busy = entry.busyBehaviors ?? []
+    if (!Array.isArray(busy) || busy.length > 8 || new Set(busy.map(row => JSON.stringify([row?.behavior, row?.charge, row?.mode]))).size !== busy.length) throw new Error(race + ': invalid busyBehaviors')
+    for (const [index, row] of busy.entries()) {
+      only(row, ['behavior', 'charge', 'mode', 'returnAbility'], race + '.busyBehaviors')
+      if (row.returnAbility !== undefined && (!row.charge || typeof row.returnAbility !== 'string' || !/^[A-Za-z0-9_@]+$/u.test(row.returnAbility))) throw new Error(race + ': invalid return ability')
+      lines.push(`libCCAI_port_BusyReturn[player * 8 + ${index}] = "${row.returnAbility ?? ''}";`)
+      const link = row.behavior
+      if (typeof link !== 'string' || !/^[A-Za-z0-9_@]+$/u.test(link)) throw new Error(race + ': invalid behavior link')
+      if (row.charge !== undefined && (typeof row.charge !== 'string' || !/^[A-Za-z0-9_@]+$/u.test(row.charge))) throw new Error(race + ': invalid charge link')
+      if (row.mode !== undefined && (!row.charge || typeof row.mode !== 'string' || !/^[A-Za-z0-9_@]+$/u.test(row.mode))) throw new Error(race + ': invalid busy mode')
+      lines.push(`libCCAI_port_BusyMode[player * 8 + ${index}] = "${row.mode ?? ''}";`)
+      lines.push(`libCCAI_port_BusyCharge[player * 8 + ${index}] = "${row.charge ?? ''}";`)
+      lines.push(`libCCAI_port_BusyLink[player * 8 + ${index}] = "${link}";`)
+    }
+    if (busy.length) lines.push(`libCCAI_port_BusyCount[player] = ${busy.length};`)
     for (const [role, unit] of Object.entries(entry.roles ?? {})) {
       if (ROLES[role] === undefined) throw new Error(`race-config.json: race ${race} names an unknown role "${role}" (known: ${Object.keys(ROLES).join(', ')})`)
       lines.push(`libCCAI_gf_ConfigRole(player, ${ROLES[role]}, ${type(id(unit, `${race}.roles.${role}`))});`)
     }
     if (entry.builder !== undefined) {
-      only(entry.builder, ['unit', 'calledBy', 'ability', 'within'], `${race}.builder`)
-      const unit = id(entry.builder.unit, `${race}.builder.unit`), caller = id(entry.builder.calledBy, `${race}.builder.calledBy`), ability = id(entry.builder.ability, `${race}.builder.ability`)
+      only(entry.builder, ['unit', 'calledBy', 'ability', 'capability', 'within'], `${race}.builder`)
+      const unit = id(entry.builder.unit, `${race}.builder.unit`), caller = id(entry.builder.calledBy, `${race}.builder.calledBy`)
+      const { capability } = entry.builder
+      if (capability !== undefined && (typeof capability !== 'string' || !/^[A-Za-z0-9_./:@-]{1,128}$/u.test(capability))) {
+        throw new Error(`race-config.json: ${race}.builder.capability must be a valid handler id`)
+      }
+      const ability = capability && entry.builder.ability === undefined ? undefined : id(entry.builder.ability, `${race}.builder.ability`)
       const within = entry.builder.within ?? 6
       if (!Number.isInteger(within) || within < 4 || within > 500) throw new Error(`race-config.json: ${race}.builder.within must be a whole number from 4 to 500`)
-      lines.push(`libCCAI_gf_ConfigCalled(player, ${type(unit)}, ${type(caller)}, ${within});`, `libCCAI_port_CallSet(player, "${ability}");`)
+      lines.push(`libCCAI_gf_ConfigCalled(player, ${type(unit)}, ${type(caller)}, ${within});`)
+      if (capability) lines.push(`libCCAI_port_CallCapability[player] = "${capability}";`)
+      if (ability) lines.push(`libCCAI_port_CallSet(player, "${ability}");`)
     }
     for (const [behavior, givers] of Object.entries(entry.buffs ?? {})) {
       if (!Array.isArray(givers) || givers.length < 1) throw new Error(`race-config.json: ${race}.buffs.${behavior} is a list of unit ids`)
@@ -86,8 +109,15 @@ export function raceProfileXml(config, races) {
     if (entry.builder) {
       value('Builder', 'Unit', entry.builder.unit)
       value('BuilderCaller', 'Unit', entry.builder.calledBy)
-      value('BuilderAbility', 'GameLink', entry.builder.ability)
+      if (entry.builder.ability) value('BuilderAbility', 'GameLink', entry.builder.ability)
+      if (entry.builder.capability) value('BuilderCallCapability', 'String', entry.builder.capability)
       value('BuilderReach', 'Int', entry.builder.within ?? 6)
+    }
+    for (const [index, row] of (entry.busyBehaviors ?? []).entries()) {
+      value('BusyBehavior', 'GameLink', row.behavior, index)
+      if (row.mode) value('BusyMode', 'GameLink', row.mode, index)
+      if (row.returnAbility) value('BusyReturn', 'GameLink', row.returnAbility, index)
+      if (row.charge) value('BusyCharge', 'GameLink', row.charge, index)
     }
     const buffs = Object.entries(entry.buffs ?? {}).flatMap(([behavior, givers]) => givers.map(giver => [behavior, giver]))
     if (buffs.length > 8 || (entry.skipUpgrades?.length ?? 0) > 8) throw new Error(`Race profile exceeds capacity: ${race}`)
@@ -105,7 +135,7 @@ export function raceProfileXml(config, races) {
         value('OpeningCount', 'Int', goal.count, index)
         if (goal.unit !== undefined) value('OpeningUnit', 'Unit', id(goal.unit, `${race}.opening unit`), index)
         else {
-          if (!['Hall', 'Worker', 'Supply', 'Extractor', 'Maker', 'Army'].includes(goal.role)) throw new Error(`Unknown opening role: ${goal.role}`)
+          if (!OPENING_ROLES.includes(goal.role)) throw new Error(`Unknown opening role: ${goal.role}`)
           value('OpeningRole', 'String', goal.role, index)
         }
       }

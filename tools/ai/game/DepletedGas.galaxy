@@ -1,0 +1,113 @@
+// Pin the gas target to one refinery and exhaust its source after real gas has been mined.
+unit ck_F10Original;
+int ck_F10Source = -1;
+int ck_F10Target = -1;
+int ck_F10Stage;
+int ck_F10Dry;
+int ck_F10Before;
+int ck_F10Order;
+int ck_F10Ready;
+int ck_F10ReadyAmount;
+int ck_F10Gathered;
+int ck_F10Income;
+int ck_F10GasGain;
+bool ck_F10Setup;
+
+void ck_F10Exhaust(int tick) {
+    int site;
+    int node;
+    int structure;
+    int source;
+    int target;
+    unit original;
+    if (libCCAI_EcoHalls[1] != 1 || libCCAI_EcoHallsUnready[1] != 0 ||
+        libCCAI_EcoExtractors[1] != 1 || libCCAI_gf_EcoPendingCount(1, libCCAI_ROLE_Extractor) != 0) { return; }
+    site = libCCAI_EcoHome[1];
+    if (site <= 0 || libCCAI_port_Gathered(1, 1) <= 0) { return; }
+    source = -1;
+    target = -1;
+    for (node = 0; node < libCCAI_SiteResourceCount; node += 1) {
+        if (!libCCAI_SiteResourceGas[node] || libCCAI_SiteResourceSite[node] != site ||
+            libCCAI_port_ResourceAmount(node) <= 0) { continue; }
+        structure = libCCAI_NodeStructure[node];
+        if (structure > 0) { source = node; }
+        else if (structure == 0 && target < 0) { target = node; }
+    }
+    if (source < 0 || target < 0) { return; }
+    original = libCCAI_port_UnitBy(libCCAI_NodeStructure[source] - 1);
+    if (original == null || !UnitIsAlive(original) || UnitGetType(original) != "Refinery") { return; }
+    ck_F10Original = original;
+    ck_F10Source = source;
+    ck_F10Target = target;
+    ck_F10Before = libCCAI_port_ResourceAmount(source);
+    ck_F10Stage = tick;
+    UnitSetPropertyInt(original, c_unitPropResources, 0);
+    if (libCCAI_port_ResourceAmount(source) > 0) {
+        UnitSetPropertyInt(libCCAI_port_Resources[source], c_unitPropResources, 0);
+    }
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, MaxI(400, libCCAI_port_Stock(1, 0)));
+}
+
+bool ck_F10Observe(bool testConds, bool runActions) {
+    int tick;
+    int i;
+    int amount;
+    if (!runActions || ck_Done || !libCCAI_EcoActive[1]) { return true; }
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
+    if (!ck_F10Setup) {
+        ck_F10Setup = true;
+        libCCAI_EcoBaseLimit[1] = 1;
+        libCCAI_StratExpandAt[1] = ck_EconomySeconds + 1;
+        libCCAI_EcoBalanceAt[1] = ck_EconomySeconds + 1;
+    }
+    if (ck_F10Stage == 0) {
+        if (tick >= 32 * 16 && tick < 150 * 16) { ck_F10Exhaust(tick); }
+        return true;
+    }
+    if (ck_F10Dry == 0 && UnitIsAlive(ck_F10Original) && libCCAI_port_ResourceAmount(ck_F10Source) == 0) {
+        ck_F10Dry = tick;
+    }
+    if (ck_F10Order == 0) {
+        for (i = 8; i < 16; i += 1) {
+            if (libCCAI_PendingRole[i] == libCCAI_ROLE_Extractor && libCCAI_PendingNode[i] == ck_F10Target) {
+                ck_F10Order = tick;
+                break;
+            }
+        }
+    }
+    if (ck_F10Ready == 0 && ck_F10Order > 0 && libCCAI_NodeStructure[ck_F10Target] > 0) {
+        ck_F10Ready = tick;
+        ck_F10ReadyAmount = libCCAI_port_ResourceAmount(ck_F10Target);
+        ck_F10Gathered = libCCAI_port_Gathered(1, 1);
+    }
+    if (ck_F10Income == 0 && ck_F10Ready > 0 && tick > ck_F10Ready) {
+        amount = libCCAI_port_Gathered(1, 1) - ck_F10Gathered;
+        if (amount > 0 && libCCAI_port_ResourceAmount(ck_F10Target) < ck_F10ReadyAmount) {
+            ck_F10GasGain = amount;
+            ck_F10Income = tick;
+        }
+    }
+    return true;
+}
+
+void ck_F10Install() {
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_F10Observe"), 0.0625, c_timeGame);
+}
+
+void ck_PutF10() {
+    if (ck_F10Stage == 0) { return; }
+    ck_Put(811, ck_F10Stage);
+    ck_Put(812, ck_F10Dry);
+    ck_Put(813, ck_F10Before);
+    ck_Put(814, libCCAI_port_ResourceAmount(ck_F10Source));
+    ck_Put(815, ck_B(UnitIsAlive(ck_F10Original)));
+    ck_Put(816, ck_F10Order);
+    ck_Put(817, ck_F10Ready);
+    ck_Put(818, ck_F10Income);
+    ck_Put(819, ck_F10GasGain);
+    ck_Put(820, FixedToInt(libCCAI_SiteResourceX[ck_F10Source] * 16.0));
+    ck_Put(821, FixedToInt(libCCAI_SiteResourceY[ck_F10Source] * 16.0));
+    ck_Put(822, FixedToInt(libCCAI_SiteResourceX[ck_F10Target] * 16.0));
+    ck_Put(823, FixedToInt(libCCAI_SiteResourceY[ck_F10Target] * 16.0));
+    ck_Put(824, libCCAI_EcoGasWanted[1]);
+}

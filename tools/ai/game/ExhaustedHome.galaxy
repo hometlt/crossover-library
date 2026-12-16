@@ -1,0 +1,91 @@
+// Keep the original hall standing after its mineral line runs out.
+unit ck_F9Home;
+int ck_F9Stage;
+int ck_F9Nodes;
+int ck_F9Bank;
+int ck_F9NoMinerals;
+int ck_F9Order;
+int ck_F9X;
+int ck_F9Y;
+int ck_F9Ready;
+int ck_F9Income;
+int ck_F9Gathered;
+
+void ck_F9Exhaust(int tick) {
+    int site;
+    int node;
+    if (libCCAI_EcoHalls[1] != 1 || libCCAI_EcoHallsUnready[1] > 0 || libCCAI_EcoWorkers[1] < 4 ||
+        libCCAI_gf_EcoPendingCount(1, libCCAI_ROLE_Hall) > 0) { return; }
+    site = libCCAI_EcoHome[1] - 1;
+    if (site < 0 || libCCAI_SiteHall[site] <= 0) { return; }
+    ck_F9Home = libCCAI_port_UnitBy(libCCAI_SiteHall[site] - 1);
+    if (ck_F9Home == null || !UnitIsAlive(ck_F9Home) || UnitGetType(ck_F9Home) != "CommandCenter") { return; }
+    for (node = 0; node < libCCAI_SiteResourceCount; node += 1) {
+        if (libCCAI_SiteResourceSite[node] != site + 1 || libCCAI_SiteResourceGas[node] ||
+            libCCAI_SiteResourceWall[node] || libCCAI_port_ResourceAmount(node) <= 0) { continue; }
+        UnitSetPropertyInt(libCCAI_port_Resources[node], c_unitPropResources, 0);
+        if (libCCAI_port_ResourceAmount(node) == 0) { ck_F9Nodes += 1; }
+    }
+    libCCAI_EcoBaseLimit[1] = 1;
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 400);
+    ck_F9Bank = libCCAI_port_Stock(1, 0);
+    ck_F9Stage = tick;
+}
+
+bool ck_F9Observe(bool testConds, bool runActions) {
+    int tick;
+    int i;
+    int node;
+    int home;
+    bool dry;
+    if (!runActions || !libCCAI_EcoActive[1]) { return true; }
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
+    if (tick < 32 * 16) { return true; }
+    if (ck_F9Stage == 0) {
+        if (tick < 64 * 16) { ck_F9Exhaust(tick); }
+        return true;
+    }
+    if (ck_F9NoMinerals == 0) {
+        home = libCCAI_EcoHome[1] - 1;
+        dry = home >= 0;
+        for (node = 0; node < libCCAI_SiteResourceCount && dry; node += 1) {
+            if (libCCAI_SiteResourceSite[node] == home + 1 && !libCCAI_SiteResourceGas[node] &&
+                !libCCAI_SiteResourceWall[node] && libCCAI_port_ResourceAmount(node) > 0) { dry = false; }
+        }
+        if (dry) { ck_F9NoMinerals = tick; }
+    }
+    if (ck_F9Order == 0) {
+        for (i = 8; i < 16; i += 1) {
+            if (libCCAI_PendingRole[i] != libCCAI_ROLE_Hall) { continue; }
+            ck_F9Order = tick;
+            ck_F9X = FixedToInt(libCCAI_PendingX[i] * 16.0);
+            ck_F9Y = FixedToInt(libCCAI_PendingY[i] * 16.0);
+            break;
+        }
+    }
+    if (ck_F9Ready == 0 && ck_F9Order > 0 && UnitIsAlive(ck_F9Home) && libCCAI_EcoHalls[1] == 2) {
+        ck_F9Ready = tick;
+        ck_F9Gathered = libCCAI_port_Gathered(1, 0);
+    }
+    if (ck_F9Income == 0 && ck_F9Ready > 0 && tick > ck_F9Ready && libCCAI_port_Gathered(1, 0) > ck_F9Gathered) {
+        ck_F9Income = tick;
+    }
+    return true;
+}
+
+void ck_F9Install() {
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_F9Observe"), 0.0625, c_timeGame);
+}
+
+void ck_PutF9() {
+    ck_Put(811, ck_F9Stage);
+    ck_Put(812, ck_F9Nodes);
+    ck_Put(813, ck_F9Bank);
+    ck_Put(814, ck_F9NoMinerals);
+    ck_Put(815, ck_B(ck_F9Home != null && UnitIsAlive(ck_F9Home)));
+    ck_Put(816, ck_F9Order);
+    ck_Put(817, ck_F9X);
+    ck_Put(818, ck_F9Y);
+    ck_Put(819, ck_F9Ready);
+    ck_Put(820, ck_F9Income);
+}

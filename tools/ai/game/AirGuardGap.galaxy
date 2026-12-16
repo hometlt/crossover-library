@@ -1,0 +1,41 @@
+// C6 variant: the existing turret is on the side opposite the air approach.
+unit ck_C6OldGuard;
+int ck_C6GuardSamples;
+int ck_C6GuardGap;
+
+void ck_C6CreateGuard() {
+    int lateral;
+    fixed heading;
+    point rear;
+    point at;
+    rear = ck_C6Site(ck_C6Rear);
+    heading = AngleBetweenPoints(rear, ck_C6Site(ck_C6Front));
+    for (lateral = -4; lateral <= 4; lateral += 2) {
+        at = PointWithOffsetPolar(PointWithOffsetPolar(rear, 12.0, heading),
+            IntToFixed(lateral), heading + 90.0);
+        if (!RegionContainsPoint(RegionPlayableMap(), at) || !PointPathingPassable(at)) { continue; }
+        ck_C6OldGuard = UnitGroupUnit(UnitCreate(1, "MissileTurret", c_unitCreateIgnoreBirth, 1, at, 0.0), 1);
+        if (ck_C6OldGuard != null) { return; }
+    }
+}
+
+void ck_C6ObserveGuardGap(int now) {
+    int i;
+    int nearest;
+    int distance;
+    unit enemy;
+    unitgroup visible;
+    if (ck_C6OldGuard == null || !UnitIsAlive(ck_C6OldGuard) ||
+        ck_C6FirstMixed == 0 || now > ck_C6FirstMixed + 5) { return; }
+    nearest = -1;
+    visible = libCCAI_port_VisibleEnemies(1, RegionCircle(ck_C6Site(ck_C6Rear), 20.0), 0, 0);
+    for (i = 1; i <= UnitGroupCount(visible, c_unitCountAll); i += 1) {
+        enemy = UnitGroupUnit(visible, i);
+        if (!UnitGroupHasUnit(ck_C6Raid, enemy)) { continue; }
+        distance = FloorI(10.0 * DistanceBetweenPoints(UnitGetPosition(ck_C6OldGuard), UnitGetPosition(enemy)));
+        if (nearest < 0 || distance < nearest) { nearest = distance; }
+    }
+    if (nearest < 0) { return; }
+    if (ck_C6GuardSamples == 0 || nearest < ck_C6GuardGap) { ck_C6GuardGap = nearest; }
+    ck_C6GuardSamples += 1;
+}

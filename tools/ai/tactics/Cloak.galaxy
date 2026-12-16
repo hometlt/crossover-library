@@ -321,7 +321,7 @@ void libCCAI_ck2_TrainDetector(int p) {
     }
     keep = MaxI(libCCAI_ArmyKeep[p], libCCAI_EcoReserve);
     money = libCCAI_gf_ArmyMoney(p, keep);
-    gas = libCCAI_port_Stock(p, 1);
+    gas = libCCAI_gf_EcoSpendableGas(p);
     room = libCCAI_port_SupplyCap(p) - libCCAI_port_SupplyUsed(p);
     blocked = -1;
     for (i = 0; i < count; i += 1) {
@@ -396,10 +396,17 @@ void libCCAI_ck2_Learn(int type) {
 }
 bool libCCAI_ck2_DetectorNear(int p, point at) {
     unitfilter filter;
-    filter = UnitFilter(1 << c_targetFilterVisible, 1 << (c_targetFilterDetector - 32), 0,
+    unitgroup detectors;
+    int i;
+    filter = UnitFilter(0, 1 << (c_targetFilterDetector - 32), 0,
         (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterUnderConstruction - 32)) |
         (1 << (c_targetFilterHallucination - 32)));
-    return UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, libCCAI_ck2_Detect), filter, 1), c_unitCountAll) > 0;
+    detectors = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, libCCAI_ck2_Detect), filter, 0);
+    filter = UnitFilter(1 << c_targetFilterVisible, 0, 0, 0);
+    for (i = 1; i <= UnitGroupCount(detectors, c_unitCountAll); i += 1) {
+        if (libCCAI_port_EnemyVisible(p, UnitGroupUnit(detectors, i), filter)) { return true; }
+    }
+    return false;
 }
 void libCCAI_ck2_Player(int p) {
     int i;
@@ -426,12 +433,12 @@ void libCCAI_ck2_Player(int p) {
         if (!libCCAI_ck2_Known[t]) { libCCAI_ck2_Learn(t); }
         if (libCCAI_ck2_Abil[t] == "") { continue; }
         w = libCCAI_port_UnitBy(u);
-        if (w == null) { continue; }
+        if (w == null || libCCAI_port_ExternalBusy(w)) { continue; }
         on = UnitHasBehavior2(w, libCCAI_ck2_Beh[t]);
         air = (libCCAI_port_TypeHits(t) / 512) % 2 == 1;
         // An enemy near that can hit it?
         threat = false;
-        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libCCAI_ck2_Near), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        foes = libCCAI_port_VisibleEnemies(p, RegionCircle(UnitGetPosition(w), libCCAI_ck2_Near), 0, 0);
         for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll) && !threat; j += 1) {
             f = UnitGroupUnit(foes, j);
             e = libCCAI_port_TypeOf(UnitGetType(f));

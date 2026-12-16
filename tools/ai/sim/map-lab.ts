@@ -3,7 +3,7 @@
  * navigation owner (read-only imports), no game launch. Shows the strategic areas, base sites,
  * chokes and the scout/army routes between the starts.
  *
- * Run from C:/MODDING/modkit-extensions-blizzard/starcraft2:
+ * Run from <Modkit>/modkit-extensions-blizzard/starcraft2:
  *   node_modules/.bin/tsx --tsconfig tsconfig.sc2-map.json <this file> <map.SC2Map> <outDir> <name> [--catalog=<snapshot.json>] [--scale=8]
  *
  * Writes <name>-lattice.png, <name>-lattice.json and refreshes the self-contained <outDir>/index.html.
@@ -17,8 +17,9 @@ import { createRequire } from 'node:module'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { MODKIT_ROOT } from '../workspace.mjs'
 
-const SC2 = 'C:/MODDING/modkit-extensions-blizzard/starcraft2'
+const SC2 = `${MODKIT_ROOT}/modkit-extensions-blizzard/starcraft2`
 const WANTED = new Set(['t3heightmap', 't3terrain.xml', 't3syncclifflevel', 'objects', 'mapinfo',
   'cellattribute_pnp', 'cellattribute_pnb', 'cellattribute_pcl'])
 const owner = (path: string) => import(pathToFileURL(join(SC2, path)).href)

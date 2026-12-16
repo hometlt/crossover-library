@@ -23,6 +23,7 @@ int[16] libCCAI_sr_MostHalls;
 trigger libCCAI_sr_Tick;
 int[16] libCCAI_sr_Since;
 int[16] libCCAI_sr_MostWorkers;
+int[16] libCCAI_sr_HallGrace;
 bool[16] libCCAI_sr_Gone;
 bool libCCAI_sr_ExternalResult;
 
@@ -37,6 +38,16 @@ void libCCAI_sr_Player(int p) {
     if (workers > libCCAI_sr_MostWorkers[p]) { libCCAI_sr_MostWorkers[p] = workers; }
     if (libCCAI_EcoHalls[p] > libCCAI_sr_MostHalls[p]) { libCCAI_sr_MostHalls[p] = libCCAI_EcoHalls[p]; }
     if (now < libCCAI_sr_From || libCCAI_sr_Gone[p]) { return; }
+    if (libCCAI_EcoHalls[p] > 0) { libCCAI_sr_HallGrace[p] = 0; }
+    else if (libCCAI_EcoHallsUnready[p] > 0 || libCCAI_gf_EcoPendingCount(p, libCCAI_ROLE_Hall) > 0) {
+        if (libCCAI_sr_HallGrace[p] == 0) {
+            libCCAI_sr_HallGrace[p] = now + MaxI(libCCAI_sr_Hold, libCCAI_ModelTime[p * 8 + libCCAI_ROLE_Hall] + libCCAI_ECO_BuildSlack);
+        }
+        if (now < libCCAI_sr_HallGrace[p]) {
+            libCCAI_sr_Since[p] = 0;
+            return;
+        }
+    }
     danger = libCCAI_EcoHalls[p] == 0;
     for (k = 0; k < libCCAI_SiteCount; k += 1) {
         if (libCCAI_SiteOwner[k] == p + 1 && now < libCCAI_SiteDangerUntil[k]) { danger = true; }

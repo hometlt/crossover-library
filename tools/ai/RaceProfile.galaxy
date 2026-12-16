@@ -45,6 +45,10 @@ string libCCAI_cfg_SchemaProblem() {
     if (!libCCAI_cfg_OptionalField("BuilderAbility", c_userTypeGameLink, 1)) { return "BuilderAbility"; }
     if (!libCCAI_cfg_OptionalField("BuilderReach", c_userTypeInt, 1)) { return "BuilderReach"; }
     if (!libCCAI_cfg_OptionalField("BuilderCallCapability", c_userTypeString, 1)) { return "BuilderCallCapability"; }
+    if (!libCCAI_cfg_OptionalField("BusyReturn", c_userTypeGameLink, 8)) { return "BusyReturn"; }
+    if (!libCCAI_cfg_OptionalField("BusyMode", c_userTypeGameLink, 8)) { return "BusyMode"; }
+    if (!libCCAI_cfg_OptionalField("BusyCharge", c_userTypeGameLink, 8)) { return "BusyCharge"; }
+    if (!libCCAI_cfg_OptionalField("BusyBehavior", c_userTypeGameLink, 8)) { return "BusyBehavior"; }
     if (!libCCAI_cfg_OptionalField("BuffBehavior", c_userTypeGameLink, 8)) { return "BuffBehavior"; }
     if (!libCCAI_cfg_OptionalField("BuffGiver", c_userTypeUnit, 8)) { return "BuffGiver"; }
     if (!libCCAI_cfg_OptionalField("SkipUpgrade", c_userTypeUpgrade, 8)) { return "SkipUpgrade"; }
@@ -102,6 +106,7 @@ string libCCAI_cfg_ProfileProblem(string instance) {
     string builder;
     string caller;
     string behavior;
+    string busyMode;
     string giver;
     string upgrade;
     if (!libCCAI_cfg_UnitLinksValid(instance, "TownHall", 1)) { return "TownHall"; }
@@ -126,6 +131,19 @@ string libCCAI_cfg_ProfileProblem(string instance) {
         if (!libCCAI_cfg_EmptyLink(ability) && !CatalogEntryIsValid(c_gameCatalogAbil, ability)) { return "BuilderAbility"; }
         if (StringLength(call) > 128) { return "BuilderCallCapability"; }
         if (reach < 4 || reach > 500) { return "BuilderReach"; }
+    }
+    count = MaxI(libCCAI_cfg_FieldCount("BusyBehavior", c_userTypeGameLink), libCCAI_cfg_FieldCount("BusyCharge", c_userTypeGameLink));
+    count = MaxI(count, libCCAI_cfg_FieldCount("BusyReturn", c_userTypeGameLink));
+    count = MaxI(count, libCCAI_cfg_FieldCount("BusyMode", c_userTypeGameLink));
+    for (i = 1; i <= count; i += 1) {
+        behavior = libCCAI_cfg_GameLink(instance, "BusyBehavior", i);
+        ability = libCCAI_cfg_GameLink(instance, "BusyCharge", i);
+        busyMode = libCCAI_cfg_GameLink(instance, "BusyReturn", i);
+        if (!libCCAI_cfg_EmptyLink(busyMode) && (libCCAI_cfg_EmptyLink(ability) || !CatalogEntryIsValid(c_gameCatalogAbil, busyMode))) { return "BusyReturn[" + IntToString(i) + "]"; }
+        busyMode = libCCAI_cfg_GameLink(instance, "BusyMode", i);
+        if (!libCCAI_cfg_EmptyLink(busyMode) && (libCCAI_cfg_EmptyLink(ability) || !CatalogEntryIsValid(c_gameCatalogBehavior, busyMode))) { return "BusyMode[" + IntToString(i) + "]"; }
+        if (!libCCAI_cfg_EmptyLink(ability) && (libCCAI_cfg_EmptyLink(behavior) || !CatalogEntryIsValid(c_gameCatalogAbil, ability))) { return "BusyCharge[" + IntToString(i) + "]"; }
+        if (!libCCAI_cfg_EmptyLink(behavior) && !CatalogEntryIsValid(c_gameCatalogBehavior, behavior)) { return "BusyBehavior[" + IntToString(i) + "]"; }
     }
     count = MaxI(libCCAI_cfg_FieldCount("BuffBehavior", c_userTypeGameLink), libCCAI_cfg_FieldCount("BuffGiver", c_userTypeUnit));
     for (i = 1; i <= count && i <= 8; i += 1) {
@@ -167,6 +185,7 @@ bool libCCAI_cfg_ApplyProfile(int player, string race) {
     int reach;
     libCCAI_port_CallCapability[player] = "";
     libCCAI_port_CallSet(player, "");
+    libCCAI_port_BusyCount[player] = 0;
     libCCAI_port_BuffTotal[player] = 0;
     libCCAI_port_UpgSkipTotal[player] = 0;
     libCCAI_cfg_Status[player] = libCCAI_CFG_NoSchema;
@@ -232,6 +251,22 @@ bool libCCAI_cfg_ApplyProfile(int player, string race) {
         libCCAI_gf_ConfigCalled(player, type, caller, reach);
         libCCAI_port_CallCapability[player] = call;
         if (!libCCAI_cfg_EmptyLink(ability)) { libCCAI_port_CallSet(player, ability); }
+    }
+    count = libCCAI_cfg_FieldCount("BusyBehavior", c_userTypeGameLink);
+    for (i = 1; i <= count; i += 1) {
+        behavior = UserDataGetGameLink("UniversalAI", instance, "BusyBehavior", i);
+        if (libCCAI_cfg_EmptyLink(behavior)) { continue; }
+        libCCAI_port_BusyLink[player * 8 + libCCAI_port_BusyCount[player]] = behavior;
+        ability = libCCAI_cfg_GameLink(instance, "BusyCharge", i);
+        if (libCCAI_cfg_EmptyLink(ability)) { ability = ""; }
+        libCCAI_port_BusyCharge[player * 8 + libCCAI_port_BusyCount[player]] = ability;
+        behavior = libCCAI_cfg_GameLink(instance, "BusyMode", i);
+        if (libCCAI_cfg_EmptyLink(behavior)) { behavior = ""; }
+        libCCAI_port_BusyMode[player * 8 + libCCAI_port_BusyCount[player]] = behavior;
+        ability = libCCAI_cfg_GameLink(instance, "BusyReturn", i);
+        if (libCCAI_cfg_EmptyLink(ability)) { ability = ""; }
+        libCCAI_port_BusyReturn[player * 8 + libCCAI_port_BusyCount[player]] = ability;
+        libCCAI_port_BusyCount[player] += 1;
     }
     count = MinI(8, libCCAI_cfg_FieldCount("BuffBehavior", c_userTypeGameLink));
     count = MinI(count, libCCAI_cfg_FieldCount("BuffGiver", c_userTypeUnit));

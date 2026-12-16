@@ -5,8 +5,10 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { consistentPackageIdentity } from './package-fingerprints.mjs'
-import { canonicalReplayRace, openingUnitCounts, openingUnitTypes } from './match-opening.mjs'
+import { canonicalReplayRace, openingUnitCounts, openingUnitTypes, replayPlayerSlot } from './match-opening.mjs'
+import { modkit } from '../workspace.mjs'
 
 const AI_PACKAGE = {
   'installed ViseAI': 'file:Mods/crossover-library/mods/ViseAI.SC2Mod',
@@ -28,18 +30,25 @@ export function replayTag(index, recycle) {
   return Number.isSafeInteger(tag) && tag > 0 ? String(tag) : null
 }
 
-export function replayTechEvents(trackerEvents, player, supplyTypes = new Set(), upgradeAffected = {}, spawnedTypes = new Set()) {
+// The API can prefix its 32-bit replay tag with a high word of one.
+export function trackerTagForOrder(tag) {
+  const low = Number(tag) - 2 ** 32
+  return Number.isSafeInteger(low) && low > 0 && low < 2 ** 32 ? String(low) : String(tag)
+}
+
+export function replayTechEvents(trackerEvents, player, supplyTypes = new Set(), upgradeAffected = {}, spawnedTypes = new Set(), supplyLimit = null) {
   const units = new Map()
   const reached = new Map()
   const started = new Map()
   const completedMakers = new Map()
   const completions = new Map()
   const creators = new Map()
+  const makerForms = new Map()
   const upgradeRosters = new Map()
   const shapes = new Map()
   const formEntries = new Map()
   const spawnedMakers = new Map()
-  const supply = { providers: [], snapshots: [] }
+  const supply = { providers: [], snapshots: [], limit: supplyLimit, capBasis: supplyLimit === null ? 'tracker-food-made' : 'provided-supply-limit' }
   const pendingSupply = new Set()
   const playerStats = []
   const supplyEvent = (event, name, key, loop, pending = false) => {
@@ -61,16 +70,22 @@ export function replayTechEvents(trackerEvents, player, supplyTypes = new Set(),
     if (was) { was.count += 1; return }
     reached.set(name, { name, kind, first: clock(loop), loop, count: 1 })
   }
+  const endMakerForm = e => {
+    const forms = makerForms.get(replayTag(e.unitTagIndex, e.unitTagRecycle))
+    if (forms) forms.push({ loop: e.gameloop, from: null, to: null })
+  }
   for (const e of trackerEvents) {
     const key = `${e.unitTagIndex}:${e.unitTagRecycle}`
     const unit = units.get(key)
     if (e.event === 'UnitInit') {
+      endMakerForm(e)
       pendingSupply.delete(key)
       units.set(key, { owner: e.controlPlayerId, builder: e.controlPlayerId, name: e.unitTypeName, created: e.gameloop, pending: true })
       if (e.controlPlayerId === player && e.gameloop > 0) remember(started, e.unitTypeName, e.gameloop)
       if (e.controlPlayerId === player) supplyEvent('started', e.unitTypeName, key, e.gameloop, true)
     }
     else if (e.event === 'UnitBorn') {
+      if (unit?.name !== e.unitTypeName || unit?.owner !== e.controlPlayerId) endMakerForm(e)
       pendingSupply.delete(key)
       if (e.controlPlayerId === player) {
         if (spawnedTypes.has(e.unitTypeName) && !spawnedMakers.has(key)) {
@@ -129,6 +144,11 @@ export function replayTechEvents(trackerEvents, player, supplyTypes = new Set(),
         remember(completedMakers, e.unitTypeName, e.gameloop)
         note(e.unitTypeName, e.gameloop, 'shape')
         if (e.gameloop > 0) {
+          const tag = replayTag(e.unitTagIndex, e.unitTagRecycle)
+          if (tag) {
+            if (!makerForms.has(tag)) makerForms.set(tag, [])
+            makerForms.get(tag).push({ loop: e.gameloop, from: unit.name, to: e.unitTypeName })
+          }
           const from = shapes.get(e.unitTypeName) ?? new Map()
           remember(from, unit.name, e.gameloop)
           shapes.set(e.unitTypeName, from)
@@ -140,6 +160,7 @@ export function replayTechEvents(trackerEvents, player, supplyTypes = new Set(),
       unit.name = e.unitTypeName
     }
     else if (e.event === 'UnitOwnerChange' && unit) {
+      if (unit.owner !== e.controlPlayerId) endMakerForm(e)
       const source = spawnedMakers.get(key)
       if (source && !source.exit && e.controlPlayerId !== player) source.exit = { kind: 'lost', loop: e.gameloop }
       if (unit.owner === player && e.controlPlayerId !== player) supplyEvent('lost', unit.name, key, e.gameloop, unit.pending)
@@ -148,6 +169,7 @@ export function replayTechEvents(trackerEvents, player, supplyTypes = new Set(),
       if (!unit.pending && unit.owner === player) remember(completedMakers, unit.name, e.gameloop)
     }
     else if (e.event === 'UnitDied') {
+      endMakerForm(e)
       const source = spawnedMakers.get(key)
       if (source && !source.exit) source.exit = { kind: 'died', loop: e.gameloop }
       if (unit?.owner === player) supplyEvent('died', unit.name, key, e.gameloop, unit.pending)
@@ -167,20 +189,22 @@ export function replayTechEvents(trackerEvents, player, supplyTypes = new Set(),
     }
     else if (e.event === 'PlayerStats' && e.playerId === player && e.stats) {
       const { foodMade, foodUsed, mineralsCurrent, vespeneCurrent, workersActiveCount } = e.stats
+      const foodCap = supplyLimit === null || !Number.isFinite(foodMade) ? foodMade : Math.min(foodMade, supplyLimit)
       playerStats.push({
         loop: e.gameloop, minerals: mineralsCurrent, vespene: vespeneCurrent,
-        foodCap: foodMade, foodUsed, activeWorkers: workersActiveCount,
+        foodCap, foodUsed, activeWorkers: workersActiveCount,
       })
       if (supplyTypes.size > 0 && foodMade > 0 && Number.isFinite(foodUsed)) {
         supply.snapshots.push({
-          loop: e.gameloop, time: clock(e.gameloop), cap: foodMade, used: foodUsed,
-          atOrOverCap: foodUsed >= foodMade, pendingProviders: pendingSupply.size,
+          loop: e.gameloop, time: clock(e.gameloop), cap: foodCap, provided: foodMade, used: foodUsed,
+          atOrOverCap: foodUsed >= foodCap, atSupplyLimit: supplyLimit === null ? null : foodUsed >= supplyLimit,
+          pendingProviders: pendingSupply.size,
           minerals: mineralsCurrent, vespene: vespeneCurrent,
         })
       }
     }
   }
-  return { reached: [...reached.values()], started: new Set(started.keys()), startedAt: started, completedMakers, completions, creators, upgradeRosters, shapes, formEntries, supply, spawnedMakers, playerStats }
+  return { reached: [...reached.values()], started: new Set(started.keys()), startedAt: started, completedMakers, completions, creators, makerForms, upgradeRosters, shapes, formEntries, supply, spawnedMakers, playerStats }
 }
 
 function summarizeSpawnedMakers(types, makers) {
@@ -375,8 +399,43 @@ export function summarizeAddonObservations(samples, replayLoop) {
   }
 }
 
-export function explainProductionUse(targets, sources, evidence, reached) {
-  const producible = new Set(['CAbilTrain', 'CAbilWarpTrain', 'CAbilBuild', 'CAbilResearch'])
+const producible = new Set(['CAbilTrain', 'CAbilWarpTrain', 'CAbilBuild', 'CAbilResearch'])
+
+function catalogOrderMatches(order, sources, maker) {
+  const matches = []
+  for (const product of order.products) {
+    if (!product || !['unit', 'upgrade'].includes(product.kind)) return null
+    const known = sources && Object.hasOwn(sources, product.name) ? sources[product.name] : []
+    // A catalog omission cannot rule out another product from a shared ability.
+    if (order.products.length > 1 && known.length === 0) return null
+    const matchingRecipes = known.filter(recipe => producible.has(recipe.kind) &&
+      (recipe.kind === 'CAbilResearch') === (product.kind === 'upgrade') &&
+      recipe.maker === maker && recipe.ability === order.ability)
+    if (matchingRecipes.length > 0) matches.push({ product, matchingRecipes })
+  }
+  return matches
+}
+
+function makerBeforeOrder(order, loop, previous, forms) {
+  let after = order.observedAfterLoop
+  if (after === undefined) {
+    if (!Array.isArray(previous?.productionOrders) || !Array.isArray(previous.queuedProductionOrders) ||
+        [...previous.productionOrders, ...previous.queuedProductionOrders].some(prior =>
+          prior.tag === order.tag && prior.abilityId === order.abilityId)) return null
+    after = previous.loop
+  }
+  if (after >= loop) return null
+  const transition = forms?.findLast(form => form.loop <= loop)
+  return transition && transition.to === order.maker && transition.from && transition.loop > after ? transition : null
+}
+
+function trackedProductionOrder(order, includeQueued) {
+  return Number.isSafeInteger(order?.abilityId) && order.abilityId > 0 && /^[1-9]\d*$/u.test(order.tag) &&
+    Number.isFinite(order.progress) && order.progress >= 0 && order.progress <= 1 &&
+    (includeQueued || order.progress > 0) && Array.isArray(order.products) && order.products.length > 0
+}
+
+export function explainProductionUse(targets, sources, evidence, reached, { includeQueued = false } = {}) {
   const recipes = new Map()
   for (const name of targets) {
     const entries = sources && Object.hasOwn(sources, name) ? sources[name] : []
@@ -385,35 +444,44 @@ export function explainProductionUse(targets, sources, evidence, reached) {
   }
   const orders = new Map()
   let ordersAvailable = false
-  for (const { replay, samples, replayLoop, completions, creators } of evidence) {
+  for (const { replay, samples, replayLoop, completions, creators, makerForms } of evidence) {
     const seen = new Set()
-    const timeline = (samples ?? []).filter(sample => Array.isArray(sample?.productionOrders) &&
-      Number.isInteger(sample.loop) && sample.loop > 0 && sample.loop <= replayLoop)
+    const timeline = (samples ?? []).filter(sample =>
+      Number.isInteger(sample?.loop) && sample.loop >= 0 && sample.loop <= replayLoop)
       .sort((a, b) => a.loop - b.loop)
-    if (timeline.length > 0) ordersAvailable = true
-    for (const { loop, productionOrders } of timeline) {
+    for (const [index, { loop, productionOrders }] of timeline.entries()) {
+      if (loop === 0 || !Array.isArray(productionOrders)) continue
+      ordersAvailable = true
       for (const order of productionOrders) {
-        if (!Number.isSafeInteger(order?.abilityId) || order.abilityId <= 0 ||
-            !/^[1-9]\d*$/u.test(order.tag) || !Number.isFinite(order.progress) ||
-            order.progress <= 0 || order.progress > 1 || !Array.isArray(order.products) || order.products.length !== 1) continue
-        const product = order.products[0]
-        if (!product || !['unit', 'upgrade'].includes(product.kind)) continue
-        const matchingRecipes = (recipes.get(product.name) ?? []).filter(recipe =>
-          (recipe.kind === 'CAbilResearch') === (product.kind === 'upgrade') &&
-          recipe.maker === order.maker && recipe.ability === order.ability)
-        if (matchingRecipes.length === 0) continue
-        const key = JSON.stringify([product.name, order.maker, order.tag, order.abilityId])
+        if (!trackedProductionOrder(order, includeQueued) || !order.products.some(product => recipes.has(product?.name))) continue
+        let matches = catalogOrderMatches(order, sources, order.maker)
+        const trackerTag = trackerTagForOrder(order.tag)
+        const formTag = makerForms?.has(order.tag) ? order.tag : trackerTag
+        let transition = null
+        if (matches?.length === 0) {
+          transition = makerBeforeOrder(order, loop, timeline[index - 1], makerForms?.get(formTag))
+          if (transition) matches = catalogOrderMatches(order, sources, transition.from)
+        }
+        if (matches?.length !== 1 || !recipes.has(matches[0].product.name)) continue
+        const [{ product, matchingRecipes }] = matches
+        const maker = transition?.from ?? order.maker
+        const key = JSON.stringify([product.name, maker, order.tag, order.abilityId])
         if (seen.has(key)) continue
         seen.add(key)
         const later = (completions.get(product.name) ?? []).find(row => row.loop > loop && row.kind === product.kind)
         const births = creators?.get(product.name)
         const makerCompletion = product.kind === 'unit' && births
-          ? [...births.values()].find(birth => birth.loop > loop && birth.makerTag === order.tag && birth.ability === order.ability)
+          ? [...births.values()].find(birth => birth.loop > loop && birth.ability === order.ability &&
+            (birth.makerTag === order.tag || (birth.makerTag === trackerTag && (transition || birth.makerAtBirth === order.maker))))
           : null
+        const linkedTag = makerCompletion?.makerTag ?? (transition ? formTag : order.tag)
         if (!orders.has(product.name)) orders.set(product.name, [])
         orders.get(product.name).push({
-          replay, maker: order.maker, makerTag: order.tag, ability: order.ability, abilityId: order.abilityId,
-          firstOrder: { loop, time: clock(loop), progress: order.progress },
+          replay, maker, makerTag: order.tag, ability: order.ability, abilityId: order.abilityId,
+          ...(transition && { observedMaker: order.maker, makerTransition: transition }),
+          ...(linkedTag !== order.tag && { trackerMakerTag: linkedTag }),
+          firstOrder: { loop, time: clock(loop), progress: order.progress,
+            ...(order.observedAfterLoop !== undefined && { afterObservationLoop: order.observedAfterLoop }) },
           laterCompletion: later ? { loop: later.loop, time: clock(later.loop) } : null, matchingRecipes,
           makerCompletion: makerCompletion ? { ...makerCompletion, time: clock(makerCompletion.loop) } : null,
         })
@@ -445,6 +513,44 @@ export function explainProductionUse(targets, sources, evidence, reached) {
   }
 }
 
+// Match existing lanes by monotonic progress, keeping zero-progress orders across the boundary.
+function ordersStartedAfter(samples, afterLoop, replayLoop) {
+  let previous = null
+  let comparedIntervals = 0
+  const starts = []
+  const timeline = (samples ?? []).filter(sample => Number.isSafeInteger(sample?.loop) &&
+    sample.loop >= afterLoop && sample.loop <= replayLoop).sort((a, b) => a.loop - b.loop)
+  for (const { loop, productionOrders, queuedProductionOrders } of timeline) {
+    if (!Array.isArray(productionOrders) || !Array.isArray(queuedProductionOrders)) {
+      previous = null
+      continue
+    }
+    const groups = new Map()
+    for (const order of [...productionOrders, ...queuedProductionOrders]) {
+      if (!trackedProductionOrder(order, true)) continue
+      const key = JSON.stringify([order.tag, order.abilityId])
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key).push(order)
+    }
+    const newOrders = []
+    const comparable = previous && previous.loop < loop
+    if (comparable) comparedIntervals += 1
+    for (const [key, current] of groups) {
+      current.sort((a, b) => a.progress - b.progress)
+      if (!comparable) continue
+      const pending = previous.groups.get(key) ?? []
+      let matched = 0
+      for (const order of current) {
+        if (matched < pending.length && order.progress >= pending[matched].progress) matched += 1
+        else newOrders.push({ ...order, observedAfterLoop: previous.loop })
+      }
+    }
+    if (newOrders.length) starts.push({ loop, productionOrders: newOrders })
+    previous = { loop, groups }
+  }
+  return { starts, comparedIntervals }
+}
+
 export function productionSinceLoop(targets, sources, evidence, afterLoop) {
   const filteredEvidence = evidence.map(entry => ({
     ...entry,
@@ -461,18 +567,27 @@ export function productionSinceLoop(targets, sources, evidence, afterLoop) {
     }
   }
   const orders = explainProductionUse(targets, sources, filteredEvidence, completed)
+  const observedStarts = evidence.map(entry => ordersStartedAfter(entry.samples, afterLoop, entry.replayLoop))
+  const newOrders = explainProductionUse(targets, sources,
+    filteredEvidence.map((entry, index) => ({ ...entry, samples: observedStarts[index].starts })),
+    completed, { includeQueued: true })
+  const newOrdersByType = new Map(newOrders.targets.map(target => [target.name, target]))
   return {
     afterLoop,
     afterTime: clock(afterLoop),
     ordersAvailable: orders.ordersAvailable,
+    comparedOrderIntervals: observedStarts.reduce((total, entry) => total + entry.comparedIntervals, 0),
     products: orders.targets.flatMap(({ name, status, orders: observed, trackerOrigins }) => {
-      if (status === 'not-observed') return []
+      const starts = newOrdersByType.get(name)
+      const confirmedOrders = starts?.orders ?? []
+      if (status === 'not-observed' && confirmedOrders.length === 0) return []
       const completionsByReplay = filteredEvidence.flatMap(({ replay, completions }) => {
         const rows = completions.get(name)
         if (!rows?.length) return []
         return [{ replay, count: rows.length, firstLoop: rows[0].loop, lastLoop: rows.at(-1).loop }]
       })
-      return [{ name, status, orders: observed, trackerOrigins, completions: completionsByReplay }]
+      return [{ name, status: status === 'not-observed' ? starts.status : status, orders: observed, ordersStartedAfter: confirmedOrders,
+        trackerOrigins, completions: completionsByReplay }]
     }),
   }
 }
@@ -535,25 +650,40 @@ export function checkedTechRuns(files, player, race) {
   return { runs, provenance, orderSamples, observerSamples }
 }
 
+export function verifyTechTargetGraph(catalog, race, provenance) {
+  if (catalog?.graphs === undefined) return null
+  const row = catalog.races?.[race]
+  const graph = catalog.graphs[row?.packageGraphSha256]
+  if (!row || !graph?.identity || !Array.isArray(graph.unavailableNativePackages)) {
+    throw new Error('Missing pinned technology graph for ' + race)
+  }
+  if (provenance) {
+    const { faction, raceId, engineVersion, controller: _controller, ...identity } = provenance
+    if (raceId !== race || faction !== row.faction || engineVersion?.baseBuild !== catalog.expectedBaseBuild ||
+        !isDeepStrictEqual(identity, graph.identity)) {
+      throw new Error('Technology targets and run use different factions, SC2 builds or package graphs')
+    }
+  }
+  return { packageGraphSha256: row.packageGraphSha256, runGraphVerified: Boolean(provenance),
+    bundledDataSource: catalog.bundledDataSource, unavailableNativePackages: graph.unavailableNativePackages,
+    ...(catalog.nativeCasc && { nativeCasc: catalog.nativeCasc, nativePackages: graph.nativePackages }) }
+}
+
 export function checkedReplayPlayer({ header, details, trackerEvents }, run, provenance, player) {
   const { dataBuild, baseBuild } = provenance.engineVersion
   if ((header.dataBuild ?? header.version?.build) !== dataBuild || header.version?.baseBuild !== baseBuild ||
       header.elapsedGameLoops !== run.loop) {
     throw new Error('Replay build or elapsed loops disagree with the run: ' + run.replay)
   }
-  const setup = trackerEvents.find(event => event.event === 'PlayerSetup' && event.playerId === player)
-  const players = details.players ?? []
-  // Some computer slots have no distinct working-set id in the replay details.
-  const slotMatches = players.filter(entry => entry.workingSetSlotId === setup?.slotId)
-  const actual = setup?.slotId === undefined ? undefined :
-    (slotMatches.length === 1 ? slotMatches[0] : players[player - 1])
-  if (!actual) throw new Error('Replay is missing the reported player slot: ' + run.replay)
+  const slot = replayPlayerSlot(details, trackerEvents, player)
+  if (!slot) throw new Error('Replay is missing the reported player slot: ' + run.replay)
+  const actual = slot.player
   if (Object.hasOwn(stockRaceIds, provenance.faction) && canonicalReplayRace(actual.race) !== provenance.faction) {
     throw new Error('Replay stock race disagrees with the run: ' + run.replay)
   }
   // The replay lobby race can stay stock when a trigger assigns a mod race after join.
   return {
-    slot: setup.slotId, lobbyRace: actual.race,
+    slot: slot.slotId, lobbyRace: actual.race,
     openingTypes: openingUnitTypes(trackerEvents, player),
     initialCounts: openingUnitCounts(trackerEvents, player, 0),
   }
@@ -566,6 +696,11 @@ async function main() {
   const runFiles = args.filter(argument => argument.startsWith('--run=')).map(argument => argument.slice(6))
   const supplyTypes = new Set(args.filter(argument => argument.startsWith('--supply-unit=')).map(argument => argument.slice(14)))
   if (supplyTypes.has('')) throw new Error('Supply unit IDs cannot be empty')
+  const supplyLimitOption = option('supply-limit')
+  const supplyLimit = supplyLimitOption === undefined ? null : Number(supplyLimitOption)
+  if (supplyLimit !== null && (!/^\d+$/u.test(supplyLimitOption) || !Number.isSafeInteger(supplyLimit) || supplyLimit <= 0)) {
+    throw new Error('--supply-limit must be a positive integer')
+  }
   const spawnedTypes = new Set(args.filter(argument => argument.startsWith('--spawned-maker=')).map(argument => argument.slice(16)))
   if (spawnedTypes.has('')) throw new Error('Spawned maker IDs cannot be empty')
   const output = option('out', '')
@@ -576,7 +711,7 @@ async function main() {
   }
   const inputCount = rawReplays.length + runFiles.length
   if (inputCount === 0 || (rawReplays.length > 0 && runFiles.length > 0) || (inputCount > 1 && !output)) {
-    throw new Error('usage: tech-coverage.mjs <game.SC2Replay> [...] or --run=<report.json> [...] [--player=1 --targets=<json> --race=<key> --exclusions=<json> --after-loop=<integer> --spawned-maker=<unitId> --out=<json>]')
+    throw new Error('usage: tech-coverage.mjs <game.SC2Replay> [...] or --run=<report.json> [...] [--player=1 --targets=<json> --race=<key> --exclusions=<json> --after-loop=<integer> --spawned-maker=<unitId> --supply-limit=<integer> --out=<json>]')
   }
   const player = Number(option('player', '1'))
   if (!Number.isInteger(player) || player < 1 || player > 15) throw new Error('invalid --player')
@@ -588,8 +723,9 @@ async function main() {
     throw new Error('--after-loop needs one replay or run plus matching --targets and --race')
   }
   const checked = runFiles.length === 0 ? null : checkedTechRuns(runFiles, player, race)
+  const targetGraph = verifyTechTargetGraph(targetData?.$catalog, race, checked?.provenance)
   const files = checked?.runs.map(run => run.replay) ?? rawReplays
-  const { readReplay } = await import('file:///C:/MODDING/modkit-extensions-blizzard/starcraft2/modules/replay/cli/replay-report.mjs')
+  const { readReplay } = await import(modkit('modkit-extensions-blizzard/starcraft2/modules/replay/cli/replay-report.mjs'))
   const allReached = new Map()
   const allStarted = new Set()
   const evidence = []
@@ -608,13 +744,13 @@ async function main() {
       run.player = checkedReplayPlayer(decoded, run, checked.provenance, player)
     }
     const trackerEvents = gameplayEnd === null ? decoded.trackerEvents : decoded.trackerEvents.filter(event => event.gameloop < gameplayEnd)
-    const { reached, started, startedAt, completedMakers, completions, creators, upgradeRosters, shapes, formEntries, supply: supplyTrack, spawnedMakers, playerStats } =
-      replayTechEvents(trackerEvents, player, supplyTypes, candidates?.upgradeAffected, spawnedTypes)
+    const { reached, started, startedAt, completedMakers, completions, creators, makerForms, upgradeRosters, shapes, formEntries, supply: supplyTrack, spawnedMakers, playerStats } =
+      replayTechEvents(trackerEvents, player, supplyTypes, candidates?.upgradeAffected, spawnedTypes, supplyLimit)
     if (supplyTypes.size > 0) supply.push({ replay, ...supplyTrack })
     if (spawnedTypes.size > 0) spawned.push({ replay, makers: summarizeSpawnedMakers(spawnedTypes, spawnedMakers) })
     evidence.push({
-      replay, startedAt, completedMakers, completions, creators, upgradeRosters, shapes, formEntries,
-      samples: checked?.orderSamples[index], replayLoop: run ? elapsedLoops : undefined, reached, playerStats, elapsedLoops,
+      replay, startedAt, completedMakers, completions, creators, makerForms, upgradeRosters, shapes, formEntries,
+      samples: checked?.observerSamples[index], replayLoop: run ? elapsedLoops : undefined, reached, playerStats, elapsedLoops,
     })
     for (const name of started) allStarted.add(name)
     for (const row of reached) {
@@ -653,7 +789,7 @@ async function main() {
       pauses: techProgressPauses(wanted, reached, elapsedLoops, checked?.observerSamples[index], playerStats),
     }))
     if (candidates) {
-      result.targets.catalog = { input: catalog.input, sha256: catalog.sha256, warnings: candidates.warnings }
+      result.targets.catalog = { input: catalog.input, sha256: catalog.sha256, warnings: candidates.warnings, ...targetGraph }
       result.targets.morphs = explainMorphTargets(wanted, candidates.sources, evidence, allReached)
       result.targets.production = explainProductionUse(wanted, candidates.sources, evidence, allReached)
       if (afterLoop !== null) result.targets.productionSinceLoop = productionSinceLoop(wanted, candidates.sources, evidence, afterLoop)

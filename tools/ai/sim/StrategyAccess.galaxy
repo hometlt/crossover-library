@@ -1,0 +1,85 @@
+// Synthetic observations and order readback. All decisions belong to Army.galaxy.
+fixed Sim_OrderAt(int axis) {
+    if (axis == 0) { return SimOrderX; }
+    return SimOrderY;
+}
+int Sim_Memory(int seen, bool visible, int guard) {
+    SimIntel = true;
+    SimVisible = visible;
+    SimGuard = guard;
+    libCCAI_gf_ArmyKnow(1, seen);
+    libCCAI_gf_ArmyAim(1, seen);
+    SimIntel = false;
+    return FloorI(libCCAI_ArmyAimX[1]);
+}
+int Sim_Command(int seen, int guard, fixed door, fixed x, fixed y, fixed tx, fixed ty) {
+    int i;
+    SimEco_Loop = 100 * SimEco_Loops;
+    SimGuard = guard;
+    SimDoorY = door;
+    SimOrders = 0;
+    libCCAI_EcoHome[1] = 1;
+    libCCAI_OptCount[1] = 1;
+    libCCAI_OptType[30] = 1;
+    libCCAI_ArmyRallySet[1] = true;
+    libCCAI_ArmyRallyX[1] = 20.0;
+    libCCAI_ArmyRallyY[1] = 70.0;
+    libCCAI_ArmyEnemyX[1] = tx;
+    libCCAI_ArmyEnemyY[1] = ty;
+    libCCAI_ArmyGroupSet[1] = true;
+    libCCAI_ArmyGroupX[1] = x;
+    libCCAI_ArmyGroupY[1] = y;
+    libCCAI_ArmyMidX[1] = x;
+    libCCAI_ArmyMidY[1] = y;
+    libCCAI_ArmyGatheredAt[1] = 100;
+    libCCAI_ArmyGroupAt[1] = 100;
+    libCCAI_ArmyPlan[1] = libCCAI_ARMY_Attack;
+    libCCAI_ArmyMode[1] = libCCAI_ARMY_Attack;
+    libCCAI_ArmyWhyNot[1] = libCCAI_WAIT_Going;
+    libCCAI_ArmyRetreatUntil[1] = 0;
+    libCCAI_ArmyWaveMain[1] = 1;
+    libCCAI_ArmyMainValue[1] = 12 * libCCAI_gf_ArmyValue(1);
+    libCCAI_ArmyGathered[1] = libCCAI_ArmyMainValue[1];
+    libCCAI_OwnValue[1] = libCCAI_ArmyMainValue[1];
+    libCCAI_ArmyCount[1] = 12;
+    libCCAI_PwLifeG[8 + libCCAI_PW_OwnAll] = 1.0;
+    SimEco_UnitTotal = 13;
+    for (i = 1; i <= 12; i += 1) {
+        SimEco_Owner[i] = 1;
+        SimEco_Type[i] = 1;
+        SimEco_Ready[i] = true;
+        SimEco_X[i] = x;
+        SimEco_Y[i] = y;
+        libCCAI_UnitWave[i] = 1;
+    }
+    libCCAI_gf_ArmyCommand(1, libCCAI_port_UnitCount(1), seen);
+    return SimOrders;
+}
+fixed Sim_Step(int axis) {
+    if (axis == 0) { return libCCAI_ArmyStepX; }
+    return libCCAI_ArmyStepY;
+}
+bool Sim_ArmyFirst() { return libCCAI_EcoArmyFirst[1]; }
+int Sim_Review(int worth, bool away, bool rush, fixed x, fixed y, fixed tx, fixed ty) {
+    libCCAI_ArmyPowerKnown[1] = 110;
+    libCCAI_EcoArmyFirst[1] = true;
+    libCCAI_EcoRushUntil[1] = 0;
+    if (rush) { libCCAI_EcoRushUntil[1] = 120; }
+    libCCAI_ArmyMainValue[1] = worth;
+    libCCAI_OwnValue[1] = worth;
+    libCCAI_ArmyCount[1] = 12;
+    libCCAI_PwLifeG[8 + libCCAI_PW_OwnAll] = 1.0;
+    libCCAI_ArmyMode[1] = libCCAI_ARMY_Attack;
+    libCCAI_ArmyPlan[1] = libCCAI_ARMY_Attack;
+    libCCAI_ArmyGroupSet[1] = away;
+    libCCAI_ArmyRallyX[1] = x;
+    libCCAI_ArmyRallyY[1] = y;
+    libCCAI_ArmyGroupX[1] = x;
+    libCCAI_ArmyGroupY[1] = y;
+    libCCAI_ArmyRetreatUntil[1] = 0;
+    libCCAI_gf_ArmyReviewAdvance(1, 100, tx, ty);
+    if (libCCAI_ArmyMode[1] == libCCAI_ARMY_Attack) { return 1; }
+    if (libCCAI_ArmyMode[1] != libCCAI_ARMY_Gather || libCCAI_ArmyPlan[1] != libCCAI_ARMY_Gather) { return -1; }
+    if (libCCAI_gf_ArmyRetreatActive(1, 100)) { return 2; }
+    return 0;
+}

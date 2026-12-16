@@ -1,0 +1,95 @@
+// Exhaust a reserved expansion and reveal its mineral line before the construction order.
+int ck_F8Stage;
+int ck_F8Nodes;
+int ck_F8X;
+int ck_F8Y;
+int ck_F8Order;
+int ck_F8TargetX;
+int ck_F8TargetY;
+int ck_F8TargetOre;
+int ck_F8Site = -1;
+int ck_F8Visible;
+
+void ck_F8Exhaust(int tick) {
+    int site;
+    int node;
+    unit patch;
+    if (libCCAI_EcoHalls[1] != 1 || libCCAI_EcoHallsUnready[1] > 0 ||
+        libCCAI_gf_EcoPendingCount(1, libCCAI_ROLE_Hall) > 0) { return; }
+    site = libCCAI_gf_EcoChooseSite(1);
+    if (site < 0 || !libCCAI_SiteValid[site] || libCCAI_EcoSiteFerry[64 + site] ||
+        libCCAI_EcoSiteBlocked[64 + site]) { return; }
+    for (node = 0; node < libCCAI_SiteResourceCount; node += 1) {
+        if (libCCAI_SiteResourceSite[node] != site + 1 || libCCAI_SiteResourceGas[node] ||
+            libCCAI_SiteResourceWall[node] || libCCAI_port_ResourceAmount(node) <= 0) { continue; }
+        patch = libCCAI_port_Resources[node];
+        VisRevealArea(1, RegionCircle(UnitGetPosition(patch), 2.0), 90.0, false);
+        UnitSetPropertyInt(patch, c_unitPropResources, 0);
+        if (libCCAI_port_ResourceAmount(node) == 0) { ck_F8Nodes += 1; }
+    }
+    VisRevealArea(1, RegionCircle(Point(libCCAI_SiteX[site], libCCAI_SiteY[site]), 8.0), 90.0, false);
+    ck_F8Site = site;
+    ck_F8X = FixedToInt(libCCAI_SiteX[site] * 16.0);
+    ck_F8Y = FixedToInt(libCCAI_SiteY[site] * 16.0);
+    ck_F8Stage = tick;
+    libCCAI_EcoExpandSite[1] = site + 1;
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1100);
+}
+
+bool ck_F8Observe(bool testConds, bool runActions) {
+    int tick;
+    int row;
+    int site;
+    int node;
+    point target;
+    if (!runActions || !libCCAI_EcoActive[1]) { return true; }
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
+    if (tick < 32 * 16) { return true; }
+    if (ck_F8Stage == 0) {
+        if (tick < 64 * 16) { ck_F8Exhaust(tick); }
+        return true;
+    }
+    if (ck_F8Order > 0) { return true; }
+    if (ck_F8Visible == 0) {
+        for (node = 0; node < libCCAI_SiteResourceCount; node += 1) {
+            if (libCCAI_SiteResourceSite[node] != ck_F8Site + 1 || libCCAI_SiteResourceGas[node] ||
+                libCCAI_SiteResourceWall[node]) { continue; }
+            if (libCCAI_port_ResourceAmount(node) > 0 ||
+                !libCCAI_port_Visible(1, libCCAI_SiteResourceX[node], libCCAI_SiteResourceY[node])) { break; }
+        }
+        if (node == libCCAI_SiteResourceCount) { ck_F8Visible = tick; }
+    }
+    for (row = 8; row < 16; row += 1) {
+        if (libCCAI_PendingRole[row] != libCCAI_ROLE_Hall) { continue; }
+        ck_F8Order = tick;
+        ck_F8TargetX = FixedToInt(libCCAI_PendingX[row] * 16.0);
+        ck_F8TargetY = FixedToInt(libCCAI_PendingY[row] * 16.0);
+        target = Point(libCCAI_PendingX[row], libCCAI_PendingY[row]);
+        for (site = 0; site < libCCAI_SiteCount; site += 1) {
+            if (DistanceBetweenPoints(target, Point(libCCAI_SiteX[site], libCCAI_SiteY[site])) <= 4.0) { break; }
+        }
+        if (site == libCCAI_SiteCount) { return true; }
+        for (node = 0; node < libCCAI_SiteResourceCount; node += 1) {
+            if (libCCAI_SiteResourceSite[node] == site + 1 && !libCCAI_SiteResourceGas[node] &&
+                !libCCAI_SiteResourceWall[node]) { ck_F8TargetOre += libCCAI_port_ResourceAmount(node); }
+        }
+        return true;
+    }
+    return true;
+}
+
+void ck_F8Install() {
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_F8Observe"), 0.0625, c_timeGame);
+}
+
+void ck_PutF8() {
+    ck_Put(811, ck_F8Stage);
+    ck_Put(812, ck_F8Nodes);
+    ck_Put(813, ck_F8X);
+    ck_Put(814, ck_F8Y);
+    ck_Put(815, ck_F8Visible);
+    ck_Put(816, ck_F8Order);
+    ck_Put(817, ck_F8TargetX);
+    ck_Put(818, ck_F8TargetY);
+    ck_Put(819, ck_F8TargetOre);
+}

@@ -1,0 +1,36 @@
+// Place the secondary field where the original first escape direction would land.
+point ck_C9OverlapCentre;
+const fixed ck_C9OverlapRadius = 4.5;
+int ck_C9OverlapStaged;
+int ck_C9OverlapTarget;
+int ck_C9OverlapClear;
+
+void ck_C9PlaceOverlap(int uid) {
+    fixed angle = 60.0;
+    fixed step;
+    point start = ck_C9Centre;
+    point primary;
+    point secondary;
+    if (uid % 2 == 0) { angle = 0.0 - angle; }
+    step = MaxF(4.0, MinF(10.0, (ck_C9Radius(2) + UnitGetPropertyFixed(ck_C9Fighter, c_unitPropRadius, c_unitPropCurrent) - 0.125) * 2.0));
+    primary = PointWithOffsetPolar(start, 1.0, 180.0);
+    secondary = PointWithOffsetPolar(start, step, angle);
+    if (!RegionContainsPoint(RegionPlayableMap(), primary) || !RegionContainsPoint(RegionPlayableMap(), secondary) ||
+        !VisIsVisibleForPlayer(1, secondary) ||
+        DistanceBetweenPoints(primary, secondary) >= ck_C9Radius(2) + ck_C9OverlapRadius) { return; }
+    ck_C9Centre = primary;
+    ck_C9OverlapCentre = secondary;
+    ck_C9OverlapStaged = 1;
+}
+
+void ck_C9WatchOverlap(int stage, int tick, point at, point target) {
+    if (stage != 2 || ck_C9OverlapStaged != 1) { return; }
+    if (target != null && ck_C9Dodge[stage] > 0 && ck_C9OverlapTarget == 0) {
+        ck_C9OverlapTarget = MaxI(1, FixedToInt(DistanceBetweenPoints(target, ck_C9OverlapCentre) * 16.0));
+    }
+    if (ck_C9Dodge[stage] > 0 && ck_C9OverlapClear == 0 && tick < ck_C9Impact[stage] &&
+        DistanceBetweenPoints(at, ck_C9Centre) > ck_C9Radius(stage) + 0.375 &&
+        DistanceBetweenPoints(at, ck_C9OverlapCentre) > ck_C9OverlapRadius + 0.375) {
+        ck_C9OverlapClear = tick;
+    }
+}

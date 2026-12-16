@@ -1,0 +1,59 @@
+// Production600. Only one player. Each morph owns the queue until completion.
+int SimMorph_Count;
+int[64] SimMorph_Maker;
+int[64] SimMorph_From;
+int[64] SimMorph_To;
+int[64] SimMorph_Start;
+int SimMorph_Record(int index, int field) {
+    if (field == 0) { return SimMorph_Count; }
+    if (field == 1) { return SimMorph_Maker[index]; }
+    if (field == 2) { return SimMorph_From[index]; }
+    if (field == 3) { return SimMorph_To[index]; }
+    if (field == 5) { return SimEco_SpawnTimer[index]; }
+    return SimMorph_Start[index];
+}
+bool SimMorph_Complete(int player, int type) {
+    int u;
+    for (u = 0; u < SimEco_UnitTotal; u += 1) {
+        if (SimEco_Owner[u] == player && SimEco_Ready[u] && SimEco_Type[u] == type) { return true; }
+    }
+    return false;
+}
+bool libCCAI_port_MorphPending(int player, int form) {
+    int u;
+    for (u = 0; u < SimEco_UnitTotal; u += 1) {
+        if (SimEco_Owner[u] == player && SimEco_Act[u] == SimMorph_Active && SimEco_BuildType[u] == form) { return true; }
+    }
+    return false;
+}
+bool libCCAI_port_MorphBegun(int player, int form) {
+    return libCCAI_port_MorphPending(player, form) || SimMorph_Complete(player, form);
+}
+// INSERT MORPH FACTS
+bool libCCAI_port_OrderMorph(int uid, int form) {
+    int owner;
+    int from;
+    int seconds;
+    int minerals;
+    int gas;
+    if (uid < 0 || uid >= SimEco_UnitTotal || SimMorph_Count >= 64 || !SimEco_Ready[uid] ||
+        !libCCAI_port_UnitIdle(uid) || libCCAI_port_UnitQueue(uid) > 0 || SimYard_Release[uid] > 0) { return false; }
+    owner = SimEco_Owner[uid];
+    from = SimEco_Type[uid];
+    seconds = libCCAI_port_StructureMorphTime(from, form);
+    if (owner != 1 || seconds <= 0 || libCCAI_port_StructureMorphGate(owner, from, form) != 0) { return false; }
+    minerals = libCCAI_port_MorphCost(from, form, 0);
+    gas = libCCAI_port_MorphCost(from, form, 1);
+    if (SimEco_Stock[owner * 2] < minerals || SimEco_Stock[owner * 2 + 1] < gas) { return false; }
+    SimEco_Stock[owner * 2] -= minerals;
+    SimEco_Stock[owner * 2 + 1] -= gas;
+    SimMorph_Maker[SimMorph_Count] = uid;
+    SimMorph_From[SimMorph_Count] = from;
+    SimMorph_To[SimMorph_Count] = form;
+    SimMorph_Start[SimMorph_Count] = SimEco_Loop;
+    SimMorph_Count += 1;
+    SimEco_Act[uid] = SimMorph_Active;
+    SimEco_BuildType[uid] = form;
+    SimEco_Timer[uid] = seconds * SimEco_Loops;
+    return true;
+}

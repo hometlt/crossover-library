@@ -1,0 +1,44 @@
+// Contact-time recipe quotes for the optional constrained-budget C1/C2 pair.
+int ck_BudgetContactLoop;
+int ck_BudgetRoom;
+int[2] ck_BudgetMinerals;
+int[2] ck_BudgetGas;
+int[2] ck_BudgetFood;
+
+void ck_BudgetQuote(int slot, unit maker, string product) {
+    int uid;
+    int kind;
+    int type;
+    int recipe;
+    int batch;
+    if (maker == null || !UnitIsAlive(maker)) { return; }
+    uid = libCCAI_port_UnitId(maker);
+    if (uid < 0 || !libCCAI_port_UnitReady(uid) || !libCCAI_port_TrainOpen(uid)) { return; }
+    kind = libCCAI_port_TypeOf(UnitGetType(maker));
+    type = libCCAI_port_TypeOf(product);
+    recipe = libCCAI_gf_TechEntryOf(kind, type, libCCAI_MAKE_Train);
+    if (recipe < 0 || !libCCAI_gf_TechCan(1, uid, kind, recipe) ||
+        !libCCAI_port_TrainRecipeCheck(uid, kind, recipe, false)) { return; }
+    batch = libCCAI_port_TrainBatch(uid, type, kind, recipe);
+    ck_BudgetMinerals[slot] = libCCAI_port_TrainBatchCost(batch, libCCAI_port_MakeCost(kind, recipe, 0), 0);
+    ck_BudgetGas[slot] = libCCAI_port_TrainBatchCost(batch, libCCAI_port_MakeCost(kind, recipe, 1), 1);
+    ck_BudgetFood[slot] = libCCAI_port_TrainBatchSupply(batch, MaxI(0, 0 - libCCAI_port_TypeFood(type)));
+}
+
+void ck_BudgetObserveContact() {
+    ck_BudgetContactLoop = FixedToInt(GameGetMissionTime() * 16.0);
+    ck_BudgetRoom = MaxI(0, libCCAI_port_SupplyCap(1) - libCCAI_port_SupplyUsed(1));
+    ck_BudgetQuote(0, ck_C1Barracks, "Marine");
+    ck_BudgetQuote(1, ck_C1Factory, "Hellion");
+}
+
+void ck_PutAirContactBudget() {
+    ck_Put(825, ck_BudgetContactLoop);
+    ck_Put(826, ck_BudgetMinerals[0]);
+    ck_Put(827, ck_BudgetGas[0]);
+    ck_Put(828, ck_BudgetFood[0]);
+    ck_Put(829, ck_BudgetMinerals[1]);
+    ck_Put(830, ck_BudgetGas[1]);
+    ck_Put(831, ck_BudgetFood[1]);
+    ck_Put(832, ck_BudgetRoom);
+}

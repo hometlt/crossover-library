@@ -7,11 +7,12 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SC2_ROOT } from '../workspace.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const [work, ids, ...rest] = process.argv.slice(2)
 if (!work || !ids || !path.isAbsolute(work)) throw new Error('usage: bisect-races.mjs ABS_WORK_DIR id,id,... [--base=ABS_MAP]')
-const base = rest.find(argument => argument.startsWith('--base='))?.slice(7) ?? 'F:/GAMES/Blizzard/StarCraft II/Maps/Amphion.SC2Map'
+const base = rest.find(argument => argument.startsWith('--base='))?.slice(7) ?? path.join(SC2_ROOT, 'Maps/Amphion.SC2Map')
 const modsDirectory = path.resolve(here, '..', 'mods', 'bisect')
 let runs = 0
 const fails = list => {

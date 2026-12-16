@@ -136,20 +136,39 @@ bool libCCAI_bo_OrderArmyOption(int player, int type, int count) {
     int uid;
     int maker;
     int entry;
+    int base;
+    int batch;
+    int blocked;
+    int food;
+    int supplyNeeded;
     option = libCCAI_gf_ArmyOptionOf(player, type);
     if (option < 0) { return false; }
     at = player * 30 + option;
-    for (i = 0; i < count; i += 1) {
-        if (libCCAI_port_UnitMaking(libCCAI_port_UnitAt(player, i)) == type) { return true; }
-    }
+    supplyNeeded = 0;
     for (i = 0; i < count; i += 1) {
         uid = libCCAI_port_UnitAt(player, i);
         if (uid < 0 || !libCCAI_port_UnitReady(uid) || !libCCAI_port_TrainOpen(uid)) { continue; }
         maker = libCCAI_port_UnitExactType(uid);
         entry = libCCAI_gf_ArmyRecipe(player, uid, at, maker);
-        if (entry < 0 || libCCAI_gf_ArmyMoney(player, 0) < libCCAI_port_MakeCost(maker, entry, 0) ||
-            libCCAI_port_Stock(player, 1) < libCCAI_port_MakeCost(maker, entry, 1)) { continue; }
-        if (libCCAI_port_OrderTrainRecipe(uid, type, maker, entry)) { return true; }
+        if (entry < 0) {
+            base = libCCAI_port_UnitType(uid);
+            if (base != maker) {
+                maker = base;
+                entry = libCCAI_gf_ArmyRecipe(player, uid, at, maker);
+            }
+        }
+        if (entry < 0) { continue; }
+        batch = libCCAI_port_TrainBatch(uid, type, maker, entry);
+        blocked = libCCAI_gf_ArmyTrainBudget(player, type, batch, 0);
+        if (blocked == 6) {
+            food = libCCAI_port_TrainBatchSupply(batch, MaxI(0, 0 - libCCAI_port_TypeFood(type)));
+            if (supplyNeeded == 0 || food < supplyNeeded) { supplyNeeded = food; }
+        }
+        if (blocked == 0 && libCCAI_port_OrderTrainRecipe(uid, type, maker, entry)) { return true; }
+    }
+    if (supplyNeeded > 0) {
+        libCCAI_gf_EcoSupplyFor(player, supplyNeeded);
+        return true;
     }
     maker = libCCAI_OptMaker[at];
     entry = libCCAI_OptEntry[at];
@@ -173,10 +192,18 @@ void libCCAI_bo_Order(int player, int type, int target, int ready, int present, 
     int uid;
     int supply;
     int morph;
+    int food;
+    bool structure;
     slot = player * 8;
     supply = libCCAI_ModelType[slot + libCCAI_ROLE_Supply];
-    if (type != supply && libCCAI_port_SupplyUsed(player) - MinI(0, libCCAI_port_TypeFood(type)) > libCCAI_port_SupplyCap(player)) {
-        libCCAI_gf_EcoSupply(player);
+    structure = libCCAI_port_TypeIsStructure(type);
+    // Let existing production finish, even if its reserved food has filled the cap.
+    if (!structure && type != supply && type != libCCAI_ModelType[slot + libCCAI_ROLE_Worker] &&
+        type != libCCAI_ModelType[slot + libCCAI_ROLE_Extractor] && type != libCCAI_ModelType[slot + libCCAI_ROLE_Hall] &&
+        (present > ready || libCCAI_gf_ArmyTrainingPending(player, type, count))) { return; }
+    food = MaxI(0, 0 - libCCAI_port_TypeFood(type));
+    if (type != supply && food > 0 && libCCAI_port_SupplyUsed(player) + food > libCCAI_port_SupplyCap(player)) {
+        libCCAI_gf_EcoSupplyFor(player, food);
         return;
     }
     if (type == libCCAI_ModelType[slot + libCCAI_ROLE_Worker]) {
@@ -200,7 +227,7 @@ void libCCAI_bo_Order(int player, int type, int target, int ready, int present, 
         return;
     }
     if (type == libCCAI_ModelType[slot + libCCAI_ROLE_Hall]) { libCCAI_gf_EcoExpand(player); return; }
-    if (libCCAI_port_TypeIsStructure(type)) {
+    if (structure) {
         if (present > ready) { return; }
         if (exact && libCCAI_gf_TechMakerOf(player, type, libCCAI_MAKE_Build) < 0 &&
             libCCAI_gf_TechMakerOf(player, type, libCCAI_MAKE_Attach) < 0) {
@@ -215,10 +242,11 @@ void libCCAI_bo_Order(int player, int type, int target, int ready, int present, 
         libCCAI_gf_TechDo(player, type, -1, -1, libCCAI_ROLE_Tech, 0, count, exact || ready > 0);
         return;
     }
-    if (libCCAI_gf_ArmyMakeUnit(player, type, count)) { return; }
+    if (libCCAI_gf_ArmyTrainUnit(player, type, count, true) || libCCAI_gf_ArmyChargeSuppliers(player, count, type) ||
+        libCCAI_bo_OrderArmyOption(player, type, count)) { return; }
     mk = libCCAI_gf_TechMakerOf(player, type, libCCAI_MAKE_Train);
     if (mk < 0) {
-        if (!libCCAI_bo_OrderArmyOption(player, type, count)) { libCCAI_bo_SpawnMaker(player, type, target, count); }
+        libCCAI_bo_SpawnMaker(player, type, target, count);
         return;
     }
     maker = libCCAI_TechKnown[player * 64 + mk / 256];

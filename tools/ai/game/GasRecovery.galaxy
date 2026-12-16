@@ -1,0 +1,193 @@
+// Leave a live Terran economy with empty refineries and a ready 250-gas research order.
+const string ck_F4Upgrade = "TerranInfantryWeaponsLevel3";
+const int ck_F4Bank = 175;
+int ck_F4Stage;
+int ck_F4QuietFrom;
+int ck_F4LastCollected;
+int ck_F4Release;
+int ck_F4Extractors;
+int ck_F4QuietSeconds;
+int ck_F4StartMinerals;
+int ck_F4StartGas;
+int ck_F4StartBias;
+int ck_F4Collected;
+int ck_F4StartCollected;
+int ck_F4Reopened;
+int ck_F4Assigned;
+int ck_F4FirstIncome;
+int ck_F4Minimum;
+int ck_F4Queued;
+int ck_F4Finished;
+
+bool ck_F4ReadyType(string name) {
+    int i;
+    int uid;
+    int type;
+    type = libCCAI_port_TypeOf(name);
+    for (i = 0; i < libCCAI_port_UnitCount(1); i += 1) {
+        uid = libCCAI_port_UnitAt(1, i);
+        if (libCCAI_port_UnitExactType(uid) == type && libCCAI_port_UnitReady(uid)) { return true; }
+    }
+    return false;
+}
+
+bool ck_F4Building(string name) {
+    int dx;
+    int dy;
+    int type;
+    fixed x;
+    fixed y;
+    point start;
+    if (ck_F4ReadyType(name)) { return true; }
+    start = PlayerStartLocation(1);
+    type = libCCAI_port_TypeOf(name);
+    for (dx = -12; dx <= 12; dx += 3) {
+        for (dy = -12; dy <= 12; dy += 3) {
+            x = PointGetX(start) + IntToFixed(dx);
+            y = PointGetY(start) + IntToFixed(dy);
+            if (!libCCAI_port_Fits(1, type, x, y)) { continue; }
+            return UnitGroupUnit(UnitCreate(1, name, c_unitCreateIgnoreBirth, 1, Point(x, y), 0.0), 1) != null;
+        }
+    }
+    return false;
+}
+
+bool ck_F4ResearchAvailable() {
+    int i;
+    int uid;
+    int maker;
+    int entry;
+    int upgrade;
+    maker = libCCAI_port_TypeOf("EngineeringBay");
+    for (i = 0; i < libCCAI_port_UnitCount(1); i += 1) {
+        uid = libCCAI_port_UnitAt(1, i);
+        if (libCCAI_port_UnitExactType(uid) != maker || !libCCAI_port_UnitReady(uid) || !libCCAI_port_UnitIdle(uid)) { continue; }
+        for (entry = 0; entry < libCCAI_port_TypeMakes(maker); entry += 1) {
+            if (libCCAI_port_MakeKind(maker, entry) != libCCAI_MAKE_Research) { continue; }
+            upgrade = libCCAI_port_MakeProduct(maker, entry);
+            if (upgrade <= 0 || libCCAI_port_UpgName[upgrade] != ck_F4Upgrade) { continue; }
+            if (libCCAI_port_MakeCost(maker, entry, 1) == 250 && libCCAI_gf_TechCan(1, uid, maker, entry)) { return true; }
+        }
+    }
+    return false;
+}
+
+int ck_F4GasNodes(bool workers) {
+    int node;
+    int count;
+    count = 0;
+    for (node = 0; node < libCCAI_SiteResourceCount; node += 1) {
+        if (!libCCAI_SiteResourceGas[node] || !libCCAI_gf_EcoNodeUsable(1, node)) { continue; }
+        if (workers) { count += libCCAI_NodeWorkers[node]; }
+        else { count += 1; }
+    }
+    return count;
+}
+
+void ck_F4Prepare() {
+    unitgroup workers;
+    unitgroup army;
+    unitfilter alive;
+    int i;
+    int marines;
+    alive = UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32));
+    // Leave room on minerals so the existing gas workers can leave without using spare gas slots.
+    workers = UnitGroup("SCV", 1, RegionEntireMap(), alive, 0);
+    for (i = UnitGroupCount(workers, c_unitCountAll); i > 16; i -= 1) { UnitRemove(UnitGroupUnit(workers, i)); }
+    army = UnitGroup("Marine", 1, RegionEntireMap(), alive, 0);
+    marines = UnitGroupCount(army, c_unitCountAll);
+    if (marines < 8) {
+        UnitCreate(8 - marines, "Marine", c_unitCreateIgnorePlacement | c_unitCreateIgnoreBirth, 1, PlayerStartLocation(1), 0.0);
+    }
+    // Supply the prerequisite upgrades, leaving Level 3 weapons for the normal research planner.
+    TechTreeUpgradeAddLevel(1, "TerranInfantryWeaponsLevel1", 1);
+    TechTreeUpgradeAddLevel(1, "TerranInfantryWeaponsLevel2", 1);
+    TechTreeUpgradeAddLevel(1, "TerranInfantryArmorsLevel1", 1);
+    TechTreeUpgradeAddLevel(1, "TerranInfantryArmorsLevel2", 1);
+    TechTreeUpgradeAddLevel(1, "TerranInfantryArmorsLevel3", 1);
+}
+
+bool ck_F4Observe(bool testConds, bool runActions) {
+    int now;
+    int collected;
+    if (!runActions || ck_F4Stage >= 4) { return true; }
+    now = libCCAI_port_Time();
+    if (now < 440 || now >= ck_EconomySeconds) { return true; }
+    collected = libCCAI_port_Gathered(1, 1);
+    if (ck_F4Stage < 2 && now >= 550) {
+        libCCAI_EcoBalanceAt[1] = now;
+        ck_F4Stage = 90;
+        return true;
+    }
+    if (ck_F4Stage == 0) {
+        if (!libCCAI_EcoActive[1] || ck_F4GasNodes(false) == 0) { return true; }
+        ck_F4Prepare();
+        libCCAI_EcoGasBias[1] = -3;
+        libCCAI_EcoBalanceAt[1] = 550;
+        ck_F4QuietFrom = now;
+        ck_F4LastCollected = collected;
+        ck_F4Stage = 1;
+        return true;
+    }
+    if (ck_F4Stage == 1) {
+        // Reach the test with an unpaid order even if the native queue sees a new prerequisite first.
+        if (libCCAI_port_Stock(1, 1) > ck_F4Bank) { PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, ck_F4Bank); }
+        if (collected != ck_F4LastCollected || ck_F4GasNodes(true) > 0) { ck_F4QuietFrom = now; }
+        ck_F4LastCollected = collected;
+        if (now < 480 || now - ck_F4QuietFrom < 6 || ck_F4GasNodes(false) == 0) { return true; }
+        if (!ck_F4Building("EngineeringBay") || !ck_F4Building("Armory") || !ck_F4ResearchAvailable() ||
+            TechTreeUpgradeCount(1, ck_F4Upgrade, c_techCountQueuedOrBetter) > 0) { return true; }
+        PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1600);
+        PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, ck_F4Bank);
+        ck_F4Release = now;
+        ck_F4Extractors = ck_F4GasNodes(false);
+        ck_F4QuietSeconds = now - ck_F4QuietFrom;
+        ck_F4StartMinerals = libCCAI_port_Stock(1, 0);
+        ck_F4StartGas = libCCAI_port_Stock(1, 1);
+        ck_F4StartBias = libCCAI_EcoGasBias[1];
+        ck_F4StartCollected = collected;
+        ck_F4Minimum = ck_F4StartGas;
+        libCCAI_EcoBalanceAt[1] = now;
+        ck_F4Stage = 2;
+        return true;
+    }
+    ck_F4Collected = collected - ck_F4StartCollected;
+    if (ck_F4Reopened == 0 && libCCAI_EcoGasBias[1] >= 0) { ck_F4Reopened = now; }
+    if (ck_F4Assigned == 0 && ck_F4GasNodes(true) > 0) { ck_F4Assigned = now; }
+    if (ck_F4FirstIncome == 0 && collected > ck_F4StartCollected) { ck_F4FirstIncome = now; }
+    if (ck_F4Stage == 2) {
+        if (TechTreeUpgradeCount(1, ck_F4Upgrade, c_techCountQueuedOrBetter) > 0) {
+            ck_F4Queued = now;
+            ck_F4Stage = 3;
+        }
+        else { ck_F4Minimum = MinI(ck_F4Minimum, libCCAI_port_Stock(1, 1)); }
+    }
+    if (ck_F4Stage == 3 && TechTreeUpgradeCount(1, ck_F4Upgrade, c_techCountCompleteOnly) > 0) {
+        ck_F4Finished = now;
+        ck_F4Stage = 4;
+    }
+    return true;
+}
+
+void ck_F4Install() {
+    trigger sample;
+    sample = TriggerCreate("ck_F4Observe");
+    TriggerAddEventTimePeriodic(sample, 0.25, c_timeGame);
+}
+
+void ck_PutF4() {
+    ck_Put(811, ck_F4Stage);
+    ck_Put(812, ck_F4Release);
+    ck_Put(813, ck_F4Extractors);
+    ck_Put(814, ck_F4QuietSeconds);
+    ck_Put(815, ck_F4StartMinerals);
+    ck_Put(816, ck_F4StartGas);
+    ck_Put(817, ck_F4Reopened);
+    ck_Put(818, ck_F4Assigned);
+    ck_Put(819, ck_F4FirstIncome);
+    ck_Put(820, ck_F4Minimum);
+    ck_Put(821, ck_F4Queued);
+    ck_Put(822, ck_F4Finished);
+    ck_Put(823, ck_F4Collected);
+    ck_Put(824, ck_F4StartBias + 5);
+}

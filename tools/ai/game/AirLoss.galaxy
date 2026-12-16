@@ -1,0 +1,105 @@
+// Stage three losses: an untracked contact, a witnessed loss and a loss in fog.
+unit[2] ck_C11Known;
+point ck_C11UntrackedAt;
+int ck_C11Phase;
+int ck_C11StepAt;
+int ck_C11Worth;
+int[4] ck_C11Air;
+int[3] ck_C11LossLoop;
+int ck_C11EndLoop;
+
+unit ck_C11Spawn(point at) {
+    return UnitGroupUnit(UnitCreate(1, "VikingFighter", c_unitCreateIgnorePlacement + c_unitCreateIgnoreBirth, 2, at, 0.0), 1);
+}
+
+bool ck_C11Visible(unit target) {
+    return libCCAI_port_EnemyVisible(1, target, UnitFilter(1 << c_targetFilterVisible, 0, 0, 0));
+}
+
+void ck_C11Stage() {
+    point home;
+    point front;
+    point at;
+    fixed heading;
+    int i;
+    home = PlayerStartLocation(2);
+    heading = AngleBetweenPoints(home, RegionGetCenter(RegionPlayableMap()));
+    front = PointWithOffsetPolar(home, 5.0, heading);
+    ck_C11UntrackedAt = front;
+    for (i = 0; i < 2; i += 1) {
+        at = PointWithOffsetPolar(front, IntToFixed(i * 10 - 5), heading + 90.0);
+        if (!RegionContainsPoint(RegionPlayableMap(), at)) { continue; }
+        ck_C11Known[i] = ck_C11Spawn(at);
+        if (ck_C11Known[i] == null) { continue; }
+        UnitSetState(ck_C11Known[i], c_unitStateInvulnerable, true);
+        VisRevealArea(1, RegionCircle(at, 2.0), 12.0, false);
+    }
+}
+
+void ck_C11Kill(unit target, int slot) {
+    UnitSetState(target, c_unitStateInvulnerable, false);
+    ck_C11LossLoop[slot] = FixedToInt(GameGetMissionTime() * 16.0);
+    UnitKill(target);
+    ck_C11StepAt = libCCAI_port_Time();
+}
+
+bool ck_C11Tick(bool testConds, bool runActions) {
+    int now;
+    unit untracked;
+    point at;
+    if (!runActions || ck_Done || ck_C11Phase == 8) { return true; }
+    now = libCCAI_port_Time();
+    if (ck_C11Phase == 0 && now >= 25) {
+        ck_C11Stage();
+        ck_C11Phase = 1;
+    } else if (ck_C11Phase == 1 && ck_C11Visible(ck_C11Known[0]) && ck_C11Visible(ck_C11Known[1])) {
+        ck_C11Worth = libCCAI_gf_ArmyValue(libCCAI_port_TypeOf("VikingFighter"));
+        if (ck_C11Worth <= 0 || libCCAI_FoeAirWorth[1] != 2 * ck_C11Worth) { return true; }
+        ck_C11Air[0] = libCCAI_FoeAirWorth[1];
+        ck_C11Phase = 2;
+    } else if (ck_C11Phase == 2 && !ck_C11Visible(ck_C11Known[0]) && !ck_C11Visible(ck_C11Known[1])) {
+        at = ck_C11UntrackedAt;
+        if (!VisIsVisibleForPlayer(1, at)) {
+            VisRevealArea(1, RegionCircle(at, 2.0), 3.0, false);
+            return true;
+        }
+        // Create and kill in the same trigger execution. No live snapshot can remember this tag.
+        untracked = ck_C11Spawn(at);
+        if (untracked == null) { return true; }
+        ck_C11Kill(untracked, 0);
+        ck_C11Phase = 3;
+    } else if (ck_C11Phase == 3 && now >= ck_C11StepAt + 3 && !ck_C11Visible(ck_C11Known[0]) && !ck_C11Visible(ck_C11Known[1])) {
+        ck_C11Air[1] = libCCAI_FoeAirWorth[1];
+        VisRevealArea(1, RegionCircle(UnitGetPosition(ck_C11Known[0]), 2.0), 4.0, false);
+        ck_C11Phase = 4;
+    } else if (ck_C11Phase == 4 && ck_C11Visible(ck_C11Known[0]) && !ck_C11Visible(ck_C11Known[1])) {
+        ck_C11Kill(ck_C11Known[0], 1);
+        ck_C11Phase = 5;
+    } else if (ck_C11Phase == 5 && now >= ck_C11StepAt + 3) {
+        ck_C11Air[2] = libCCAI_FoeAirWorth[1];
+        ck_C11Phase = 6;
+    } else if (ck_C11Phase == 6 && UnitIsAlive(ck_C11Known[1]) && !ck_C11Visible(ck_C11Known[1])) {
+        at = UnitGetPosition(ck_C11Known[1]);
+        if (VisIsVisibleForPlayer(1, at)) { return true; }
+        ck_C11Kill(ck_C11Known[1], 2);
+        ck_C11Phase = 7;
+    } else if (ck_C11Phase == 7 && now >= ck_C11StepAt + 3) {
+        ck_C11Air[3] = libCCAI_FoeAirWorth[1];
+        ck_C11EndLoop = FixedToInt(GameGetMissionTime() * 16.0);
+        ck_C11Phase = 8;
+    }
+    return true;
+}
+
+void ck_C11Install() {
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_C11Tick"), 1.0, c_timeGame);
+}
+
+void ck_PutC11() {
+    int i;
+    ck_Put(811, ck_C11Phase);
+    ck_Put(812, ck_C11Worth);
+    for (i = 0; i < 4; i += 1) { ck_Put(813 + i, ck_C11Air[i]); }
+    for (i = 0; i < 3; i += 1) { ck_Put(817 + i, ck_C11LossLoop[i]); }
+    ck_Put(820, ck_C11EndLoop);
+}

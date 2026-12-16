@@ -1,0 +1,16 @@
+// Witness a live projection after the previous fixed window has expired.
+int ck_C9LatePrediction;
+
+void ck_C9ObserveLateFlight(int stage, int tick) {
+    int i;
+    if (stage != 1 || ck_C9LatePrediction != 0 || ck_C9Launch[stage] <= 0 ||
+        tick < ck_C9Launch[stage] + 48 || ck_C9Impact[stage] != 0) { return; }
+    for (i = 0; i < libCCAI_fc_AreaSlots; i += 1) {
+        if (libCCAI_fc_AreaPredicted[i] && libCCAI_fc_AreaExpires[i] > tick &&
+            libCCAI_fc_AreaOwners[i] == 2 && libCCAI_fc_AreaIds[i] == "FungalGrowthLaunchMissile" &&
+            DistanceBetweenPoints(libCCAI_fc_AreaPoints[i], ck_C9Centre) <= 1.0) {
+            ck_C9LatePrediction = tick;
+            return;
+        }
+    }
+}

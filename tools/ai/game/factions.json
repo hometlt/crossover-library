@@ -325,6 +325,7 @@
       "libs": []
     },
     "GGBeta": {
+      "acceptanceDeferred": true,
       "apiRace": "Terran",
       "race": "GGBeta",
       "deps": [
@@ -335,6 +336,7 @@
       ]
     },
     "GGGoo": {
+      "acceptanceDeferred": true,
       "apiRace": "Terran",
       "race": "GGGoo",
       "deps": [
@@ -345,6 +347,7 @@
       ]
     },
     "GGHumans": {
+      "acceptanceDeferred": true,
       "apiRace": "Terran",
       "race": "GGHumans",
       "deps": [
@@ -355,6 +358,7 @@
       ]
     },
     "GGShroud": {
+      "acceptanceDeferred": true,
       "apiRace": "Terran",
       "race": "GGShroud",
       "deps": [

@@ -1,5 +1,6 @@
 // Exercises start with a stubbed transport and launch validation; launches no client.
 import assert from 'node:assert/strict'
+import './sc2-env.mjs'
 import { Sc2Api } from '../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
 function fixture(onRequest) {
   const api = new Sc2Api()

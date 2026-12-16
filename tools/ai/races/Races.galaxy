@@ -16,7 +16,30 @@ string libCCAI_fx_Off = "|";
 void libCCAI_fx_Disable(string module) { libCCAI_fx_Off = libCCAI_fx_Off + module + "|"; }
 bool libCCAI_fx_Wanted(string module) { return StringFind(libCCAI_fx_Off, "|" + module + "|", c_stringNoCase) <= 0; }
 
+trigger libCCAI_fx_FoeDeath;
+bool libCCAI_fx_FoeDeath_Func(bool testConds, bool runActions) {
+    unit victim;
+    unitfilter visible;
+    int owner;
+    int tag;
+    int player;
+    if (!runActions) { return true; }
+    victim = EventUnit();
+    if (victim == null) { return true; }
+    owner = UnitGetOwner(victim);
+    if (owner <= 0 || owner >= 16) { return true; }
+    tag = UnitGetTag(victim);
+    visible = UnitFilter(1 << c_targetFilterVisible, 0, 0, 0);
+    for (player = 1; player < 16; player += 1) {
+        if (player == owner || !libCCAI_ArmyActive[player] || PlayerGetAlliance(player, c_allianceIdPassive, owner)) { continue; }
+        if (libCCAI_port_ContactVisible(player, victim, visible, false)) { libCCAI_gf_FoeConfirmDeath(player, tag); }
+    }
+    return true;
+}
+
 void libCCAI_fx_Init() {
+    libCCAI_fx_FoeDeath = TriggerCreate("libCCAI_fx_FoeDeath_Func");
+    TriggerAddEventUnitDied(libCCAI_fx_FoeDeath, null);
     libCCAI_ck2_InitDamage();
     if (libCCAI_fx_Wanted("zq")) { libCCAI_zq_Init(); }
     if (libCCAI_fx_Wanted("zc")) { libCCAI_zc_Init(); }

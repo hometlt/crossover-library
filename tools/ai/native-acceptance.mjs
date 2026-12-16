@@ -2,6 +2,7 @@
 // This fixture tests strategy logic/order budgets, not race balance or Nod economy.
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import './sc2-env.mjs'
 import { Sc2Api } from '../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
 
 const [map, output, size = '128', expected = '133'] = process.argv.slice(2)

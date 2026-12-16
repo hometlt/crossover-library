@@ -24,11 +24,12 @@ export function checkT7Report(report, scenario, prepared, expected) {
   assert.ok(identity, scenario.name + ' incomplete or changed dependencies')
   assert.deepEqual(identity.roots, scenario.dependencies, scenario.name + ' dependency order')
   const versions = new Map(identity.packages)
-  assert.equal(versions.get(expected.testRef), expected.testSha256, scenario.name + ' ViseAITest version')
+  assert.equal(versions.get(expected.testRef), expected.testSha256, scenario.name + ' ViseAI controller version')
   assert.equal(versions.get(expected.schemaRef), expected.schemaSha256, scenario.name + ' schema version')
   for (const owner of expected.owners) {
     const mounted = packageEvidence.before.packages.find(row => row.reference === owner.ref)
     assert.ok(mounted?.dependencies?.includes(expected.schemaRef), owner.ref + ' did not declare the schema')
+    if (owner.sha256 !== undefined) assert.equal(mounted.sha256, owner.sha256, owner.ref + ' package differs from the case')
   }
 
   for (const [index, value] of Object.entries({ 0: 4242, 161: 1, 162: 1, 163: 3, 164: 8, 734: 3, 735: 3 })) {

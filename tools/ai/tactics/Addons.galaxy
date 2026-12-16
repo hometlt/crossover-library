@@ -181,7 +181,7 @@ void libCCAI_ad_Player(int p) {
         t = libCCAI_port_UnitExactType(u);
         entry = libCCAI_ad_Recipe(p, u, t, a);
         if (entry < 0 || libCCAI_gf_ArmyMoney(p, MaxI(libCCAI_ArmyKeep[p], libCCAI_EcoReserve)) < libCCAI_port_MakeCost(t, entry, 0) ||
-            libCCAI_port_Stock(p, 1) < libCCAI_port_MakeCost(t, entry, 1)) { continue; }
+            libCCAI_gf_EcoSpendableGas(p) < libCCAI_port_MakeCost(t, entry, 1)) { continue; }
         // Busy training: held from more training (one maker at a time) until it is free.
         if (libCCAI_port_UnitQueue(u) > 0 || !libCCAI_port_UnitIdle(u)) {
             if (libCCAI_ad_Held[p] == 0 || now > libCCAI_ad_HeldUntil[p]) {

@@ -1,0 +1,110 @@
+// Preserve a mobile yard after simultaneous loss of the producer and the resource drop-off.
+unit ck_F7Mobile;
+int ck_F7Loss;
+int ck_F7Bank;
+int ck_F7Workers;
+int ck_F7X;
+int ck_F7Y;
+int ck_F7Deploy;
+int ck_F7YardReady;
+int ck_F7HallOrder;
+int ck_F7HallReady;
+int ck_F7Income;
+int ck_F7Gathered;
+
+void ck_F7LoseBase(int tick) {
+    int site;
+    int i;
+    int u;
+    int yards;
+    point at;
+    unit yard;
+    unit hall;
+    unit candidate;
+    if (libCCAI_EcoHalls[1] != 1 || libCCAI_EcoHallsUnready[1] > 0 || libCCAI_EcoWorkers[1] == 0 ||
+        libCCAI_gf_EcoPendingCount(1, libCCAI_ROLE_Hall) > 0) { return; }
+    site = libCCAI_EcoHome[1] - 1;
+    if (site < 0 || libCCAI_SiteHall[site] <= 0) { return; }
+    hall = libCCAI_port_UnitBy(libCCAI_SiteHall[site] - 1);
+    if (!UnitIsAlive(hall) || UnitGetType(hall) != "EmpireOreRefinery") { return; }
+    yard = null;
+    yards = 0;
+    for (i = 0; i < libCCAI_port_UnitCount(1); i += 1) {
+        u = libCCAI_port_UnitAt(1, i);
+        candidate = libCCAI_port_UnitBy(u);
+        if (candidate == null || !UnitIsAlive(candidate)) { continue; }
+        if (UnitGetType(candidate) == "EmpireMCV") { return; }
+        if (UnitGetType(candidate) != "EmpireConstructionYard") { continue; }
+        yards += 1;
+        if (libCCAI_port_UnitReady(u)) { yard = candidate; }
+    }
+    if (yards != 1 || yard == null) { return; }
+    at = UnitTypePlacementFromPoint("EmpireMCV", 1, UnitGetPosition(yard), 8.0);
+    if (at == null) { return; }
+    ck_F7Mobile = UnitGroupUnit(UnitCreate(1, "EmpireMCV", c_unitCreateIgnoreBirth, 1, at, 0.0), 1);
+    if (!UnitIsAlive(ck_F7Mobile)) { return; }
+    ck_F7Loss = tick;
+    ck_F7Workers = libCCAI_EcoWorkers[1];
+    ck_F7X = FixedToInt(PointGetX(UnitGetPosition(ck_F7Mobile)) * 16.0);
+    ck_F7Y = FixedToInt(PointGetY(UnitGetPosition(ck_F7Mobile)) * 16.0);
+    UnitKill(yard);
+    UnitKill(hall);
+    libCCAI_SiteDangerUntil[site] = libCCAI_port_Time() + 240;
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1000);
+    ck_F7Bank = libCCAI_port_Stock(1, 0);
+}
+
+bool ck_F7Observe(bool testConds, bool runActions) {
+    int tick;
+    int i;
+    int u;
+    unit candidate;
+    if (!runActions || !libCCAI_EcoActive[1]) { return true; }
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
+    if (tick < 48 * 16) { return true; }
+    if (ck_F7Loss == 0) {
+        if (tick < 90 * 16) { ck_F7LoseBase(tick); }
+        return true;
+    }
+    if (ck_F7Deploy == 0 && UnitIsAlive(ck_F7Mobile) && UnitGetType(ck_F7Mobile) == "EmpireMCV" &&
+        UnitOrderCount(ck_F7Mobile) > 0 &&
+        AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(ck_F7Mobile, 0))) == "EmpireMCVDeploy") { ck_F7Deploy = tick; }
+    if (ck_F7YardReady == 0) {
+        for (i = 0; i < libCCAI_port_UnitCount(1); i += 1) {
+            u = libCCAI_port_UnitAt(1, i);
+            candidate = libCCAI_port_UnitBy(u);
+            if (candidate == null || !UnitIsAlive(candidate) || !libCCAI_port_UnitReady(u) ||
+                UnitGetType(candidate) != "EmpireConstructionYard") { continue; }
+            ck_F7YardReady = tick;
+            break;
+        }
+    }
+    if (ck_F7HallOrder == 0 && ck_F7YardReady > 0 && libCCAI_gf_EcoPendingCount(1, libCCAI_ROLE_Hall) > 0) {
+        ck_F7HallOrder = tick;
+    }
+    if (ck_F7HallReady == 0 && ck_F7HallOrder > 0 && libCCAI_EcoHalls[1] > 0 && libCCAI_EcoHome[1] > 0) {
+        ck_F7HallReady = tick;
+        ck_F7Gathered = libCCAI_port_Gathered(1, 0);
+    }
+    if (ck_F7Income == 0 && ck_F7HallReady > 0 && tick > ck_F7HallReady && libCCAI_port_Gathered(1, 0) > ck_F7Gathered) {
+        ck_F7Income = tick;
+    }
+    return true;
+}
+
+void ck_F7Install() {
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_F7Observe"), 0.0625, c_timeGame);
+}
+
+void ck_PutF7() {
+    ck_Put(811, ck_F7Loss);
+    ck_Put(812, ck_F7Workers);
+    ck_Put(813, ck_F7Bank);
+    ck_Put(814, ck_F7X);
+    ck_Put(815, ck_F7Y);
+    ck_Put(816, ck_F7Deploy);
+    ck_Put(817, ck_F7YardReady);
+    ck_Put(818, ck_F7HallOrder);
+    ck_Put(819, ck_F7HallReady);
+    ck_Put(820, ck_F7Income);
+}

@@ -44,5 +44,17 @@
     <Fields index="22" Id="OpeningCount" Type="Int" Count="24" />
     <Fields index="23" Id="OpeningUnit" Type="Unit" Count="24" />
     <Fields index="24" Id="OpeningRole" Type="String" Count="24" />
+    <Fields index="25" Id="BusyBehavior" Type="GameLink" Count="8">
+      <GameLinkType value="Behavior" />
+    </Fields>
+    <Fields index="26" Id="BusyCharge" Type="GameLink" Count="8">
+      <GameLinkType value="Abil" />
+    </Fields>
+    <Fields index="27" Id="BusyMode" Type="GameLink" Count="8">
+      <GameLinkType value="Behavior" />
+    </Fields>
+    <Fields index="28" Id="BusyReturn" Type="GameLink" Count="8">
+      <GameLinkType value="Abil" />
+    </Fields>
   </CUser>
 </Catalog>

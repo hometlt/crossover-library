@@ -1,0 +1,29 @@
+{
+  "faction": "Terran",
+  "opponent": "Protoss",
+  "maxGapSeconds": 12,
+  "repeatThroughSecond": 180,
+  "finish": { "kind": "time", "value": 600 },
+  "supply": { "6": { "total": 45 }, "8": { "total": 70 }, "10": { "total": 100 } },
+  "opening": [
+    { "type": "SupplyDepot", "count": 1, "bySecond": 65 },
+    { "type": "Barracks", "count": 1, "bySecond": 115 },
+    { "type": "Marine", "count": 1, "bySecond": 145 }
+  ],
+  "alerts": {
+    "minerals": { "threshold": 1000, "seconds": 30, "fromSecond": 240 },
+    "gas": { "threshold": 750, "seconds": 30, "fromSecond": 240 },
+    "supply": { "freeAtMost": 2, "ceiling": 200, "seconds": 12 },
+    "supplyBlocked": { "ceiling": 200, "seconds": 12 },
+    "macroEnergy": { "types": { "OrbitalCommand": 125 }, "seconds": 25 },
+    "workerProduction": { "types": ["CommandCenter", "OrbitalCommand", "PlanetaryFortress"], "products": ["SCV"], "maxWorkers": 60, "seconds": 18 },
+    "armyProduction": { "types": ["Barracks", "Factory", "Starport"],
+      "products": ["Marine", "Marauder", "Hellion", "SiegeTank", "Medivac", "VikingFighter"],
+      "parallelAttachments": { "BarracksReactor": 2, "FactoryReactor": 2, "StarportReactor": 2 }, "seconds": 25 },
+    "armyIdle": { "types": ["Marine", "Marauder", "SiegeTank", "SiegeTankSieged"], "minReady": 8, "idleFraction": 0.8, "seconds": 35, "fromSecond": 300 },
+    "upgrades": { "seconds": 45, "fromSecond": 360, "opportunities": [
+      { "upgrade": "TerranInfantryWeaponsLevel1", "producers": ["EngineeringBay"], "armyTypes": ["Marine", "Marauder"], "minArmy": 8, "minerals": 100, "gas": 100, "requireOffer": true }
+    ] },
+    "apm": { "threshold": 20, "seconds": 30, "fromSecond": 180 }
+  }
+}

@@ -1,0 +1,54 @@
+// Direct point-targeted unit creation. Owner trigger capabilities need a separate engine model.
+int[512] SimEco_CallCharges;
+int[512] SimEco_CallNext;
+int[16] SimEco_BuildersCalled;
+
+bool libCCAI_port_OrderCall(int uid, int type, fixed x, fixed y) {
+    int player;
+    int minerals;
+    int gas;
+    int maxCharges;
+    int chargeCost;
+    int interval;
+    int charges;
+    int next;
+    int restored;
+    if (uid < 0 || uid >= SimEco_UnitTotal || !SimEco_Ready[uid] || type != Sim_ProfileFact(Sim_PROFILE_Builder) ||
+        SimEco_Type[uid] != Sim_ProfileFact(Sim_PROFILE_Caller)) { return false; }
+    player = SimEco_Owner[uid];
+    if (player < 0 || libCCAI_port_Distance(SimEco_X[uid], SimEco_Y[uid], x, y) >
+        IntToFixed(Sim_ProfileFact(Sim_PROFILE_Reach)) || !libCCAI_port_Passable(x, y)) { return false; }
+    minerals = Sim_ProfileFact(Sim_PROFILE_Minerals);
+    gas = Sim_ProfileFact(Sim_PROFILE_Gas);
+    if (SimEco_Stock[player * 2] < minerals || SimEco_Stock[player * 2 + 1] < gas) { return false; }
+    maxCharges = Sim_ProfileFact(Sim_PROFILE_ChargeMax);
+    chargeCost = Sim_ProfileFact(Sim_PROFILE_ChargeCost);
+    charges = 0;
+    next = 0;
+    if (chargeCost > 0) {
+        interval = Sim_ProfileFact(Sim_PROFILE_ChargeInterval);
+        charges = SimEco_CallCharges[uid];
+        next = SimEco_CallNext[uid];
+        if (next == 0) {
+            charges = Sim_ProfileFact(Sim_PROFILE_ChargeStart);
+            next = SimEco_ReadyLoop[uid] + interval;
+        }
+        if (SimEco_Loop >= next) {
+            restored = (SimEco_Loop - next) / interval + 1;
+            charges += restored;
+            next += restored * interval;
+            if (charges > maxCharges) { charges = maxCharges; }
+        }
+        if (charges < chargeCost) { return false; }
+        if (charges == maxCharges) { next = SimEco_Loop + interval; }
+    }
+    if (SimEco_Spawn(player, type, x, y, true, 0) < 0) { return false; }
+    SimEco_Stock[player * 2] -= minerals;
+    SimEco_Stock[player * 2 + 1] -= gas;
+    SimEco_CallCharges[uid] = charges - chargeCost;
+    SimEco_CallNext[uid] = next;
+    SimEco_BuildersCalled[player] += 1;
+    return true;
+}
+
+int Sim_CalledBuilders(int player) { return SimEco_BuildersCalled[player]; }

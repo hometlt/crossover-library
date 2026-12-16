@@ -5,7 +5,9 @@ import { writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { imageDataToPng, LOOPS_PER_SECOND } from '../../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
-import { canonicalReplayRace, openingUnitCounts, openingUnitTypes } from './match-opening.mjs'
+import { canonicalReplayRace, openingUnitCounts, openingUnitTypes, replayPlayerSlot } from './match-opening.mjs'
+import { AIR_BATTLE_BUDGET_TELEMETRY_END } from './match-observation.mjs'
+import { viseExecutionLoop } from './vise-execution.mjs'
 export const ROLES = ['', 'worker', 'hall', 'supply', 'extractor']
 export const TELEMETRY_LIMIT = 825
 const ADAPTATION_FIELDS = [
@@ -69,7 +71,7 @@ const positiveTag = value => /^[1-9]\d*$/u.test(String(value))
 const hasPosition = pos => Number.isFinite(pos?.x) && Number.isFinite(pos?.y)
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 
-export function observedJ1(rawUnits, player, catalog, roster, island, loop) {
+export function observedJ1(rawUnits, player, catalog, roster, island, loop, carriedBefore = null) {
   const owned = rawUnits.filter(unit => unit.owner === player && positiveTag(unit.tag))
   const type = id => catalog.unitNames.get(id)
   const buildAbilityId = catalog.unitData?.get(roster.hall)?.abilityId
@@ -90,8 +92,10 @@ export function observedJ1(rawUnits, player, catalog, roster, island, loop) {
     }
   }
   for (const unit of owned) {
-    if (!onIsland(unit) || unit.isFlying || unit.isBurrowed) continue
+    if (!hasPosition(unit.pos) || unit.isFlying || unit.isBurrowed) continue
     const tag = String(unit.tag)
+    const onTarget = onIsland(unit)
+    if (!onTarget && !carriedBefore?.has(tag)) continue
     const { x, y } = unit.pos
     if (type(unit.unitType) === roster.worker && unit.health > 0 && !loaded.has(tag)) {
       const order = unit.orders?.[0]
@@ -103,11 +107,42 @@ export function observedJ1(rawUnits, player, catalog, roster, island, loop) {
       } : null
       workers.push({ tag, x, y, buildOrder })
     }
-    if (type(unit.unitType) === roster.hall && unit.health > 0 && unit.buildProgress > 0 && unit.buildProgress <= 1) {
+    if (onTarget && type(unit.unitType) === roster.hall && unit.health > 0 && unit.buildProgress > 0 && unit.buildProgress <= 1) {
       halls.push({ tag, x, y, ready: unit.buildProgress === 1 })
     }
   }
   return { loop, cargo, workers, halls }
+}
+
+const ferryObservationStep = 8
+
+export function ferryCancelTelemetry(published) {
+  const fields = Array.from({ length: 10 }, (_, offset) => published[811 + offset])
+  if (fields.some(value => !Number.isSafeInteger(value) || value < 0)) return null
+  const [requestedLoop, finishedLoop, state, aborts, recovered, lost, pickupX, pickupY, shipX, shipY] = fields
+  return { requestedLoop, finishedLoop, state, aborts, recovered, lost,
+    pickup: { x: pickupX / 16, y: pickupY / 16 }, shipAtRequest: { x: shipX / 16, y: shipY / 16 } }
+}
+
+export function summarizeFerryCancel(samples, island, published) {
+  const telemetry = ferryCancelTelemetry(published)
+  if (!telemetry || telemetry.requestedLoop <= 0 || telemetry.finishedLoop <= telemetry.requestedLoop ||
+      telemetry.state !== 5 || telemetry.aborts !== 1 || telemetry.recovered !== 1 || telemetry.lost !== 0) {
+    return { pass: false, telemetry, reason: 'Expected one completed cancellation and recovery' }
+  }
+  const { requestedLoop, finishedLoop, pickup, shipAtRequest } = telemetry
+  const boarding = samples.filter(row => Math.abs(row.loop - requestedLoop) <= ferryObservationStep)
+    .flatMap(row => row.cargo.filter(ship => distance(ship, shipAtRequest) <= 5)
+      .map(ship => ({ ...ship, loop: row.loop })))
+  const pairs = new Set(boarding.map(({ ship, worker }) => ship + '/' + worker))
+  if (pairs.size !== 1) return { pass: false, telemetry, reason: 'Expected one witnessed carrier and passenger at cancellation' }
+  const load = boarding[0]
+  const landing = samples.filter(row => row.loop > load.loop && row.loop > requestedLoop &&
+      Math.abs(row.loop - finishedLoop) <= 2 * ferryObservationStep)
+    .flatMap(row => row.workers.filter(worker => worker.tag === load.worker && distance(worker, pickup) <= 12 &&
+        distance(worker, island) > 11).map(({ tag, x, y }) => ({ tag, x, y, loop: row.loop })))[0]
+  return { pass: landing !== undefined, telemetry, island, load, landing: landing ?? null,
+    ...(landing === undefined && { reason: 'The same worker was not observed at the pickup shore after return' }) }
 }
 
 export function summarizeJ1(samples, island, trips) {
@@ -172,22 +207,117 @@ export function productionAbilityProducts(unitData, upgrades) {
   return products
 }
 
-export function observedProductionOrders(rawUnits, player, catalog, products) {
+export function observedProductionOrders(rawUnits, player, catalog, products, includeQueued = false) {
   const orders = []
   for (const unit of rawUnits) {
     const maker = catalog.unitNames.get(unit.unitType)
     const tag = String(unit.tag)
     if (unit.owner !== player || unit.buildProgress !== 1 || !maker || !/^[1-9]\d*$/u.test(tag)) continue
     for (const order of unit.orders ?? []) {
-      const { abilityId, progress } = order
+      const { abilityId, progress = 0 } = order
       const candidates = products.get(abilityId)
       const ability = catalog.abilityData.get(abilityId)?.linkName
-      if (!ability || !candidates || !Number.isFinite(progress) || progress <= 0 || progress > 1) continue
+      if (!ability || !candidates || !Number.isFinite(progress) || progress < 0 || progress > 1 ||
+          (!includeQueued && progress === 0)) continue
       orders.push({ maker, tag, abilityId, ability, progress, products: [...candidates.values()] })
     }
   }
   return orders
 }
+function observedMacroQueue(unit, addon, capacities, products) {
+  const orders = unit.orders ?? []
+  const addonReady = addon?.addonProgress === 1
+  const addonMissing = positiveTag(unit.addOnTag) &&
+    (!addon || addon.addonProgress === null || /^[0-9]+$/u.test(addon.addon))
+  const lane = addonReady ? capacities.get(addon.addon) : undefined
+  const capacity = lane?.count ?? 1
+  const active = lane ? orders.filter(({ abilityId, progress }) => {
+    const candidates = products.get(abilityId)
+    return progress > 0 && progress <= 1 && candidates &&
+      [...candidates.values()].every(product => product.kind === 'unit' && lane.products.has(product.name))
+  }).length : 0
+  // Positive progress distinguishes an active lane from a merely queued order.
+  let freeLanes = 0
+  if (orders.length === 0) freeLanes = capacity
+  else if (addonMissing) freeLanes = null
+  else if (lane && active < capacity) freeLanes = active === orders.length ? capacity - active : null
+  return { orderCount: orders.length, activeTraining: active, capacity, freeLanes,
+    addon: addon?.addon ?? null, addonTag: addon?.addonTag ?? null, addonReady, addonMissing }
+}
+
+// Query only completed, owned producers with an observed opening in their queue.
+async function observedMacroProduction(api, rawUnits, player, { makers, researchers, products, attachments, capacities }, report) {
+  const addons = new Map(attachments.map(addon => [addon.parentTag, addon]))
+  const observed = rawUnits.flatMap(unit => {
+    const maker = api.catalog.unitNames.get(unit.unitType)
+    if (unit.owner !== player || unit.buildProgress !== 1 || !makers.has(maker)) return []
+    const tag = String(unit.tag)
+    if (!positiveTag(tag)) return []
+    return [{ unit, sample: { tag, maker, ...observedMacroQueue(unit, addons.get(tag), capacities, products), offers: null,
+      ...(researchers.has(maker) && { researchOffers: null }) } }]
+  })
+  const available = observed.filter(({ sample }) => sample.freeLanes > 0)
+  if (!available.length) return observed.map(({ sample }) => sample)
+  let returned = []
+  try {
+    const answer = await api.request({ query: {
+      abilities: available.map(({ sample }) => ({ unitTag: sample.tag })),
+      ignoreResourceRequirements: false,
+    } })
+    if (!Array.isArray(answer.query?.abilities)) throw new Error('SC2 did not return producer abilities')
+    returned = answer.query.abilities
+  } catch (error) {
+    report.macroProductionQueryError ??= String(error.message ?? error)
+  }
+  const responses = new Map()
+  for (const entry of returned) {
+    const tag = String(entry.unitTag)
+    responses.set(tag, responses.has(tag) ? null : entry)
+  }
+  for (const { unit, sample } of available) {
+    const entry = responses.get(sample.tag)
+    if (entry?.unitTypeId !== unit.unitType || !Array.isArray(entry?.abilities)) {
+      report.macroProductionQueryError ??= 'SC2 did not return abilities for every matching producer'
+      continue
+    }
+    sample.offers = entry.abilities.flatMap(({ abilityId }) => {
+      const candidates = [...(products.get(abilityId)?.values() ?? [])]
+      const units = candidates.filter(product => product.kind === 'unit').map(product => product.name).sort()
+      return units.length ? [{ abilityId, products: units, ...(units.length < candidates.length && { ambiguous: true }) }] : []
+    })
+    if (Object.hasOwn(sample, 'researchOffers')) {
+      sample.researchOffers = entry.abilities.flatMap(({ abilityId }) => {
+        const candidates = [...(products.get(abilityId)?.values() ?? [])]
+        const upgrades = candidates.filter(product => product.kind === 'upgrade').map(product => product.name).sort()
+        return upgrades.length ? [{ abilityId, upgrades, ambiguous: candidates.length !== 1 }] : []
+      })
+    }
+  }
+  return observed.map(({ sample }) => sample)
+}
+
+function observedMacroUnits(own, energyTypes = {}) {
+  const types = Object.create(null)
+  for (const unit of own) {
+    if (unit.buildProgress !== 1) continue
+    const type = types[unit.name] ??= { ready: 0, idle: 0 }
+    type.ready += 1
+    if (unit.orders.length === 0) type.idle += 1
+    const energy = unit.energyMax > 0 && Number.isFinite(unit.energy) ? unit.energy : null
+    if (energy !== null) type.energy = Math.max(type.energy ?? 0, energy)
+    if (Object.hasOwn(energyTypes, unit.name)) {
+      (type.energyOwners ??= []).push({ tag: String(unit.tag), energy })
+      if (energy === null) type.energyMissing = true
+    }
+  }
+  return types
+}
+
+function observedMacroUpgrades(rawData, names) {
+  const ids = rawData?.player?.upgradeIds
+  return names && Array.isArray(ids) && ids.every(id => names.get(id)) ? ids.map(id => names.get(id)) : undefined
+}
+
 export const LABELS = { 0: 'script alive (4242)', 1: 'own units at 1 s', 2: 'unit model worked out', 3: 'unit types met', 199: 'last stage reached (7 = all)',
   713: 'last supply order failure code times 1000 plus up to 999 failures',
   720: 'raid: observed defence openings', 721: 'raid: attacks on workers during an opening', 722: 'raid: opening raids aborted before contact',
@@ -269,7 +399,7 @@ for (const role of [2, 3, 4]) {
 Object.assign(LABELS, { 200: 'army: unit type number (0: none found)', 201: 'army: the type that trains it', 202: 'army: production structure type (0: a starting type trains it)',
   203: 'army: structure its unit asks for first (0 none)', 204: 'army: units at the end', 205: 'army: most units at one time', 206: 'army: doing at the end (0 standing, 1 attacking, 2 defending)',
   207: 'army: where it stands (x * 1000 + y)', 208: 'the enemy start it knows (x * 1000 + y)', 209: 'scout: places looked at', 210: 'enemy structures remembered', 211: 'scout: its unit type at the end',
-  218: 'yard: preparations started', 219: 'yard: structures placed by the order that prepared them', 220: 'yard: held structures let out', 221: 'yard: seconds it carried a preparing mark', 222: 'yard: seconds it carried a prepared mark (built or still building)', 225: 'yard: seconds a finished structure waited to be placed', 227: 'outpost carrier type (0: workers build anywhere)', 233: 'army: fighting units the race can get to (12 listed at most)', 240: 'gas: structures wanted * 100 + standing * 10 + worker bias + 5 (5: no bias)', 241: 'tech: add-ons ordered * 100 + researches ordered', 242: 'tech: types the race can get to by building (64 at most)', 243: 'bases allowed at the end', 244: 'name: what the tech slot points at', 245: 'name', 246: 'name', 247: 'name', 248: 'name: what the chain last ordered', 249: 'name', 250: 'name', 251: 'name', 252: 'name: a thing no maker was found for', 253: 'name', 254: 'name', 255: 'name', 256: 'name: first unit in use nobody can train', 257: 'name', 258: 'name', 259: 'name', 316: 'army: plan changes logged (the last 8 kept in 300-315)', 289: 'gas: add-ons got by holding a maker back', 320: 'unit in use 1: traits * 1000 + fit + 500', 321: 'unit in use 2: traits * 1000 + fit + 500', 322: 'unit in use 3: traits * 1000 + fit + 500', 323: 'unit in use 4: traits * 1000 + fit + 500', 179: 'opponent: difficulty * 10 + race (1 Terran, 2 Zerg, 3 Protoss)', 4: 'zerg queens: injects', 5: 'zerg queens: creep tumors', 6: 'zerg queens: transfusions', 7: 'zerg queens: trained', 8: 'warp-ins ordered (the order taken)', 400: 'army: looks that failed (the unit died or took too long)', 401: 'army: attacks on what was known, no look (risk taken)', 402: 'army: retreats that ended back by the rally', 403: 'army: retreats that ran out of time', 404: 'warp-ins seen to start', 405: 'warp-ins not seen to start (rejected)', 496: 'warp: last asked, command state (1 hidden, 2 disabled, 4 cooldown, 8 recharging, 16 no minerals, 32 no gas, 64 no supply, 128 cannot spend, 256 has charges, 512 max charges)', 497: 'warp: last asked, charges left on the command', 498: 'army: where the attack aims (x * 1000 + y)', 499: 'army: the group point (x * 1000 + y)',406: 'train: orders seen to start (taken: 269, dropped: 260)', 407: 'zerg creep: tumors put down by tumors', 408: 'zerg creep: ready tumors with no place to put one', 409: 'bases that came into danger (workers sent away)', 410: 'workers that left a base in danger', 411: 'worker steps away from an enemy in the way', 412: 'battle estimate: own army vs enemy known (100 even)', 413: 'battle estimate: own near the front vs enemy there', 414: 'army kind 1: dps vs ground * 10 * 10000 + life', 415: 'army kind 2: the same', 416: 'army kind 3: the same', 417: 'army kind 4: the same', 418: 'blockers on the map (rocks, debris, plates)', 419: 'blockers broken by the army', 420: 'base sites opened by breaking a blocker', 421: 'mineral walls mined out', 422: 'blocker being broken at the end + 1', 423: 'base sites under a blocker', 424: 'defences that sent only part of the army', 672: 'ferry: state (0 none, 1 loading, 2 flying, 3 out there, 4 delivered)', 674: 'wall: last order: distance * 10 + 1 move or 2 gather (3: both)', 675: 'wall: miner 1 job * 1000 + orders * 100 + idle * 10 + order is a move', 676: 'ferry: site asked for + 1', 678: 'ferry: transport type * 10 + can ferry', 679: 'ferry: transports standing', 680: 'ferry: ticks for the player', 681: 'ferry: type searches', 682: 'wall: node the economy wants mined + 1', 683: 'wall: node being mined + 1 + 1000 * minerals left in it', 679: 'wall: gather orders taken * 1000 + refused', 680: 'wall: node at x * 1000 + y', 681: 'wall: miner 1 at x * 1000 + y', 677: 'ferry: log of last 9 steps (1-5 released from state 0-4, 6 flying, 7 out there, 8 delivered)', 9: 'protoss: warp gate research orders', 178: 'protoss: chrono boosts', 74: 'tower 1: spot x * 1000 + y', 75: 'tower 1: seconds an own unit held it', 76: 'tower 1: seconds of its sight', 77: 'tower 2: spot x * 1000 + y', 78: 'tower 2: seconds an own unit held it', 79: 'tower 2: seconds of its sight', 118: 'enemy workers that died', 119: 'enemy structures that died', 128: 'enemy halls that died', 129: 'attack aims moved onto enemy workers', 196: 'telemetry: numbers written by two writers (must be 0)', 197: 'telemetry: first number written twice (-1 none)', 337: 'strategy: bases decided on', 340: 'option 0: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 341: 'option 1: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 342: 'option 2: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 343: 'option 3: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 344: 'option 4: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 345: 'option 5: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 346: 'option 6: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 347: 'option 7: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 348: 'option 8: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 349: 'option 9: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 350: 'option 10: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 351: 'option 11: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 352: 'option name', 353: 'option name', 354: 'option name', 355: 'option name', 356: 'option name', 357: 'option name', 358: 'option name', 359: 'option name', 360: 'option name', 361: 'option name', 362: 'option name', 363: 'option name', 364: 'option name', 365: 'option name', 366: 'option name', 367: 'option name', 368: 'option name', 369: 'option name', 370: 'option name', 371: 'option name', 372: 'option name', 373: 'option name', 374: 'option name', 375: 'option name', 376: 'option name', 377: 'option name', 378: 'option name', 379: 'option name', 380: 'option name', 381: 'option name', 382: 'option name', 383: 'option name', 384: 'option name', 385: 'option name', 386: 'option name', 387: 'option name', 388: 'option name', 389: 'option name', 390: 'option name', 391: 'option name', 392: 'option name', 393: 'option name', 394: 'option name', 395: 'option name', 396: 'option name', 397: 'option name', 398: 'option name', 399: 'option name', 338: 'strategy: defences ordered * 10000 + defence type + 1 (0: none found)', 339: 'strategy: attacks called back by an alert', 330: 'map control: places to watch', 331: 'map control: watchers sent', 332: 'map control: watchers lost', 333: 'map control: alerts (an enemy force by a watched place)', 334: 'enemy bases known', 335: 'map control: places watched at the end', 336: 'map control: last alert at (s)', 324: 'enemy: armoured worth', 325: 'enemy: light worth', 326: 'enemy: flying worth', 327: 'enemy: fighting units known', 328: 'enemy: worth with a bonus vs armoured', 329: 'enemy: worth with a bonus vs light', 286: 'reinforcements: batches sent', 287: 'reinforcements: units that joined the army', 288: 'reinforcements: waiting at the rally at the end', 317: 'army: looks taken before an attack', 318: 'army: group point moved on', 319: 'army: seconds the group waited for stragglers', 290: 'army: worth at the end (minerals + 2 * gas)', 291: 'enemy: known worth of its fighting units', 292: 'enemy: fighting units known', 293: 'army: attacks begun', 294: 'army: retreats', 295: 'army: support units by the bases', 296: 'army: why it stands or what it last did (1 few, 2 weaker than the enemy, 3 waiting after a retreat, 4 went, 5 came back down to a few, 6 came back outmatched, 7 looking before going, 8 called back by an alert)', 297: 'enemy: first fighting unit seen at (s)', 298: 'army: first attack at (s)', 299: 'army: first retreat at (s)', 260: 'train: orders dropped afterwards', 262: 'train: maker busy', 263: 'train: option left alone', 264: 'train: no minerals', 265: 'train: no gas', 266: 'train: no supply', 267: 'train: conditions', 268: 'train: order refused', 269: 'train: trained', 270: 'name: unit in use 1', 271: 'name: unit in use 1', 272: 'name: unit in use 1', 273: 'name: unit in use 1', 274: 'name: unit in use 2', 275: 'name: unit in use 2', 276: 'name: unit in use 2', 277: 'name: unit in use 2', 278: 'name: unit in use 3', 279: 'name: unit in use 3', 280: 'name: unit in use 3', 281: 'name: unit in use 3', 282: 'name: unit in use 4', 283: 'name: unit in use 4', 284: 'name: unit in use 4', 285: 'name: unit in use 4', 234: 'army: kinds in use', 235: 'army kind 1: type * 1000 + hits (1 ground, 2 air, 3 both) * 100 + units at the end', 236: 'army kind 2: the same', 237: 'army kind 3: the same', 238: 'army kind 4: the same', 239: 'most enemy units seen at once: fliers * 1000 + others', 232: 'halls the economy counts at the end: ready * 10 + unready', 228: 'workers a node keeps busy: minerals * 10 + gas', 229: 'watchtowers on the map', 230: 'site wanted for the next base + 1', 231: 'unit sent to become the outpost + 1', 226: 'supply: seconds the model counts for one', 223: 'yard: type it holds at the end', 224: 'yard: behaviours on it at the end',
+  218: 'yard: preparations started', 219: 'yard: structures placed by the order that prepared them', 220: 'yard: held structures let out', 221: 'yard: seconds it carried a preparing mark', 222: 'yard: seconds it carried a prepared mark (built or still building)', 225: 'yard: seconds a finished structure waited to be placed', 227: 'outpost carrier type (0: workers build anywhere)', 233: 'army: fighting units the race can get to (12 listed at most)', 240: 'gas: structures wanted * 100 + standing * 10 + worker bias + 5 (5: no bias)', 241: 'tech: add-ons ordered * 100 + researches ordered', 242: 'tech: types the race can get to by building (64 at most)', 243: 'bases allowed at the end', 244: 'name: what the tech slot points at', 245: 'name', 246: 'name', 247: 'name', 248: 'name: what the chain last ordered', 249: 'name', 250: 'name', 251: 'name', 252: 'name: a thing no maker was found for', 253: 'name', 254: 'name', 255: 'name', 256: 'name: first unit in use nobody can train', 257: 'name', 258: 'name', 259: 'name', 316: 'army: plan changes logged (the last 8 kept in 300-315)', 289: 'gas: add-ons got by holding a maker back', 320: 'unit in use 1: traits * 1000 + fit + 500', 321: 'unit in use 2: traits * 1000 + fit + 500', 322: 'unit in use 3: traits * 1000 + fit + 500', 323: 'unit in use 4: traits * 1000 + fit + 500', 179: 'opponent: difficulty * 10 + race (1 Terran, 2 Zerg, 3 Protoss)', 4: 'zerg queens: injects', 5: 'zerg queens: creep tumors', 6: 'zerg queens: transfusions', 7: 'zerg queens: trained', 8: 'warp-ins ordered (the order taken)', 400: 'army: looks that failed (the unit died or took too long)', 401: 'army: attacks on what was known, no look (risk taken)', 402: 'army: retreats that ended back by the rally', 403: 'army: retreats that ran out of time', 404: 'warp-ins seen to start', 405: 'warp-ins not seen to start (rejected)', 496: 'warp: last asked, command state (1 hidden, 2 disabled, 4 cooldown, 8 recharging, 16 no minerals, 32 no gas, 64 no supply, 128 cannot spend, 256 has charges, 512 max charges)', 497: 'warp: last asked, charges left on the command', 498: 'army: where the attack aims (x * 1000 + y)', 499: 'army: the group point (x * 1000 + y)',406: 'train: orders seen to start (taken: 269, dropped: 260)', 407: 'zerg creep: tumors put down by tumors', 408: 'zerg creep: ready tumors with no place to put one', 409: 'bases that came into danger (workers sent away)', 410: 'workers that left a base in danger', 411: 'worker steps away from an enemy in the way', 412: 'battle estimate: own army vs enemy known (100 even)', 413: 'battle estimate: own near the front vs enemy there', 414: 'army kind 1: dps vs ground * 10 * 10000 + life', 415: 'army kind 2: the same', 416: 'army kind 3: the same', 417: 'army kind 4: the same', 418: 'blockers on the map (rocks, debris, plates)', 419: 'blockers broken by the army', 420: 'base sites opened by breaking a blocker', 421: 'mineral walls mined out', 422: 'blocker being broken at the end + 1', 423: 'base sites under a blocker', 424: 'defences that sent only part of the army', 672: 'ferry: state (0 none, 1 loading, 2 flying, 3 out there, 4 delivered)', 674: 'wall: last order: distance * 10 + 1 move or 2 gather (3: both)', 675: 'wall: miner 1 job * 1000 + orders * 100 + idle * 10 + order is a move', 676: 'ferry: site asked for + 1', 678: 'ferry: transport type * 10 + can ferry', 679: 'ferry: transports standing', 680: 'ferry: ticks for the player', 681: 'ferry: type searches', 682: 'wall: node the economy wants mined + 1', 683: 'wall: node being mined + 1 + 1000 * minerals left in it', 679: 'wall: gather orders taken * 1000 + refused', 680: 'wall: node at x * 1000 + y', 681: 'wall: miner 1 at x * 1000 + y', 677: 'ferry: log of last 9 steps (0 reloading, 1-5 released from state 0-4, 6 flying or released while returning, 7 unloading, 8 delivered, 9 returning)', 9: 'protoss: warp gate research orders', 178: 'protoss: chrono boosts', 74: 'tower 1: spot x * 1000 + y', 75: 'tower 1: seconds an own unit held it', 76: 'tower 1: seconds of its sight', 77: 'tower 2: spot x * 1000 + y', 78: 'tower 2: seconds an own unit held it', 79: 'tower 2: seconds of its sight', 118: 'enemy workers that died', 119: 'enemy structures that died', 128: 'enemy halls that died', 129: 'attack aims moved onto enemy workers', 196: 'telemetry: numbers written by two writers (must be 0)', 197: 'telemetry: first number written twice (-1 none)', 337: 'strategy: bases decided on', 340: 'option 0: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 341: 'option 1: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 342: 'option 2: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 343: 'option 3: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 344: 'option 4: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 345: 'option 5: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 346: 'option 6: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 347: 'option 7: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 348: 'option 8: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 349: 'option 9: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 350: 'option 10: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 351: 'option 11: 1000 + fails * 100 + in use + 2 retired + 4 set aside + 8 ready', 352: 'option name', 353: 'option name', 354: 'option name', 355: 'option name', 356: 'option name', 357: 'option name', 358: 'option name', 359: 'option name', 360: 'option name', 361: 'option name', 362: 'option name', 363: 'option name', 364: 'option name', 365: 'option name', 366: 'option name', 367: 'option name', 368: 'option name', 369: 'option name', 370: 'option name', 371: 'option name', 372: 'option name', 373: 'option name', 374: 'option name', 375: 'option name', 376: 'option name', 377: 'option name', 378: 'option name', 379: 'option name', 380: 'option name', 381: 'option name', 382: 'option name', 383: 'option name', 384: 'option name', 385: 'option name', 386: 'option name', 387: 'option name', 388: 'option name', 389: 'option name', 390: 'option name', 391: 'option name', 392: 'option name', 393: 'option name', 394: 'option name', 395: 'option name', 396: 'option name', 397: 'option name', 398: 'option name', 399: 'option name', 338: 'strategy: defences ordered * 10000 + defence type + 1 (0: none found)', 339: 'strategy: attacks called back by an alert', 330: 'map control: places to watch', 331: 'map control: watchers sent', 332: 'map control: watchers lost', 333: 'map control: alerts (an enemy force by a watched place)', 334: 'enemy bases known', 335: 'map control: places watched at the end', 336: 'map control: last alert at (s)', 324: 'enemy: armoured worth', 325: 'enemy: light worth', 326: 'enemy: flying worth', 327: 'enemy: fighting units known', 328: 'enemy: worth with a bonus vs armoured', 329: 'enemy: worth with a bonus vs light', 286: 'reinforcements: batches sent', 287: 'reinforcements: units that joined the army', 288: 'reinforcements: waiting at the rally at the end', 317: 'army: looks taken before an attack', 318: 'army: group point moved on', 319: 'army: seconds the group waited for stragglers', 290: 'army: worth at the end (minerals + 2 * gas)', 291: 'enemy: known worth of its fighting units', 292: 'enemy: fighting units known', 293: 'army: attacks begun', 294: 'army: retreats', 295: 'army: support units by the bases', 296: 'army: why it stands or what it last did (1 few, 2 weaker than the enemy, 3 waiting after a retreat, 4 went, 5 came back down to a few, 6 came back outmatched, 7 looking before going, 8 called back by an alert)', 297: 'enemy: first fighting unit seen at (s)', 298: 'army: first attack at (s)', 299: 'army: first retreat at (s)', 260: 'train: orders dropped afterwards', 262: 'train: maker busy', 263: 'train: option left alone', 264: 'train: no minerals', 265: 'train: no gas', 266: 'train: no supply', 267: 'train: conditions', 268: 'train: order refused', 269: 'train: trained', 270: 'name: unit in use 1', 271: 'name: unit in use 1', 272: 'name: unit in use 1', 273: 'name: unit in use 1', 274: 'name: unit in use 2', 275: 'name: unit in use 2', 276: 'name: unit in use 2', 277: 'name: unit in use 2', 278: 'name: unit in use 3', 279: 'name: unit in use 3', 280: 'name: unit in use 3', 281: 'name: unit in use 3', 282: 'name: unit in use 4', 283: 'name: unit in use 4', 284: 'name: unit in use 4', 285: 'name: unit in use 4', 234: 'army: kinds in use', 235: 'army kind 1: type * 1000 + hits (1 ground, 2 air, 3 both) * 100 + units at the end', 236: 'army kind 2: the same', 237: 'army kind 3: the same', 238: 'army kind 4: the same', 239: 'most enemy units seen at once: fliers * 1000 + others', 232: 'halls the economy counts at the end: ready * 10 + unready', 228: 'workers a node keeps busy: minerals * 10 + gas', 229: 'watchtowers on the map', 230: 'site wanted for the next base + 1', 231: 'unit sent to become the outpost + 1', 226: 'supply: seconds the model counts for one', 223: 'yard: type it holds at the end', 224: 'yard: behaviours on it at the end',
   216: 'workers left as builders at the end', 217: 'workers gathering at the end',
   212: 'production structure: why the last one was not ordered (codes as for the hall)', 213: 'production structure: times one was not ordered', 214: 'asked-for structure: why not ordered', 215: 'asked-for structure: times not ordered' })
 LABELS[176] = 'the maker a starting unit is put down to become: type number (0 none)'
@@ -391,12 +521,17 @@ export function verifySmokeRoster(report, players) {
   return { pass: Object.values(byPlayer).every(player => player.pass), byPlayer }
 }
 
-export function summarizeMatchMatrix(rows, difficulty, problems = [], pendingGates = []) {
+export function summarizeMatchMatrix(rows, difficulty, problems = [], pendingGates = [], requireLongWinByOpponent = false, amphionSha256) {
   const distinct = values => new Set(values).size
   const medium = difficulty === 'Medium'
   if (distinct(rows.map(row => row.versions)) > 1) problems.push('Accepted reports mix different SC2 or package versions')
-  if (!medium && (rows.length !== 6 || distinct(rows.map(row => row.layoutSha256)) !== 2)) {
-    problems.push('Expected six valid reports on two different base maps')
+  const layouts = amphionSha256 === undefined ? 2 : 1
+  if (layouts === 1 && (!/^[a-f0-9]{64}$/u.test(amphionSha256) ||
+      rows.some(row => row.baseMapSha256 !== amphionSha256 || !row.layoutSha256))) {
+    problems.push('Reports must use the pinned Amphion map')
+  }
+  if (!medium && (rows.length !== 6 || distinct(rows.map(row => row.layoutSha256)) !== layouts)) {
+    problems.push(layouts === 1 ? 'Expected six valid reports on one Amphion layout' : 'Expected six valid reports on two different base maps')
   }
   let wins = 0
   let longWinRaces = 0
@@ -404,11 +539,12 @@ export function summarizeMatchMatrix(rows, difficulty, problems = [], pendingGat
   for (const race of ['Terran', 'Zerg', 'Protoss']) {
     const games = rows.filter(row => row.opponentRace === race)
     const victories = games.filter(row => row.outcome === 'victory').length
-    const longWins = games.filter(row => row.longWin).length
+    const longWins = games.filter(row => row.outcome === 'victory' && row.longWin).length
     if (!medium) {
       if (games.length !== 2 || distinct(games.map(row => row.seed)) !== 2 ||
-          distinct(games.map(row => row.layoutSha256)) !== 2) {
-        problems.push('Expected two games on different maps and with different seeds against ' + race)
+          distinct(games.map(row => row.layoutSha256)) !== layouts) {
+        problems.push(layouts === 1 ? 'Expected two different seeds on Amphion against ' + race :
+          'Expected two games on different maps and with different seeds against ' + race)
       }
       if (victories === 0) problems.push('No win against ' + race)
     }
@@ -420,7 +556,13 @@ export function summarizeMatchMatrix(rows, difficulty, problems = [], pendingGat
     if (wins === 0) problems.push('No verified victory against Medium')
   } else {
     if (wins < 4) problems.push('Fewer than four wins')
-    if (longWinRaces < 2) problems.push('Fewer than two long wins against distinct races')
+    if (requireLongWinByOpponent) {
+      for (const [race, row] of Object.entries(byOpponent)) {
+        if (row.longWins === 0) problems.push('No long win against ' + race)
+      }
+    } else if (longWinRaces < 2) {
+      problems.push('Fewer than two long wins against distinct races')
+    }
   }
   const matchCriteriaPass = problems.length === 0
   for (const gate of pendingGates) problems.push('Pending acceptance prerequisite: ' + gate)
@@ -443,6 +585,8 @@ function replayPlayerStats(trackerEvents, playerId, elapsedLoops) {
 const currentArmy = stats => armyResources(stats, 'mineralsUsedCurrentArmy', 'vespeneUsedCurrentArmy')
 const lostArmy = stats => armyResources(stats, 'mineralsLostArmy', 'vespeneLostArmy')
 const killedArmy = stats => armyResources(stats, 'mineralsKilledArmy', 'vespeneKilledArmy')
+const income = stats => armyResources(stats, 'mineralsCollectionRate', 'vespeneCollectionRate')
+const armyInProgress = stats => armyResources(stats, 'mineralsUsedInProgressArmy', 'vespeneUsedInProgressArmy')
 
 function investedArmy(stats) {
   const deployed = currentArmy(stats)
@@ -454,13 +598,144 @@ function counterGrowth(start, end) {
   return start !== null && end !== null && end >= start ? end - start : null
 }
 
+// Only compare observed values from different loops inside the late-game window.
+function observedCounterGrowth(samples, read) {
+  let baseline
+  let peak = null
+  let firstGrowthLoop = null
+  let peakLoop = null
+  for (const { gameloop, stats } of samples) {
+    const value = read(stats)
+    if (value === null) continue
+    baseline ??= { loop: gameloop, value }
+    if (gameloop <= baseline.loop) continue
+    const growth = counterGrowth(baseline.value, value)
+    if (growth === null) continue
+    if (growth > 0) firstGrowthLoop ??= gameloop
+    if (peak === null || growth > peak) {
+      peak = growth
+      peakLoop = gameloop
+    }
+  }
+  return { growth: peak, baselineValue: baseline?.value ?? null, baselineLoop: baseline?.loop ?? null,
+    firstGrowthLoop, peakLoop }
+}
+
+function summarizeActivity(samples, read) {
+  let measured = 0
+  let active = 0
+  let firstActiveLoop = null
+  let lastActiveLoop = null
+  let peak = null
+  for (const { gameloop, stats } of samples) {
+    const value = read(stats)
+    if (value === null) continue
+    measured += 1
+    peak = Math.max(peak ?? value, value)
+    if (value <= 0) continue
+    active += 1
+    firstActiveLoop ??= gameloop
+    lastActiveLoop = gameloop
+  }
+  return { measured, active, firstActiveLoop, lastActiveLoop, peak }
+}
+
+function compositionCounts() {
+  return { bornByType: new Map(), lostToOpponentByType: new Map(), lastHitsByType: new Map(),
+    lastHitsWithoutUnitType: 0 }
+}
+
+function compositionPlayers(counts) {
+  return counts.map(({ bornByType, lostToOpponentByType, lastHitsByType, lastHitsWithoutUnitType }, index) => ({
+    playerId: index + 1, bornByType: Object.fromEntries(bornByType),
+    lostToOpponentByType: Object.fromEntries(lostToOpponentByType),
+    lastHitsByType: Object.fromEntries(lastHitsByType), lastHitsWithoutUnitType,
+  }))
+}
+
+function countType(counts, type) {
+  counts.set(type, (counts.get(type) ?? 0) + 1)
+}
+
+function trackerUnitKey(index, recycle) {
+  return Number.isSafeInteger(index) && Number.isSafeInteger(recycle) && index >= 0 && recycle >= 0
+    ? index + ':' + recycle : null
+}
+
+function lateComposition(trackerEvents, fromLoop, throughLoop) {
+  const windowSize = Math.round(5 * 60 * LOOPS_PER_SECOND)
+  const totals = [compositionCounts(), compositionCounts()]
+  const windows = new Map()
+  const windowAt = loop => {
+    const index = Math.floor((loop - fromLoop) / windowSize)
+    if (!windows.has(index)) windows.set(index, [compositionCounts(), compositionCounts()])
+    return windows.get(index)
+  }
+  const units = new Map()
+  for (const event of trackerEvents) {
+    const { gameloop: loop, unitTypeName: type, controlPlayerId: owner } = event
+    if (!Number.isSafeInteger(loop) || loop < 0 || loop > throughLoop) continue
+    const tag = trackerUnitKey(event.unitTagIndex, event.unitTagRecycle)
+    if (tag === null) continue
+    const unit = units.get(tag)
+    switch (event.event) {
+      case 'UnitBorn':
+        if (unit?.born || unit?.dead) break
+        if (loop >= fromLoop && totals[owner - 1] && type) {
+          countType(totals[owner - 1].bornByType, type)
+          countType(windowAt(loop)[owner - 1].bornByType, type)
+        }
+        units.set(tag, { owner, type, born: true })
+        break
+      case 'UnitInit':
+        if (!unit) units.set(tag, { owner, type, born: false })
+        break
+      case 'UnitOwnerChange':
+        if (unit && !unit.dead) unit.owner = owner
+        break
+      case 'UnitTypeChange':
+        if (unit && !unit.dead && type) unit.type = type
+        break
+      case 'UnitDied': {
+        if (!unit || unit.dead) break
+        unit.dead = true
+        if (loop < fromLoop || !totals[unit.owner - 1] || !unit.type) break
+        // The source may already be dead: simultaneous trades and projectiles in flight still count.
+        const killer = units.get(trackerUnitKey(event.killerUnitTagIndex, event.killerUnitTagRecycle))
+        const killerId = event.killerPlayerId ?? killer?.owner
+        if (!totals[killerId - 1] || killerId === unit.owner) break
+        const window = windowAt(loop)
+        countType(totals[unit.owner - 1].lostToOpponentByType, unit.type)
+        countType(window[unit.owner - 1].lostToOpponentByType, unit.type)
+        const killerType = killer?.owner === killerId && killer.type
+        if (killerType) {
+          countType(totals[killerId - 1].lastHitsByType, killerType)
+          countType(window[killerId - 1].lastHitsByType, killerType)
+        } else {
+          totals[killerId - 1].lastHitsWithoutUnitType += 1
+          window[killerId - 1].lastHitsWithoutUnitType += 1
+        }
+        break
+      }
+    }
+  }
+  const intervals = [...windows].map(([index, counts]) => {
+    const start = fromLoop + index * windowSize
+    return { fromLoop: start, throughLoop: Math.min(start + windowSize - 1, throughLoop),
+      players: compositionPlayers(counts) }
+  })
+  return { throughLoop, players: compositionPlayers(totals), windows: intervals }
+}
+
 export function replayLateGame(trackerEvents, elapsedLoops) {
   const fromLoop = Math.ceil(20 * 60 * LOOPS_PER_SECOND)
-  if (elapsedLoops < fromLoop) return null
+  if (!Number.isSafeInteger(elapsedLoops) || elapsedLoops < fromLoop) return null
   const measure = ({ gameloop, stats }) => ({
     loop: gameloop,
     workers: stats.workersActiveCount ?? null,
     army: currentArmy(stats),
+    income: income(stats),
+    armyInProgress: armyInProgress(stats),
   })
   const players = [1, 2].map(playerId => {
     const samples = replayPlayerStats(trackerEvents, playerId, elapsedLoops)
@@ -474,14 +749,8 @@ export function replayLateGame(trackerEvents, elapsedLoops) {
     const peakArmy = armies.reduce((peak, value) => Math.max(peak ?? value, value), null)
     const priorLoss = lostArmy(baseline?.stats)
     const endLoss = lostArmy(end?.stats)
-    const activityStart = late[0]
-    const investedAtBoundary = investedArmy(activityStart?.stats)
-    const lateInvestment = late.reduce((peak, event) => {
-      if (event.gameloop <= activityStart.gameloop) return peak
-      const growth = counterGrowth(investedAtBoundary, investedArmy(event.stats))
-      return growth === null ? peak : Math.max(peak ?? 0, growth)
-    }, null)
-    const lateKills = counterGrowth(killedArmy(activityStart?.stats), killedArmy(end?.stats))
+    const investment = observedCounterGrowth(late, investedArmy)
+    const kills = observedCounterGrowth(late, killedArmy)
     return {
       playerId,
       startingArmy,
@@ -491,23 +760,30 @@ export function replayLateGame(trackerEvents, elapsedLoops) {
       peakArmy,
       developedArmy: startingArmy !== null && peakArmy !== null && peakArmy > startingArmy,
       armyLoss: counterGrowth(priorLoss, endLoss),
-      activityFromLoop: activityStart?.gameloop ?? null,
-      lateKills, lateInvestment,
+      activityFromLoop: late[0]?.gameloop ?? null,
+      lateKills: kills.growth, lateInvestment: investment.growth,
+      activity: { investment, kills, income: summarizeActivity(late, income),
+        armyInProgress: summarizeActivity(late, armyInProgress) },
     }
   })
   const opponent = players[1]
   const opponentActive = opponent.lateKills > 0 || opponent.lateInvestment > 0
-  return { fromLoop, players, opponentActive, confirmed: opponentActive && players.every(player => player.developedArmy) }
+  return { fromLoop, players, opponentActive, confirmed: opponentActive && players.every(player => player.developedArmy),
+    composition: lateComposition(trackerEvents, fromLoop, elapsedLoops) }
 }
 
 export function verifiedMatchReplay({ header, details, trackerEvents }, expected) {
-  const players = details.players ?? []
-  if (players.length !== 2 || players.some(player => player.control !== 3) ||
+  const slots = [1, 2].map(player => replayPlayerSlot(details, trackerEvents, player))
+  if (details.players?.length !== 2 || slots.some(slot => !slot) || slots[0].player === slots[1].player) {
+    return { error: 'Replay player slots are missing, ambiguous or disagree with the tracker' }
+  }
+  const players = slots.map(slot => slot.player)
+  if (players.some(player => player.control !== 3) ||
       canonicalReplayRace(players[1].race) !== expected.opponentRace ||
       (expected.ownRace && canonicalReplayRace(players[0].race) !== expected.ownRace)) {
     return { error: 'Replay players or their races disagree with the match' }
   }
-  if (header.version?.build !== expected.dataBuild || header.version?.baseBuild !== expected.baseBuild ||
+  if ((header.dataBuild ?? header.version?.build) !== expected.dataBuild || header.version?.baseBuild !== expected.baseBuild ||
       header.elapsedGameLoops !== expected.loop) {
     return { error: 'Replay build or elapsed loops disagree with the match' }
   }
@@ -516,14 +792,15 @@ export function verifiedMatchReplay({ header, details, trackerEvents }, expected
   if (!codes || players.some((player, index) => player.result !== codes[index])) {
     return { error: 'Replay result disagrees with the match' }
   }
-  const army = replayPlayerStats(trackerEvents, 2, header.elapsedGameLoops)
-    .map(({ stats }) => currentArmy(stats))
-    .filter(value => value !== null)
-  const startingArmy = army[0] ?? 0
-  const peakArmy = army.reduce((peak, value) => Math.max(peak, value), startingArmy)
-  if (peakArmy <= startingArmy) {
+  const executionLoop = expected.requireViseExecution ? viseExecutionLoop(trackerEvents, header.elapsedGameLoops) : null
+  if (expected.requireViseExecution && executionLoop === null) {
+    return { error: 'Replay lacks a unique ViseAI execution marker for player 1' }
+  }
+  const army = observedCounterGrowth(replayPlayerStats(trackerEvents, 2, header.elapsedGameLoops), currentArmy)
+  if (army.firstGrowthLoop === null) {
     return { error: 'Replay does not show the opponent developing a larger army' }
   }
+  const startingArmy = army.baselineValue
   const ownStartingUnits = openingUnitTypes(trackerEvents, 1)
   const ownStartingMarkers = (expected.ownStartingMarkers ?? []).filter(type => ownStartingUnits.includes(type))
   if (expected.ownStartingMarkers?.length && ownStartingMarkers.length === 0) {
@@ -536,21 +813,33 @@ export function verifiedMatchReplay({ header, details, trackerEvents }, expected
   }
   return {
     ownRace: players[0].race, ownStartingUnits, ownStartingMarkers, ownInitialCounts,
-    opponentRace: players[1].race, opponentStartingArmy: startingArmy, opponentPeakArmy: peakArmy,
+    ...(executionLoop === null ? {} : { viseExecutionLoop: executionLoop }),
+    playerSlots: slots.map(({ slotId, source }, index) => ({ playerId: index + 1, slotId, source })),
+    opponentRace: players[1].race, opponentStartingArmy: startingArmy, opponentPeakArmy: startingArmy + army.growth,
+    opponentDevelopment: { baselineLoop: army.baselineLoop, firstGrowthLoop: army.firstGrowthLoop, peakLoop: army.peakLoop },
     lateGame: replayLateGame(trackerEvents, header.elapsedGameLoops),
   }
 }
 
-export async function playGame(api, report, { save = () => {}, pauseSecond = 0, hold, framePath, economySeconds = 420, frameMinutes = [], frameDir, toEnd = false, replayPath, watch = 0 } = {}) {
+function macroStartSnapshot(loop, common, units) {
+  if (!common || units.length === 0 || units.some(unit => !hasPosition(unit.pos))) return null
+  return { loop, minerals: common.minerals ?? null, vespene: common.vespene ?? null,
+    foodUsed: common.foodUsed ?? null, foodCap: common.foodCap ?? null,
+    units: units.map(unit => [unit.name, unit.pos.x, unit.pos.y]).sort() }
+}
+
+export async function playGame(api, report, { save = () => {}, pauseSecond = 0, hold, framePath, economySeconds = 420, frameMinutes = [], frameDir, toEnd = false, replayPath, watch = 0, updateMacro, macroAlerts } = {}) {
   // While the economy runs: what the game shows of player 1, every ten game seconds.
   const maxLoops = 16 * (economySeconds + (toEnd ? 0 : 240))
   const framesDue = [...frameMinutes].sort((a, b) => a - b)
   report.frames = []
-  const j1Roster = report.match?.rules?.scenario === 'J1' &&
+  const scenario = report.match?.rules?.scenario
+  const j1Roster = ['J1', 'J1Cancel'].includes(scenario) &&
     path.basename(report.match.baseMap ?? '').toLowerCase() === 'newkirk.sc2map' && J1_ROSTER[report.faction]
+  const cancelledFerry = scenario === 'J1Cancel'
+  const carriedBefore = cancelledFerry ? new Set() : null
   const regularObservationStep = Number(process.env.PROBE_STEP) || 160
   // A transport can cross the ring, or a Drone can start morphing, between normal samples.
-  const ferryObservationStep = 8
   const fastStep = j1Roster ? Math.min(regularObservationStep, ferryObservationStep) : regularObservationStep
   const watchedStep = j1Roster ? ferryObservationStep : 32
   const watchedStepsPerObservation = j1Roster ? 1 : 5
@@ -558,18 +847,56 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
   let nextRegularSample = 0
   const j1Samples = []
   let productionProducts
-  if (replayPath !== undefined) {
+  let macroUpgradeNames
+  const productionRules = [macroAlerts?.workerProduction, macroAlerts?.armyProduction]
+    .filter(rule => Array.isArray(rule?.products) && Array.isArray(rule.types))
+  const researchRules = (macroAlerts?.upgrades?.opportunities ?? []).filter(rule => rule.requireOffer === true)
+  const macroResearchers = new Set(researchRules.flatMap(rule => rule.producers))
+  const macroMakers = new Set([...productionRules.flatMap(rule => rule.types), ...macroResearchers])
+  const macroCapacities = new Map()
+  for (const rule of productionRules) {
+    for (const [addon, count] of Object.entries(rule.parallelAttachments ?? {})) {
+      const prior = macroCapacities.get(addon)
+      if (!Number.isSafeInteger(count) || count < 2 || (prior && prior.count !== count)) {
+        throw new Error('Invalid or conflicting queue capacity for ' + addon)
+      }
+      macroCapacities.set(addon, { count, products: new Set([...(prior?.products ?? []), ...rule.products]) })
+    }
+  }
+  if (replayPath !== undefined || updateMacro || macroMakers.size) {
     let upgrades = []
     try {
       const { data } = await api.request({ data: { upgradeId: true } })
       if (!data) throw new Error('SC2 did not return upgrade data')
       upgrades = data.upgrades ?? []
+      if (updateMacro) macroUpgradeNames = new Map(upgrades.map(entry => [entry.upgradeId, entry.name]))
     } catch (error) {
       report.productionUpgradeDataError = String(error.message ?? error)
     }
     productionProducts = productionAbilityProducts(api.catalog.unitData, upgrades)
+    if (macroMakers.size) {
+      const entries = [...productionProducts.values()].flatMap(entries => [...entries.values()])
+      const known = new Set(entries.filter(entry => entry.kind === 'unit').map(entry => entry.name))
+      report.macroProductionCatalog = [...new Set(productionRules.flatMap(rule => rule.products))]
+        .filter(name => known.has(name)).sort()
+      if (researchRules.length) {
+        const knownUpgrades = new Set(entries.filter(entry => entry.kind === 'upgrade').map(entry => entry.name))
+        report.macroResearchCatalog = [...new Set(researchRules.map(rule => rule.upgrade))]
+          .filter(name => knownUpgrades.has(name)).sort()
+      }
+    }
   }
   let loop = 0, publishing = false, lastResults = null
+  if (updateMacro) {
+    const initial = await api.observe()
+    const state = initial?.observation
+    if (state?.gameLoop === 0 && Array.isArray(state.rawData?.units)) {
+      const mine = api.observedPlayerId ?? api.playerId
+      const units = (await api.units(initial)).filter(unit => unit.owner === mine)
+      report.macroStart = macroStartSnapshot(0, state.playerCommon, units)
+      await updateMacro(report, { loop: 0, macroUpgrades: observedMacroUpgrades(state.rawData, macroUpgradeNames) }, units)
+    }
+  }
   let unchanged = 0, nextReplayLoop = 1
   const progress = report.progress = { phase: 'step', lastObservedLoop: null, requestedLoops: 0 }
   while (loop < maxLoops && !publishing) {
@@ -630,7 +957,7 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
       nextReplayLoop = loop + 60 * LOOPS_PER_SECOND
     }
     progress.phase = 'sample'
-    const common = observation.observation.playerCommon
+    const common = observation.observation.playerCommon ?? {}
     publishing = (common.vespene ?? 0) >= 100000
     if (!publishing) {
       const mine = api.observedPlayerId ?? api.playerId
@@ -642,7 +969,11 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
           // Match the starter-side mirror of the Newkirk J1 fixture in Scenarios.galaxy.
           if (hall) island = { x: hall.pos.x > 104 ? 178 : 30, y: 53 }
         }
-        if (island) j1Samples.push(observedJ1(rawUnits, mine, api.catalog, j1Roster, island, loop))
+        if (island) {
+          const sample = observedJ1(rawUnits, mine, api.catalog, j1Roster, island, loop, carriedBefore)
+          j1Samples.push(sample)
+          if (carriedBefore) for (const { worker } of sample.cargo) carriedBefore.add(worker)
+        }
         if (loop < nextRegularSample) continue
         nextRegularSample = loop + regularObservationStep
       }
@@ -683,10 +1014,31 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
       const foe = unit => unit.alliance === 'Enemy' || unit.alliance === 4 || (api.observedPlayerId != null && unit.owner !== mine && unit.owner >= 1 && unit.owner <= 15)
       const foeBig = all.filter(unit => foe(unit) && (unit.radius ?? 0) >= 1.8)
       const front = { units: movers.length, at: mid(movers), aiming: movers.filter(unit => { const t = unit.orders[0]?.target; return t != null && byTag.get(String(t)) !== undefined && foe(byTag.get(String(t))) }).length, idle: movers.filter(unit => unit.orders.length === 0).length, goes, foeBases: mid(foeBig), foeBig: foeBig.length }
+      const hasObservedUnits = Array.isArray(observation.observation.rawData?.units)
+      const macroUpgrades = observedMacroUpgrades(observation.observation.rawData, macroUpgradeNames)
+      const attachments = observedAttachments(rawUnits, mine, api.catalog)
+      const observedOrders = productionProducts && hasObservedUnits
+        ? observedProductionOrders(rawUnits, mine, api.catalog, productionProducts, true) : undefined
+      const macroProduction = macroMakers.size && hasObservedUnits
+        ? await observedMacroProduction(api, rawUnits, mine, { makers: macroMakers, researchers: macroResearchers,
+          products: productionProducts, attachments, capacities: macroCapacities }, report)
+        : undefined
       report.samples.push({ loop, second: Math.round(loop / 16), minerals: common.minerals ?? 0, vespene: common.vespene ?? 0, foodUsed: common.foodUsed ?? 0, foodCap: common.foodCap ?? 0,
+        foodArmy: common.foodArmy ?? null, macroUnits: hasObservedUnits ? observedMacroUnits(own, macroAlerts?.macroEnergy?.types) : null,
         workers: common.foodWorkers ?? null, idleWorkers: common.idleWorkerCount ?? 0, units: names, doing, aimedAt, gas, walls, big, marks, enemy, probe, front,
-        attachments: observedAttachments(rawUnits, mine, api.catalog),
-        ...(productionProducts && { productionOrders: observedProductionOrders(rawUnits, mine, api.catalog, productionProducts) }) })
+        attachments,
+        ...(updateMacro && { macroCommon: { minerals: common.minerals ?? null, vespene: common.vespene ?? null,
+          foodUsed: common.foodUsed ?? null, foodCap: common.foodCap ?? null } }),
+        ...(macroUpgrades !== undefined && { macroUpgrades }),
+        ...(macroProduction !== undefined && { macroProduction }),
+        ...(observedOrders && {
+          productionOrders: observedOrders.filter(order => order.progress > 0),
+          queuedProductionOrders: observedOrders.filter(order => order.progress === 0),
+        }) })
+      if (updateMacro) {
+        if (hasObservedUnits) report.macroStart ??= macroStartSnapshot(loop, common, own)
+        report.macroLive = await updateMacro(report, report.samples.at(-1), hasObservedUnits ? own : null)
+      }
       save()
       // Frames at minutes of the game clock (loop / 22.4): the base, the army and the minimap.
       while (framesDue.length > 0 && frameDir !== undefined && loop >= framesDue[0] * 60 * 22.4) {
@@ -741,11 +1093,20 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
   // loop five times took over ten minutes of observations once there were 230 numbers.
   // Read each number twice (three times took the better part of an hour for a long run; PORT_READS=3 for the old care).
   const reads = Number(process.env.PORT_READS ?? 2)
+  let telemetryLimit = TELEMETRY_LIMIT
+  if (['C9AreaDamage', 'C9FriendlyArea'].includes(report.match?.rules?.scenario)) telemetryLimit = 847
+  if (report.match?.rules?.scenario === 'C9LongFlight') telemetryLimit = 848
+  if (report.match?.rules?.scenario === 'C9AreaOverlap') telemetryLimit = 850
+  if (report.match?.rules?.scenario === 'C10AreaAim') telemetryLimit = 822
+  if (['F6HallRecovery', 'F7YardRecovery', 'F9ExhaustedHome'].includes(report.match?.rules?.scenario)) telemetryLimit = 821
+  if (report.match?.rules?.scenario === 'F8DepletedExpansion') telemetryLimit = 820
+  if (report.match?.buildArguments?.includes('--macro-order-trace')) telemetryLimit = 1186
+  if (report.match?.rules?.airContactBudget) telemetryLimit = AIR_BATTLE_BUDGET_TELEMETRY_END
   const passes = new Map(), readings = new Map()
   for (let step = 0; publishing && step < 4000; step += 1) {
     const common = (await api.observe()).observation.playerCommon
     const index = (common.vespene ?? 0) - 100000, value = (common.minerals ?? 0) - 500000
-    if (index >= 0 && index < TELEMETRY_LIMIT) {
+    if (index >= 0 && index < telemetryLimit) {
       if (report.published[index] !== undefined && report.published[index] !== value) report.unstable = [...(report.unstable ?? []), { index, was: report.published[index], now: value }]
       report.published[index] = value
       passes.set(index, (passes.get(index) ?? 0) + 1)
@@ -770,7 +1131,11 @@ export async function playGame(api, report, { save = () => {}, pauseSecond = 0, 
   const doubtful = [...readings].filter(([, seen]) => { const counts = [...seen.values()].sort((a, b) => b - a); return counts.length > 1 && counts[0] < counts[1] * 2 }).map(([index]) => index)
   check('every published number was read clearly', doubtful.length === 0, { doubtful, changedReadings: (report.unstable ?? []).length })
   check('the script ran to the end', v(0) === 4242 && v(199) === 7, { stage: v(199) })
-  if (j1Roster) {
+  if (j1Roster && cancelledFerry) {
+    report.ferryReturn = island ? summarizeFerryCancel(j1Samples, island, report.published) :
+      { pass: false, reason: 'Starting hall was not observed' }
+    check('the cancelled ferry returned its original worker safely', report.ferryReturn.pass, report.ferryReturn)
+  } else if (j1Roster) {
     report.islandFerry = island ? summarizeJ1(j1Samples, island, v(557)) : { pass: false, reason: 'Starting hall was not observed' }
     check('a worker crossed by transport and built a new island hall', report.islandFerry.pass, report.islandFerry)
   }

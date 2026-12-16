@@ -25,26 +25,25 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { Scanner, SyntaxKind } from 'file:///C:/MODDING/modkit-extensions-blizzard/starcraft2/dist/modules/galaxy/language-core/index.js'
-import { writeDocumentHeader } from 'file:///C:/MODDING/modkit-extensions-blizzard/starcraft2/dist/modules/mod/codecs/document-metadata/core/document-header.js'
+import { MODKIT_ROOT, MODS_ROOT, modkit } from '../workspace.mjs'
+const { Scanner, SyntaxKind } = await import(modkit('modkit-extensions-blizzard/starcraft2/dist/modules/galaxy/language-core/index.js'))
+const { writeDocumentHeader } = await import(modkit('modkit-extensions-blizzard/starcraft2/dist/modules/mod/codecs/document-metadata/core/document-header.js'))
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
-// --vise: build ViseAI.SC2Mod instead: the same switch, with the universal AI engine (tools/ai) as the custom AI that plays every
-// computer whose mode is not set (the default mode of a melee computer is 3 there), into crossover-library/mods.
-// --vise-test: ViseAITest.SC2Mod beside this script, a computer of any race (stock too) with no mode set is played by the universal AI: a test of the
-// engine on stock races and a migration fixture with no embedded custom race profiles.
+// --vise: build ViseAI.SC2Mod in crossover-library/mods. Stock races default to the game's AI;
+// other races and computers explicitly configured for mode 3 use ViseAI.
+// --vise-test: ViseAITest.SC2Mod beside this script, a computer of any race (stock too) with no mode set is played by the universal AI.
+// Both ViseAI variants take custom race profiles from the faction's game data.
 const viseTest = args.includes('--vise-test')
 const vise = args.includes('--vise') || viseTest
 const viseData = args.includes('--vise-data')
-// Migration build: rely on external UserData for every custom race correction.
-const requestedStockConfigOnly = args.includes('--stock-config-only')
-const stockConfigOnly = viseTest || requestedStockConfigOnly
 const outputRoot = args.find(argument => !argument.startsWith('--'))
-if (requestedStockConfigOnly && (!vise || (!viseTest && !outputRoot))) throw new Error('--stock-config-only needs --vise with an explicit output directory or --vise-test')
+// Keep the old argument valid for reproducing published release commands.
+if (args.includes('--stock-config-only') && !vise) throw new Error('--stock-config-only needs --vise or --vise-test')
 if (viseData && vise) throw new Error('Build the schema and the AI separately')
 const out = path.join(outputRoot ?? (viseData || (vise && !viseTest) ? path.resolve(here, '..', '..', '..', 'mods') : here), viseData ? 'ViseAIData.SC2Mod' : viseTest ? 'ViseAITest.SC2Mod' : vise ? 'ViseAI.SC2Mod' : 'UniversalAISwitch.SC2Mod')
-const stock = args.find(argument => argument.startsWith('--stock='))?.slice(8) ?? 'C:/MODDING/references/SC2GameData/mods/void.sc2mod/base.sc2data/TriggerLibs'
+const stock = args.find(argument => argument.startsWith('--stock='))?.slice(8) ?? `${MODKIT_ROOT}/references/SC2GameData/mods/void.sc2mod/base.sc2data/TriggerLibs`
 const DEPENDENCY = 'bnet:Void (Mod)/0.0/999,file:Mods/Void.SC2Mod'
 const RACES = [['Terran', 'Terr'], ['Zerg', 'Zerg'], ['Protoss', 'Prot']]
 const ENTRIES = ['DebugCallback', 'AINewUnit', 'AIGetScout', 'AIEarlyDefScout', 'AIWaveThink', 'AIMelee']
@@ -67,7 +66,7 @@ function stripGalaxyComments(text) {
 const file = (name, text) => {
   const target = path.join(out, name)
   mkdirSync(path.dirname(target), { recursive: true })
-  writeFileSync(target, stockConfigOnly && name.endsWith('.galaxy') ? stripGalaxyComments(text) : text)
+  writeFileSync(target, vise && name.endsWith('.galaxy') ? stripGalaxyComments(text) : text)
 }
 
 file('ComponentList.SC2Components', `<?xml version="1.0" encoding="utf-8"?>
@@ -154,11 +153,11 @@ const call = (name, race, signature, args, custom, returns) => `${signature.repl
 function legacyRaceEntries() {
   if (vise) return { EXTRA: [], NATIVE: new Map() }
   const racesArg = args.find(argument => argument.startsWith('--races='))?.slice(8)
-  const modRaces = 'F:/GAMES/Blizzard/StarCraft II/Mods/crossover-tiberium/mods/tib-data.SC2Mod/Base.SC2Data/GameData/RaceData.xml'
+  const modRaces = path.join(MODS_ROOT, 'crossover-tiberium/mods/tib-data.SC2Mod/Base.SC2Data/GameData/RaceData.xml')
   // Every race id the mods installed beside the game define (tib-data, the All Races factions, factions.json): a Random opponent may get any of them.
   const raceIdsIn = file => [...readFileSync(file, 'utf8').matchAll(/<CRace id="([A-Za-z0-9_]+)"/gu)].map(match => match[1])
   const walkXml = directory => existsSync(directory) ? readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walkXml(path.join(directory, entry.name)) : entry.name.toLowerCase().endsWith('.xml') ? [path.join(directory, entry.name)] : []) : []
-  const modsRoot = 'F:/GAMES/Blizzard/StarCraft II/Mods'
+  const modsRoot = MODS_ROOT
   // The All Races mods: Mods/allraces-factions before, Mods/crossover-allraces/mods now.
   const allRacesDirs = ['allraces-factions', 'crossover-allraces/mods'].map(name => path.join(modsRoot, name)).filter(directory => existsSync(directory))
   const allRacesMods = allRacesDirs.flatMap(directory => readdirSync(directory).filter(name => name.toLowerCase().endsWith('.sc2mod')).map(name => path.join(directory, name)))
@@ -265,7 +264,7 @@ if (vise) {
   const source = path.resolve(here, '..')
   const list = readFileSync(path.join(source, 'game/build-port-check-map.mjs'), 'utf8').match(/export const BUILD = \[([^\]]*)\]/u)[1].split(',').map(name => name.trim().slice(1, -1))
   const { readRaceConfig } = await import(pathToFileURL(path.join(source, 'game/race-config.mjs')).href)
-  const raceConfig = readRaceConfig(stockConfigOnly ? RACES.map(([, id]) => id) : undefined)
+  const raceConfig = readRaceConfig(RACES.map(([, id]) => id))
   const names = list.map(name => path.basename(name))
   if (new Set(names).size !== names.length) throw new Error('two sources of the build share a file name')
   for (const name of list) {

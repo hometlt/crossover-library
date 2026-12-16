@@ -3,8 +3,10 @@
 //
 //   node seed-races.mjs <map.SC2Map> <first seed> <last seed> <out.json> [--parallel=3] [--port=6500]
 import { writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import '../sc2-env.mjs'
 import { Sc2Api } from '../../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -18,7 +20,7 @@ for (let seed = Number(first); seed <= Number(last); seed += 1) seeds.push(seed)
 async function worker(slot) {
   while (seeds.length > 0) {
     const seed = seeds.shift()
-    const api = await Sc2Api.launch({ port: port + slot, width: 320, height: 200, tempDir: path.join('C:/MKTEMP/universal-ai-probe', `client-${slot}`), startupTimeoutMs: 300_000 })
+    const api = await Sc2Api.launch({ port: port + slot, width: 320, height: 200, tempDir: path.join(tmpdir(), 'universal-ai-probe', `client-${slot}`), startupTimeoutMs: 300_000 })
     try {
       await api.start(map, { race: 'Terran', opponentRace: 'Terran', difficulty: 'VeryEasy', width: 320, height: 200, randomSeed: seed, disableFog: true })
       // The game info says Random until the game has begun: the race is read from the opponent's

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import './sc2-env.mjs'
 import { Sc2Api } from '../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
 
 // Exercise the existing startup request builder without launching a game/client.

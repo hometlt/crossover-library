@@ -6,6 +6,10 @@
 //     [--seconds=420] [--frames=5,10] [--render=1024x640] [--difficulty=VeryEasy] [--opponent=Terran|Zerg|Protoss|Random|same] [--hide]
 // --seconds: game seconds (game loop / 16) the AI plays before the check; --frames: minutes of the game clock
 // (game loop / 22.4, what the game shows) at which frames of the base, the army and the minimap are saved;
+// --opening-goals=JSON assigns the stock player-1 opening on the generated map.
+// --macro-live=PROFILE.json writes sampled opening hints and macro warnings to the running report.
+// --macro-live-orders-log=GAME_LOG reads the current match's accepted-order trace as it is written.
+// --macro-reset-check runs the profile's opening window twice from an SC2 in-memory bookmark.
 // --render: the rendered picture of a single game; --hide: the window is hidden once the map is loaded
 // (the frames come from the API's render interface, not from the screen).
 //
@@ -21,11 +25,17 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual, promisify } from 'node:util'
+import '../sc2-env.mjs'
 import { Sc2Api } from '../../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
 import { playGame, verifyMatchMapRules } from './port-check-lib.mjs'
+import { createMacroLiveMonitor, parseMacroOrderTrace } from './macro-benchmark.mjs'
+import { checkMacroReset } from './macro-reset.mjs'
 import { disabledTacticOptions } from './tactic-options.mjs'
+import { parseAirContactBudget, resolveExpectedBaseBuild, verifySc2BaseBuild } from './match-observation.mjs'
 import { lockWorkingMap } from './port-check-archive.mjs'
 import { archiveMapPackages, fingerprintMapLayout, fingerprintMapPackages, readMapScript, requirePreparedPackages } from './package-fingerprints.mjs'
+import { VISE_EXECUTION_FLAG } from './vise-execution.mjs'
+import { STOCK_OPPONENT_OVERLAY_FLAG, STOCK_OPPONENT_OVERLAY_REF } from './stock-opponent-evidence.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const hashFile = file => createHash('sha256').update(readFileSync(file)).digest('hex')
@@ -51,6 +61,12 @@ const oppFaction = known[opponent]
 const frameMinutes = option('frames', '').split(',').filter(text => text !== '').map(Number)
 // --to-end: play each game to its end (victory or defeat; --seconds is then the longest it may run)
 // and keep its replay as game.SC2Replay next to the report.
+const macroProfileFile = option('macro-live')
+const macroProfileBytes = macroProfileFile === undefined ? null : readFileSync(macroProfileFile)
+const macroProfile = macroProfileBytes === null ? null : JSON.parse(macroProfileBytes.toString('utf8').replace(/^\uFEFF/u, ''))
+const macroProfileSha256 = macroProfileBytes === null ? null : createHash('sha256').update(macroProfileBytes).digest('hex')
+const macroReset = process.argv.includes('--macro-reset-check')
+const macroLiveOrdersLog = option('macro-live-orders-log')
 const toEnd = process.argv.includes('--to-end')
 // Save a partial replay for a diagnostic that ends at telemetry publication.
 const replay = toEnd || process.argv.includes('--save-replay')
@@ -63,10 +79,24 @@ const watch = Number(option('watch', '0'))
 // --shared-map=ABSOLUTE.SC2Map: build one game at a time into a reusable map without a script sidecar.
 // --package-evidence records the map and dependency bytes even with --build-only.
 // --expect-preflight=ABS_JSON checks those prepared bytes before launching a client.
+// Build-only produces a single package snapshot. Client runs also fingerprint after play.
 // A full prebuilt release round can refresh its receipt with --build-only --package-evidence.
 // With a complete diagnostic receipt, check the build arguments before enabling its report checks.
 const buildOnly = process.argv.includes('--build-only'), prebuilt = process.argv.includes('--prebuilt')
+const airContactBudget = parseAirContactBudget(option('air-contact-budget'))
+if (airContactBudget && (prebuilt || !['C1Battle', 'C2Battle'].includes(option('scenario')))) {
+  throw new Error('--air-contact-budget needs a generated C1Battle or C2Battle')
+}
 const sharedMap = option('shared-map')
+const expectedPreflightFile = option('expect-preflight', '')
+if (expectedPreflightFile && (!path.isAbsolute(expectedPreflightFile) || names.length !== 1)) {
+  throw new Error('--expect-preflight needs one faction and an absolute report path')
+}
+const expectedPreflight = expectedPreflightFile ? JSON.parse((await readFile(expectedPreflightFile, 'utf8')).replace(/^\uFEFF/u, '')) : null
+const baseBuildOption = option('expect-base-build')
+const expectedBaseBuild = resolveExpectedBaseBuild(
+  baseBuildOption === undefined ? undefined : Number(baseBuildOption), expectedPreflight?.expectedBaseBuild,
+)
 if (sharedMap !== undefined && (!path.isAbsolute(sharedMap) || !/\.SC2Map$/iu.test(sharedMap) || prebuilt || names.length !== 1)) {
   throw new Error('--shared-map needs an absolute .SC2Map path and one faction in generated-map mode')
 }
@@ -125,11 +155,6 @@ const disabledTactics = disabledTacticOptions(process.argv.slice(2))
 if (prebuilt && disabledTactics.mask !== 0) throw new Error('--disable-tactics cannot change a prebuilt map')
 const installedViseTest = process.argv.includes('--installed-vise-test')
 if (installedViseTest && process.argv.includes('--installed-vise')) throw new Error('Choose one installed ViseAI variant')
-const expectedPreflightFile = option('expect-preflight', '')
-if (expectedPreflightFile && (!path.isAbsolute(expectedPreflightFile) || names.length !== 1)) {
-  throw new Error('--expect-preflight needs one faction and an absolute report path')
-}
-const expectedPreflight = expectedPreflightFile ? JSON.parse(await readFile(expectedPreflightFile, 'utf8')) : null
 const expectedPackageGraph = option('expect-package-graph')
 const expectedBaseMapHash = option('expect-base-map-sha256')
 if (prebuilt && (expectedBaseMapHash !== undefined || expectedPackageGraph !== undefined)) {
@@ -140,6 +165,13 @@ for (const hash of [expectedPackageGraph, expectedBaseMapHash]) {
 }
 const capturePackages = process.argv.includes('--package-evidence') || Boolean(expectedPreflightFile) || expectedPackageGraph !== undefined || expectedBaseMapHash !== undefined
 const installedVise = installedViseTest || process.argv.includes('--installed-vise')
+if (macroLiveOrdersLog !== undefined && (!path.isAbsolute(macroLiveOrdersLog) || !macroProfile?.alerts?.apm ||
+    !process.argv.includes('--macro-order-trace') || macroReset || names.length !== 1)) {
+  throw new Error('--macro-live-orders-log needs an absolute log path, one match, macro order tracing and a live profile with APM')
+}
+if (macroReset && (!macroProfile || !installedVise || !observer || !sharedMap || names.length !== 1 || replay || pauseSecond > 0)) {
+  throw new Error('--macro-reset-check needs one installed ViseAI observer diagnostic with --macro-live, --shared-map and --pause=0')
+}
 const packageArchive = option('archive-packages')
 if (packageArchive !== undefined && (!installedVise || !path.isAbsolute(packageArchive))) {
   throw new Error('--archive-packages requires an absolute directory and an installed ViseAI package')
@@ -150,25 +182,51 @@ const VISE_TEST = 'file:Mods/crossover-library/tools/ai/mods/ViseAITest.SC2Mod'
 const VISE_RELEASE = 'file:Mods/crossover-library/mods/ViseAI.SC2Mod'
 const gameRoot = process.env.MODKITX_SC2_ROOT ? path.resolve(process.env.MODKITX_SC2_ROOT) : path.resolve(here, '../../../../..')
 const opponentMode = { switch: 1, native: 1, universal: 2, custom: 3 }[opponentAi] ?? (observer ? 1 : undefined)
+const stockOpponentOverlay = process.argv.includes(STOCK_OPPONENT_OVERLAY_FLAG)
+if (stockOpponentOverlay && (!installedVise || installedViseTest || prebuilt || !toEnd || opponentMode !== 1 ||
+    process.argv.includes('--dummy') || (opponent !== 'same' && !Object.hasOwn(RACE_IDS, opponent)))) {
+  throw new Error('--stock-opponent-overlay requires an ordinary generated ViseAI match against a stock opponent')
+}
 const opponentArgs = faction => {
   const race = oppFaction?.race || RACE_IDS[opponent === 'same' ? faction.apiRace : opponent] || ''
   const set = opponentMode ? ['--opponent-set', `--opponent-mode=${opponentMode}`] : []
   if (installedVise) set.push(installedViseTest ? '--installed-vise-test' : '--installed-vise')
   else if (opponentMode) set.push(`--dep=${AI_SWITCH}`)
+  if (stockOpponentOverlay) set.push('--dep=' + STOCK_OPPONENT_OVERLAY_REF)
   if (disabledTactics.mask !== 0) set.push('--disable-tactics=' + disabledTactics.names.join(','))
   if (observer) set.push('--observer', `--p1-race=${RACE_IDS[faction.apiRace] ?? ''}`)
   return [`--opponent-race=${race}`, `--opponent-difficulty=${DIFFICULTIES.indexOf(difficulty)}`, ...set]
 }
-const diagnosticArgs = ['probe', 'dummy-army', 'dummy-guard-window'].flatMap(name => {
+const openingGoals = option('opening-goals')
+if (openingGoals !== undefined && (!installedVise || prebuilt || names.length !== 1 ||
+    !['Terran', 'Protoss', 'Zerg'].includes(names[0]))) {
+  throw new Error('--opening-goals needs one stock faction on a generated ViseAI map')
+}
+const diagnosticArgs = ['probe', 'dummy-army', 'dummy-guard-window', 'air-contact-budget'].flatMap(name => {
   const value = option(name, '')
   return value === '' ? [] : [`--${name}=${value}`]
 })
+if (openingGoals !== undefined) diagnosticArgs.push(`--opening-goals=${openingGoals}`)
+const macroOrderTrace = process.argv.includes('--macro-order-trace')
+const armyMixTrace = process.argv.includes('--army-mix-trace')
+const armyAimTrace = process.argv.includes('--army-aim-trace')
+const executionProof = process.argv.includes(VISE_EXECUTION_FLAG)
+if ((armyMixTrace || armyAimTrace) && (!installedVise || prebuilt || !toEnd)) {
+  throw new Error('Army tracing requires a generated ViseAI match to the end')
+}
+if (executionProof && (!installedVise || installedViseTest || prebuilt || !toEnd)) {
+  throw new Error(VISE_EXECUTION_FLAG + ' requires a generated ordinary ViseAI match to the end')
+}
+const traceArgs = [...(macroOrderTrace ? ['--macro-order-trace'] : []), ...(armyMixTrace ? ['--army-mix-trace'] : []),
+  ...(armyAimTrace ? ['--army-aim-trace'] : []), ...(executionProof ? [VISE_EXECUTION_FLAG] : [])]
+if (macroOrderTrace && (!installedVise || prebuilt)) throw new Error('--macro-order-trace requires a generated map with installed ViseAI')
 const buildMap = (name, out) => new Promise((resolve, reject) => {
   const faction = known[name]
   const child = spawn(process.execPath, [path.join(here, 'build-port-check-map.mjs'), baseMap, out, ...(faction.race ? [`--race=${faction.race}`] : []), ...[...new Set([...faction.deps, ...(oppFaction?.deps ?? [])])].map(dep => `--dep=${dep}`), ...[...new Set([...faction.libs, ...(oppFaction?.libs ?? [])])].map(lib => `--lib=${lib}`), `--seconds=${economySeconds}`, ...opponentArgs(faction), ...(toEnd ? ['--to-end'] : []), ...diagnosticArgs,
     // --scenario=H1..J5: a test topology (Scenarios.galaxy); --dummy: a passive, invulnerable opponent (TECH_COVERAGE_TESTS.md).
     ...(option('scenario', '') !== '' ? [`--scenario=${option('scenario', '')}`] : []), ...(process.argv.includes('--dummy') ? ['--dummy'] : []),
     ...(sharedMap ? ['--no-script-sidecar'] : []),
+    ...traceArgs,
     ...(option('grant', '') !== '' ? [`--grant=${option('grant', '')}`] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
   let text = ''
   child.stdout.on('data', chunk => { text += chunk }); child.stderr.on('data', chunk => { text += chunk })
@@ -195,6 +253,8 @@ async function play(name, slot) {
   // A reader holding report.json open makes the rename fail on Windows (EPERM): that must not end
   // the game - the next save writes it again (seen: two games of a run lost to a watcher's reads).
   const save = () => { const target = path.join(directory, 'report.json'); try { writeFileSync(`${target}.pending`, JSON.stringify(report, null, 1)); renameSync(`${target}.pending`, target) } catch (error) { report.saveFailures = (report.saveFailures ?? 0) + 1 } }
+  if (expectedBaseBuild !== undefined) report.expectedBaseBuild = expectedBaseBuild
+  if (macroProfileSha256) report.macroProfileSha256 = macroProfileSha256
   let api
   const faction = known[name]
   const opponentRace = oppFaction?.apiRace ?? (opponent === 'same' ? report.race : opponent)
@@ -207,11 +267,15 @@ async function play(name, slot) {
       grant: option('grant', '0:0:0'),
       scenario: option('scenario', ''),
       disabledTactics: disabledTactics.names,
+      ...(airContactBudget && { airContactBudget }),
     },
     controller: installedViseTest ? 'installed ViseAITest' : installedVise ? 'installed ViseAI' : 'embedded port check',
-    buildArguments: [...opponentArgs(faction), ...diagnosticArgs],
+    buildArguments: [...opponentArgs(faction), ...diagnosticArgs, ...traceArgs],
   }
   try {
+    if (macroProfile && (name !== macroProfile.faction || opponentRace !== macroProfile.opponent || !observer)) {
+      throw new Error('--macro-live needs an observer and the faction pair in its profile')
+    }
     if (prebuilt && existsSync(map)) report.build = 'prebuilt'
     else {
       plannedMatch.baseMapSha256 = hashFile(baseMap)
@@ -220,7 +284,8 @@ async function play(name, slot) {
       }
       report.build = await buildMap(name, map)
       if (sharedMap) {
-        report.mapRecipe = { script: await readMapScript(map), dependencies: JSON.parse(report.build).dependencies }
+        const { dependencies, fixtureCatalogXml } = JSON.parse(report.build)
+        report.mapRecipe = { script: await readMapScript(map), dependencies, fixtureCatalogXml }
       }
       if (plannedMatch.baseMapSha256 !== hashFile(baseMap)) {
         throw new Error('Base map changed while building the diagnostic map')
@@ -275,13 +340,24 @@ async function play(name, slot) {
       }
       save()
     }
-    if ((pinnedPrebuilt || expectedPackageGraph !== undefined) && (hashFile(map) !== report.mapSha256 || hashFile(baseMap) !== plannedMatch.baseMapSha256)) {
+    const recheckMap = pinnedPrebuilt || expectedPackageGraph !== undefined || (buildOnly && report.packageEvidence)
+    if (recheckMap && (hashFile(map) !== report.mapSha256 ||
+        (plannedMatch.baseMapSha256 !== null && hashFile(baseMap) !== plannedMatch.baseMapSha256))) {
       throw new Error('Prepared map or base map changed during preflight')
     }
     if (buildOnly) { report.status = 'built'; return { name, status: report.status, stage: null, failed: [] } }
+    if (macroLiveOrdersLog) {
+      const existing = await readFile(macroLiveOrdersLog).catch(error => {
+        if (error.code !== 'ENOENT') throw error
+        return null
+      })
+      if (existing?.length) throw new Error('The live macro log must be absent or empty before launch')
+      report.macroLiveOrdersLog = macroLiveOrdersLog
+    }
+    const monitor = macroProfile && !macroReset ? createMacroLiveMonitor(macroProfile) : undefined
     api = await Sc2Api.launch({ port: report.port, width: WINDOW.width, height: WINDOW.height, tempDir: path.join(directory, 'client'), triggerDebug: true, startupTimeoutMs: 300_000 })
     report.launch = api.log.find(entry => entry.launched)
-    if (report.packageEvidence) {
+    if (report.packageEvidence || expectedBaseBuild !== undefined) {
       try {
         const { ping } = await api.request({ ping: {} })
         report.engineVersion = ping ?? null
@@ -289,6 +365,7 @@ async function play(name, slot) {
         report.engineVersionError = error.message
       }
     }
+    verifySc2BaseBuild(report.engineVersion?.baseBuild, expectedBaseBuild)
     report.window = await placeWindow(report.launch.pid, slot)
     report.status = 'loading the map'; save()
     // A watched observer game: the observer sees every player's units (observed player 0), not the
@@ -308,7 +385,22 @@ async function play(name, slot) {
     report.playerId = api.observedPlayerId ?? api.playerId
     report.observer = observer
     report.status = 'running'; save()
-    await playGame(api, report, { save, pauseSecond, economySeconds, frameMinutes, toEnd, watch, replayPath: replay ? path.join(directory, 'game.SC2Replay') : undefined, frameDir: directory, framePath: path.join(directory, 'pause.png'), hold: async held => {
+    const updateMacro = !monitor || !macroLiveOrdersLog ? monitor : async (current, sample, owned) => {
+      let trace = []
+      try {
+        const contents = await readFile(macroLiveOrdersLog, 'utf8')
+        trace = parseMacroOrderTrace(contents.slice(0, contents.lastIndexOf('\n') + 1), current.playerId)
+        delete current.macroLiveOrdersLogError
+      } catch (error) {
+        current.macroLiveOrdersLogError = error.code === 'ENOENT' ? 'Waiting for the live macro log' : error.message
+      }
+      return monitor(current, sample, owned, trace)
+    }
+    if (macroReset) {
+      report.status = 'checking macro reset'; save()
+      report.macroReset = await checkMacroReset(api, macroProfile, { allowanceLoops: 16 * economySeconds })
+      report.status = report.macroReset.status === 'match' ? 'completed' : 'macro reset unverified'
+    } else await playGame(api, report, { save, pauseSecond, economySeconds, frameMinutes, toEnd, watch, updateMacro, macroAlerts: macroProfile?.alerts, replayPath: replay ? path.join(directory, 'game.SC2Replay') : undefined, frameDir: directory, framePath: path.join(directory, 'pause.png'), hold: async held => {
       paused.add(name)
       summary.games[name] = { pausedAtSecond: held.pausedAtSecond, frame: held.frame, last: held.samples.at(-1) }
       saveSummary()
@@ -323,7 +415,7 @@ async function play(name, slot) {
   } finally {
     report.finished = new Date().toISOString()
     if (api) { report.apiLog = api.log.slice(-12); await api.close().catch(() => {}) }
-    if (report.packageEvidence) {
+    if (!buildOnly && report.packageEvidence) {
       const { before } = report.packageEvidence
       const after = await fingerprintMapPackages(gameRoot, map)
       const mapAfter = await readFile(map).catch(() => null)
@@ -345,4 +437,5 @@ try {
   await releaseMap?.()
 }
 console.log(JSON.stringify({ verdict: verdict ?? 'no pause was reached', results }, null, 1))
-process.exit(capturePackages && results.some(result => result.status === 'error') ? 1 : 0)
+process.exit(results.some(result => (macroReset && !['built', 'completed'].includes(result.status)) ||
+  ((capturePackages || expectedBaseBuild !== undefined) && result.status === 'error')) ? 1 : 0)

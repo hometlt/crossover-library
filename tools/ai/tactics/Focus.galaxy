@@ -131,7 +131,7 @@ void libCCAI_fc_Player(int p) {
     dear = null;
     needed = 0.0;
     plane = 0;
-    foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionEntireMap(), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterStructure), 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+    foes = libCCAI_port_VisibleEnemies(p, RegionEntireMap(), 1 << c_targetFilterStructure, 0);
     for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll) && dear == null; j += 1) {
         e = UnitGroupUnit(foes, j);
         if (libCCAI_gf_ArmyValue(libCCAI_port_TypeOf(UnitGetType(e))) < libCCAI_fc_Dear) { continue; }
@@ -143,6 +143,7 @@ void libCCAI_fc_Player(int p) {
         for (w = 0; w < count && dps < needed; w += 1) {
             candidate = libCCAI_port_UnitAt(p, w);
             if (candidate < 0 || candidate >= 4096 || !libCCAI_port_UnitReady(candidate)) { continue; }
+            if (libCCAI_UnitAirInterceptTag[candidate] != 0) { continue; }
             if (libCCAI_UnitJob[candidate] == libCCAI_JOB_Away && libCCAI_fc_Until[candidate] == 0) { continue; }
             if (libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(candidate)) < 0) { continue; }
             t = libCCAI_port_UnitExactType(candidate);
@@ -159,6 +160,7 @@ void libCCAI_fc_Player(int p) {
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
         if (u < 0 || u >= 4096 || !libCCAI_port_UnitReady(u) ||
+            libCCAI_UnitAirInterceptTag[u] != 0 ||
             libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(u)) < 0) { continue; }
         t = libCCAI_port_UnitExactType(u);
         if (!libCCAI_port_TypeAttacks(t)) { continue; }
@@ -170,6 +172,9 @@ void libCCAI_fc_Player(int p) {
         cur = null;
         if (UnitOrderCount(m) > 0 && OrderGetAbilityCommand(UnitOrder(m, 0)) == attack) {
             cur = OrderGetTargetUnit(UnitOrder(m, 0));
+            // A retained order alone is not a sighting. Do not read health or
+            // reserve damage on a target that disappeared since the last pass.
+            if (cur != null && !libCCAI_port_EnemyVisible(p, cur, UnitFilter(1 << c_targetFilterVisible, 0, 0, 0))) { cur = null; }
         }
         if (dear != null && needed > 0.0 && libCCAI_port_TypeFight(t, plane) > 0 &&
             DistanceBetweenPoints(UnitGetPosition(dear), UnitGetPosition(m)) <= libCCAI_fc_Near &&
@@ -188,7 +193,7 @@ void libCCAI_fc_Player(int p) {
             libCCAI_fc_Holder[u] = null;
             if (libCCAI_UnitJob[u] == libCCAI_JOB_Away) { libCCAI_UnitJob[u] = libCCAI_JOB_None; }
         }
-        foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(m), libCCAI_fc_Look), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+        foes = libCCAI_port_VisibleEnemies(p, RegionCircle(UnitGetPosition(m), libCCAI_fc_Look), 0, 0);
         pick = null;
         best = 0;
         for (j = 1; j <= UnitGroupCount(foes, c_unitCountAll); j += 1) {
@@ -216,84 +221,826 @@ bool libCCAI_fc_Tick_Func(bool testConds, bool runActions) {
     }
     return true;
 }
-// A visible, active Purification Nova is different from a caster that could launch one.
-trigger libCCAI_fc_NovaTick;
-int[16] libCCAI_fc_NovaMoves;
+// The catalog resolves damage geometry. Live effects provide its position and lifetime.
+trigger libCCAI_fc_AreaTick;
+trigger libCCAI_fc_AreaEffect;
+trigger libCCAI_fc_AreaBuff;
+trigger libCCAI_fc_AreaImpact;
+const int libCCAI_fc_AreaSlots = 96;
+const int libCCAI_fc_AreaGraphLimit = 48;
+const int libCCAI_fc_AreaEnemy = 0;
+const int libCCAI_fc_AreaOwned = 1;
+const int libCCAI_fc_AreaAlly = 2;
+const int libCCAI_fc_AreaRelations = 3;
+string[48] libCCAI_fc_AreaGraphIds;
+int[48] libCCAI_fc_AreaGraphCatalogs;
+int[48] libCCAI_fc_AreaGraphPlanes;
+bool[48] libCCAI_fc_AreaGraphCliffs;
+fixed[48] libCCAI_fc_AreaGraphRadii;
+int libCCAI_fc_AreaGraphSize;
+fixed[3] libCCAI_fc_AreaGround;
+fixed[3] libCCAI_fc_AreaAir;
+bool[3] libCCAI_fc_AreaSameCliff;
+string[24] libCCAI_fc_AreaValidators;
 
-bool libCCAI_fc_NovaDodge(int player, int uid, unit fighter, point novaAt, fixed radius) {
+string[96] libCCAI_fc_AreaIds;
+unit[96] libCCAI_fc_AreaUnits;
+point[96] libCCAI_fc_AreaPoints;
+int[96] libCCAI_fc_AreaOwners;
+int[96] libCCAI_fc_AreaExpires;
+int[96] libCCAI_fc_AreaObservers;
+fixed[288] libCCAI_fc_AreaGroundRadius;
+fixed[288] libCCAI_fc_AreaAirRadius;
+bool[288] libCCAI_fc_AreaCliffs;
+bool[96] libCCAI_fc_AreaPredicted;
+string[96] libCCAI_fc_AreaBehavior;
+string[96] libCCAI_fc_AreaImpactIds;
+unit[1024] libCCAI_fc_AreaSeenUnit;
+point[1024] libCCAI_fc_AreaSeenAt;
+int[1024] libCCAI_fc_AreaSeenTick;
+point[1024] libCCAI_fc_AreaSeenLead;
+bool[1024] libCCAI_fc_AreaSeenCliffChanged;
+// Per-player view rebuilt before issuing any dodge orders.
+int libCCAI_fc_AreaVisibleCount;
+int[96] libCCAI_fc_AreaVisibleSlots;
+int[96] libCCAI_fc_AreaVisibleProfiles;
+point[96] libCCAI_fc_AreaVisibleCentres;
+point[96] libCCAI_fc_AreaVisibleLeads;
+
+string libCCAI_fc_AreaField(int catalog, string id, string field, int owner) {
+    if (!CatalogFieldExists(CatalogEntryScope(catalog, id), field)) { return ""; }
+    return CatalogFieldValueGet(catalog, id, field, owner);
+}
+
+int libCCAI_fc_AreaFilterTargets(int targets, string filters) {
+    int cut;
+    string required;
+    string excluded;
+    cut = StringFind(filters, ";", c_stringCase);
+    if (cut <= 0) { return targets; }
+    required = "";
+    excluded = "";
+    if (cut > 1) { required = StringSub(filters, 1, cut - 1); }
+    if (cut < StringLength(filters)) { excluded = StringSub(filters, cut + 1, StringLength(filters)); }
+    required = "," + required + ",";
+    excluded = "," + excluded + ",";
+    // Two bits per relationship, ground then air. Self is the effect source, not its other units.
+    if (StringFind(required, ",Self,", c_stringCase) > 0 || StringFind(required, ",Neutral,", c_stringCase) > 0) { return 0; }
+    if (StringFind(required, ",Ground,", c_stringCase) > 0 || StringFind(excluded, ",Air,", c_stringCase) > 0) { targets = targets & 21; }
+    if (StringFind(required, ",Air,", c_stringCase) > 0 || StringFind(excluded, ",Ground,", c_stringCase) > 0) { targets = targets & 42; }
+    if (StringFind(required, ",Enemy,", c_stringCase) > 0) { targets = targets & 3; }
+    if (StringFind(required, ",Player,", c_stringCase) > 0) { targets = targets & 12; }
+    if (StringFind(required, ",Ally,", c_stringCase) > 0) { targets = targets & 48; }
+    if (StringFind(excluded, ",Enemy,", c_stringCase) > 0) { targets = targets & 60; }
+    if (StringFind(excluded, ",Player,", c_stringCase) > 0) { targets = targets & 51; }
+    if (StringFind(excluded, ",Ally,", c_stringCase) > 0) { targets = targets & 15; }
+    return targets;
+}
+
+int libCCAI_fc_AreaDamageTargets(string effect, int owner, int targets) {
+    int head;
+    int size;
+    int i;
+    int count;
+    int cls;
+    string validator;
+    string which;
+    size = 0;
+    count = CatalogFieldValueCount(c_gameCatalogEffect, effect, "ValidatorArray", owner);
+    for (i = 0; i < MinI(count, 24); i += 1) {
+        libCCAI_fc_AreaValidators[size] = CatalogFieldValueGet(c_gameCatalogEffect, effect,
+            "ValidatorArray[" + IntToString(i) + "]", owner);
+        size += 1;
+    }
+    for (head = 0; head < size && targets != 0; head += 1) {
+        validator = libCCAI_fc_AreaValidators[head];
+        if (validator == null || validator == "" || !CatalogEntryIsValid(c_gameCatalogValidator, validator)) { continue; }
+        cls = CatalogEntryClass(c_gameCatalogValidator, validator);
+        if (cls == c_classIdCValidatorUnitFilters) {
+            which = libCCAI_fc_AreaField(c_gameCatalogValidator, validator, "WhichUnit.Value", owner);
+            if (which == null || which == "" || which == "Target" || which == "TargetUnit") {
+                targets = libCCAI_fc_AreaFilterTargets(targets,
+                    libCCAI_fc_AreaField(c_gameCatalogValidator, validator, "Filters", owner));
+            }
+        }
+        // Only conjunctions prove that every nested filter applies.
+        else if (cls == c_classIdCValidatorCombine &&
+            libCCAI_fc_AreaField(c_gameCatalogValidator, validator, "Type", owner) == "And") {
+            count = CatalogFieldValueCount(c_gameCatalogValidator, validator, "CombineArray", owner);
+            for (i = 0; i < count && size < 24; i += 1) {
+                libCCAI_fc_AreaValidators[size] = CatalogFieldValueGet(c_gameCatalogValidator, validator,
+                    "CombineArray[" + IntToString(i) + "]", owner);
+                size += 1;
+            }
+        }
+    }
+    return targets;
+}
+
+void libCCAI_fc_AreaPush(int catalog, string id, fixed radius, int planes, bool cliff) {
+    int i;
+    if (id == null || id == "" || planes == 0 || libCCAI_fc_AreaGraphSize >= libCCAI_fc_AreaGraphLimit) { return; }
+    for (i = 0; i < libCCAI_fc_AreaGraphSize; i += 1) {
+        if (libCCAI_fc_AreaGraphIds[i] == id && libCCAI_fc_AreaGraphCatalogs[i] == catalog &&
+            libCCAI_fc_AreaGraphPlanes[i] == planes && libCCAI_fc_AreaGraphCliffs[i] == cliff &&
+            libCCAI_fc_AreaGraphRadii[i] == radius) { return; }
+    }
+    libCCAI_fc_AreaGraphIds[i] = id;
+    libCCAI_fc_AreaGraphCatalogs[i] = catalog;
+    libCCAI_fc_AreaGraphPlanes[i] = planes;
+    libCCAI_fc_AreaGraphCliffs[i] = cliff;
+    libCCAI_fc_AreaGraphRadii[i] = radius;
+    libCCAI_fc_AreaGraphSize += 1;
+}
+
+void libCCAI_fc_AreaLinks(string effect, string array, string suffix, int owner, fixed radius, int planes, bool cliff) {
+    int i;
+    int count;
+    count = CatalogFieldValueCount(c_gameCatalogEffect, effect, array, owner);
+    for (i = 0; i < count && libCCAI_fc_AreaGraphSize < libCCAI_fc_AreaGraphLimit; i += 1) {
+        libCCAI_fc_AreaPush(c_gameCatalogEffect,
+            CatalogFieldValueGet(c_gameCatalogEffect, effect, array + "[" + IntToString(i) + "]" + suffix, owner),
+            radius, planes, cliff);
+    }
+}
+
+void libCCAI_fc_AreaAnalyze(int rootCatalog, string effect, int owner) {
+    int head;
+    int i;
+    int count;
+    int catalog;
+    int cls;
+    int planes;
+    int relation;
+    int target;
+    int directTargets;
+    fixed radius;
+    fixed areaRadius;
+    fixed splashRadius;
+    fixed ground;
+    fixed air;
+    bool cliff;
+    string id;
+    string field;
+    libCCAI_fc_AreaGraphSize = 0;
+    for (relation = 0; relation < libCCAI_fc_AreaRelations; relation += 1) {
+        libCCAI_fc_AreaGround[relation] = 0.0;
+        libCCAI_fc_AreaAir[relation] = 0.0;
+        libCCAI_fc_AreaSameCliff[relation] = true;
+    }
+    libCCAI_fc_AreaPush(rootCatalog, effect, 0.0, 63, false);
+    for (head = 0; head < libCCAI_fc_AreaGraphSize; head += 1) {
+        id = libCCAI_fc_AreaGraphIds[head];
+        catalog = libCCAI_fc_AreaGraphCatalogs[head];
+        if (!CatalogEntryIsValid(catalog, id)) { continue; }
+        cls = CatalogEntryClass(catalog, id);
+        planes = libCCAI_fc_AreaGraphPlanes[head];
+        radius = libCCAI_fc_AreaGraphRadii[head];
+        cliff = libCCAI_fc_AreaGraphCliffs[head];
+        if (catalog == c_gameCatalogBehavior) {
+            if (cls != c_classIdCBehaviorBuff) { continue; }
+            if (radius > 0.0) {
+                libCCAI_fc_AreaPush(c_gameCatalogEffect, libCCAI_fc_AreaField(catalog, id, "InitialEffect", owner), radius, planes, cliff);
+            }
+            libCCAI_fc_AreaPush(c_gameCatalogEffect, libCCAI_fc_AreaField(catalog, id, "PeriodicEffect", owner), radius, planes, cliff);
+            libCCAI_fc_AreaPush(c_gameCatalogEffect, libCCAI_fc_AreaField(catalog, id, "ExpireEffect", owner), radius, planes, cliff);
+            libCCAI_fc_AreaPush(c_gameCatalogEffect, libCCAI_fc_AreaField(catalog, id, "FinalEffect", owner), radius, planes, cliff);
+            continue;
+        }
+        if (cls == c_classIdCEffectEnumArea || cls == c_classIdCEffectDamage) {
+            planes = libCCAI_fc_AreaFilterTargets(planes, libCCAI_fc_AreaField(catalog, id, "SearchFilters", owner));
+            if (planes == 0) { continue; }
+            splashRadius = 0.0;
+            count = CatalogFieldValueCount(c_gameCatalogEffect, id, "AreaArray", owner);
+            for (i = 0; i < count; i += 1) {
+                field = "AreaArray[" + IntToString(i) + "]";
+                areaRadius = StringToFixed(CatalogFieldValueGet(catalog, id, field + ".Radius", owner));
+                if (cls == c_classIdCEffectEnumArea) {
+                    libCCAI_fc_AreaPush(c_gameCatalogEffect, CatalogFieldValueGet(catalog, id, field + ".Effect", owner),
+                        MaxF(radius, areaRadius), planes, cliff ||
+                        CatalogFieldValueGetAsInt(catalog, id, "SearchFlags[SameCliff]", owner) != 0);
+                }
+                else if (StringToFixed(CatalogFieldValueGet(catalog, id, field + ".Fraction", owner)) > 0.0) {
+                    splashRadius = MaxF(splashRadius, areaRadius);
+                }
+            }
+            // A positive catalog radius can cover several tightly packed targets even below one cell.
+            if (cls == c_classIdCEffectDamage && MaxF(radius, splashRadius) > 0.0 &&
+                StringToFixed(libCCAI_fc_AreaField(catalog, id, "Amount", owner)) > 0.0) {
+                directTargets = 0;
+                if (radius > 0.0) { directTargets = libCCAI_fc_AreaDamageTargets(id, owner, planes); }
+                for (relation = 0; relation < libCCAI_fc_AreaRelations; relation += 1) {
+                    target = (planes >> (2 * relation)) & 3;
+                    ground = 0.0;
+                    air = 0.0;
+                    if ((target & 1) != 0) { ground = splashRadius; }
+                    if ((target & 2) != 0) { air = splashRadius; }
+                    target = (directTargets >> (2 * relation)) & 3;
+                    if ((target & 1) != 0) { ground = MaxF(ground, radius); }
+                    if ((target & 2) != 0) { air = MaxF(air, radius); }
+                    if (ground > 0.0) {
+                        libCCAI_fc_AreaGround[relation] = MaxF(libCCAI_fc_AreaGround[relation], ground);
+                        libCCAI_fc_AreaSameCliff[relation] = libCCAI_fc_AreaSameCliff[relation] && cliff;
+                    }
+                    if (air > 0.0) { libCCAI_fc_AreaAir[relation] = MaxF(libCCAI_fc_AreaAir[relation], air); }
+                }
+            }
+            continue;
+        }
+        if (cls == c_classIdCEffectSet) { libCCAI_fc_AreaLinks(id, "EffectArray", "", owner, radius, planes, cliff); }
+        if (cls == c_classIdCEffectSwitch) {
+            libCCAI_fc_AreaLinks(id, "CaseArray", ".Effect", owner, radius, planes, cliff);
+        }
+        if (cls == c_classIdCEffectApplyBehavior) {
+            libCCAI_fc_AreaPush(c_gameCatalogBehavior, libCCAI_fc_AreaField(catalog, id, "Behavior", owner), radius, planes, cliff);
+        }
+        if (cls == c_classIdCEffectLaunchMissile) {
+            libCCAI_fc_AreaPush(c_gameCatalogEffect, libCCAI_fc_AreaField(catalog, id, "ImpactEffect", owner), radius, planes, cliff);
+        }
+        if (cls == c_classIdCEffectCreatePersistent) {
+            if (head > 0 || StringToFixed(libCCAI_fc_AreaField(catalog, id, "InitialDelay", owner)) > 0.0) {
+                libCCAI_fc_AreaPush(c_gameCatalogEffect, libCCAI_fc_AreaField(catalog, id, "InitialEffect", owner), radius, planes, cliff);
+            }
+            libCCAI_fc_AreaLinks(id, "PeriodicEffectArray", "", owner, radius, planes, cliff);
+            libCCAI_fc_AreaPush(c_gameCatalogEffect, libCCAI_fc_AreaField(catalog, id, "ExpireEffect", owner), radius, planes, cliff);
+            libCCAI_fc_AreaPush(c_gameCatalogEffect, libCCAI_fc_AreaField(catalog, id, "FinalEffect", owner), radius, planes, cliff);
+        }
+    }
+}
+
+bool libCCAI_fc_AreaRead(int catalog, string effect, int owner) {
+    int relation;
+    bool cached;
+    bool damaging;
+    string key;
+    string profile;
+    key = "UniversalAI/Area/" + IntToString(catalog) + "/" + IntToString(owner) + "/" + effect;
+    cached = DataTableGetBool(true, key);
+    if (!cached) { libCCAI_fc_AreaAnalyze(catalog, effect, owner); }
+    damaging = false;
+    for (relation = 0; relation < libCCAI_fc_AreaRelations; relation += 1) {
+        profile = key + "/" + IntToString(relation);
+        if (cached) {
+            libCCAI_fc_AreaGround[relation] = DataTableGetFixed(true, profile + "/ground");
+            libCCAI_fc_AreaAir[relation] = DataTableGetFixed(true, profile + "/air");
+            libCCAI_fc_AreaSameCliff[relation] = DataTableGetBool(true, profile + "/cliff");
+        }
+        else {
+            DataTableSetFixed(true, profile + "/ground", libCCAI_fc_AreaGround[relation]);
+            DataTableSetFixed(true, profile + "/air", libCCAI_fc_AreaAir[relation]);
+            DataTableSetBool(true, profile + "/cliff", libCCAI_fc_AreaSameCliff[relation]);
+        }
+        damaging = damaging || libCCAI_fc_AreaGround[relation] > 0.0 || libCCAI_fc_AreaAir[relation] > 0.0;
+    }
+    if (!cached) { DataTableSetBool(true, key, true); }
+    return damaging;
+}
+
+int libCCAI_fc_AreaRelation(int owner, int player) {
+    if (owner == player) { return libCCAI_fc_AreaOwned; }
+    if (PlayerGetAlliance(owner, c_allianceIdPassive, player)) { return libCCAI_fc_AreaAlly; }
+    return libCCAI_fc_AreaEnemy;
+}
+
+// Extrapolate up to half a game second only from recent observations.
+fixed libCCAI_fc_AreaLeadScale(fixed dx, fixed dy, int age) {
+    if (age <= 0 || age > 8 || dx * dx + dy * dy > 9.0) { return 0.0; }
+    return 8.0 / IntToFixed(age);
+}
+
+point libCCAI_fc_AreaForecast(int player, unit carrier, point at, int tick, bool sameCliff) {
+    int base = player * 64;
+    int i;
+    int slot;
+    fixed dx;
+    fixed dy;
+    fixed scale;
+    bool known;
+    bool cliffChanged;
+    point lead;
+    slot = base;
+    for (i = base; i < base + 64; i += 1) {
+        if (libCCAI_fc_AreaSeenUnit[i] == carrier || libCCAI_fc_AreaSeenUnit[i] == null) { slot = i; break; }
+        if (libCCAI_fc_AreaSeenTick[i] < libCCAI_fc_AreaSeenTick[slot]) { slot = i; }
+    }
+    known = libCCAI_fc_AreaSeenUnit[slot] == carrier;
+    // Effects on the same carrier use one observation, even when their target planes differ.
+    if (!known || libCCAI_fc_AreaSeenTick[slot] != tick) {
+        lead = at;
+        cliffChanged = false;
+        if (known) {
+            dx = PointGetX(at) - PointGetX(libCCAI_fc_AreaSeenAt[slot]);
+            dy = PointGetY(at) - PointGetY(libCCAI_fc_AreaSeenAt[slot]);
+            scale = libCCAI_fc_AreaLeadScale(dx, dy, tick - libCCAI_fc_AreaSeenTick[slot]);
+            if (scale > 0.0) {
+                lead = Point(PointGetX(at) + dx * scale, PointGetY(at) + dy * scale);
+                if (!RegionContainsPoint(RegionPlayableMap(), lead)) { lead = at; }
+                cliffChanged = CliffLevel(libCCAI_fc_AreaSeenAt[slot]) != CliffLevel(at);
+            }
+        }
+        libCCAI_fc_AreaSeenUnit[slot] = carrier;
+        libCCAI_fc_AreaSeenAt[slot] = at;
+        libCCAI_fc_AreaSeenTick[slot] = tick;
+        libCCAI_fc_AreaSeenLead[slot] = lead;
+        libCCAI_fc_AreaSeenCliffChanged[slot] = cliffChanged;
+    }
+    lead = libCCAI_fc_AreaSeenLead[slot];
+    if (sameCliff && (libCCAI_fc_AreaSeenCliffChanged[slot] || CliffLevel(lead) != CliffLevel(at))) { return at; }
+    return lead;
+}
+
+fixed libCCAI_fc_AreaAlong(fixed x, fixed y, fixed dx, fixed dy) {
+    fixed span = dx * dx + dy * dy;
+    fixed t;
+    if (span <= 0.01) { return 0.0; }
+    t = (x * dx + y * dy) / span;
+    if (t < 0.0) { return 0.0; }
+    if (t > 1.0) { return 1.0; }
+    return t;
+}
+
+point libCCAI_fc_AreaClosest(point at, point now, point lead) {
+    fixed x = PointGetX(now);
+    fixed y = PointGetY(now);
+    fixed dx = PointGetX(lead) - x;
+    fixed dy = PointGetY(lead) - y;
+    fixed along = libCCAI_fc_AreaAlong(PointGetX(at) - x, PointGetY(at) - y, dx, dy);
+    return Point(x + along * dx, y + along * dy);
+}
+
+bool libCCAI_fc_AreaExitSafe(point exit, bool air, int threat, fixed bodyRadius) {
+    int i;
+    int profile;
+    fixed radius;
+    point centre;
+    for (i = 0; i < libCCAI_fc_AreaVisibleCount; i += 1) {
+        if (libCCAI_fc_AreaVisibleSlots[i] == threat) { continue; }
+        profile = libCCAI_fc_AreaVisibleProfiles[i];
+        centre = libCCAI_fc_AreaVisibleCentres[i];
+        radius = libCCAI_fc_AreaGroundRadius[profile];
+        if (air) { radius = libCCAI_fc_AreaAirRadius[profile]; }
+        else if (libCCAI_fc_AreaCliffs[profile] && CliffLevel(exit) != CliffLevel(centre)) { continue; }
+        if (radius > 0.0 && DistanceBetweenPoints(exit, libCCAI_fc_AreaClosest(exit, centre, libCCAI_fc_AreaVisibleLeads[i]))
+            <= radius + bodyRadius + 0.5) { return false; }
+    }
+    return true;
+}
+
+bool libCCAI_fc_AreaDodgeOrder(int player, int uid, unit fighter, int threat, abilcmd move, point exit) {
+    if (!libCCAI_port_TryTacticalOrder(uid, fighter, OrderTargetingPoint(move, exit), libCCAI_port_Time())) { return false; }
+    if (libCCAI_port_MacroOrderTrace[player]) {
+        TriggerDebugOutput(1, StringToText("VISE AREA dodge player=" + IntToString(player) +
+            " loop=" + IntToString(FixedToInt(GameGetMissionTime() * 16.0)) +
+            " tag=" + IntToString(UnitGetTag(fighter)) + " type=" + UnitGetType(fighter) +
+            " effect=" + libCCAI_fc_AreaIds[threat] +
+            " x16=" + IntToString(FixedToInt(PointGetX(exit) * 16.0)) +
+            " y16=" + IntToString(FixedToInt(PointGetY(exit) * 16.0))), true);
+    }
+    return true;
+}
+
+bool libCCAI_fc_AreaDodge(int player, int uid, unit fighter, int threat, int profile, point centre, point lead) {
     int type;
+    int base;
     int side;
     int turn;
     int cost;
     int swing;
+    bool air;
+    fixed radius;
+    fixed bodyRadius;
+    fixed distance;
+    fixed step;
+    fixed margin;
     fixed facing;
     point at;
+    point closest;
     point exit;
+    point fallback;
     abilcmd move;
-    if (uid < 0 || uid >= 4096 || fighter == null || !UnitIsAlive(fighter) || UnitTestPlane(fighter, c_planeAir) ||
+    if (uid < 0 || uid >= 4096 || fighter == null || !UnitIsAlive(fighter) ||
         UnitTestState(fighter, c_unitStateHidden) || UnitTestState(fighter, c_unitStateInsideTransport) ||
         libCCAI_port_TacticalBusy(uid, fighter)) { return false; }
+    air = UnitTestPlane(fighter, c_planeAir);
+    radius = libCCAI_fc_AreaGroundRadius[profile];
+    if (air) { radius = libCCAI_fc_AreaAirRadius[profile]; }
+    if (radius <= 0.0) { return false; }
     at = UnitGetPosition(fighter);
-    if (DistanceBetweenPoints(at, novaAt) > radius + 3.0 ||
-        CliffLevel(at) != CliffLevel(novaAt)) { return false; }
+    if (!air && libCCAI_fc_AreaCliffs[profile] && CliffLevel(at) != CliffLevel(centre)) { return false; }
+    closest = libCCAI_fc_AreaClosest(at, centre, lead);
+    distance = DistanceBetweenPoints(at, closest);
+    bodyRadius = UnitGetPropertyFixed(fighter, c_unitPropRadius, c_unitPropCurrent);
+    radius += bodyRadius;
+    margin = 0.375;
+    if (libCCAI_fc_AreaPredicted[threat] || libCCAI_fc_AreaUnits[threat] != null) { margin = 1.5; }
+    if (distance > radius + margin) { return false; }
     type = libCCAI_port_UnitExactType(uid);
-    if (!libCCAI_port_UnitReady(uid) || !libCCAI_port_TypeAttacks(type) ||
-        libCCAI_gf_ArmyOptionOf(player, libCCAI_port_UnitType(uid)) < 0 ||
-        libCCAI_UnitJob[uid] == libCCAI_JOB_Away || libCCAI_UnitJob[uid] == libCCAI_JOB_Build) { return false; }
+    base = libCCAI_port_UnitType(uid);
+    if (!libCCAI_port_UnitReady(uid) || libCCAI_port_TypeStill(type) ||
+        (libCCAI_gf_ArmyOptionOf(player, base) < 0 && !libCCAI_gf_ArmyFighter(player, base) &&
+         !libCCAI_gf_ConfigIsSupport(player, base)) ||
+        (libCCAI_UnitJob[uid] == libCCAI_JOB_Away && libCCAI_fc_Holder[uid] != fighter) ||
+        libCCAI_UnitJob[uid] == libCCAI_JOB_Build) { return false; }
     move = libCCAI_port_MoveCommand(type);
     if (move == null) { return false; }
-    facing = AngleBetweenPoints(novaAt, at);
+    facing = AngleBetweenPoints(closest, at);
+    if (distance < 0.25 && DistanceBetweenPoints(centre, lead) > 0.25) {
+        facing = AngleBetweenPoints(centre, lead) + 90.0;
+    }
+    step = MaxF(4.0, MinF(10.0, (radius + 0.875 - distance) * 2.0));
     side = 1;
-    if (UnitGetTag(fighter) % 2 == 0) { side = -1; }
-    for (turn = 0; turn < 3; turn += 1) {
-        // Spread nearby fighters to both sides first. Try the direct exit last.
+    if (uid % 2 == 0) { side = -1; }
+    fallback = null;
+    for (turn = 0; turn < 5; turn += 1) {
+        // Spread fighters first. If the forward side is blocked, also try the rear sides.
         swing = side * 60;
         if (turn == 1) { swing = -swing; }
         if (turn == 2) { swing = 0; }
-        exit = PointWithOffsetPolar(at, 4.0, facing + IntToFixed(swing));
-        if (DistanceBetweenPoints(exit, novaAt) <= radius + 0.5 || !PointPathingPassable(exit)) { continue; }
-        cost = libCCAI_port_PathCost(PointGetX(at), PointGetY(at), PointGetX(exit), PointGetY(exit));
-        if (cost < 0 || cost > 6) { continue; }
-        if (libCCAI_port_TryTacticalOrder(uid, fighter, OrderTargetingPoint(move, exit), libCCAI_port_Time())) {
-            libCCAI_fc_NovaMoves[player] = libCCAI_fc_NovaMoves[player] + 1;
-            return true;
+        if (turn == 3) { swing = side * 105; }
+        if (turn == 4) { swing = 0 - side * 105; }
+        exit = PointWithOffsetPolar(at, step, facing + IntToFixed(swing));
+        if (!RegionContainsPoint(RegionPlayableMap(), exit) ||
+            DistanceBetweenPoints(exit, libCCAI_fc_AreaClosest(exit, centre, lead)) <= radius + 0.5) { continue; }
+        if (!air) {
+            if (!PointPathingPassable(exit)) { continue; }
+            cost = libCCAI_port_PathCost(PointGetX(at), PointGetY(at), PointGetX(exit), PointGetY(exit));
+            if (cost < 0 || cost > FixedToInt(step) + 2) { continue; }
         }
+        if (!libCCAI_fc_AreaExitSafe(exit, air, threat, bodyRadius)) {
+            if (fallback == null) { fallback = exit; }
+            continue;
+        }
+        if (libCCAI_fc_AreaDodgeOrder(player, uid, fighter, threat, move, exit)) { return true; }
     }
-    return false;
+    // Leave the current danger even when every reachable exit intersects another hazard.
+    return fallback != null && libCCAI_fc_AreaDodgeOrder(player, uid, fighter, threat, move, fallback);
 }
 
-bool libCCAI_fc_NovaTick_Func(bool testConds, bool runActions) {
+// These slots also hold point effects supplied by a map or faction with a trigger-owned hazard.
+void libCCAI_fc_AreaRecord(string id, int owner, unit carrier, point at, int ticks, int observers,
+    bool predicted, string behavior, string impact) {
+    int i;
+    int now;
+    int slot;
+    int oldest;
+    int profile;
+    if (owner < 0 || owner > 15 || (carrier == null && at == null) || ticks <= 0) { return; }
+    now = FixedToInt(GameGetMissionTime() * 16.0);
+    slot = -1;
+    oldest = 0;
+    for (i = 0; i < libCCAI_fc_AreaSlots; i += 1) {
+        if (libCCAI_fc_AreaExpires[i] <= now) {
+            if (slot < 0) { slot = i; }
+            continue;
+        }
+        if (libCCAI_fc_AreaExpires[i] < libCCAI_fc_AreaExpires[oldest]) { oldest = i; }
+        if (predicted || libCCAI_fc_AreaPredicted[i] || libCCAI_fc_AreaOwners[i] != owner || libCCAI_fc_AreaIds[i] != id ||
+            libCCAI_fc_AreaUnits[i] != carrier) { continue; }
+        if (carrier == null && DistanceBetweenPoints(libCCAI_fc_AreaPoints[i], at) > 0.25) { continue; }
+        slot = i;
+        observers = observers | libCCAI_fc_AreaObservers[slot];
+        break;
+    }
+    if (slot < 0) { slot = oldest; }
+    libCCAI_fc_AreaIds[slot] = id;
+    libCCAI_fc_AreaOwners[slot] = owner;
+    libCCAI_fc_AreaUnits[slot] = carrier;
+    libCCAI_fc_AreaPoints[slot] = at;
+    for (i = 0; i < libCCAI_fc_AreaRelations; i += 1) {
+        profile = slot * libCCAI_fc_AreaRelations + i;
+        libCCAI_fc_AreaGroundRadius[profile] = libCCAI_fc_AreaGround[i];
+        libCCAI_fc_AreaAirRadius[profile] = libCCAI_fc_AreaAir[i];
+        libCCAI_fc_AreaCliffs[profile] = libCCAI_fc_AreaSameCliff[i];
+    }
+    libCCAI_fc_AreaExpires[slot] = now + ticks;
+    libCCAI_fc_AreaObservers[slot] = observers;
+    libCCAI_fc_AreaPredicted[slot] = predicted;
+    libCCAI_fc_AreaBehavior[slot] = behavior;
+    libCCAI_fc_AreaImpactIds[slot] = impact;
+}
+
+void libCCAI_gf_AreaThreatTargets(string id, int owner, unit carrier, point centre, fixed groundRadius,
+    fixed airRadius, fixed duration, bool sameCliff, bool hitsEnemies, bool hitsOwned, bool hitsAllies) {
+    int relation;
+    bool affects;
+    if ((groundRadius <= 0.0 && airRadius <= 0.0) || (!hitsEnemies && !hitsOwned && !hitsAllies)) { return; }
+    for (relation = 0; relation < libCCAI_fc_AreaRelations; relation += 1) {
+        affects = (relation == libCCAI_fc_AreaEnemy && hitsEnemies) || (relation == libCCAI_fc_AreaOwned && hitsOwned) ||
+            (relation == libCCAI_fc_AreaAlly && hitsAllies);
+        libCCAI_fc_AreaGround[relation] = 0.0;
+        libCCAI_fc_AreaAir[relation] = 0.0;
+        if (affects) {
+            libCCAI_fc_AreaGround[relation] = groundRadius;
+            libCCAI_fc_AreaAir[relation] = airRadius;
+        }
+        libCCAI_fc_AreaSameCliff[relation] = sameCliff;
+    }
+    libCCAI_fc_AreaRecord(id, owner, carrier, centre,
+        FixedToInt(MinF(duration, 120.0) * 16.0), 0, false, "", "");
+}
+
+void libCCAI_gf_AreaThreat(string id, int owner, unit carrier, point centre, fixed groundRadius,
+    fixed airRadius, fixed duration, bool sameCliff) {
+    libCCAI_gf_AreaThreatTargets(id, owner, carrier, centre, groundRadius, airRadius, duration, sameCliff, true, false, false);
+}
+
+fixed libCCAI_fc_AreaPersistentTime(string effect, int owner) {
+    int i;
+    int periods;
+    int lengths;
+    int cycles;
+    int initialClass;
+    fixed duration;
+    fixed period;
+    string initial;
+    string expire;
+    string final;
+    periods = MinI(4096, CatalogFieldValueGetAsInt(c_gameCatalogEffect, effect, "PeriodCount", owner));
+    lengths = CatalogFieldValueCount(c_gameCatalogEffect, effect, "PeriodicPeriodArray", owner);
+    duration = StringToFixed(libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "InitialDelay", owner));
+    initial = libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "InitialEffect", owner);
+    expire = libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "ExpireEffect", owner);
+    final = libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "FinalEffect", owner);
+    if (duration > 0.0 && CatalogFieldValueCount(c_gameCatalogEffect, effect, "PeriodicEffectArray", owner) == 0 &&
+        initial != null && initial != "" && CatalogEntryIsValid(c_gameCatalogEffect, initial) &&
+        (expire == null || expire == "" || expire == "$Null") &&
+        (final == null || final == "" || final == "$Null")) {
+        // A delayed single impact can leave a persistent alive for visuals.
+        initialClass = CatalogEntryClass(c_gameCatalogEffect, initial);
+        if (initialClass == c_classIdCEffectDamage || initialClass == c_classIdCEffectEnumArea) {
+            return MinF(120.0, duration);
+        }
+    }
+    duration += StringToFixed(libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "ExpireDelay", owner));
+    if (lengths <= 0 || periods <= 0) { return MinF(120.0, duration); }
+    cycles = (periods - periods % lengths) / lengths;
+    for (i = 0; i < MinI(periods, lengths); i += 1) {
+        period = StringToFixed(CatalogFieldValueGet(c_gameCatalogEffect, effect,
+            "PeriodicPeriodArray[" + IntToString(i) + "]", owner));
+        duration += period * IntToFixed(cycles);
+        if (i < periods % lengths) { duration += period; }
+    }
+    return MinF(120.0, duration);
+}
+
+// Estimate a danger window for a single guidance phase. Complex movers keep a bounded fallback.
+fixed libCCAI_fc_AreaMissileTime(string effect, int owner, fixed distance) {
+    int overrides;
+    string ammo;
+    string mover;
+    fixed lifetime;
+    fixed limit;
+    fixed fallback;
+    fixed range;
+    fixed speed;
+    fixed cap;
+    fixed accel;
+    fixed startup;
+    lifetime = StringToFixed(libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "AmmoLife", owner));
+    limit = 30.0;
+    fallback = 2.0;
+    if (lifetime > 0.0) {
+        limit = MinF(limit, lifetime);
+        fallback = limit;
+    }
+    if (distance <= 0.0 || limit <= 2.0) { return MinF(2.0, limit); }
+    overrides = CatalogFieldValueCount(c_gameCatalogEffect, effect, "Movers", owner);
+    if (overrides > 1) { return fallback; }
+    mover = "";
+    if (overrides == 1) {
+        range = StringToFixed(libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "Movers[0].IfRangeLTE", owner));
+        if (range <= 0.0 || distance <= range) { mover = libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "Movers[0].Link", owner); }
+    }
+    if (mover == null || mover == "") {
+        ammo = libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "AmmoUnit", owner);
+        if (ammo == null || ammo == "" || !CatalogEntryIsValid(c_gameCatalogUnit, ammo)) { return fallback; }
+        mover = libCCAI_fc_AreaField(c_gameCatalogUnit, ammo, "Mover", owner);
+    }
+    if (mover == null || mover == "" || !CatalogEntryIsValid(c_gameCatalogMover, mover) ||
+        CatalogEntryClass(c_gameCatalogMover, mover) != c_classIdCMoverMissile ||
+        CatalogFieldValueCount(c_gameCatalogMover, mover, "MotionPhases", owner) != 1 ||
+        libCCAI_fc_AreaField(c_gameCatalogMover, mover, "MotionPhases[0].Driver", owner) != "Guidance") { return fallback; }
+    accel = StringToFixed(libCCAI_fc_AreaField(c_gameCatalogMover, mover, "MotionPhases[0].Acceleration", owner));
+    if (accel < 0.0 || StringToFixed(libCCAI_fc_AreaField(c_gameCatalogMover, mover, "MotionPhases[0].SpeedRange", owner)) != 0.0 ||
+        StringToFixed(libCCAI_fc_AreaField(c_gameCatalogMover, mover, "MotionPhases[0].AccelerationRange", owner)) != 0.0) { return fallback; }
+    speed = StringToFixed(libCCAI_fc_AreaField(c_gameCatalogMover, mover, "MotionPhases[0].Speed", owner));
+    cap = StringToFixed(libCCAI_fc_AreaField(c_gameCatalogMover, mover, "MotionPhases[0].MaxSpeed", owner));
+    if (cap > 0.0 && speed > cap) { speed = cap; }
+    startup = 0.0;
+    if (speed <= 0.0 && cap > 0.0 && accel > 0.0) {
+        if (accel <= cap / limit) { return limit; }
+        speed = cap;
+        startup = cap / accel;
+    }
+    if (speed <= 0.0) { return fallback; }
+    if (distance / limit >= speed) { return limit; }
+    return MinF(limit, MaxF(2.0, startup + distance / speed));
+}
+
+point libCCAI_fc_AreaEffectPoint(string effect, int owner, bool missile) {
+    string location;
+    if (missile) { location = libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "ImpactLocation.Value", owner); }
+    else { location = libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "WhichLocation.Value", owner); }
+    if (StringFind(location, "CasterOuter", c_stringCase) == 1) {
+        return EventPlayerEffectUsedPoint(c_effectLocationCasterOuterUnitOrPoint);
+    }
+    if (StringFind(location, "Caster", c_stringCase) == 1) {
+        return EventPlayerEffectUsedPoint(c_effectLocationCasterUnitOrPoint);
+    }
+    if (StringFind(location, "Source", c_stringCase) == 1) {
+        return EventPlayerEffectUsedPoint(c_effectLocationSourceUnitOrPoint);
+    }
+    if (StringFind(location, "TargetOuter", c_stringCase) == 1) {
+        return EventPlayerEffectUsedPoint(c_effectLocationTargetOuterUnitOrPoint);
+    }
+    if (StringFind(location, "Origin", c_stringCase) == 1) {
+        return EventPlayerEffectUsedPoint(c_effectLocationOriginUnitOrPoint);
+    }
+    if (StringFind(location, "Outer", c_stringCase) == 1) {
+        return EventPlayerEffectUsedPoint(c_effectLocationOuterUnitOrPoint);
+    }
+    return EventPlayerEffectUsedPoint(c_effectLocationTargetUnitOrPoint);
+}
+
+bool libCCAI_fc_AreaConsumeImpact(string impact, int owner, point at, int tick) {
+    int i;
+    int slot;
+    fixed distance;
+    fixed nearest;
+    if (at == null || impact == null || impact == "") { return false; }
+    slot = -1;
+    nearest = 1.0;
+    for (i = 0; i < libCCAI_fc_AreaSlots; i += 1) {
+        if (!libCCAI_fc_AreaPredicted[i] || libCCAI_fc_AreaOwners[i] != owner ||
+            libCCAI_fc_AreaImpactIds[i] != impact || libCCAI_fc_AreaExpires[i] <= tick) { continue; }
+        distance = DistanceBetweenPoints(at, libCCAI_fc_AreaPoints[i]);
+        if (distance > nearest || (slot >= 0 && distance == nearest &&
+            libCCAI_fc_AreaExpires[i] >= libCCAI_fc_AreaExpires[slot])) { continue; }
+        nearest = distance;
+        slot = i;
+    }
+    if (slot < 0) { return false; }
+    libCCAI_fc_AreaExpires[slot] = 0;
+    return true;
+}
+
+bool libCCAI_fc_AreaImpact_Func(bool testConds, bool runActions) {
+    int owner;
+    if (!runActions) { return true; }
+    owner = EventPlayerEffectUsedUnitOwner(c_effectPlayerCaster);
+    if (owner < 1 || owner > 15) { owner = EventPlayer(); }
+    libCCAI_fc_AreaConsumeImpact(EventPlayerEffectUsed(), owner,
+        EventPlayerEffectUsedPoint(c_effectLocationTargetUnitOrPoint), FixedToInt(GameGetMissionTime() * 16.0));
+    return true;
+}
+
+bool libCCAI_fc_AreaEffect_Func(bool testConds, bool runActions) {
+    int owner;
+    int cls;
+    int p;
+    int relation;
+    int observers;
+    fixed duration;
+    bool predicted;
+    string effect;
+    string impact;
+    string key;
+    point at;
+    unit caster;
+    unitfilter visible;
+    if (!runActions) { return true; }
+    owner = EventPlayerEffectUsedUnitOwner(c_effectPlayerCaster);
+    if (owner < 1 || owner > 15) { owner = EventPlayer(); }
+    if (owner < 1 || owner > 15) { return true; }
+    effect = EventPlayerEffectUsed();
+    cls = CatalogEntryClass(c_gameCatalogEffect, effect);
+    if (cls != c_classIdCEffectLaunchMissile && cls != c_classIdCEffectCreatePersistent) { return true; }
+    if (!libCCAI_fc_AreaRead(c_gameCatalogEffect, effect, owner)) { return true; }
+    predicted = cls == c_classIdCEffectLaunchMissile;
+    observers = 0;
+    impact = "";
+    if (predicted) {
+        caster = EventPlayerEffectUsedUnit(c_effectUnitCaster);
+        visible = UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32));
+        for (p = 1; p <= 15; p += 1) {
+            if (!libCCAI_EcoActive[p]) { continue; }
+            relation = libCCAI_fc_AreaRelation(owner, p);
+            if ((libCCAI_fc_AreaGround[relation] > 0.0 || libCCAI_fc_AreaAir[relation] > 0.0) &&
+                libCCAI_port_EnemyVisible(p, caster, visible)) { observers = observers | (1 << p); }
+        }
+        if (observers == 0) { return true; }
+        impact = libCCAI_fc_AreaField(c_gameCatalogEffect, effect, "ImpactEffect", owner);
+        if (impact != null && impact != "") {
+            key = "UniversalAI/AreaImpact/" + impact;
+            if (!DataTableGetBool(true, key)) {
+                DataTableSetBool(true, key, true);
+                TriggerAddEventPlayerEffectUsed(libCCAI_fc_AreaImpact, c_playerAny, impact);
+            }
+        }
+        at = libCCAI_fc_AreaEffectPoint(effect, owner, true);
+        if (at == null) { return true; }
+        // Use the visible caster as the launch reference. The impact event removes this estimate early.
+        duration = libCCAI_fc_AreaMissileTime(effect, owner, DistanceBetweenPoints(UnitGetPosition(caster), at));
+    }
+    else {
+        duration = libCCAI_fc_AreaPersistentTime(effect, owner);
+        at = libCCAI_fc_AreaEffectPoint(effect, owner, false);
+    }
+    if (duration <= 0.0) { return true; }
+    libCCAI_fc_AreaRecord(effect, owner, null, at,
+        FixedToInt((duration + 0.25) * 16.0), observers, predicted, "", impact);
+    return true;
+}
+
+bool libCCAI_fc_AreaBuff_Func(bool testConds, bool runActions) {
+    int owner;
+    int lifetime;
+    fixed duration;
+    string behavior;
+    unit carrier;
+    if (!runActions) { return true; }
+    carrier = EventUnit();
+    behavior = EventUnitBehavior();
+    if (carrier == null || behavior == null || behavior == "") { return true; }
+    owner = UnitBehaviorEffectPlayer(carrier, behavior, c_effectPlayerCaster, 0);
+    if (owner < 1 || owner > 15) { owner = UnitGetOwner(carrier); }
+    if (!libCCAI_fc_AreaRead(c_gameCatalogBehavior, behavior, owner)) { return true; }
+    duration = UnitBehaviorDuration(carrier, behavior);
+    lifetime = 2147483647 - FixedToInt(GameGetMissionTime() * 16.0);
+    if (duration > 0.0) { lifetime = FixedToInt((MinF(duration, 120.0) + 0.25) * 16.0); }
+    libCCAI_fc_AreaRecord(behavior, owner, carrier, null, lifetime, 0, false, behavior, "");
+    return true;
+}
+
+void libCCAI_fc_AreaCollect(int player, int tick, unitfilter visible) {
+    int i;
+    int profile;
+    point at;
+    point lead;
+    unit carrier;
+    libCCAI_fc_AreaVisibleCount = 0;
+    for (i = 0; i < libCCAI_fc_AreaSlots; i += 1) {
+        if (libCCAI_fc_AreaExpires[i] <= tick) { continue; }
+        if (libCCAI_fc_AreaPredicted[i] && (libCCAI_fc_AreaObservers[i] & (1 << player)) == 0) { continue; }
+        profile = i * libCCAI_fc_AreaRelations + libCCAI_fc_AreaRelation(libCCAI_fc_AreaOwners[i], player);
+        if (MaxF(libCCAI_fc_AreaGroundRadius[profile], libCCAI_fc_AreaAirRadius[profile]) <= 0.0) { continue; }
+        carrier = libCCAI_fc_AreaUnits[i];
+        at = libCCAI_fc_AreaPoints[i];
+        if (carrier != null) {
+            if (!UnitIsAlive(carrier) || (libCCAI_fc_AreaBehavior[i] != "" &&
+                UnitBehaviorCount(carrier, libCCAI_fc_AreaBehavior[i]) == 0)) {
+                libCCAI_fc_AreaExpires[i] = 0;
+                continue;
+            }
+            if (!libCCAI_port_EnemyVisible(player, carrier, visible)) { continue; }
+            at = UnitGetPosition(carrier);
+            lead = libCCAI_fc_AreaForecast(player, carrier, at, tick,
+                libCCAI_fc_AreaCliffs[profile] && libCCAI_fc_AreaAirRadius[profile] <= 0.0);
+        }
+        else {
+            if (!VisIsVisibleForPlayer(player, at)) { continue; }
+            lead = at;
+        }
+        libCCAI_fc_AreaVisibleSlots[libCCAI_fc_AreaVisibleCount] = i;
+        libCCAI_fc_AreaVisibleProfiles[libCCAI_fc_AreaVisibleCount] = profile;
+        libCCAI_fc_AreaVisibleCentres[libCCAI_fc_AreaVisibleCount] = at;
+        libCCAI_fc_AreaVisibleLeads[libCCAI_fc_AreaVisibleCount] = lead;
+        libCCAI_fc_AreaVisibleCount += 1;
+    }
+}
+
+bool libCCAI_fc_AreaTick_Func(bool testConds, bool runActions) {
     int i;
     int j;
     int p;
-    int owner;
     int uid;
     int count;
-    int novaCount;
+    int tick;
+    int profile;
     fixed radius;
     point at;
-    unit nova;
+    point lead;
+    unit fighter;
     unitfilter visible;
-    unitgroup novas;
+    unitgroup nearby;
     if (!runActions) { return true; }
-    novas = UnitGroup("DisruptorPhased", c_playerAny, RegionEntireMap(),
-        UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
-    novaCount = UnitGroupCount(novas, c_unitCountAll);
-    if (novaCount == 0) { return true; }
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
     visible = UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32));
-    for (i = 1; i <= novaCount; i += 1) {
-        nova = UnitGroupUnit(novas, i);
-        owner = UnitGetOwner(nova);
-        at = UnitGetPosition(nova);
-        radius = StringToFixed(CatalogFieldValueGet(c_gameCatalogEffect, "PurificationNovaSearch", "AreaArray[0].Radius", owner));
-        if (radius <= 0.0) { continue; }
-        for (p = 1; p <= 15; p += 1) {
-            if (!libCCAI_EcoActive[p] || p == owner || PlayerGetAlliance(p, c_allianceIdPassive, owner) ||
-                !libCCAI_port_EnemyVisible(p, nova, visible)) { continue; }
-            count = libCCAI_port_UnitCount(p);
-            for (j = 0; j < count; j += 1) {
-                uid = libCCAI_port_UnitAt(p, j);
-                libCCAI_fc_NovaDodge(p, uid, libCCAI_port_UnitBy(uid), at, radius);
+    for (p = 1; p <= 15; p += 1) {
+        if (!libCCAI_EcoActive[p]) { continue; }
+        libCCAI_fc_AreaCollect(p, tick, visible);
+        for (i = 0; i < libCCAI_fc_AreaVisibleCount; i += 1) {
+            profile = libCCAI_fc_AreaVisibleProfiles[i];
+            radius = MaxF(libCCAI_fc_AreaGroundRadius[profile], libCCAI_fc_AreaAirRadius[profile]);
+            at = libCCAI_fc_AreaVisibleCentres[i];
+            lead = libCCAI_fc_AreaVisibleLeads[i];
+            nearby = UnitGroup(null, p, RegionCircle(at, radius + DistanceBetweenPoints(at, lead) + 4.0),
+                UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
+            count = UnitGroupCount(nearby, c_unitCountAll);
+            for (j = 1; j <= count; j += 1) {
+                fighter = UnitGroupUnit(nearby, j);
+                uid = libCCAI_port_UnitId(fighter);
+                libCCAI_fc_AreaDodge(p, uid, fighter, libCCAI_fc_AreaVisibleSlots[i], profile, at, lead);
             }
         }
     }
@@ -303,6 +1050,13 @@ bool libCCAI_fc_NovaTick_Func(bool testConds, bool runActions) {
 void libCCAI_fc_Init() {
     libCCAI_fc_Tick = TriggerCreate("libCCAI_fc_Tick_Func");
     TriggerAddEventTimePeriodic(libCCAI_fc_Tick, 1.0, c_timeGame);
-    libCCAI_fc_NovaTick = TriggerCreate("libCCAI_fc_NovaTick_Func");
-    TriggerAddEventTimePeriodic(libCCAI_fc_NovaTick, 0.25, c_timeGame);
+    libCCAI_fc_AreaTick = TriggerCreate("libCCAI_fc_AreaTick_Func");
+    TriggerAddEventTimePeriodic(libCCAI_fc_AreaTick, 0.25, c_timeGame);
+    libCCAI_fc_AreaEffect = TriggerCreate("libCCAI_fc_AreaEffect_Func");
+    libCCAI_fc_AreaImpact = TriggerCreate("libCCAI_fc_AreaImpact_Func");
+    TriggerAddEventPlayerEffectUsedFromScope(libCCAI_fc_AreaEffect, c_playerAny, c_classIdCEffectCreatePersistentName);
+    TriggerAddEventPlayerEffectUsedFromScope(libCCAI_fc_AreaEffect, c_playerAny, c_classIdCEffectLaunchMissileName);
+    libCCAI_fc_AreaBuff = TriggerCreate("libCCAI_fc_AreaBuff_Func");
+    TriggerAddEventUnitBehaviorChange(libCCAI_fc_AreaBuff, null, null, c_unitBehaviorChangeCreate);
+    TriggerAddEventUnitBehaviorChange(libCCAI_fc_AreaBuff, null, null, c_unitBehaviorChangeRefresh);
 }

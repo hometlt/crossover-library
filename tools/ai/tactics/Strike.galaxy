@@ -7,7 +7,7 @@
 //     enemy's defence structures known by it (they attack: worth added); a site not seen for
 //     sk_Stale seconds counts as at least sk_Unknown;
 //   - the enemy's army: the middle and worth of the fighters seen lately (sk_ArmyAt);
-//   - the enemy structures known whose place is in sight with nothing standing there are struck off.
+//   - base targets and defences use the core's known structures.
 // Strike (the user: look at every place, find the enemy's army and its bases and how strongly they
 // are held, pick the least held target, send enough to take it; the whole army only for the enemy's
 // army; keep the enemy from new bases and hit the ones it has, the weakest first): every sk_Rest
@@ -35,7 +35,6 @@ const int libCCAI_sk_Time = 240;
 const int libCCAI_sk_From = 420;
 const int libCCAI_sk_ArmyAt = 45;
 trigger libCCAI_sk_Tick;
-trigger libCCAI_sk_Died;
 // Per site (player * 64 + site): the enemy fighters' worth last seen there, when, and when the
 // ground was last in sight.
 int[1024] libCCAI_sk_Fighters;
@@ -162,20 +161,6 @@ void libCCAI_sk_Intel(int p) {
         for (s = 0; s < libCCAI_SiteCount && s < 64; s += 1) {
             if (libCCAI_port_Distance(PointGetX(UnitGetPosition(e)), PointGetY(UnitGetPosition(e)), libCCAI_SiteX[s], libCCAI_SiteY[s]) <= 12.0) { libCCAI_sk_BuildAt[p * 64 + s] = libCCAI_port_Time(); }
         }
-    }
-    // Known structures in sight with none standing there: struck off.
-    k = 0;
-    while (k < libCCAI_KnownCount[p]) {
-        if (libCCAI_port_Visible(p, libCCAI_KnownX[p * 64 + k], libCCAI_KnownY[p * 64 + k])
-            && UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(Point(libCCAI_KnownX[p * 64 + k], libCCAI_KnownY[p * 64 + k]), 3.0), UnitFilter(1 << c_targetFilterStructure, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) == 0) {
-            libCCAI_DbgKnown[2] += 1;
-            n = libCCAI_KnownCount[p] - 1;
-            libCCAI_KnownX[p * 64 + k] = libCCAI_KnownX[p * 64 + n];
-            libCCAI_KnownY[p * 64 + k] = libCCAI_KnownY[p * 64 + n];
-            libCCAI_KnownType[p * 64 + k] = libCCAI_KnownType[p * 64 + n];
-            libCCAI_KnownCount[p] = n;
-        }
-        else { k += 1; }
     }
     // The fighters seen now, by site; their middle.
     for (s = 0; s < 64; s += 1) { libCCAI_sk_Scratch[s] = 0; }
@@ -508,23 +493,6 @@ void libCCAI_sk_Player(int p) {
     libCCAI_sk_Intel(p);
     for (t = 0; t < libCCAI_sk_Slots; t += 1) { libCCAI_sk_Slot(p, p + 16 * t); }
 }
-bool libCCAI_sk_Died_Func(bool testConds, bool runActions) {
-    unit u;
-    int p;
-    int t;
-    bool flies;
-    if (!runActions) { return true; }
-    u = EventUnit();
-    t = libCCAI_port_TypeOf(UnitGetType(u));
-    if (t <= 0 || libCCAI_port_TypeIsStructure(t) || !libCCAI_port_TypeCombatThreat(t) || libCCAI_port_TypeGathers(t)) { return true; }
-    flies = libCCAI_port_SightFlies(u, t);
-    for (p = 1; p <= 15; p += 1) {
-        if (!libCCAI_EcoActive[p] || UnitGetOwner(u) == p || PlayerGetAlliance(p, c_allianceIdPassive, UnitGetOwner(u))) { continue; }
-        if (!libCCAI_port_Visible(p, PointGetX(UnitGetPosition(u)), PointGetY(UnitGetPosition(u)))) { continue; }
-        libCCAI_gf_FoeRecordLoss(p, t, flies);
-    }
-    return true;
-}
 bool libCCAI_sk_Tick_Func(bool testConds, bool runActions) {
     int p;
     if (!runActions) { return true; }
@@ -536,6 +504,4 @@ bool libCCAI_sk_Tick_Func(bool testConds, bool runActions) {
 void libCCAI_sk_Init() {
     libCCAI_sk_Tick = TriggerCreate("libCCAI_sk_Tick_Func");
     TriggerAddEventTimePeriodic(libCCAI_sk_Tick, IntToFixed(libCCAI_sk_Every), c_timeGame);
-    libCCAI_sk_Died = TriggerCreate("libCCAI_sk_Died_Func");
-    TriggerAddEventUnitDied(libCCAI_sk_Died, null);
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { requirePreparedPackages } from './package-fingerprints.mjs'
-import { J1_ROSTER } from './port-check-lib.mjs'
+import { ferryCancelTelemetry, J1_ROSTER } from './port-check-lib.mjs'
 import { readEconomyScenario } from './read-economy-scenario.mjs'
 import { replayTag } from './tech-coverage.mjs'
 
@@ -40,11 +40,54 @@ export function scoreIslandFerry(report, events, gameplayEnd) {
   }
 }
 
+export function scoreFerryReturn(report, events, gameplayEnd) {
+  const roster = Object.hasOwn(J1_ROSTER, report.faction) ? J1_ROSTER[report.faction] : null
+  assert.ok(roster, 'Expected a stock faction')
+  assert.equal(report.published[806], 32, 'Expected ViseAI and a passive opponent')
+  const evidence = report.ferryReturn
+  assert.ok(evidence?.pass, 'The observer did not witness the ferry return')
+  const telemetry = ferryCancelTelemetry(report.published)
+  assert.deepEqual(evidence.telemetry, telemetry)
+  assert.ok(telemetry && telemetry.requestedLoop > 0 && telemetry.finishedLoop > telemetry.requestedLoop &&
+    telemetry.finishedLoop < gameplayEnd, 'Ferry recovery falls outside the game window')
+  assert.deepEqual([telemetry.state, telemetry.aborts, telemetry.recovered, telemetry.lost], [5, 1, 1, 0],
+    'Expected one cancellation and one recovery without cargo loss')
+  const { load, landing, island } = evidence
+  assert.equal(landing.tag, load.worker, 'Returned worker differs from boarding evidence')
+  assert.ok(Number.isSafeInteger(load.loop) && Number.isSafeInteger(landing.loop) &&
+    load.loop > 0 && Math.abs(load.loop - telemetry.requestedLoop) <= 8 &&
+    landing.loop > Math.max(load.loop, telemetry.requestedLoop) && landing.loop < gameplayEnd &&
+    Math.abs(landing.loop - telemetry.finishedLoop) <= 16, 'Invalid ferry observation times')
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+  assert.ok(distance(telemetry.shipAtRequest, telemetry.pickup) >= 3.9 &&
+    distance(load, telemetry.shipAtRequest) <= 5 && distance(landing, telemetry.pickup) <= 12 &&
+    distance(landing, island) > 11, 'The observed return did not take place on the pickup shore')
+
+  const eventTag = event => replayTag(event.unitTagIndex, event.unitTagRecycle)
+  const checkUnit = (id, type) => {
+    const history = events.filter(event => eventTag(event) === id && event.gameloop <= telemetry.requestedLoop)
+    const birth = history.find(event => event.event === 'UnitBorn' && event.controlPlayerId === 1)
+    const latestForm = history.findLast(event => event.event === 'UnitBorn' || event.event === 'UnitTypeChange')
+    assert.ok(birth && latestForm?.unitTypeName === type, 'Missing owned ' + type + ' with the observed tag')
+    const through = Math.max(landing.loop, telemetry.finishedLoop)
+    const interrupted = events.some(event => eventTag(event) === id && event.gameloop <= through &&
+      (event.event === 'UnitDied' || event.event === 'UnitOwnerChange' && event.controlPlayerId !== 1))
+    assert.ok(!interrupted, 'Carrier or passenger was lost before return')
+    return latestForm.gameloop
+  }
+  return { ...evidence, replayLoops: { carrierReady: checkUnit(load.ship, roster.transport),
+    workerReady: checkUnit(load.worker, roster.worker) } }
+}
+
 async function verify(file, preflightFile) {
-  const { report, run, events } = await readEconomyScenario(file, 'J1')
   const prepared = JSON.parse(await readFile(preflightFile, 'utf8'))
-  assert.equal(report.status, 'completed', 'J1 has no completed game proof')
-  assert.equal(report.engineVersion.baseBuild, 98310)
+  const scenario = prepared.match?.rules?.scenario
+  assert.ok(['J1', 'J1Cancel'].includes(scenario), 'Expected a J1 or J1Cancel preflight')
+  const { report, run, events } = await readEconomyScenario(file, scenario)
+  assert.equal(report.status, 'completed', scenario + ' has no completed game proof')
+  const expectedBuild = Object.hasOwn(prepared, 'expectedBaseBuild') ? prepared.expectedBaseBuild : 98310
+  assert.ok(Number.isInteger(expectedBuild) && expectedBuild > 0, 'Invalid prepared SC2 base build')
+  assert.equal(report.engineVersion?.baseBuild, expectedBuild, 'SC2 base build differs from preflight')
   assert.equal(report.faction, prepared.faction)
   assert.equal(report.observer, true)
   const { lobbyPlayers, ...planned } = report.match
@@ -52,7 +95,8 @@ async function verify(file, preflightFile) {
   assert.deepEqual(report.opponent, prepared.opponent)
   requirePreparedPackages(prepared, report.mapSha256, report.packageEvidence.before)
   requirePreparedPackages(prepared, report.mapSha256, report.packageEvidence.after)
-  return { pass: true, report: file, replay: run.replay, ...scoreIslandFerry(report, events, run.gameplayEnd) }
+  const score = scenario === 'J1Cancel' ? scoreFerryReturn : scoreIslandFerry
+  return { pass: true, scenario, report: file, replay: run.replay, ...score(report, events, run.gameplayEnd) }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

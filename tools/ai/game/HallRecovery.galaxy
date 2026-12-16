@@ -1,0 +1,85 @@
+// Start a controlled recovery window with one lost hall, surviving workers and its replacement budget.
+int ck_F6Lost;
+int ck_F6Workers;
+int ck_F6Bank;
+int ck_F6OldX;
+int ck_F6OldY;
+int ck_F6Order;
+int ck_F6NewX;
+int ck_F6NewY;
+int ck_F6Ready;
+int ck_F6Income;
+int ck_F6GatheredAtReady;
+
+void ck_F6LoseHall(int tick) {
+    int site;
+    unit hall;
+    if (libCCAI_EcoHalls[1] != 1 || libCCAI_EcoHallsUnready[1] > 0 || libCCAI_EcoWorkers[1] < 4 ||
+        libCCAI_gf_EcoPendingCount(1, libCCAI_ROLE_Hall) > 0) { return; }
+    site = libCCAI_EcoHome[1] - 1;
+    if (site < 0 || libCCAI_SiteHall[site] <= 0) { return; }
+    hall = libCCAI_port_UnitBy(libCCAI_SiteHall[site] - 1);
+    if (!UnitIsAlive(hall) || UnitGetType(hall) != "CommandCenter") { return; }
+    ck_F6Lost = tick;
+    ck_F6Workers = libCCAI_EcoWorkers[1];
+    ck_F6OldX = FixedToInt(PointGetX(UnitGetPosition(hall)) * 16.0);
+    ck_F6OldY = FixedToInt(PointGetY(UnitGetPosition(hall)) * 16.0);
+    UnitKill(hall);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 400);
+    ck_F6Bank = libCCAI_port_Stock(1, 0);
+    libCCAI_SiteDangerUntil[site] = libCCAI_port_Time() + 180;
+}
+
+bool ck_F6Observe(bool testConds, bool runActions) {
+    int tick;
+    int i;
+    int site;
+    unit hall;
+    if (!runActions || !libCCAI_EcoActive[1]) { return true; }
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
+    if (tick < 32 * 16) { return true; }
+    if (ck_F6Lost == 0) {
+        if (tick < 64 * 16) { ck_F6LoseHall(tick); }
+        return true;
+    }
+    if (ck_F6Order == 0) {
+        for (i = 8; i < 16; i += 1) {
+            if (libCCAI_PendingRole[i] != libCCAI_ROLE_Hall) { continue; }
+            ck_F6Order = tick;
+            ck_F6NewX = FixedToInt(libCCAI_PendingX[i] * 16.0);
+            ck_F6NewY = FixedToInt(libCCAI_PendingY[i] * 16.0);
+            break;
+        }
+    }
+    if (ck_F6Ready == 0 && ck_F6Order > 0 && libCCAI_EcoHalls[1] > 0) {
+        site = libCCAI_EcoHome[1] - 1;
+        if (site >= 0 && libCCAI_SiteHall[site] > 0 && libCCAI_SiteHallReady[site]) {
+            hall = libCCAI_port_UnitBy(libCCAI_SiteHall[site] - 1);
+            if (hall != null && DistanceBetweenPoints(UnitGetPosition(hall),
+                Point(IntToFixed(ck_F6NewX) / 16.0, IntToFixed(ck_F6NewY) / 16.0)) <= 2.0) {
+                ck_F6Ready = tick;
+                ck_F6GatheredAtReady = libCCAI_port_Gathered(1, 0);
+            }
+        }
+    }
+    if (ck_F6Ready > 0 && tick > ck_F6Ready && ck_F6Income == 0 &&
+        libCCAI_port_Gathered(1, 0) > ck_F6GatheredAtReady) { ck_F6Income = tick; }
+    return true;
+}
+
+void ck_F6Install() {
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_F6Observe"), 0.0625, c_timeGame);
+}
+
+void ck_PutF6() {
+    ck_Put(811, ck_F6Lost);
+    ck_Put(812, ck_F6Workers);
+    ck_Put(813, ck_F6Bank);
+    ck_Put(814, ck_F6OldX);
+    ck_Put(815, ck_F6OldY);
+    ck_Put(816, ck_F6Order);
+    ck_Put(817, ck_F6NewX);
+    ck_Put(818, ck_F6NewY);
+    ck_Put(819, ck_F6Ready);
+    ck_Put(820, ck_F6Income);
+}

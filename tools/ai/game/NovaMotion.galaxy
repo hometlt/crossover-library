@@ -1,0 +1,181 @@
+// Stage a real Nova and ask the standard retreat routine to move the same Marine during its dodge.
+unit ck_C8Marine;
+unit ck_C8Caster;
+unit ck_C8Nova;
+point ck_C8Spawn;
+point ck_C8Goal;
+point ck_C8Rally;
+point ck_C8DodgeGoal;
+point ck_C8NovaStart;
+fixed ck_C8DodgeDistance;
+int ck_C8Created;
+int ck_C8Cast;
+int ck_C8Visible;
+int ck_C8Travel;
+int ck_C8Dodge;
+int ck_C8RetreatAccepted;
+int ck_C8Retained;
+int ck_C8Check;
+int ck_C8Progress;
+int ck_C8Impact;
+int ck_C8Alive;
+int ck_C8Resumed;
+bool ck_C8Finished;
+
+void ck_C8Setup() {
+    point at;
+    at = UnitTypePlacementFromPoint("Barracks", 1, PlayerStartLocation(1), 15.0);
+    if (at != null) { UnitCreate(1, "Barracks", c_unitCreateIgnoreBirth, 1, at, 0.0); }
+}
+
+bool ck_C8Place() {
+    int step;
+    fixed heading;
+    fixed turn;
+    point home;
+    point marine;
+    point caster;
+    point goal;
+    point rally;
+    home = PlayerStartLocation(1);
+    heading = AngleBetweenPoints(home, RegionGetCenter(RegionPlayableMap()));
+    for (step = 0; step < 16; step += 1) {
+        turn = heading + 22.5 * IntToFixed(step);
+        marine = PointWithOffsetPolar(home, 18.0, turn);
+        caster = PointWithOffsetPolar(home, 10.0, turn);
+        goal = PointWithOffsetPolar(home, 20.0, turn);
+        rally = PointWithOffsetPolar(home, 7.0, turn);
+        if (!PointPathingPassable(marine) || !PointPathingPassable(caster) ||
+            !PointPathingPassable(goal) || !PointPathingPassable(rally) ||
+            CliffLevel(marine) != CliffLevel(caster) || CliffLevel(marine) != CliffLevel(goal) ||
+            !PointPathingIsConnected(marine, caster) || !PointPathingIsConnected(marine, goal) ||
+            !PointPathingIsConnected(marine, rally)) { continue; }
+        ck_C8Goal = goal;
+        ck_C8Rally = rally;
+        ck_C8Marine = UnitGroupUnit(UnitCreate(1, "Marine", c_unitCreateIgnoreBirth, 1, marine, 0.0), 1);
+        ck_C8Caster = UnitGroupUnit(UnitCreate(1, "Disruptor", c_unitCreateIgnoreBirth, 2, caster, 0.0), 1);
+        if (ck_C8Marine == null || ck_C8Caster == null) { return false; }
+        ck_C8Spawn = UnitGetPosition(ck_C8Marine);
+        return true;
+    }
+    return false;
+}
+
+point ck_C8MoveGoal(int uid) {
+    order current;
+    if (UnitOrderCount(ck_C8Marine) == 0) { return null; }
+    current = UnitOrder(ck_C8Marine, 0);
+    if (current == null || OrderGetTargetType(current) != c_orderTargetPoint ||
+        OrderGetAbilityCommand(current) != libCCAI_port_MoveCommand(libCCAI_port_UnitExactType(uid))) { return null; }
+    return OrderGetTargetPoint(current);
+}
+
+void ck_C8SampleNova(int tick) {
+    unit shot;
+    point at;
+    unitfilter filter;
+    if (ck_C8Nova != null && !UnitIsAlive(ck_C8Nova)) {
+        if (ck_C8Impact == 0) { ck_C8Impact = tick; }
+        return;
+    }
+    filter = UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32));
+    shot = ck_C8Nova;
+    if (shot == null) {
+        shot = UnitGroupUnit(UnitGroup("DisruptorPhased", 2, RegionCircle(ck_C8Spawn, 24.0),
+            UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 1), 1);
+    }
+    if (shot == null || !libCCAI_port_EnemyVisible(1, shot, filter)) { return; }
+    at = UnitGetPosition(shot);
+    if (ck_C8Nova == null) {
+        ck_C8Nova = shot;
+        ck_C8Visible = tick;
+        ck_C8NovaStart = at;
+    }
+    ck_C8Travel = MaxI(ck_C8Travel, FixedToInt(16.0 * DistanceBetweenPoints(at, ck_C8NovaStart)));
+}
+
+bool ck_C8Observe(bool testConds, bool runActions) {
+    int tick;
+    int uid;
+    point goal;
+    order cast;
+    if (!runActions || ck_C8Finished || !libCCAI_EcoActive[1] || libCCAI_port_Time() < 20) { return true; }
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
+    if (ck_C8Created == 0) {
+        ck_C8Created = tick;
+        if (!ck_C8Place()) { ck_C8Finished = true; }
+        return true;
+    }
+    if (ck_C8Cast == 0) {
+        cast = OrderTargetingPoint(AbilityCommand("PurificationNovaTargeted", 0), ck_C8Goal);
+        if (UnitIsAlive(ck_C8Marine) && UnitIsAlive(ck_C8Caster) && UnitOrderIsValid(ck_C8Caster, cast)) {
+            if (UnitIssueOrder(ck_C8Caster, cast, c_orderQueueReplace)) { ck_C8Cast = tick; }
+        }
+        if (tick - ck_C8Created > 32 && ck_C8Cast == 0) { ck_C8Finished = true; }
+        return true;
+    }
+    ck_C8SampleNova(tick);
+    if (!UnitIsAlive(ck_C8Marine)) {
+        if (ck_C8Impact > 0 || tick - ck_C8Cast > 16 * 15) { ck_C8Finished = true; }
+        return true;
+    }
+    uid = libCCAI_port_UnitId(ck_C8Marine);
+    if (uid < 0) { return true; }
+    if (ck_C8Impact == 0 && ck_C8Visible > 0 && ck_C8Dodge == 0 && libCCAI_port_TacticalBusy(uid, ck_C8Marine)) {
+        goal = ck_C8MoveGoal(uid);
+        if (goal != null) {
+            ck_C8Dodge = tick;
+            ck_C8DodgeGoal = goal;
+            ck_C8DodgeDistance = DistanceBetweenPoints(UnitGetPosition(ck_C8Marine), goal);
+            ck_C8RetreatAccepted = ck_B(libCCAI_port_KeepMove(uid, PointGetX(ck_C8Rally), PointGetY(ck_C8Rally)));
+            return true;
+        }
+    }
+    if (ck_C8Dodge > 0 && tick > ck_C8Dodge && ck_C8Check == 0) {
+        goal = ck_C8MoveGoal(uid);
+        ck_C8Check = tick;
+        ck_C8Retained = ck_B(goal != null && DistanceBetweenPoints(goal, ck_C8DodgeGoal) < 0.125);
+    }
+    if (ck_C8Dodge > 0 && ck_C8Impact == 0 && ck_C8Retained == 1) {
+        ck_C8Progress = MaxI(ck_C8Progress, FixedToInt(16.0 *
+            (ck_C8DodgeDistance - DistanceBetweenPoints(UnitGetPosition(ck_C8Marine), ck_C8DodgeGoal))));
+    }
+    if (ck_C8Impact > 0 && ck_C8Dodge > 0 && !libCCAI_port_TacticalBusy(uid, ck_C8Marine) &&
+        libCCAI_port_KeepMove(uid, PointGetX(ck_C8Rally), PointGetY(ck_C8Rally))) {
+        goal = ck_C8MoveGoal(uid);
+        if (goal != null && DistanceBetweenPoints(goal, ck_C8Rally) < 0.125) {
+            ck_C8Resumed = tick;
+            ck_C8Alive = 1;
+            ck_C8Finished = true;
+        }
+    }
+    if (tick - ck_C8Cast > 16 * 15) { ck_C8Finished = true; }
+    return true;
+}
+
+void ck_C8Install() {
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_C8Observe"), 0.0625, c_timeGame);
+}
+
+void ck_PutC8() {
+    ck_Put(811, ck_C8Cast);
+    ck_Put(812, ck_C8Visible);
+    ck_Put(813, ck_C8Travel);
+    ck_Put(814, ck_C8Dodge);
+    ck_Put(815, ck_C8RetreatAccepted);
+    ck_Put(816, ck_C8Retained);
+    ck_Put(817, ck_C8Progress);
+    ck_Put(818, ck_C8Impact);
+    ck_Put(819, ck_C8Alive);
+    ck_Put(820, ck_C8Resumed);
+    if (ck_C8Spawn != null) {
+        ck_Put(821, FixedToInt(PointGetX(ck_C8Spawn) * 16.0));
+        ck_Put(822, FixedToInt(PointGetY(ck_C8Spawn) * 16.0));
+    }
+    else {
+        ck_Put(821, 0);
+        ck_Put(822, 0);
+    }
+    ck_Put(823, ck_C8Created);
+    ck_Put(824, ck_C8Check);
+}

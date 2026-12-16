@@ -75,7 +75,7 @@ bool libCCAI_tu_Order(int p, int site, int kind, int type, point at) {
     int worker;
     point spot;
     if (libCCAI_port_Time() - libCCAI_tu_AskedAt[site * 2 + kind] < libCCAI_tu_Wait) { return false; }
-    if (libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) < libCCAI_port_TypeCost(type, 0) || libCCAI_port_Stock(p, 1) < libCCAI_port_TypeCost(type, 1)) { return false; }
+    if (libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) < libCCAI_port_TypeCost(type, 0) || libCCAI_gf_EcoSpendableGas(p) < libCCAI_port_TypeCost(type, 1)) { return false; }
     spot = UnitTypePlacementFromPoint(libCCAI_port_TypeName[type], p, at, 5.0);
     if (spot == null) { return false; }
     worker = libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker];

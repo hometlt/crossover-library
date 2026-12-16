@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { rename } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
+import './sc2-env.mjs'
 import { Sc2Api } from '../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
 const [map, output, manifestPath, graphicsApi, portArgument] = process.argv.slice(2)
 const port = portArgument === undefined ? 5697 : Number(portArgument)

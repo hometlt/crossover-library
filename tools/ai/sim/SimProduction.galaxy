@@ -1,0 +1,52 @@
+// A gas foundation consumes the same paid charge as an ordinary placement,
+// on a free geyser only.
+bool libCCAI_port_OrderPlaceOn(int uid, int type, int resource) {
+    int made;
+    if (type <= 0 || libCCAI_port_TypeResource(type) != 2 ||
+        resource < 0 || resource >= SimEco_ResourceTotal || !libCCAI_port_ResourceIsGas(resource) ||
+        SimEco_NodeStructure[resource] != 0 || libCCAI_port_UnitHolding(uid) != type ||
+        !SimEco_Ready[uid] || SimEco_Type[uid] != SimYard_Maker[uid]) { return false; }
+    made = SimEco_Spawn(SimEco_Owner[uid], type, libCCAI_port_ResourceX(resource), libCCAI_port_ResourceY(resource), false, -1);
+    if (made < 0) { return false; }
+    SimEco_NodeStructure[resource] = made + 1;
+    SimYard_Foundation(uid, made);
+    return true;
+}
+bool libCCAI_port_UpgradeQueued(int player, int upgrade) {
+    return player >= 0 && player < 16 && upgrade > 0 && upgrade < SimResearch_Types &&
+        SimResearch_Maker[upgrade * 16 + player] != 0;
+}
+bool libCCAI_port_UpgradeBegun(int player, int upgrade) {
+    return libCCAI_port_UpgradeQueued(player, upgrade);
+}
+bool libCCAI_port_UpgradeDone(int player, int upgrade) {
+    return libCCAI_port_UpgradeBegun(player, upgrade) && SimResearch_DoneAt[upgrade * 16 + player] <= SimEco_Loop;
+}
+bool libCCAI_port_OrderResearchRecipe(int uid, int type, int entry) {
+    int player;
+    int product;
+    int at;
+    if (uid < 0 || uid >= SimEco_UnitTotal || !SimEco_Ready[uid] || SimEco_Type[uid] != type ||
+        !libCCAI_port_UnitIdle(uid) || SimYard_Release[uid] > 0 ||
+        libCCAI_port_MakeKind(type, entry) != libCCAI_MAKE_Research) { return false; }
+    player = SimEco_Owner[uid];
+    product = libCCAI_port_MakeProduct(type, entry);
+    if (product <= 0 || product >= SimResearch_Types || libCCAI_port_UpgradeBegun(player, product) ||
+        !SimEco_RecipeUnlocked(player, uid, type, entry) || libCCAI_port_MakeTime(type, entry) <= 0) { return false; }
+    at = player * 2;
+    if (SimEco_Stock[at] < libCCAI_port_TypeCost(product, 0) ||
+        SimEco_Stock[at + 1] < libCCAI_port_TypeCost(product, 1)) { return false; }
+    SimEco_Stock[at] -= libCCAI_port_TypeCost(product, 0);
+    SimEco_Stock[at + 1] -= libCCAI_port_TypeCost(product, 1);
+    SimResearch_Maker[product * 16 + player] = uid + 1;
+    SimResearch_At[product * 16 + player] = SimEco_Loop;
+    SimResearch_Finish[uid] = SimEco_Loop + libCCAI_port_MakeTime(type, entry) * SimEco_Loops;
+    SimResearch_DoneAt[product * 16 + player] = SimResearch_Finish[uid];
+    // The single-study campaign reads the first accepted order as its checkpoint.
+    if (SimStudy_Lab == 0) {
+        SimStudy_Start = SimEco_Loop;
+        SimStudy_End = SimResearch_Finish[uid];
+        SimStudy_Lab = uid + 1;
+    }
+    return true;
+}

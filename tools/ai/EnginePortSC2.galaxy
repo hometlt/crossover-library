@@ -146,10 +146,12 @@ bool[4096] libCCAI_port_MakeRequiresOf;
 bool[4096] libCCAI_port_MakeConsumesOf;
 bool[4096] libCCAI_port_MakeKeepsOf;
 int[4096] libCCAI_port_MakeRangeOf;
-// The type an entry belongs to, and a research entry's own price.
+// The type an entry belongs to, and the price of research or a multi-unit training order.
 int[4096] libCCAI_port_MakeOwnerOf;
 int[4096] libCCAI_port_MakeCostAOf;
 int[4096] libCCAI_port_MakeCostBOf;
+int[4096] libCCAI_port_MakeBatchSize;
+int[4096] libCCAI_port_MakeBatchSupply;
 // The ability that prepares a build entry's structure inside its maker before it can be placed;
 // "" when the entry is built where it is ordered. Read from the data: the maker has a specialize
 // ability whose entry of the same index starts the effect "<structure>@Construction" (the C&C
@@ -312,7 +314,10 @@ int libCCAI_port_TypeOf(string id) {
 }
 int libCCAI_port_TypeCount() { return libCCAI_port_TypeTotal; }
 bool libCCAI_port_TypeKnown(int type) { return type > 0 && type <= libCCAI_port_TypeTotal; }
-void libCCAI_port_MakeCarrierRecipe(int recipe, int structure) {
+bool libCCAI_port_MakeCarrierRecipe(int recipe, int structure, bool expansion) {
+    // Keep the mobile replacement in the train list when a yard can reproduce itself.
+    // An explicit hall expansion may still use its two-stage construction recipe.
+    if (structure <= 0 || (!expansion && structure == libCCAI_port_MakeOwnerOf[recipe])) { return false; }
     libCCAI_port_MakeCarrierOf[recipe] = libCCAI_port_MakeProductOf[recipe];
     libCCAI_port_MakeProductOf[recipe] = structure;
     libCCAI_port_MakeKindOf[recipe] = libCCAI_MAKE_Build;
@@ -320,6 +325,7 @@ void libCCAI_port_MakeCarrierRecipe(int recipe, int structure) {
     if (libCCAI_port_TypeTime[structure] == 0) {
         libCCAI_port_TypeTime[structure] = libCCAI_port_MakeTimeOf[recipe];
     }
+    return true;
 }
 void libCCAI_port_CarrierSet(int type) {
     int recipe;
@@ -337,7 +343,7 @@ void libCCAI_port_CarrierSet(int type) {
             CatalogEntryClass(c_gameCatalogAbil, libCCAI_port_MakeAbil[recipe]) != c_classIdCAbilTrain) { continue; }
         product = libCCAI_port_MakeProductOf[recipe];
         structure = libCCAI_port_TypeOf(libCCAI_port_DeployTarget(libCCAI_port_TypeName[product]));
-        if (structure > 0) { libCCAI_port_MakeCarrierRecipe(recipe, structure); }
+        libCCAI_port_MakeCarrierRecipe(recipe, structure, false);
     }
 }
 // A catalog value that is "1" for a set flag; "" or "0" otherwise.
@@ -450,12 +456,24 @@ string libCCAI_port_WarpInfo(int command) {
 }
 bool libCCAI_port_ButtonRetry;
 // A train entry with one mobile product and a placement morph into a building.
-string libCCAI_port_TrainDeployTarget(string abil, string info, string unitType) {
+string libCCAI_port_TrainDeployTarget(string abil, string info, string unitType, bool allowGatherer) {
     string into;
+    string link;
+    int count;
+    int i;
     if (CatalogFieldValueCount(c_gameCatalogAbil, abil, info + ".Unit", c_playerAny) != 1 ||
         !CatalogEntryIsValid(c_gameCatalogUnit, unitType) || UnitTypeTestAttribute(unitType, c_unitAttributeStructure)) { return ""; }
     into = libCCAI_port_DeployTarget(unitType);
     if (into == null || into == "" || !CatalogEntryIsValid(c_gameCatalogUnit, into) || !UnitTypeTestAttribute(into, c_unitAttributeStructure)) { return ""; }
+    // A gatherer can found an outpost and still needs its normal worker training recipe.
+    if (!allowGatherer) {
+        count = CatalogFieldValueCount(c_gameCatalogUnit, unitType, "AbilArray", c_playerAny);
+        for (i = 0; i < count; i += 1) {
+            link = CatalogFieldValueGet(c_gameCatalogUnit, unitType, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+            if (link != null && link != "" && CatalogEntryIsValid(c_gameCatalogAbil, link) &&
+                CatalogEntryClass(c_gameCatalogAbil, link) == c_classIdCAbilHarvest) { return ""; }
+        }
+    }
     return into;
 }
 
@@ -473,12 +491,36 @@ bool libCCAI_port_TrainHasBuildings(string maker, string abil, int entries) {
         info = libCCAI_port_ProductionInfo(c_classIdCAbilTrain, k);
         if (CatalogFieldValueCount(c_gameCatalogAbil, abil, info + ".Unit", c_playerAny) != 1) { continue; }
         unitType = CatalogFieldValueGet(c_gameCatalogAbil, abil, info + ".Unit[0]", c_playerAny);
-        into = libCCAI_port_TrainDeployTarget(abil, info, unitType);
+        into = libCCAI_port_TrainDeployTarget(abil, info, unitType, false);
         if (into == "") { continue; }
         if (first == "") { first = into; }
         else if (into != first) { return true; }
     }
     return false;
+}
+
+// A train command can pay for and deliver several units at once.
+void libCCAI_port_ReadTrainBatch(int recipe, string ability, string path, int products) {
+    string product;
+    fixed food;
+    int i;
+    bool payUnitCost;
+    if (products < 2) { return; }
+    libCCAI_port_MakeBatchSize[recipe] = products;
+    libCCAI_port_MakeCostAOf[recipe] = CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, path + ".Resource[Minerals]", c_playerAny);
+    libCCAI_port_MakeCostBOf[recipe] = CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, path + ".Resource[Vespene]", c_playerAny);
+    payUnitCost = !libCCAI_port_Flag(c_gameCatalogAbil, ability, "Flags[IgnoreUnitCost]");
+    food = 0.0;
+    for (i = 0; i < products; i += 1) {
+        product = CatalogFieldValueGet(c_gameCatalogAbil, ability, path + ".Unit[" + IntToString(i) + "]", c_playerAny);
+        if (product == "" || product == null || !CatalogEntryIsValid(c_gameCatalogUnit, product)) { continue; }
+        if (payUnitCost) {
+            libCCAI_port_MakeCostAOf[recipe] += CatalogFieldValueGetAsInt(c_gameCatalogUnit, product, "CostResource[Minerals]", c_playerAny);
+            libCCAI_port_MakeCostBOf[recipe] += CatalogFieldValueGetAsInt(c_gameCatalogUnit, product, "CostResource[Vespene]", c_playerAny);
+        }
+        food += MaxF(0.0, 0.0 - StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, product, "Food", c_playerAny)));
+    }
+    libCCAI_port_MakeBatchSupply[recipe] = CeilingI(food);
 }
 
 void libCCAI_port_ReadMakesPass(int type) {
@@ -491,6 +533,7 @@ void libCCAI_port_ReadMakesPass(int type) {
     int abils;
     int k;
     int infos;
+    int products;
     int cls;
     int made;
     int m;
@@ -560,8 +603,10 @@ void libCCAI_port_ReadMakesPass(int type) {
         for (k = 0; k < libCCAI_PORT_ProductionCommands && libCCAI_port_MakeUsed < 4096; k += 1) {
             path = libCCAI_port_ProductionInfo(cls, k);
             // A train entry lists the units it gives; a build entry names one.
+            products = 0;
             if (cls == c_classIdCAbilTrain) {
-                if (CatalogFieldValueCount(c_gameCatalogAbil, abil, path + ".Unit", c_playerAny) < 1) { continue; }
+                products = CatalogFieldValueCount(c_gameCatalogAbil, abil, path + ".Unit", c_playerAny);
+                if (products < 1) { continue; }
                 product = CatalogFieldValueGet(c_gameCatalogAbil, abil, path + ".Unit[0]", c_playerAny);
             }
             else if (cls == c_classIdCAbilResearch) { product = CatalogFieldValueGet(c_gameCatalogAbil, abil, path + ".Upgrade", c_playerAny); }
@@ -577,6 +622,7 @@ void libCCAI_port_ReadMakesPass(int type) {
             libCCAI_port_MakeCommand[m] = k;
             libCCAI_port_MakeProductOf[m] = made;
             libCCAI_port_MakeOwnerOf[m] = type;
+            libCCAI_port_MakeBatchSize[m] = 0;
             libCCAI_port_MakeTimeOf[m] = CeilingI(StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, abil, path + ".Time", c_playerAny)));
             // No time on the entry: the engine takes the unit's own BuildTime (Hyperwar: every entry has none, so every
             // structure counted as one second; an Orc burrow ordered before the last one was begun, seven at 28/86, 24.11.2026).
@@ -608,11 +654,11 @@ void libCCAI_port_ReadMakesPass(int type) {
                 // A carrier maker: the unit it trains deploys into a structure, which is what the entry makes.
                 w = 0;
                 if (libCCAI_port_TypeCarrier[type]) { w = libCCAI_port_TypeOf(libCCAI_port_DeployTarget(libCCAI_port_TypeName[made])); }
-                else if (inferredCarrier) { w = libCCAI_port_TypeOf(libCCAI_port_TrainDeployTarget(abil, path, product)); }
-                if (w != 0) {
+                else if (inferredCarrier) { w = libCCAI_port_TypeOf(libCCAI_port_TrainDeployTarget(abil, path, product, false)); }
+                if (libCCAI_port_MakeCarrierRecipe(m, w, false)) {
                     if (inferredCarrier) { libCCAI_port_TypeCarrierInferred[type] = true; }
-                    libCCAI_port_MakeCarrierRecipe(m, w);
                 }
+                else { libCCAI_port_ReadTrainBatch(m, abil, path, products); }
             }
             else {
                 libCCAI_port_MakeKindOf[m] = libCCAI_MAKE_Build;
@@ -647,6 +693,7 @@ void libCCAI_port_ReadMakesPass(int type) {
             libCCAI_port_MakeCommand[m] = k;
             libCCAI_port_MakeProductOf[m] = made;
             libCCAI_port_MakeOwnerOf[m] = type;
+            libCCAI_port_MakeBatchSize[m] = 0;
             // A warp-in comes again after its cooldown or charge, not after its few seconds of warping (5 s for a
             // Keiron unit made the core plan supply for a unit every 5 s a citadel: twelve supply structures at 37 of
             // 126 used, k2_Keiron); with neither in the catalog (charges given by structures) 12 s stands for it.
@@ -777,8 +824,8 @@ int libCCAI_port_ExpansionRecipe(int maker, int hall) {
         if (CatalogEntryClass(c_gameCatalogAbil, ability) != c_classIdCAbilTrain) { continue; }
         if (libCCAI_port_TrainDeployTarget(ability,
             libCCAI_port_ProductionInfo(c_classIdCAbilTrain, libCCAI_port_MakeCommand[recipe]),
-            libCCAI_port_TypeName[product]) != libCCAI_port_TypeName[hall]) { continue; }
-        libCCAI_port_MakeCarrierRecipe(recipe, hall);
+            libCCAI_port_TypeName[product], true) != libCCAI_port_TypeName[hall]) { continue; }
+        libCCAI_port_MakeCarrierRecipe(recipe, hall, true);
         libCCAI_port_TypeCarrierInferred[maker] = true;
         return entry;
     }
@@ -1213,6 +1260,15 @@ bool libCCAI_port_UnitBusy(int uid) {
     }
     return UnitQueueGetProperty(u, c_unitQueuePropertyUsed) > 0;
 }
+bool libCCAI_port_UnitBuildCommitted(int uid) {
+    unit u;
+    string ability;
+    u = libCCAI_port_UnitBy(uid);
+    if (u == null || UnitOrderCount(u) == 0) { return false; }
+    ability = AbilityCommandGetAbility(OrderGetAbilityCommand(UnitOrder(u, 0)));
+    return ability != null && ability != "" && CatalogEntryIsValid(c_gameCatalogAbil, ability) &&
+        CatalogEntryClass(c_gameCatalogAbil, ability) == c_classIdCAbilBuild;
+}
 int libCCAI_port_UnitQueue(int uid) {
     unit u;
     u = libCCAI_port_UnitBy(uid);
@@ -1267,8 +1323,15 @@ bool libCCAI_port_TrainStarted(int uid) {
     return libCCAI_port_TrainAppendVisible[uid] ||
         queued > libCCAI_port_TrainAppendBase[uid];
 }
-// To confirm: the first thing in the first queue slot is item 1 of slot 1, and what a larva
-// became (an egg) keeps the larva's unit and shows its product here.
+// A deferred capability order is outside the native queue.
+int libCCAI_port_UnitDeferredTraining(int uid) {
+    unit u;
+    u = libCCAI_port_UnitBy(uid);
+    if (u == null || !libCCAI_port_DeferredPending(uid, u)) { return 0; }
+    return libCCAI_port_DeferredProduct[uid];
+}
+
+// The first item in the first queue slot. A larva that became an egg keeps the unit and shows its product here.
 int libCCAI_port_UnitMaking(int uid) {
     unit u;
     u = libCCAI_port_UnitBy(uid);
@@ -1276,6 +1339,11 @@ int libCCAI_port_UnitMaking(int uid) {
     if (libCCAI_port_DeferredPending(uid, u)) { return libCCAI_port_DeferredProduct[uid]; }
     if (UnitQueueGetProperty(u, c_unitQueuePropertyUsed) == 0) { return 0; }
     return libCCAI_port_TypeOf(UnitQueueItemGet(u, 1, 1));
+}
+
+int libCCAI_port_IncompleteUnitCount(int player, int type) {
+    if (!libCCAI_port_TypeKnown(type)) { return 0; }
+    return TechTreeUnitCount(player, libCCAI_port_TypeName[type], c_techCountIncompleteOnly);
 }
 // Look past the front item and across parallel lanes, including deferred production.
 bool libCCAI_port_TrainHas(int uid, int type) {
@@ -1389,20 +1457,81 @@ fixed libCCAI_port_Blocker(int i, int what) {
 // to build a hall: refused 216 times in a game, while the same order through the API succeeds).
 int[16] libCCAI_port_OpeningRow;
 int libCCAI_port_OpeningPlayer;
+bool[16] libCCAI_port_MacroOrderTrace;
+int[16] libCCAI_port_MacroAcceptedOrders;
+
+bool libCCAI_port_RepeatOrder(unit u, order command) {
+    order current;
+    point oldPoint;
+    point newPoint;
+    int target;
+    if (UnitOrderCount(u) == 0) { return false; }
+    current = UnitOrder(u, 0);
+    if (current == null || OrderGetAbilityCommand(current) != OrderGetAbilityCommand(command)) { return false; }
+    target = OrderGetTargetType(command);
+    if (OrderGetTargetType(current) != target) { return false; }
+    if (target == c_orderTargetUnit) { return OrderGetTargetUnit(current) == OrderGetTargetUnit(command); }
+    if (target == c_orderTargetItem) { return OrderGetTargetItem(current) == OrderGetTargetItem(command); }
+    if (target != c_orderTargetPoint) { return target == c_orderTargetNone; }
+    oldPoint = OrderGetTargetPoint(current);
+    newPoint = OrderGetTargetPoint(command);
+    return oldPoint != null && newPoint != null &&
+        PointGetX(oldPoint) == PointGetX(newPoint) && PointGetY(oldPoint) == PointGetY(newPoint);
+}
+// A faction may temporarily own a unit's queue, including ordinary move orders.
+int[16] libCCAI_port_BusyCount;
+string[128] libCCAI_port_BusyLink;
+string[128] libCCAI_port_BusyCharge;
+string[128] libCCAI_port_BusyReturn;
+string[128] libCCAI_port_BusyMode;
+// Set by Forms when a profile mode has a timed preparation behavior.
+string[128] libCCAI_port_BusyEquip;
+bool libCCAI_port_ExternalBusy(unit u) {
+    int p;
+    int i;
+    string ability;
+    abilcmd command;
+    if (u == null) { return false; }
+    p = UnitGetOwner(u);
+    if (p < 1 || p > 15) { return false; }
+    for (i = 0; i < libCCAI_port_BusyCount[p]; i += 1) {
+        if (libCCAI_port_BusyEquip[p * 8 + i] != "" &&
+            UnitBehaviorCount(u, libCCAI_port_BusyEquip[p * 8 + i]) > 0) { return true; }
+        if (UnitBehaviorCount(u, libCCAI_port_BusyLink[p * 8 + i]) == 0) { continue; }
+        // An inactive magazine can be deliberately drained by a loadout switch.
+        if (libCCAI_port_BusyMode[p * 8 + i] != "" &&
+            UnitBehaviorCount(u, libCCAI_port_BusyMode[p * 8 + i]) == 0) { continue; }
+        ability = libCCAI_port_BusyCharge[p * 8 + i];
+        if (ability == "") { return true; }
+        if (!UnitAbilityExists(u, ability)) { continue; }
+        command = AbilityCommand(ability, 0);
+        if (UnitAbilityChargeInfo(u, command, c_unitAbilChargeCountLeft) <
+            UnitAbilityChargeInfo(u, command, c_unitAbilChargeCountMax)) { return true; }
+    }
+    return false;
+}
+
 bool libCCAI_port_Issue(unit u, order command, int queue) {
     int player;
     int minerals;
     int gas;
     abilcmd ability;
     bool trace;
+    bool countOrder;
+    int owner;
     if (u == null || command == null) { return false; }
+    if (queue == c_orderQueueReplace && libCCAI_port_ExternalBusy(u)) { return false; }
+    owner = UnitGetOwner(u);
     player = libCCAI_port_OpeningPlayer;
-    trace = player > 0 && UnitGetOwner(u) == player;
+    trace = player > 0 && owner == player;
+    countOrder = owner >= 1 && owner <= 15 && libCCAI_port_MacroOrderTrace[owner] &&
+        (queue != c_orderQueueReplace || !libCCAI_port_RepeatOrder(u, command));
     if (trace) {
         minerals = PlayerGetPropertyInt(player, c_playerPropMinerals);
         gas = PlayerGetPropertyInt(player, c_playerPropVespene);
     }
     if (!UnitIssueOrder(u, command, queue)) { return false; }
+    if (countOrder) { libCCAI_port_MacroAcceptedOrders[owner] += 1; }
     if (trace) {
         ability = OrderGetAbilityCommand(command);
         TriggerDebugOutput(1, StringToText("VISE OPEN order player=" + IntToString(player) +
@@ -1419,6 +1548,15 @@ bool libCCAI_port_Issue(unit u, order command, int queue) {
 }
 bool libCCAI_port_Give(unit u, order command) {
     return libCCAI_port_Issue(u, command, c_orderQueueReplace);
+}
+bool libCCAI_port_CanReachResource(int uid, int resource, int extractor) {
+    unit worker;
+    unit target;
+    worker = libCCAI_port_UnitBy(uid);
+    if (worker == null || resource < 0 || resource >= libCCAI_port_ResourceTotal) { return false; }
+    target = libCCAI_port_Resources[resource];
+    if (extractor >= 0) { target = libCCAI_port_UnitBy(extractor); }
+    return target != null && UnitIsAlive(target) && UnitPathableToUnit(worker, target, 1.5, 1024.0);
 }
 // To confirm: command 0 of a harvest ability is "gather", and a worker sent to a gas node must
 // be given the structure standing on it, not the geyser underneath.
@@ -1556,7 +1694,7 @@ int libCCAI_port_MakeOut(unit u, int type) {
 }
 // The type of the structure a maker has prepared and can place now; 0 when it holds none, or
 // the one it holds is still being built.
-int libCCAI_port_UnitHolding(int uid) {
+int libCCAI_port_UnitMarkedProduct(int uid, bool complete) {
     unit u;
     int type;
     int i;
@@ -1574,13 +1712,16 @@ int libCCAI_port_UnitHolding(int uid) {
     n = UnitBehaviorCountAll(u);
     for (i = 1; i <= n; i += 1) {
         behavior = UnitBehaviorGet(u, i);
-        at = StringFind(behavior, "@ConstructionCompleted", c_stringCase);
+        if (complete) { at = StringFind(behavior, "@ConstructionCompleted", c_stringCase); }
+        else { at = StringFind(behavior, "@ConstructionInProgress", c_stringCase); }
         if (at <= 1) { continue; }
         type = libCCAI_port_TypeOf(StringSub(behavior, 1, at - 1));
-        if (type != 0 && libCCAI_port_ChargeFull(u, libCCAI_port_MakeOut(u, type))) { return type; }
+        if (type != 0 && (!complete || libCCAI_port_ChargeFull(u, libCCAI_port_MakeOut(u, type)))) { return type; }
     }
     return 0;
 }
+int libCCAI_port_UnitHolding(int uid) { return libCCAI_port_UnitMarkedProduct(uid, true); }
+int libCCAI_port_UnitPreparing(int uid) { return libCCAI_port_UnitMarkedProduct(uid, false); }
 // A structure its maker has to prepare first: 0 it is ready (or needs no preparing), place it now;
 // 1 it is being prepared, or preparing was just ordered; 2 the maker would not start, or is busy
 // with another structure (it prepares one at a time and must place it before the next).
@@ -1818,18 +1959,91 @@ int libCCAI_port_FindWarpCommand(string ability, string product) {
     DataTableSetInt(true, key, -1);
     return -1;
 }
-bool libCCAI_port_WarpCanCommand(unit u, int product, string ability, int command) {
+// Quote the same route as OrderTrainRecipe, including automatic unit requests and warp-in.
+int libCCAI_port_TrainBatch(int uid, int type, int maker, int entry) {
+    unit u;
+    int recipe;
+    int own;
+    string warp;
+    u = libCCAI_port_UnitBy(uid);
+    if (u == null) { return 0; }
+    own = libCCAI_port_TypeOf(UnitGetType(u));
+    libCCAI_port_ReadMakes(own);
+    recipe = -1;
+    if (entry >= 0 && own == maker) {
+        recipe = libCCAI_port_MakeAt(maker, entry);
+        if (recipe < 0 || libCCAI_port_MakeKindOf[recipe] != libCCAI_MAKE_Train ||
+            libCCAI_port_MakeProductOf[recipe] != type) { return 0; }
+    }
+    if (recipe < 0) {
+        warp = libCCAI_port_TypeWarpAbil[own];
+        if (warp != null && warp != "" && libCCAI_port_FindWarpCommand(warp, libCCAI_port_TypeName[type]) >= 0) { return 0; }
+        recipe = libCCAI_port_MakeFind(own, type, libCCAI_MAKE_Train);
+    }
+    if (recipe >= 0 && libCCAI_port_MakeBatchSize[recipe] > 0) { return recipe + 1; }
+    return 0;
+}
+int libCCAI_port_TrainBatchCost(int batch, int perUnit, int kind) {
+    if (batch == 0) { return perUnit; }
+    if (kind == 0) { return libCCAI_port_MakeCostAOf[batch - 1]; }
+    return libCCAI_port_MakeCostBOf[batch - 1];
+}
+int libCCAI_port_TrainBatchSupply(int batch, int perUnit) {
+    if (batch == 0) { return perUnit; }
+    return libCCAI_port_MakeBatchSupply[batch - 1];
+}
+int libCCAI_port_TrainBatchCount(int batch, int type) {
+    string ability;
+    string path;
+    string name;
+    int recipe;
+    int i;
+    int count;
+    if (batch == 0) { return 1; }
+    recipe = batch - 1;
+    ability = libCCAI_port_MakeAbil[recipe];
+    path = libCCAI_port_ProductionInfo(c_classIdCAbilTrain, libCCAI_port_MakeCommand[recipe]) + ".Unit[";
+    name = libCCAI_port_TypeName[type];
+    count = 0;
+    for (i = 0; i < libCCAI_port_MakeBatchSize[recipe]; i += 1) {
+        if (CatalogFieldValueGet(c_gameCatalogAbil, ability, path + IntToString(i) + "]", c_playerAny) == name) { count += 1; }
+    }
+    return count;
+}
+bool libCCAI_port_WarpCanCommand(unit u, int product, string ability, int command, bool recordStarvation) {
     abilcmd ac;
     ac = AbilityCommand(ability, command);
     if (UnitCheckAbilCmdState(u, ac, c_cmdStateHasCharges) &&
         UnitAbilityChargeInfo(u, ac, c_unitAbilChargeCountLeft) <
         UnitAbilityChargeInfo(u, ac, c_unitAbilChargeCountUse)) {
-        libCCAI_port_RememberWarpStarvation(UnitGetOwner(u), product, ability, command);
+        if (recordStarvation) { libCCAI_port_RememberWarpStarvation(UnitGetOwner(u), product, ability, command); }
         return false;
     }
     return !UnitCheckAbilCmdState(u, ac, c_cmdStateCooldown);
 }
-bool libCCAI_port_TrainRecipeReady(int uid, int maker, int entry) {
+// Read player-specific restrictions at order time. Triggers can change them during play.
+// The engine remains authoritative for disabled commands and multi-product orders.
+bool libCCAI_port_AtProduceCap(int player, int product) {
+    string id;
+    string alias;
+    int limit;
+    int i;
+    int n;
+    if (!libCCAI_port_TypeKnown(product)) { return false; }
+    id = libCCAI_port_TypeName[product];
+    limit = TechTreeGetProduceCap(player, id, c_techCatUnit);
+    if (limit > 0 && TechTreeUnitCount(player, id, c_techCountQueuedOrBetter) >= limit) { return true; }
+    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, id), "TechAliasArray")) { return false; }
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "TechAliasArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        alias = CatalogFieldValueGet(c_gameCatalogUnit, id, "TechAliasArray[" + IntToString(i) + "]", c_playerAny);
+        if (alias == null || alias == "" || alias == id) { continue; }
+        limit = TechTreeGetProduceCap(player, alias, c_techCatUnit);
+        if (limit > 0 && TechTreeUnitAliasCount(player, alias, c_techCountQueuedOrBetter) >= limit) { return true; }
+    }
+    return false;
+}
+bool libCCAI_port_TrainRecipeCheck(int uid, int maker, int entry, bool recordStarvation) {
     unit u;
     int own;
     int recipe;
@@ -1838,19 +2052,23 @@ bool libCCAI_port_TrainRecipeReady(int uid, int maker, int entry) {
     string abil;
     u = libCCAI_port_UnitBy(uid);
     if (u == null) { return false; }
-    own = libCCAI_port_TypeOf(UnitGetType(u));
-    libCCAI_port_ReadMakes(own);
-    abil = libCCAI_port_TypeWarpAbil[own];
-    if (abil == null || abil == "") { return true; }
     recipe = libCCAI_port_MakeAt(maker, entry);
-    if (recipe < 0) { return false; }
+    if (recipe < 0 || libCCAI_port_MakeKindOf[recipe] != libCCAI_MAKE_Train) { return false; }
     product = libCCAI_port_MakeProductOf[recipe];
-    if (own == maker) {
-        if (libCCAI_port_MakeAbil[recipe] != abil) { return true; }
-        command = libCCAI_port_MakeCommand[recipe];
+    if (libCCAI_port_AtProduceCap(UnitGetOwner(u), product)) { return false; }
+    own = libCCAI_port_TypeOf(UnitGetType(u));
+    if (own != maker) { libCCAI_port_ReadMakes(own); }
+    abil = libCCAI_port_TypeWarpAbil[own];
+    if (abil != null && abil != "" && (own != maker || libCCAI_port_MakeAbil[recipe] == abil)) {
+        if (own == maker) { command = libCCAI_port_MakeCommand[recipe]; }
+        else { command = libCCAI_port_FindWarpCommand(abil, libCCAI_port_TypeName[product]); }
+        if (command >= 0) { return libCCAI_port_WarpCanCommand(u, product, abil, command, recordStarvation); }
     }
-    else { command = libCCAI_port_FindWarpCommand(abil, libCCAI_port_TypeName[product]); }
-    return command < 0 || libCCAI_port_WarpCanCommand(u, product, abil, command);
+    // As when issuing the order, a changed shape needs its own command for this product.
+    return own == maker || libCCAI_port_MakeFind(own, product, libCCAI_MAKE_Train) >= 0;
+}
+bool libCCAI_port_TrainRecipeReady(int uid, int maker, int entry) {
+    return libCCAI_port_TrainRecipeCheck(uid, maker, entry, true);
 }
 // Last configured training call: 0 none, 1 declined, 2 accepted, 3 blocked, 4 busy, 5 deferred.
 int[16] libCCAI_port_TrainCapabilityOutcome;
@@ -1905,6 +2123,7 @@ bool libCCAI_port_OrderTrainRecipe(int uid, int type, int maker, int entry) {
     point at;
     u = libCCAI_port_UnitBy(uid);
     if (u == null || libCCAI_port_DeferredPending(uid, u)) { return false; }
+    if (libCCAI_port_AtProduceCap(UnitGetOwner(u), type)) { return false; }
     libCCAI_port_TrainAppendBase[uid] = 0;
     libCCAI_port_TrainAppendVisible[uid] = false;
     // A maker in its warp-in shape (a warp gate) is counted as its first shape (a gateway) and
@@ -1942,7 +2161,7 @@ bool libCCAI_port_OrderTrainRecipe(int uid, int type, int maker, int entry) {
             if (UnitCheckAbilCmdState(u, AbilityCommand(abil, k), c_cmdStateMaxCharges)) { st += 512; }
             libCCAI_port_DbgWarpState = st;
             libCCAI_port_DbgWarpCharges = FloorI(UnitAbilityChargeInfo(u, AbilityCommand(abil, k), c_unitAbilChargeCountLeft));
-            if (!libCCAI_port_WarpCanCommand(u, type, abil, k)) { return false; }
+            if (!libCCAI_port_WarpCanCommand(u, type, abil, k, true)) { return false; }
             info = libCCAI_port_WarpInfo(k);
             nearby = libCCAI_port_WarpNearby(UnitGetOwner(u), type, at);
             charges = 0.0;
@@ -2023,6 +2242,7 @@ bool libCCAI_port_WarpChargeRecipe(int player, int maker, int product, int entry
         libCCAI_port_ChargeCommand[player] = DataTableGetInt(true, key + "/Command");
         return true;
     }
+    if (maker <= 0) { return false; }
     if (entry >= 0) { m = libCCAI_port_MakeAt(maker, entry); }
     else { m = libCCAI_port_MakeFind(maker, product, libCCAI_MAKE_Train); }
     if (m < 0 || libCCAI_port_MakeKindOf[m] != libCCAI_MAKE_Train ||
@@ -2184,7 +2404,7 @@ bool libCCAI_port_DeployMatches(unit core, order active, int type, point wanted)
     return target != null && DistanceBetweenPoints(target, wanted) <= 0.75;
 }
 // Positive means a core is preparing, moving or deploying. Negative means an available core refused this site.
-int libCCAI_port_ContinueCarrier(int player, int type, fixed x, fixed y) {
+int libCCAI_port_ContinueCarrierAt(int player, int type, fixed x, fixed y, int only) {
     unit core;
     order active;
     point wanted;
@@ -2201,6 +2421,7 @@ int libCCAI_port_ContinueCarrier(int player, int type, fixed x, fixed y) {
     refused = false;
     for (i = 0; i < count; i += 1) {
         c = libCCAI_port_UnitAt(player, i);
+        if (only >= 0 && c != only) { continue; }
         core = libCCAI_port_UnitBy(c);
         if (core == null || UnitGetType(core) != libCCAI_port_TypeName[type]) { continue; }
         libCCAI_port_DbgCoreSeen += 1;
@@ -2218,7 +2439,7 @@ int libCCAI_port_ContinueCarrier(int player, int type, fixed x, fixed y) {
         if (libCCAI_port_TypeDeployHere[type] && DistanceBetweenPoints(UnitGetPosition(core), wanted) > 0.75) {
             if (ability != "" && ability == libCCAI_port_TypeMove[type]) {
                 if (libCCAI_port_DeployMatches(core, active, type, wanted)) { return 1; }
-                continue;
+                if (only < 0) { continue; }
             }
             if (libCCAI_port_TypeMove[type] != null && libCCAI_port_TypeMove[type] != "" &&
                 libCCAI_port_Give(core, OrderTargetingPoint(AbilityCommand(libCCAI_port_TypeMove[type], 0), wanted))) { return 1; }
@@ -2233,6 +2454,9 @@ int libCCAI_port_ContinueCarrier(int player, int type, fixed x, fixed y) {
     if (refused) { return -1; }
     if (training) { return 1; }
     return 0;
+}
+int libCCAI_port_ContinueCarrier(int player, int type, fixed x, fixed y) {
+    return libCCAI_port_ContinueCarrierAt(player, type, x, y, -1);
 }
 int libCCAI_port_PlannedMake(unit u, int product, int kind, int maker, int entry) {
     int own;
@@ -2453,21 +2677,37 @@ bool libCCAI_port_OrderMove(int uid, fixed x, fixed y) {
 // Combat orders may defer while a tactical ability is at the front of a unit's queue.
 const int libCCAI_port_TacticalWindow = 6;
 unit[4096] libCCAI_port_TacticalUnit;
-abilcmd[4096] libCCAI_port_TacticalCommand;
+order[4096] libCCAI_port_TacticalOrder;
 int[4096] libCCAI_port_TacticalUntil;
 
 bool libCCAI_port_TryTacticalOrder(int uid, unit u, order requested, int now) {
-    if (uid < 0 || uid >= 4096 || u == null || !UnitIssueOrder(u, requested, c_orderQueueAddToFront)) { return false; }
+    if (uid < 0 || uid >= 4096 || u == null || libCCAI_port_ExternalBusy(u) || !UnitIssueOrder(u, requested, c_orderQueueAddToFront)) { return false; }
     libCCAI_port_TacticalUnit[uid] = u;
-    libCCAI_port_TacticalCommand[uid] = OrderGetAbilityCommand(requested);
+    libCCAI_port_TacticalOrder[uid] = requested;
     libCCAI_port_TacticalUntil[uid] = now + libCCAI_port_TacticalWindow;
     return true;
 }
 
 bool libCCAI_port_TacticalBusy(int uid, unit u) {
+    order requested;
+    if (libCCAI_port_ExternalBusy(u)) { return true; }
     if (uid < 0 || uid >= 4096 || u == null || u != libCCAI_port_TacticalUnit[uid] ||
         libCCAI_port_Time() >= libCCAI_port_TacticalUntil[uid] || UnitOrderCount(u) == 0) { return false; }
-    return OrderGetAbilityCommand(UnitOrder(u, 0)) == libCCAI_port_TacticalCommand[uid];
+    requested = libCCAI_port_TacticalOrder[uid];
+    if (OrderGetTargetType(requested) == c_orderTargetPoint) { return libCCAI_port_RepeatOrder(u, requested); }
+    return OrderGetAbilityCommand(UnitOrder(u, 0)) == OrderGetAbilityCommand(requested);
+}
+
+bool libCCAI_port_KeepMove(int uid, fixed x, fixed y) {
+    unit fighter;
+    abilcmd move;
+    order command;
+    fighter = libCCAI_port_UnitBy(uid);
+    if (fighter == null || libCCAI_port_TacticalBusy(uid, fighter)) { return false; }
+    move = libCCAI_port_MoveCommand(libCCAI_port_TypeOf(UnitGetType(fighter)));
+    if (move == null) { return false; }
+    command = OrderTargetingPoint(move, Point(x, y));
+    return libCCAI_port_RepeatOrder(fighter, command) || libCCAI_port_Give(fighter, command);
 }
 
 // Go to a point fighting whatever is met on the way; a unit that cannot fight just walks.
@@ -2480,6 +2720,96 @@ bool libCCAI_port_OrderAttackTo(int uid, fixed x, fixed y) {
     if (attack == null) { return libCCAI_port_OrderMove(uid, x, y); }
     return libCCAI_port_Give(u, OrderTargetingPoint(attack, Point(x, y)));
 }
+
+// Retry with the army's current destination after a tactical order releases this unit.
+unit[4096] libCCAI_port_ArmyAttackDeferred;
+void libCCAI_port_ArmyAttackTrace(unit u, fixed x, fixed y, bool retrying) {
+    int player;
+    string state;
+    player = UnitGetOwner(u);
+    if (player < 1 || player > 15 || !libCCAI_port_MacroOrderTrace[player]) { return; }
+    state = "deferred";
+    if (retrying) { state = "resumed"; }
+    TriggerDebugOutput(1, StringToText("VISE ARMY " + state + " player=" + IntToString(player) +
+        " loop=" + IntToString(FixedToInt(GameGetMissionTime() * 16.0)) +
+        " tag=" + IntToString(UnitGetTag(u)) + " type=" + UnitGetType(u) +
+        " x=" + IntToString(FloorI(x)) + " y=" + IntToString(FloorI(y))), true);
+}
+
+// A profile can request a second search when the default return failed to
+// reserve service. Give autocast first refusal, then retry twice at most for
+// the same empty magazine. An accepted command is not a reservation.
+unit[4096] libCCAI_port_ReturnUnit;
+int[4096] libCCAI_port_ReturnDue;
+int[4096] libCCAI_port_ReturnAttempts;
+bool libCCAI_port_RetryEmpty(int uid, unit u) {
+    int p;
+    int i;
+    int k;
+    int now;
+    abilcmd command;
+    p = UnitGetOwner(u);
+    if (p < 1 || p > 15 || libCCAI_port_BusyCount[p] == 0) { return false; }
+    for (i = 0; i < libCCAI_port_BusyCount[p]; i += 1) {
+        k = p * 8 + i;
+        if (libCCAI_port_BusyReturn[k] == "" || libCCAI_port_BusyReturn[k] == null) { continue; }
+        if (libCCAI_port_BusyMode[k] != "" && UnitBehaviorCount(u, libCCAI_port_BusyMode[k]) == 0) { continue; }
+        if (!UnitAbilityExists(u, libCCAI_port_BusyCharge[k]) || !UnitAbilityExists(u, libCCAI_port_BusyReturn[k])) { continue; }
+        command = AbilityCommand(libCCAI_port_BusyCharge[k], 0);
+        if (UnitAbilityChargeInfo(u, command, c_unitAbilChargeCountMax) <= 0.0 ||
+            UnitAbilityChargeInfo(u, command, c_unitAbilChargeCountLeft) > 0.0) { continue; }
+        if (libCCAI_port_TacticalBusy(uid, u)) {
+            libCCAI_port_ReturnUnit[uid] = null;
+            return false;
+        }
+        now = libCCAI_port_Time();
+        if (libCCAI_port_ReturnUnit[uid] != u) {
+            libCCAI_port_ReturnUnit[uid] = u;
+            libCCAI_port_ReturnDue[uid] = now + 3;
+            libCCAI_port_ReturnAttempts[uid] = 0;
+        }
+        if (now < libCCAI_port_ReturnDue[uid]) { return true; }
+        if (libCCAI_port_ReturnAttempts[uid] >= 2) { return false; }
+        libCCAI_port_ReturnAttempts[uid] += 1;
+        libCCAI_port_ReturnDue[uid] = now + 3;
+        command = AbilityCommand(libCCAI_port_BusyReturn[k], 0);
+        if (UnitOrderCount(u) == 0 || OrderGetAbilityCommand(UnitOrder(u, 0)) != command) {
+            libCCAI_port_Give(u, Order(command));
+        }
+        return true;
+    }
+    libCCAI_port_ReturnUnit[uid] = null;
+    return false;
+}
+
+void libCCAI_port_ArmyAttackTo(int uid, fixed x, fixed y, bool refresh) {
+    unit u;
+    bool retrying;
+    if (uid < 0 || uid >= 4096) { return; }
+    u = libCCAI_port_UnitBy(uid);
+    if (u == null || (!refresh && libCCAI_port_ArmyAttackDeferred[uid] != null && libCCAI_port_ArmyAttackDeferred[uid] != u)) {
+        libCCAI_port_ArmyAttackDeferred[uid] = null;
+        return;
+    }
+    retrying = libCCAI_port_ArmyAttackDeferred[uid] == u;
+    if (libCCAI_port_RetryEmpty(uid, u)) {
+        if (!retrying) { libCCAI_port_ArmyAttackTrace(u, x, y, false); }
+        libCCAI_port_ArmyAttackDeferred[uid] = u;
+        return;
+    }
+    // An unchanged waypoint can still need service, but must not spam attacks.
+    if (!refresh && !retrying) { return; }
+    if (libCCAI_port_OrderAttackTo(uid, x, y)) {
+        if (retrying) { libCCAI_port_ArmyAttackTrace(u, x, y, true); }
+    }
+    else if (libCCAI_port_TacticalBusy(uid, u)) {
+        if (!retrying) { libCCAI_port_ArmyAttackTrace(u, x, y, false); }
+        libCCAI_port_ArmyAttackDeferred[uid] = u;
+        return;
+    }
+    libCCAI_port_ArmyAttackDeferred[uid] = null;
+}
+
 // Attack a blocker (a neutral rock is not hit by an attack-move).
 bool libCCAI_port_OrderHit(int uid, int blocker) {
     unit u;
@@ -2494,6 +2824,8 @@ bool libCCAI_port_OrderHit(int uid, int blocker) {
 fixed[128] libCCAI_port_SeenXOf;
 fixed[128] libCCAI_port_SeenYOf;
 int[128] libCCAI_port_SeenTypeOf;
+int[128] libCCAI_port_SeenTagOf;
+unit[128] libCCAI_port_SeenUnitOf;
 bool[128] libCCAI_port_SeenStructureOf;
 bool[128] libCCAI_port_SeenFliesOf;
 // Buckets in priority order: combat units, structures, workers, other mobile units.
@@ -2532,15 +2864,35 @@ int libCCAI_port_SeenSlot(int seen, int kind) {
     }
     return slot;
 }
-bool libCCAI_port_EnemyVisible(int player, unit u, unitfilter visible) {
+bool libCCAI_port_ContactVisible(int player, unit u, unitfilter visible, bool requireAlive) {
     bool direct;
     if (u == null) { return false; }
     direct = UnitFilterMatch(u, player, visible);
     if (!direct && !VisIsVisibleForPlayer(player, UnitGetPosition(u))) { return false; }
-    if (!UnitIsAlive(u) || UnitTestState(u, c_unitStateHidden) || UnitTestState(u, c_unitStateInsideTransport)) { return false; }
+    if ((requireAlive && !UnitIsAlive(u)) || UnitTestState(u, c_unitStateHidden) || UnitTestState(u, c_unitStateInsideTransport)) { return false; }
     // Some mod units fail the native visible filter in clear vision.
     // Terrain vision can recover normal contacts, but cannot reveal concealed units.
     return direct || (!UnitTestState(u, c_unitStateCloaked) && !UnitTestState(u, c_unitStateBuried));
+}
+bool libCCAI_port_EnemyVisible(int player, unit u, unitfilter visible) {
+    return libCCAI_port_ContactVisible(player, u, visible, true);
+}
+
+bool libCCAI_port_OrderAttackSeen(int uid, int index) {
+    unit u;
+    unit target;
+    abilcmd attack;
+    order command;
+    u = libCCAI_port_UnitBy(uid);
+    if (u == null || index < 0 || index >= 128 || libCCAI_port_TacticalBusy(uid, u)) { return false; }
+    target = libCCAI_port_SeenUnitOf[index];
+    if (!libCCAI_port_EnemyVisible(UnitGetOwner(u), target, UnitFilter(1 << c_targetFilterVisible, 0, 0, 0))) { return false; }
+    attack = libCCAI_port_AttackCommand(libCCAI_port_TypeOf(UnitGetType(u)));
+    if (attack == null) { return false; }
+    command = OrderTargetingUnit(attack, target);
+    if (!libCCAI_port_RepeatOrder(u, command) && !libCCAI_port_Give(u, command)) { return false; }
+    libCCAI_port_ArmyAttackDeferred[uid] = null;
+    return true;
 }
 // Local tactics use the same contact rules as SeenRefresh, including terrain vision for normal units.
 unitgroup libCCAI_port_VisibleEnemies(int player, region area, int required, int excluded) {
@@ -2560,6 +2912,43 @@ unitgroup libCCAI_port_VisibleEnemies(int player, region area, int required, int
         if (libCCAI_port_EnemyVisible(player, u, visible)) { UnitGroupAdd(contacts, u); }
     }
     return contacts;
+}
+// The caller can see the remembered position. Return zero for no visible structure, or -1 for an unknown type.
+int libCCAI_port_VisibleStructureAt(int player, fixed x, fixed y) {
+    point at;
+    unitgroup group;
+    unitfilter visible;
+    unitfilter structure;
+    unit u;
+    string id;
+    string nearest;
+    int i;
+    int count;
+    int type;
+    fixed distance;
+    fixed best;
+    at = Point(x, y);
+    group = UnitGroupAlliance(player, c_unitAllianceEnemy, RegionCircle(at, 2.0),
+        UnitFilter(0, 0, 1 << c_targetFilterMissile, 1 << (c_targetFilterDead - 32)), 0);
+    visible = UnitFilter(1 << c_targetFilterVisible, 0, 0, 0);
+    structure = UnitFilter(1 << c_targetFilterStructure, 0, 0, 0);
+    nearest = "";
+    best = 2.0;
+    count = UnitGroupCount(group, c_unitCountAll);
+    for (i = 1; i <= count; i += 1) {
+        u = UnitGroupUnit(group, i);
+        if (!libCCAI_port_EnemyVisible(player, u, visible)) { continue; }
+        id = UnitGetType(u);
+        if (!UnitTypeTestAttribute(id, c_unitAttributeStructure) && !UnitFilterMatch(u, player, structure)) { continue; }
+        distance = DistanceBetweenPoints(at, UnitGetPosition(u));
+        if (distance >= best) { continue; }
+        nearest = id;
+        best = distance;
+    }
+    if (nearest == "") { return 0; }
+    type = libCCAI_port_TypeOf(nearest);
+    if (type <= 0) { return -1; }
+    return type;
 }
 bool libCCAI_port_SightFlies(unit u, int type) {
     return UnitTestPlane(u, c_planeAir) &&
@@ -2607,6 +2996,8 @@ int libCCAI_port_SeenRefresh(int player) {
         libCCAI_port_SeenXOf[slot] = PointGetX(at);
         libCCAI_port_SeenYOf[slot] = PointGetY(at);
         libCCAI_port_SeenTypeOf[slot] = type;
+        libCCAI_port_SeenTagOf[slot] = UnitGetTag(u);
+        libCCAI_port_SeenUnitOf[slot] = u;
         libCCAI_port_SeenStructureOf[slot] = structure;
         libCCAI_port_SeenFliesOf[slot] = libCCAI_port_SightFlies(u, type);
         if (seen < 128) { seen += 1; }
@@ -2621,6 +3012,7 @@ int libCCAI_port_SeenRefresh(int player) {
 fixed libCCAI_port_SeenX(int index) { return libCCAI_port_SeenXOf[index]; }
 fixed libCCAI_port_SeenY(int index) { return libCCAI_port_SeenYOf[index]; }
 int libCCAI_port_SeenType(int index) { return libCCAI_port_SeenTypeOf[index]; }
+int libCCAI_port_SeenTag(int index) { return libCCAI_port_SeenTagOf[index]; }
 bool libCCAI_port_SeenStructure(int index) { return libCCAI_port_SeenStructureOf[index]; }
 // A maker that holds a prepared structure (or unit) lets it out. These never start a preparation:
 // told to "build" instead, a maker whose mark had just gone would prepare the same thing again,
@@ -2820,6 +3212,7 @@ fixed[2048] libCCAI_port_TypeDpsA;
 // Best DPS against ground/air armored, then ground/air light targets.
 fixed[8192] libCCAI_port_TypeDpsByTrait;
 int[2048] libCCAI_port_TypeLife;
+fixed[2048] libCCAI_port_TypeMoveSpeed;
 // The best weapon's range and one hit's damage (before armour), and the type's armour.
 fixed[2048] libCCAI_port_TypeRange;
 fixed[4096] libCCAI_port_ThreatRange;
@@ -2827,6 +3220,81 @@ fixed[4096] libCCAI_port_DpsRange;
 fixed[4096] libCCAI_port_SplashRange;
 fixed[2048] libCCAI_port_TypeHitDamage;
 int[2048] libCCAI_port_TypeArmor;
+bool[2048] libCCAI_port_TypeLockedWeapons;
+bool libCCAI_port_WeaponLocked(int player, string id, int index, string weapon) {
+    string field;
+    string buff;
+    int i;
+    int j;
+    int n;
+    int m;
+    field = "WeaponArray[" + IntToString(index) + "].Options[Disabled]";
+    if (CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, id), field) &&
+        StringToInt(CatalogFieldValueGet(c_gameCatalogUnit, id, field, player)) != 0) { return true; }
+    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogWeapon, weapon), "Options") ||
+        StringToInt(CatalogFieldValueGet(c_gameCatalogWeapon, weapon, "Options[Disabled]", player)) == 0) { return false; }
+    // Production uses the permanent starting loadout, before any mode switch.
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "BehaviorArray", player);
+    for (i = 0; i < n; i += 1) {
+        buff = CatalogFieldValueGet(c_gameCatalogUnit, id, "BehaviorArray[" + IntToString(i) + "].Link", player);
+        if (buff == null || buff == "" || !CatalogEntryIsValid(c_gameCatalogBehavior, buff) ||
+            !CatalogFieldExists(CatalogEntryScope(c_gameCatalogBehavior, buff), "Modification.WeaponEnableArray")) { continue; }
+        m = CatalogFieldValueCount(c_gameCatalogBehavior, buff, "Modification.WeaponEnableArray", player);
+        if (m == 0 || CatalogFieldValueCount(c_gameCatalogBehavior, buff, "DisableValidatorArray", player) > 0 ||
+            CatalogFieldValueCount(c_gameCatalogBehavior, buff, "RemoveValidatorArray", player) > 0 ||
+            StringToFixed(CatalogFieldValueGet(c_gameCatalogBehavior, buff, "Duration", player)) != 0.0) { continue; }
+        for (j = 0; j < m; j += 1) {
+            if (CatalogFieldValueGet(c_gameCatalogBehavior, buff, "Modification.WeaponEnableArray[" + IntToString(j) + "]", player) == weapon) { return false; }
+        }
+    }
+    return true;
+}
+int libCCAI_port_WeaponPlanes(string filters) {
+    int cut;
+    int planes;
+    string required;
+    string excluded;
+    cut = StringFind(filters, ";", c_stringCase);
+    required = filters;
+    excluded = "";
+    if (cut > 0) {
+        required = StringSub(filters, 1, cut - 1);
+        excluded = StringSub(filters, cut + 1, StringLength(filters));
+    }
+    planes = 0;
+    if (StringFind(excluded, "Ground", c_stringNoCase) < 1 && StringFind(required, "Air", c_stringNoCase) < 1) { planes += 1; }
+    if (StringFind(excluded, "Air", c_stringNoCase) < 1 && StringFind(required, "Ground", c_stringNoCase) < 1) { planes += 2; }
+    return planes;
+}
+// Cache the last exact opponent per product. Aliases can name unrelated variants.
+int[2048] libCCAI_port_MatchFoe;
+int[2048] libCCAI_port_MatchScore;
+int libCCAI_port_TypeMatchup(int type, int foe) {
+    string id;
+    int i;
+    int n;
+    int score;
+    if (type <= 0 || foe <= 0) { return 0; }
+    if (libCCAI_port_MatchFoe[type] == foe) { return libCCAI_port_MatchScore[type]; }
+    id = libCCAI_port_TypeName[type];
+    score = 0;
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "GlossaryStrongArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        if (CatalogFieldValueGet(c_gameCatalogUnit, id, "GlossaryStrongArray[" + IntToString(i) + "]", c_playerAny) == libCCAI_port_TypeName[foe]) {
+            score = 1;
+        }
+    }
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "GlossaryWeakArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        if (CatalogFieldValueGet(c_gameCatalogUnit, id, "GlossaryWeakArray[" + IntToString(i) + "]", c_playerAny) == libCCAI_port_TypeName[foe]) {
+            score -= 1;
+            break;
+        }
+    }
+    libCCAI_port_MatchFoe[type] = foe;
+    libCCAI_port_MatchScore[type] = score;
+    return score;
+}
 int libCCAI_port_TypeHits(int type) {
     int i;
     int k;
@@ -2859,7 +3327,6 @@ int libCCAI_port_TypeHits(int type) {
     string field;
     string link;
     string filters;
-    string required;
     string excluded;
     if (!libCCAI_port_TypeKnown(type)) { return 0; }
     if (libCCAI_port_TypeHitsOf[type] != 0) { return libCCAI_port_TypeHitsOf[type] - 256; }
@@ -2872,6 +3339,7 @@ int libCCAI_port_TypeHits(int type) {
     libCCAI_port_TypeDpsA[type] = 0.0;
     slot = type * 4;
     libCCAI_port_TypeLife[type] = CatalogFieldValueGetAsInt(c_gameCatalogUnit, id, "LifeMax", c_playerAny) + CatalogFieldValueGetAsInt(c_gameCatalogUnit, id, "ShieldsMax", c_playerAny);
+    libCCAI_port_TypeMoveSpeed[type] = StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, id, "Speed", c_playerAny));
     libCCAI_port_TypeArmor[type] = CatalogFieldValueGetAsInt(c_gameCatalogUnit, id, "LifeArmor", c_playerAny);
     libCCAI_port_TypeRange[type] = 0.0;
     libCCAI_port_TypeHitDamage[type] = 0.0;
@@ -2880,16 +3348,13 @@ int libCCAI_port_TypeHits(int type) {
         for (i = 0; i < n; i += 1) {
             weapon = CatalogFieldValueGet(c_gameCatalogUnit, id, "WeaponArray[" + IntToString(i) + "].Link", c_playerAny);
             if (weapon == null || weapon == "" || !CatalogEntryIsValid(c_gameCatalogWeapon, weapon)) { continue; }
-            filters = CatalogFieldValueGet(c_gameCatalogWeapon, weapon, "TargetFilters", c_playerAny);
-            cut = StringFind(filters, ";", c_stringCase);
-            required = filters;
-            excluded = "";
-            if (cut > 0) {
-                required = StringSub(filters, 1, cut - 1);
-                excluded = StringSub(filters, cut + 1, StringLength(filters));
+            if (libCCAI_port_WeaponLocked(c_playerAny, id, i, weapon)) {
+                libCCAI_port_TypeLockedWeapons[type] = true;
+                continue;
             }
-            groundOk = StringFind(excluded, "Ground", c_stringCase) < 1 && StringFind(required, "Air", c_stringCase) < 1;
-            airOk = StringFind(excluded, "Air", c_stringCase) < 1 && StringFind(required, "Ground", c_stringCase) < 1;
+            cut = libCCAI_port_WeaponPlanes(CatalogFieldValueGet(c_gameCatalogWeapon, weapon, "TargetFilters", c_playerAny));
+            groundOk = cut % 2 == 1;
+            airOk = cut >= 2;
             if (groundOk && hits - (hits / 2) * 2 == 0) { hits += 1; }
             if (airOk && hits / 2 == 0) { hits += 2; }
             period = 0.0;
@@ -3025,6 +3490,30 @@ int libCCAI_port_TypeHits(int type) {
     libCCAI_port_TypeHitsOf[type] = hits + 256;
     return hits;
 }
+// Refresh only the production mask of a type with locked weapons. The base
+// combat cache must not inherit another player's research.
+int libCCAI_port_ProductionHits(int player, int type) {
+    int hits;
+    int i;
+    int n;
+    int planes;
+    string id;
+    string weapon;
+    hits = libCCAI_port_TypeHits(type);
+    if (!libCCAI_port_TypeKnown(type) || !libCCAI_port_TypeLockedWeapons[type]) { return hits; }
+    id = libCCAI_port_TypeName[type];
+    hits -= hits % 4;
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "WeaponArray", player);
+    for (i = 0; i < n; i += 1) {
+        weapon = CatalogFieldValueGet(c_gameCatalogUnit, id, "WeaponArray[" + IntToString(i) + "].Link", player);
+        if (weapon == null || weapon == "" || !CatalogEntryIsValid(c_gameCatalogWeapon, weapon) ||
+            libCCAI_port_WeaponLocked(player, id, i, weapon)) { continue; }
+        planes = libCCAI_port_WeaponPlanes(CatalogFieldValueGet(c_gameCatalogWeapon, weapon, "TargetFilters", player));
+        if (planes % 2 == 1 && hits % 2 == 0) { hits += 1; }
+        if (planes >= 2 && hits % 4 < 2) { hits += 2; }
+    }
+    return hits;
+}
 // How a type fights (PortRoles): read with its hits, once.
 fixed libCCAI_port_ThreatReach(int type, int plane) {
     if (!libCCAI_port_TypeKnown(type) || libCCAI_port_TypeHits(type) < 0) { return 0.0; }
@@ -3048,6 +3537,10 @@ int libCCAI_port_TypeFight(int type, int what) {
     if (what == 10 || what == 11) { return FixedToInt(libCCAI_port_SplashRange[type * 2 + what - 10] * 10.0); }
     if (what == 12 || what == 13) { return FixedToInt(libCCAI_port_DpsRange[type * 2 + what - 12] * 10.0); }
     return libCCAI_port_TypeLife[type];
+}
+fixed libCCAI_port_TypeSpeed(int type) {
+    if (!libCCAI_port_TypeKnown(type) || libCCAI_port_TypeHits(type) < 0) { return 0.0; }
+    return libCCAI_port_TypeMoveSpeed[type];
 }
 // Asked of the unit itself when it was seen (the catalog's plane flags counted ground units as
 // fliers: a very easy Terran showed "4 fliers" by minute 7).
@@ -3350,17 +3843,45 @@ int libCCAI_port_MakeCondForm(int type, int entry, int index) {
     if (libCCAI_port_CondKindOf[m * 4 + index] != libCCAI_COND_Have) { return 0; }
     return libCCAI_port_CondWhatOf[m * 4 + index];
 }
-// What changing a unit into another shape of its type costs: what the shape costs above the
-// plain type, or the shape's own cost when that is listed lower. Nothing: the change is not
-// paid for (it happens by itself, as a Dragons structure settling).
-int libCCAI_port_MorphCost(int from, int form, int kind) {
-    int a;
-    int b;
-    a = libCCAI_port_TypeCost(from, kind);
-    b = libCCAI_port_TypeCost(form, kind);
-    if (b >= a) { return b - a; }
-    return b;
+// An exact unit form from an OR branch. Zero ends the list; -1 skips an unresolved or non-unit branch.
+int libCCAI_port_MakeCondAlternativeForm(int type, int entry, int index, int alternative) {
+    int m;
+    int k;
+    int slot;
+    int form;
+    m = libCCAI_port_MakeAt(type, entry);
+    if (m < 0 || index < 0 || alternative < 0 || index >= libCCAI_port_MakeConds(type, entry)) { return 0; }
+    k = m * 4 + index;
+    if (alternative >= libCCAI_port_CondAltCount[k]) { return 0; }
+    slot = libCCAI_port_CondAltFirst[k] + alternative;
+    if (libCCAI_port_CondAltKind[slot] != libCCAI_COND_Have) { return -1; }
+    form = libCCAI_port_TypeByLink(libCCAI_port_CondAltName[slot]);
+    if (form <= 0) { return -1; }
+    return form;
 }
+
+// Call after CondMet fails. An alternative in the queue can satisfy the condition later.
+bool libCCAI_port_MakeCondAlternativePending(int player, int type, int entry, int index) {
+    int m;
+    int k;
+    int i;
+    int end;
+    string link;
+    m = libCCAI_port_MakeAt(type, entry);
+    if (m < 0 || index < 0 || index >= libCCAI_port_MakeConds(type, entry)) { return false; }
+    k = m * 4 + index;
+    end = libCCAI_port_CondAltFirst[k] + libCCAI_port_CondAltCount[k];
+    for (i = libCCAI_port_CondAltFirst[k]; i < end; i += 1) {
+        link = libCCAI_port_CondAltName[i];
+        if (libCCAI_port_CondAltKind[i] == libCCAI_COND_Upgrade) {
+            if (TechTreeUpgradeCount(player, link, c_techCountQueuedOrBetter) > 0) { return true; }
+        } else if (CatalogEntryIsValid(c_gameCatalogUnit, link)) {
+            if (TechTreeUnitCount(player, link, c_techCountQueuedOrBetter) > 0) { return true; }
+        } else if (TechTreeUnitAliasCount(player, link, c_techCountQueuedOrBetter) > 0) { return true; }
+    }
+    return false;
+}
+
 bool libCCAI_port_MorphBegun(int player, int form) {
     return libCCAI_port_TypeKnown(form) && TechTreeUnitCount(player, libCCAI_port_TypeName[form], c_techCountQueuedOrBetter) > 0;
 }
@@ -3393,6 +3914,49 @@ string libCCAI_port_MorphAbility(int from, int form) {
         }
     }
     return "";
+}
+
+// A morph that ignores unit costs can still have an explicit ability fee.
+int libCCAI_port_MorphCost(int from, int form, int kind) {
+    int a;
+    int b;
+    string ability;
+    ability = libCCAI_port_MorphAbility(from, form);
+    if (ability != "" && libCCAI_port_Flag(c_gameCatalogAbil, ability, "Flags[IgnoreUnitCost]")) {
+        if (kind == 0) {
+            return MaxI(0, CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "Cost.Resource[Minerals]", c_playerAny));
+        }
+        return MaxI(0, CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "Cost.Resource[Vespene]", c_playerAny));
+    }
+    a = libCCAI_port_TypeCost(from, kind);
+    b = libCCAI_port_TypeCost(form, kind);
+    if (b >= a) { return b - a; }
+    return b;
+}
+
+// The Stats section controls when the new structure can fight.
+int libCCAI_port_StructureMorphTime(int from, int form) {
+    int k;
+    int count;
+    fixed delay;
+    fixed duration;
+    string ability;
+    string path;
+    ability = libCCAI_port_MorphAbility(from, form);
+    count = libCCAI_port_MorphInfoCount(ability);
+    for (k = 0; k < count; k += 1) {
+        path = "InfoArray[" + IntToString(k) + "]";
+        if (CatalogFieldValueGet(c_gameCatalogAbil, ability, path + ".Unit", c_playerAny) != libCCAI_port_TypeName[form]) { continue; }
+        path = path + ".SectionArray[Stats]";
+        if (libCCAI_port_Flag(c_gameCatalogAbil, ability, path + ".UseBuildTimeArray[Delay]") ||
+            libCCAI_port_Flag(c_gameCatalogAbil, ability, path + ".UseBuildTimeArray[Duration]")) {
+            return CeilingI(StringToFixed(CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[form], "BuildTime", c_playerAny)));
+        }
+        delay = StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, ability, path + ".DurationArray[Delay]", c_playerAny));
+        duration = StringToFixed(CatalogFieldValueGet(c_gameCatalogAbil, ability, path + ".DurationArray[Duration]", c_playerAny));
+        return CeilingI(MaxF(0.0, delay) + MaxF(0.0, duration));
+    }
+    return 0;
 }
 
 // Ground range of the trainable type or a reversible combat form on the same plane.
@@ -3439,9 +4003,8 @@ int libCCAI_port_UnitExactType(int uid) {
 
 int[64] libCCAI_port_MorphQueue;
 int[64] libCCAI_port_MorphFirst;
-// First hop in a shortest structure-only morph path. Cache by the actual input and output
-// catalog types; the path excludes unpacked units and ordinary unit production.
-int libCCAI_port_StructureMorphNext(int from, int goal) {
+// Collect reachable structure forms, or stop at the first shortest path to a given goal.
+int libCCAI_port_WalkStructureMorphs(int from, int goal) {
     int head;
     int tail;
     int type;
@@ -3454,10 +4017,6 @@ int libCCAI_port_StructureMorphNext(int from, int goal) {
     int first;
     string id;
     string abil;
-    string key;
-    if (from == goal || !libCCAI_port_TypeIsStructure(from) || !libCCAI_port_TypeIsStructure(goal)) { return 0; }
-    key = "CCAI.morph." + IntToString(from) + "/" + IntToString(goal);
-    if (DataTableValueExists(true, key)) { return DataTableGetInt(true, key); }
     libCCAI_port_MorphQueue[0] = from;
     libCCAI_port_MorphFirst[0] = 0;
     tail = 1;
@@ -3468,14 +4027,13 @@ int libCCAI_port_StructureMorphNext(int from, int goal) {
         n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny);
         for (i = 0; i < n; i += 1) {
             abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
-            if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilMorph) { continue; }
-            entries = CatalogFieldValueCount(c_gameCatalogAbil, abil, "InfoArray", c_playerAny);
+            entries = libCCAI_port_MorphInfoCount(abil);
             for (j = 0; j < entries; j += 1) {
                 to = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[" + IntToString(j) + "].Unit", c_playerAny));
                 if (!libCCAI_port_TypeIsStructure(to)) { continue; }
                 first = libCCAI_port_MorphFirst[head];
                 if (first == 0) { first = to; }
-                if (to == goal) { DataTableSetInt(true, key, first); return first; }
+                if (to == goal) { return first; }
                 for (k = 0; k < tail; k += 1) { if (libCCAI_port_MorphQueue[k] == to) { break; } }
                 if (k == tail && tail < 64) {
                     libCCAI_port_MorphQueue[tail] = to;
@@ -3485,8 +4043,27 @@ int libCCAI_port_StructureMorphNext(int from, int goal) {
             }
         }
     }
-    DataTableSetInt(true, key, 0);
+    if (goal == 0) { return tail; }
     return 0;
+}
+
+int libCCAI_port_StructureMorphs(int from) {
+    if (!libCCAI_port_TypeIsStructure(from)) { return 0; }
+    return libCCAI_port_WalkStructureMorphs(from, 0);
+}
+int libCCAI_port_StructureMorphAt(int index) { return libCCAI_port_MorphQueue[index]; }
+
+// First hop in a shortest structure-only morph path. Cache by the actual input and output
+// catalog types; the path excludes unpacked units and ordinary unit production.
+int libCCAI_port_StructureMorphNext(int from, int goal) {
+    int first;
+    string key;
+    if (from == goal || !libCCAI_port_TypeIsStructure(from) || !libCCAI_port_TypeIsStructure(goal)) { return 0; }
+    key = "CCAI.morph." + IntToString(from) + "/" + IntToString(goal);
+    if (DataTableValueExists(true, key)) { return DataTableGetInt(true, key); }
+    first = libCCAI_port_WalkStructureMorphs(from, goal);
+    DataTableSetInt(true, key, first);
+    return first;
 }
 
 bool libCCAI_port_OrderMorph(int uid, int form) {
@@ -3498,28 +4075,52 @@ bool libCCAI_port_OrderMorph(int uid, int form) {
     return ability != "" && libCCAI_port_Give(u, Order(AbilityCommand(ability, 0)));
 }
 
-// A direct global complete-unit gate can be handed to the tech planner.
+// A global complete-unit gate, alone or inside an AND, can be handed to the tech planner.
 int libCCAI_port_MorphMissingUnit(int player, string ability) {
+    int head;
+    int tail;
+    int i;
+    int count;
+    int kind;
+    int type;
     string requirement;
     string node;
     string link;
     string unlock;
     requirement = CatalogFieldValueGet(c_gameCatalogAbil, ability, "CmdButtonArray[Execute].Requirements", c_playerAny);
     if (requirement == null || requirement == "" || !CatalogEntryIsValid(c_gameCatalogRequirement, requirement)) { return 0; }
-    node = CatalogFieldValueGet(c_gameCatalogRequirement, requirement, "NodeArray[Use].Link", c_playerAny);
-    if (node == null || node == "" || !CatalogEntryIsValid(c_gameCatalogRequirementNode, node) ||
-        CatalogEntryClass(c_gameCatalogRequirementNode, node) != c_classIdCRequirementCountUnit ||
-        CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.State", c_playerAny) != "CompleteOnly") { return 0; }
-    link = CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.Link", c_playerAny);
-    if (link == null || link == "") { return 0; }
-    if (CatalogEntryIsValid(c_gameCatalogUnit, link)) {
-        if (TechTreeUnitCount(player, link, c_techCountCompleteOnly) > 0) { return 0; }
-        return libCCAI_port_TypeOf(link);
+    libCCAI_port_CondQueue[0] = CatalogFieldValueGet(c_gameCatalogRequirement, requirement, "NodeArray[Use].Link", c_playerAny);
+    head = 0;
+    tail = 1;
+    while (head < tail) {
+        node = libCCAI_port_CondQueue[head];
+        head += 1;
+        if (node == null || node == "" || !CatalogEntryIsValid(c_gameCatalogRequirementNode, node)) { continue; }
+        kind = CatalogEntryClass(c_gameCatalogRequirementNode, node);
+        if (kind == c_classIdCRequirementAnd) {
+            count = CatalogFieldValueCount(c_gameCatalogRequirementNode, node, "OperandArray", c_playerAny);
+            for (i = 0; i < count && tail < 24; i += 1) {
+                libCCAI_port_CondQueue[tail] = CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "OperandArray[" + IntToString(i) + "]", c_playerAny);
+                tail += 1;
+            }
+            continue;
+        }
+        if (kind != c_classIdCRequirementCountUnit ||
+            CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.State", c_playerAny) != "CompleteOnly") { continue; }
+        link = CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.Link", c_playerAny);
+        if (link == null || link == "") { continue; }
+        if (CatalogEntryIsValid(c_gameCatalogUnit, link)) {
+            if (TechTreeUnitCount(player, link, c_techCountCompleteOnly) > 0) { continue; }
+            type = libCCAI_port_TypeOf(link);
+        } else {
+            if (TechTreeUnitAliasCount(player, link, c_techCountCompleteOnly) > 0) { continue; }
+            unlock = CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.Unlock", c_playerAny);
+            if (unlock != null && unlock != "" && CatalogEntryIsValid(c_gameCatalogUnit, unlock)) { type = libCCAI_port_TypeOf(unlock); }
+            else { type = libCCAI_port_TypeByLink(link); }
+        }
+        if (type > 0) { return type; }
     }
-    if (TechTreeUnitAliasCount(player, link, c_techCountCompleteOnly) > 0) { return 0; }
-    unlock = CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.Unlock", c_playerAny);
-    if (unlock != null && unlock != "" && CatalogEntryIsValid(c_gameCatalogUnit, unlock)) { return libCCAI_port_TypeOf(unlock); }
-    return libCCAI_port_TypeByLink(link);
+    return 0;
 }
 int libCCAI_port_StructureMorphGate(int player, int from, int form) {
     string ability;
@@ -3568,11 +4169,13 @@ bool libCCAI_port_CondMet(int player, int uid, int type, int entry, int index) {
 // Does a unit have an add-on, finished or not.
 bool libCCAI_port_UnitHasAddon(int uid) {
     unit u;
+    unit child;
     int i;
     u = libCCAI_port_UnitBy(uid);
     if (u == null) { return false; }
     for (i = 0; i <= 2; i += 1) {
-        if (UnitAddOnChild(u, i) != null) { return true; }
+        child = UnitAddOnChild(u, i);
+        if (child != null && UnitIsAlive(child)) { return true; }
     }
     return false;
 }
@@ -3604,6 +4207,9 @@ int libCCAI_port_MakeCost(int type, int entry, int kind) {
 bool libCCAI_port_UpgradeDone(int player, int upgrade) {
     return upgrade > 0 && upgrade <= libCCAI_port_UpgTotal && TechTreeUpgradeCount(player, libCCAI_port_UpgName[upgrade], c_techCountCompleteOnly) > 0;
 }
+bool libCCAI_port_UpgradeQueued(int player, int upgrade) {
+    return upgrade > 0 && upgrade <= libCCAI_port_UpgTotal && TechTreeUpgradeCount(player, libCCAI_port_UpgName[upgrade], c_techCountQueuedOrBetter) > 0;
+}
 // Researched, being researched or queued.
 // Upgrades the race config says to leave alone (UpgradeSkip): they count as begun, so nothing
 // researches them. For one that changes the makers into something the AI cannot use (a Protoss
@@ -3625,7 +4231,7 @@ bool libCCAI_port_UpgradeBegun(int player, int upgrade) {
     for (i = 0; i < libCCAI_port_UpgSkipTotal[player]; i += 1) {
         if (libCCAI_port_UpgSkip[player][i] == libCCAI_port_UpgName[upgrade]) { return true; }
     }
-    return TechTreeUpgradeCount(player, libCCAI_port_UpgName[upgrade], c_techCountQueuedOrBetter) > 0;
+    return libCCAI_port_UpgradeQueued(player, upgrade);
 }
 bool libCCAI_port_OrderResearchRecipe(int uid, int type, int entry) {
     unit u;
@@ -3677,20 +4283,21 @@ int libCCAI_port_WorkerWeight(int type) {
     return 1;
 }
 
-void libCCAI_port_OrderRoute(int uid, fixed wx, fixed wy, fixed x, fixed y, bool attack) {
+bool libCCAI_port_OrderRoute(int uid, fixed wx, fixed wy, fixed x, fixed y, bool attack) {
     unit u;
     int type;
     abilcmd move;
     abilcmd next;
     u = libCCAI_port_UnitBy(uid);
-    if (u == null || (attack && libCCAI_port_TacticalBusy(uid, u))) { return; }
+    if (u == null || (attack && libCCAI_port_TacticalBusy(uid, u)) || (!attack && libCCAI_port_ExternalBusy(u))) { return false; }
     type = libCCAI_port_TypeOf(UnitGetType(u));
     move = libCCAI_port_MoveCommand(type);
-    if (move == null || !libCCAI_port_Give(u, OrderTargetingPoint(move, Point(wx, wy)))) { return; }
+    if (move == null || !libCCAI_port_Give(u, OrderTargetingPoint(move, Point(wx, wy)))) { return false; }
     next = null;
     if (attack) { next = libCCAI_port_AttackCommand(type); }
     if (next == null) { next = move; }
     UnitIssueOrder(u, OrderTargetingPoint(next, Point(x, y)), c_orderQueueAddToEnd);
+    return true;
 }
 
 fixed libCCAI_port_GroundAround(fixed x, fixed y, int direction) {

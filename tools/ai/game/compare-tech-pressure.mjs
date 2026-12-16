@@ -6,6 +6,7 @@ import { checkedReplayPlayer, checkedTechRuns, replayTechEvents, resolveTechExcl
 import { requirePreparedPackages } from './package-fingerprints.mjs'
 import { verifyPlannedMatch } from './match-observation.mjs'
 import { canonicalReplayRace } from './match-opening.mjs'
+import { modkit } from '../workspace.mjs'
 
 const cutoff = 25 * 60 * 22.4
 const openingRadius = 18
@@ -66,7 +67,7 @@ async function analyze() {
   const targets = control.targets
   assert.equal(await hash(targets.file), targets.sha256)
   const { runs, provenance } = checkedTechRuns([a, d], 1, targets.race)
-  const { readReplay } = await import('file:///C:/MODDING/modkit-extensions-blizzard/starcraft2/modules/replay/cli/replay-report.mjs')
+  const { readReplay } = await import(modkit('modkit-extensions-blizzard/starcraft2/modules/replay/cli/replay-report.mjs'))
   const evidence = []
   for (const [index, file] of [a, d].entries()) {
     const test = cases[index]

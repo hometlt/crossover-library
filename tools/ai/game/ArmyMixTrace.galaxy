@@ -1,0 +1,43 @@
+// Read both the control and candidate through their existing option state.
+int[30] ck_MixType;
+bool[30] ck_MixOn;
+bool[30] ck_MixRetired;
+
+bool ck_MixTrace(bool testConds, bool runActions) {
+    int i;
+    int at;
+    int type;
+    int loop;
+    bool active;
+    bool returned;
+    if (!runActions || !libCCAI_EcoActive[1]) { return true; }
+    loop = FixedToInt(GameGetMissionTime() * 16.0);
+    for (i = 0; i < libCCAI_OptCount[1]; i += 1) {
+        at = 30 + i;
+        type = libCCAI_OptType[at];
+        active = libCCAI_OptOn[at];
+        if (ck_MixType[i] != type) {
+            ck_MixType[i] = type;
+            ck_MixOn[i] = false;
+            ck_MixRetired[i] = false;
+        }
+        if (ck_MixOn[i] != active) {
+            returned = active && ck_MixRetired[i];
+            TriggerDebugOutput(2, StringToText("VISE MIX player=1 loop=" + IntToString(loop) +
+                " type=" + libCCAI_port_TypeName[type] + " typeId=" + IntToString(type) + " active=" + IntToString(ck_B(active)) +
+                " retired=" + IntToString(ck_B(libCCAI_OptRetired[at])) + " return=" + IntToString(ck_B(returned)) +
+                " gas=" + IntToString(libCCAI_port_Stock(1, 1)) + " airCounter=" + IntToString(libCCAI_ArmyAirCounter[1] / 10) +
+                " foe=" + IntToString(libCCAI_FoeValue[1]) + " air=" + IntToString(libCCAI_FoeAirWorth[1]) +
+                " armored=" + IntToString(libCCAI_FoeArmored[1]) + " light=" + IntToString(libCCAI_FoeLight[1])), false);
+        }
+        ck_MixOn[i] = active;
+        ck_MixRetired[i] = libCCAI_OptRetired[at];
+    }
+    return true;
+}
+
+void ck_InstallMixTrace() {
+    TriggerDebugEnableType(2, true);
+    TriggerDebugSetTypeFile(2, "vise-army-mix-amphion.txt");
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_MixTrace"), 1.0, c_timeGame);
+}

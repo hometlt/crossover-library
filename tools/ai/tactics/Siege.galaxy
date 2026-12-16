@@ -14,6 +14,7 @@
 // Units held by another script (JOB_Away: Hold, Raids, Drops) are theirs. Alone of the scripts it
 // reads the unit's own type, not the type it is counted as (a sieged tank counts as a tank: the
 // forms script never saw it sieged).
+// A withdrawing member beyond the safe radius packs even while the enemy is in reach.
 // ponytail: no leapfrog (half of the tanks moving while half cover them), no choice of a place.
 
 const fixed libCCAI_sg_Follow = 20.0;
@@ -71,6 +72,8 @@ void libCCAI_sg_Player(int p) {
     int now;
     int count;
     bool going;
+    bool retreat;
+    bool withdrawing;
     bool foe;
     bool still;
     fixed reach;
@@ -79,6 +82,7 @@ void libCCAI_sg_Player(int p) {
     point at;
     now = libCCAI_port_Time();
     going = libCCAI_sg_Dest(p);
+    retreat = libCCAI_gf_ArmyRetreatActive(p, now);
     count = libCCAI_port_UnitCount(p);
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
@@ -86,7 +90,7 @@ void libCCAI_sg_Player(int p) {
         // Army units only (a sieged tank counts as the tank option).
         if (libCCAI_gf_ArmyOptionOf(p, libCCAI_port_UnitType(u)) < 0) { continue; }
         w = libCCAI_port_UnitBy(u);
-        if (w == null) { continue; }
+        if (w == null || libCCAI_port_ExternalBusy(w)) { continue; }
         t = libCCAI_port_TypeOf(UnitGetType(w));
         if (t <= 0 || t >= 2048) { continue; }
         // Units with a form that cannot move are this script's alone, the game's own tactics for them
@@ -103,8 +107,10 @@ void libCCAI_sg_Player(int p) {
         }
         still = now - libCCAI_sg_LastAt[u] >= libCCAI_sg_StillTime;
         d = DistanceBetweenPoints(at, Point(libCCAI_sg_DestX, libCCAI_sg_DestY));
+        withdrawing = retreat && libCCAI_gf_ArmyRetreatMember(p, u) && d > libCCAI_ARMY_RetreatSafe;
         k = libCCAI_sg_StandingOf(t);
         if (k >= 0) {
+            if (withdrawing) { continue; }
             // Moving form: deploy where it stands, or at once with an enemy in reach.
             reach = IntToFixed(libCCAI_port_TypeFight(libCCAI_fm_To[t * 4 + k], 3)) / 10.0;
             foe = UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, reach), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterGround), 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0;
@@ -119,9 +125,11 @@ void libCCAI_sg_Player(int p) {
         }
         if (libCCAI_fm_Speed[t] > 0.0 || libCCAI_fm_To[t * 4] == 0) { continue; }
         // Standing form: pack up when the army has gone on and nothing is in reach.
-        if (d <= libCCAI_sg_Follow || now - libCCAI_sg_DeployedAt[u] < libCCAI_sg_MinSiege) { continue; }
-        reach = IntToFixed(libCCAI_port_TypeFight(t, 3)) / 10.0 + 1.0;
-        if (UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, reach), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterGround), 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { continue; }
+        if (!withdrawing) {
+            if (d <= libCCAI_sg_Follow || now - libCCAI_sg_DeployedAt[u] < libCCAI_sg_MinSiege) { continue; }
+            reach = IntToFixed(libCCAI_port_TypeFight(t, 3)) / 10.0 + 1.0;
+            if (UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(at, reach), UnitFilter((1 << c_targetFilterVisible) + (1 << c_targetFilterGround), 0, 1 << c_targetFilterStructure, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { continue; }
+        }
         libCCAI_sg_RestUntil[u] = now + libCCAI_sg_Rest;
         libCCAI_sg_PackedAt[u] = now;
         for (k = 0; k < 4; k += 1) {

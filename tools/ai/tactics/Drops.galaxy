@@ -10,7 +10,7 @@
 //     the transport's free space; all taken out of the army (JOB_Away);
 //   1 loading: depart only with the confirmed minimum for this carrier;
 //   2 travelling there (a move): abort if visible defenders threaten the landing or the carrier;
-//   3 dropped (UnloadAt, command 2): the fighters go for the workers in sight, the nearest first;
+//   3 unloading: confirm the passengers reached the landing, then attack the nearest visible workers;
 //     when the enemy's fighters there are worth dr_Danger hundredths of what is left, or no worker
 //     is left, they load again (dr_LoadTime) and return. If anti-air comes into range, the ship
 //     leaves immediately, including during pickup. Fighters still on the ground when it leaves
@@ -21,10 +21,18 @@
 
 const int libCCAI_dr_From = 360;
 const int libCCAI_dr_Min = 4;
+const int libCCAI_dr_CargoNormal = 0;
+const int libCCAI_dr_CargoSmall = 1;
+const int libCCAI_dr_CargoLowAir = 2;
+const int libCCAI_dr_CargoLowWorth = 3;
 const int libCCAI_dr_SmallGroundMin = 2;
 const int libCCAI_dr_LoadTime = 12;
 const int libCCAI_dr_LoadConfirm = 3;
 const int libCCAI_dr_UnloadRetry = 6;
+const int libCCAI_dr_LandingStall = 12;
+const int libCCAI_dr_LandingLimit = 24;
+const int libCCAI_dr_ReturnStall = 16;
+const int libCCAI_dr_ReturnMoveRetries = 3;
 const int libCCAI_dr_Danger = 80;
 const int libCCAI_dr_Rest = 60;
 // Only with what the army can spare: from dr_Halls halls, the army at least dr_Ahead against the
@@ -57,6 +65,10 @@ int[16] libCCAI_dr_Drops;
 int[16] libCCAI_dr_Backs;
 bool[16] libCCAI_dr_Via;
 bool[16] libCCAI_dr_Returning;
+int[16] libCCAI_dr_ReturnProgressAt;
+fixed[16] libCCAI_dr_ReturnProgressX;
+fixed[16] libCCAI_dr_ReturnProgressY;
+int[16] libCCAI_dr_ReturnMoveFailures;
 fixed[16] libCCAI_dr_ViaX;
 fixed[16] libCCAI_dr_ViaY;
 fixed[16] libCCAI_dr_LandX;
@@ -64,6 +76,7 @@ fixed[16] libCCAI_dr_LandY;
 int[16] libCCAI_dr_Detours;
 int[16] libCCAI_dr_AirAborts;
 int[16] libCCAI_dr_DepartedWith;
+int[16] libCCAI_dr_CargoGapAt;
 int[16] libCCAI_dr_MinCargo;
 bool[16] libCCAI_dr_Landed;
 int[16] libCCAI_dr_ConfirmedLandings;
@@ -71,6 +84,8 @@ int[16] libCCAI_dr_ShortLoads;
 int[16] libCCAI_dr_TransitLoss;
 int[16] libCCAI_dr_UnloadAt;
 int[16] libCCAI_dr_UnloadCargo;
+int[16] libCCAI_dr_LandingProgressAt;
+int[16] libCCAI_dr_EmptyAt;
 int[16] libCCAI_dr_UnloadCursor;
 int[16] libCCAI_dr_UnloadMoves;
 
@@ -257,17 +272,31 @@ bool libCCAI_dr_SelectLanding(int p, unit ship, point from, bool flying, int gua
     return false;
 }
 
+bool libCCAI_dr_KeepMove(unit ship, point spot) {
+    order current;
+    point target;
+    abilcmd move;
+    move = libCCAI_port_MoveCommand(libCCAI_port_TypeOf(UnitGetType(ship)));
+    if (move == null || spot == null) { return false; }
+    if (UnitOrderCount(ship) > 0) {
+        current = UnitOrder(ship, 0);
+        target = OrderGetTargetPoint(current);
+        if (OrderGetAbilityCommand(current) == move && target != null && DistanceBetweenPoints(target, spot) < 1.0) { return true; }
+    }
+    return libCCAI_port_Give(ship, OrderTargetingPoint(move, spot));
+}
+
 bool libCCAI_dr_Fly(int p, unit ship) {
     fixed x;
     fixed y;
     x = libCCAI_dr_LandX[p];
     y = libCCAI_dr_LandY[p];
     if (libCCAI_dr_Via[p]) { x = libCCAI_dr_ViaX[p]; y = libCCAI_dr_ViaY[p]; }
-    return libCCAI_port_MoveUnitTo(ship, Point(x, y));
+    if (libCCAI_port_TacticalBusy(libCCAI_port_UnitId(ship), ship)) { return true; }
+    return libCCAI_dr_KeepMove(ship, Point(x, y));
 }
 
-// Keep a valid outbound command. Replan both remaining legs when reconnaissance closes one.
-bool libCCAI_dr_KeepAirRoute(int p, unit ship, point at) {
+bool libCCAI_dr_CurrentAirRouteClear(int p, point at) {
     fixed x;
     fixed y;
     fixed tx;
@@ -276,14 +305,16 @@ bool libCCAI_dr_KeepAirRoute(int p, unit ship, point at) {
     y = PointGetY(at);
     tx = libCCAI_dr_LandX[p];
     ty = libCCAI_dr_LandY[p];
-    if (!libCCAI_dr_Via[p] && libCCAI_dr_AirLeg(p, x, y, tx, ty)) { return true; }
-    if (libCCAI_dr_Via[p] &&
-        libCCAI_port_Distance(x, y, libCCAI_dr_ViaX[p], libCCAI_dr_ViaY[p]) >= 3.0 &&
+    if (!libCCAI_dr_Via[p]) { return libCCAI_dr_AirLeg(p, x, y, tx, ty); }
+    return libCCAI_port_Distance(x, y, libCCAI_dr_ViaX[p], libCCAI_dr_ViaY[p]) >= 3.0 &&
         libCCAI_dr_AirLeg(p, x, y, libCCAI_dr_ViaX[p], libCCAI_dr_ViaY[p]) &&
-        libCCAI_dr_AirLeg(p, libCCAI_dr_ViaX[p], libCCAI_dr_ViaY[p], tx, ty)) {
-        return UnitOrderCount(ship) > 0 || libCCAI_dr_Fly(p, ship);
-    }
-    if (!libCCAI_dr_AirRoute(p, at, tx, ty) || !libCCAI_dr_Fly(p, ship)) { return false; }
+        libCCAI_dr_AirLeg(p, libCCAI_dr_ViaX[p], libCCAI_dr_ViaY[p], tx, ty);
+}
+
+// Keep a valid outbound command. Replan both remaining legs when reconnaissance closes one.
+bool libCCAI_dr_KeepAirRoute(int p, unit ship, point at) {
+    if (libCCAI_dr_CurrentAirRouteClear(p, at)) { return !libCCAI_dr_Via[p] || libCCAI_dr_Fly(p, ship); }
+    if (!libCCAI_dr_AirRoute(p, at, libCCAI_dr_LandX[p], libCCAI_dr_LandY[p]) || !libCCAI_dr_Fly(p, ship)) { return false; }
     if (libCCAI_dr_Via[p]) { libCCAI_dr_Detours[p] += 1; }
     return true;
 }
@@ -365,9 +396,9 @@ bool libCCAI_dr_FerryFits(int p, int type, unit passenger, int size) {
     return size > 0 && libCCAI_dr_CargoFits(ability, size, size, 1) && libCCAI_dr_CargoTarget(p, ability, passenger);
 }
 
-bool libCCAI_dr_ProjectedCargo(int p, int type, int count, int reserve, unit ship);
+bool libCCAI_dr_ProjectedCargo(int p, int type, int count, int reserve, int worthRoom, unit ship);
 
-int libCCAI_dr_MorphTransportForm(int type, int player, int count, int reserve, unit passenger, int size) {
+int libCCAI_dr_MorphTransportForm(int type, int player, int count, int reserve, int worthRoom, unit passenger, int size) {
     int i;
     int k;
     int n;
@@ -386,7 +417,7 @@ int libCCAI_dr_MorphTransportForm(int type, int player, int count, int reserve, 
             to = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, ability, "InfoArray[" + IntToString(k) + "].Unit", c_playerAny));
             if (to == type) { continue; }
             if (passenger == null) {
-                if (libCCAI_dr_ProjectedCargo(player, to, count, reserve, null)) { return to; }
+                if (libCCAI_dr_ProjectedCargo(player, to, count, reserve, worthRoom, null)) { return to; }
             }
             else if (libCCAI_dr_FerryFits(player, to, passenger, size)) { return to; }
         }
@@ -412,20 +443,6 @@ bool libCCAI_dr_Unload(unit ship, string abil, point at) {
     return libCCAI_dr_SameLandingGround(UnitGetPosition(ship), at) && libCCAI_dr_UnloadHere(ship, abil);
 }
 
-bool libCCAI_dr_KeepMove(unit ship, point spot) {
-    order current;
-    point target;
-    abilcmd move;
-    move = libCCAI_port_MoveCommand(libCCAI_port_TypeOf(UnitGetType(ship)));
-    if (move == null || spot == null) { return false; }
-    if (UnitOrderCount(ship) > 0) {
-        current = UnitOrder(ship, 0);
-        target = OrderGetTargetPoint(current);
-        if (OrderGetAbilityCommand(current) == move && target != null && DistanceBetweenPoints(target, spot) < 1.0) { return true; }
-    }
-    return libCCAI_port_Give(ship, OrderTargetingPoint(move, spot));
-}
-
 string libCCAI_dr_UnitTransport(unit ship) {
     if (ship == null) { return ""; }
     return libCCAI_dr_Transport(libCCAI_port_TypeOf(UnitGetType(ship)));
@@ -438,11 +455,22 @@ int libCCAI_dr_CargoSize(int type) {
 
 bool libCCAI_dr_Aboard(unit ship, unit passenger) {
     unit transport;
+    unitgroup cargo;
     if (ship == null || passenger == null) { return false; }
     transport = UnitTransport(passenger);
     if (transport != null) { return transport == ship; }
-    if (UnitCargoValue(ship, c_unitCargoUnitCount) == 0) { return false; }
-    return UnitGroupHasUnit(UnitCargoGroup(ship), passenger);
+    // The aggregate cargo count can lag behind the exact manifest.
+    cargo = UnitCargoGroup(ship);
+    return cargo != null && UnitGroupHasUnit(cargo, passenger);
+}
+
+bool libCCAI_dr_TransitLossConfirmed(int p, int now, int aboard) {
+    if (aboard == libCCAI_dr_DepartedWith[p]) {
+        libCCAI_dr_CargoGapAt[p] = -1;
+        return false;
+    }
+    if (libCCAI_dr_CargoGapAt[p] < 0) { libCCAI_dr_CargoGapAt[p] = now; }
+    return now - libCCAI_dr_CargoGapAt[p] >= libCCAI_dr_LoadConfirm;
 }
 // Retire a passenger slot without releasing a different unit that reused its numeric id.
 void libCCAI_dr_ClearPassenger(int slot) {
@@ -486,7 +514,8 @@ void libCCAI_dr_LeaveGround(int p, unit ship, point rally) {
     for (k = 0; k < 8; k += 1) {
         slot = p * 8 + k;
         passenger = libCCAI_dr_Passenger[slot];
-        if (passenger == null || libCCAI_dr_Aboard(ship, passenger)) { continue; }
+        if (passenger == null || libCCAI_dr_Aboard(ship, passenger) ||
+            (UnitTransport(passenger) == null && UnitTestState(passenger, c_unitStateInsideTransport))) { continue; }
         uid = libCCAI_dr_Cargo[slot] - 1;
         if (uid >= 0 && libCCAI_port_UnitBy(uid) == passenger && UnitGetOwner(passenger) == p &&
             libCCAI_UnitJob[uid] == libCCAI_JOB_Away && UnitTransport(passenger) == null) {
@@ -511,7 +540,13 @@ bool libCCAI_dr_StartReturn(int p, unit ship, point at) {
     libCCAI_dr_LeaveGround(p, ship, rally);
     libCCAI_dr_UnloadAt[p] = 0;
     libCCAI_dr_UnloadCargo[p] = 0;
+    libCCAI_dr_LandingProgressAt[p] = 0;
+    libCCAI_dr_EmptyAt[p] = -1;
     libCCAI_dr_UnloadCursor[p] = 0;
+    libCCAI_dr_ReturnProgressAt[p] = libCCAI_port_Time();
+    libCCAI_dr_ReturnProgressX[p] = PointGetX(at);
+    libCCAI_dr_ReturnProgressY[p] = PointGetY(at);
+    libCCAI_dr_ReturnMoveFailures[p] = 0;
     libCCAI_dr_Via[p] = false;
     if (!flying && !libCCAI_port_Connected(PointGetX(at), PointGetY(at), libCCAI_dr_LandX[p], libCCAI_dr_LandY[p])) { return false; }
     if (DistanceBetweenPoints(at, rally) <= 8.0) { return false; }
@@ -520,6 +555,57 @@ bool libCCAI_dr_StartReturn(int p, unit ship, point at) {
     libCCAI_dr_Fly(p, ship);
     return true;
 }
+// A loading or diversion order is not evidence that the carrier is travelling home.
+bool libCCAI_dr_ReturnTravel(int p, unit ship, point at, bool flying, int now) {
+    fixed x;
+    fixed y;
+    bool stalled;
+    bool keepMoving;
+    if (libCCAI_port_TacticalBusy(libCCAI_port_UnitId(ship), ship)) { return true; }
+    x = PointGetX(at);
+    y = PointGetY(at);
+    if (libCCAI_dr_Via[p] && libCCAI_port_Distance(x, y, libCCAI_dr_ViaX[p], libCCAI_dr_ViaY[p]) < 3.0) {
+        libCCAI_dr_Via[p] = false;
+    }
+    if (!libCCAI_dr_Via[p] && libCCAI_port_Distance(x, y, libCCAI_dr_LandX[p], libCCAI_dr_LandY[p]) <= 8.0) { return false; }
+    if (libCCAI_port_Distance(x, y, libCCAI_dr_ReturnProgressX[p], libCCAI_dr_ReturnProgressY[p]) >= 2.0) {
+        libCCAI_dr_ReturnProgressAt[p] = now;
+        libCCAI_dr_ReturnProgressX[p] = x;
+        libCCAI_dr_ReturnProgressY[p] = y;
+        libCCAI_dr_ReturnMoveFailures[p] = 0;
+    }
+    stalled = now - libCCAI_dr_ReturnProgressAt[p] >= libCCAI_dr_ReturnStall ||
+        libCCAI_dr_ReturnMoveFailures[p] >= libCCAI_dr_ReturnMoveRetries;
+    if (flying && now % 3 == 0 && !libCCAI_dr_CurrentAirRouteClear(p, at)) {
+        if (!libCCAI_dr_AirRoute(p, at, libCCAI_dr_LandX[p], libCCAI_dr_LandY[p])) { stalled = true; }
+        else if (stalled) {
+            // Give a newly safe route time to make progress.
+            libCCAI_dr_ReturnProgressAt[p] = now;
+            libCCAI_dr_ReturnMoveFailures[p] = 0;
+            stalled = false;
+        }
+    }
+    if (flying) {
+        // Keep the cargo when the carrier has no safe ground for unloading.
+        keepMoving = !stalled || !libCCAI_dr_LandingOpen(ship, at, true) ||
+            libCCAI_dr_AirThreatNear(p, ship, at) || !libCCAI_dr_AirLeg(p, x, y, x, y);
+    }
+    else {
+        keepMoving = !stalled && now - libCCAI_dr_Since[p] < libCCAI_dr_LoadTime + 100 &&
+            libCCAI_port_Connected(x, y, libCCAI_dr_LandX[p], libCCAI_dr_LandY[p]);
+    }
+    if (keepMoving) {
+        if (libCCAI_dr_Fly(p, ship)) { libCCAI_dr_ReturnMoveFailures[p] = 0; }
+        else { libCCAI_dr_ReturnMoveFailures[p] += 1; }
+        return true;
+    }
+    // Unload safely on this side of an obstruction instead of waiting for an unreachable rally.
+    libCCAI_dr_Via[p] = false;
+    libCCAI_dr_LandX[p] = x;
+    libCCAI_dr_LandY[p] = y;
+    return false;
+}
+
 // Cycle walkable points near the rally rather than reissuing a stalled unload at one point.
 point libCCAI_dr_ReturnSpot(int p, point at, bool flying) {
     int i;
@@ -616,6 +702,130 @@ void libCCAI_dr_Back(int p, int foe, unit ship, string abil, bool evade) {
     libCCAI_dr_State[p] = 4;
     if (evade && !libCCAI_dr_StartReturn(p, ship, UnitGetPosition(ship))) { libCCAI_dr_Fly(p, ship); }
 }
+void libCCAI_dr_StartLanding(int p, int cargo, int now) {
+    libCCAI_dr_State[p] = 3;
+    libCCAI_dr_Since[p] = now;
+    libCCAI_dr_Landed[p] = false;
+    libCCAI_dr_UnloadCargo[p] = cargo;
+    libCCAI_dr_UnloadAt[p] = now + libCCAI_dr_UnloadRetry;
+    libCCAI_dr_LandingProgressAt[p] = now;
+    if (libCCAI_dr_Site[p] >= 0) { libCCAI_rd_SiteAt[p * 64 + libCCAI_dr_Site[p]] = now; }
+}
+
+bool libCCAI_dr_PassengerOnGround(int p, int slot) {
+    int uid;
+    unit passenger;
+    uid = libCCAI_dr_Cargo[slot] - 1;
+    passenger = libCCAI_dr_Passenger[slot];
+    return uid >= 0 && passenger != null && libCCAI_port_UnitBy(uid) == passenger &&
+        UnitIsAlive(passenger) && UnitGetOwner(passenger) == p &&
+        UnitTransport(passenger) == null && !UnitTestState(passenger, c_unitStateInsideTransport);
+}
+
+int libCCAI_dr_LandingCount(int p, point landing) {
+    int k;
+    int slot;
+    int count;
+    point at;
+    count = 0;
+    for (k = 0; k < 8; k += 1) {
+        slot = p * 8 + k;
+        if (!libCCAI_dr_PassengerOnGround(p, slot)) { continue; }
+        at = UnitGetPosition(libCCAI_dr_Passenger[slot]);
+        if (DistanceBetweenPoints(at, landing) <= 12.0 && libCCAI_dr_SameLandingGround(at, landing)) { count += 1; }
+    }
+    return count;
+}
+
+// The unload issue result is provisional. Renew a safe unload if the cargo stops moving.
+bool libCCAI_dr_LandingReady(int p, unit ship, string abil, point landing, int now, int cargo, int size, int foe, int own, bool flying) {
+    if (libCCAI_dr_Landed[p]) { return true; }
+    if (cargo < libCCAI_dr_UnloadCargo[p]) {
+        libCCAI_dr_LandingProgressAt[p] = now;
+        libCCAI_dr_UnloadAt[p] = now + libCCAI_dr_UnloadRetry;
+    }
+    libCCAI_dr_UnloadCargo[p] = cargo;
+    if (size < libCCAI_dr_MinCargo[p] ||
+        (now - libCCAI_dr_Since[p] > 3 && foe * 100 >= own * libCCAI_dr_Danger)) {
+        libCCAI_dr_Back(p, foe, ship, abil, false);
+        return false;
+    }
+    if (cargo == 0 && libCCAI_dr_LandingCount(p, landing) >= libCCAI_dr_MinCargo[p]) {
+        libCCAI_dr_Landed[p] = true;
+        libCCAI_dr_ConfirmedLandings[p] += 1;
+        libCCAI_dr_Since[p] = now;
+        return true;
+    }
+    if (now - libCCAI_dr_Since[p] >= libCCAI_dr_LandingLimit ||
+        now - libCCAI_dr_LandingProgressAt[p] >= libCCAI_dr_LandingStall) {
+        libCCAI_dr_Back(p, foe, ship, abil, false);
+        return false;
+    }
+    if (cargo > 0 && now >= libCCAI_dr_UnloadAt[p]) {
+        if (!libCCAI_dr_LandingOpen(ship, landing, flying) ||
+            (flying && libCCAI_dr_AirThreatNear(p, ship, landing))) {
+            if (flying) { libCCAI_dr_AirAborts[p] += 1; }
+            libCCAI_dr_Back(p, foe, ship, abil, flying);
+            return false;
+        }
+        libCCAI_dr_UnloadAt[p] = now + libCCAI_dr_UnloadRetry;
+        libCCAI_dr_Unload(ship, abil, landing);
+    }
+    return false;
+}
+
+// A momentary empty hold during a transfer must not release the carrier.
+bool libCCAI_dr_ReturnUnloaded(int p, int now, int cargo) {
+    if (cargo > 0) {
+        libCCAI_dr_EmptyAt[p] = -1;
+        return false;
+    }
+    if (libCCAI_dr_EmptyAt[p] < 0) { libCCAI_dr_EmptyAt[p] = now; }
+    return now - libCCAI_dr_EmptyAt[p] >= libCCAI_dr_LoadConfirm;
+}
+
+// Only reserve passengers whose load orders were accepted by the engine.
+void libCCAI_dr_StartLoading(int p, unit ship, string abil, int planned, int now) {
+    int k;
+    int slot;
+    int uid;
+    int accepted;
+    int queue;
+    unit passenger;
+    abilcmd load;
+    accepted = 0;
+    queue = c_orderQueueReplace;
+    load = AbilityCommand(abil, 0);
+    for (k = 0; k < planned; k += 1) {
+        slot = p * 8 + k;
+        uid = libCCAI_dr_Cargo[slot] - 1;
+        passenger = libCCAI_dr_Passenger[slot];
+        if (uid < 0 || passenger == null || libCCAI_port_UnitBy(uid) != passenger || UnitGetOwner(passenger) != p ||
+            !UnitIssueOrder(ship, OrderTargetingUnit(load, passenger), queue)) {
+            libCCAI_dr_ClearPassenger(slot);
+            continue;
+        }
+        libCCAI_UnitJob[uid] = libCCAI_JOB_Away;
+        queue = c_orderQueueAddToEnd;
+        accepted += 1;
+    }
+    if (accepted == 0) {
+        libCCAI_dr_ShortLoads[p] += 1;
+        libCCAI_dr_Release(p);
+        return;
+    }
+    libCCAI_UnitJob[libCCAI_dr_Ship[p] - 1] = libCCAI_JOB_Away;
+    if (accepted < libCCAI_dr_MinCargo[p]) {
+        // Cancel the trip through the return path: an accepted order can have loaded already.
+        libCCAI_dr_ShortLoads[p] += 1;
+        libCCAI_dr_Site[p] = -1;
+        libCCAI_dr_Back(p, 0, ship, abil, false);
+        return;
+    }
+    libCCAI_dr_State[p] = 1;
+    libCCAI_dr_Since[p] = now;
+}
+
 bool[16] libCCAI_dr_Disabled;
 
 bool libCCAI_dr_Fighter(int p, int u, int type) {
@@ -626,19 +836,30 @@ bool libCCAI_dr_Fighter(int p, int u, int type) {
         libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]) <= 12.0;
 }
 
-// Use the normal army order first. If that cannot fit a squad, retry with the smallest loadable fighters.
-int libCCAI_dr_Manifest(int p, unit ship, string abil, int count, int limit, int reserve, int minimum, bool smallest) {
+bool libCCAI_dr_CargoPreferred(int size, int air, int worth, int bestSize, int bestAir, int bestWorth, int priority) {
+    if (bestSize <= 0) { return true; }
+    if (priority == libCCAI_dr_CargoLowAir && air != bestAir) { return air < bestAir; }
+    if (priority == libCCAI_dr_CargoLowWorth && worth != bestWorth) { return worth < bestWorth; }
+    if (size != bestSize) { return size < bestSize; }
+    if (air != bestAir) { return air < bestAir; }
+    return worth < bestWorth;
+}
+
+// Try army order, compact cargo, low anti-air cost and low combat value.
+int libCCAI_dr_Manifest(int p, unit ship, string abil, int count, int limit, int reserve, int worthRoom, int minimum, int priority) {
     int i;
     int j;
     int u;
     int t;
     int size;
     int air;
+    int worth;
     int space;
     int maxSize;
     int slots;
     int bestSize;
     int bestAir;
+    int bestWorth;
     int bestId;
     int start;
     int filled;
@@ -654,16 +875,19 @@ int libCCAI_dr_Manifest(int p, unit ship, string abil, int count, int limit, int
     while (filled < limit && filled < 8 && space > 0) {
         best = null;
         bestId = -1;
-        bestSize = space + 1;
+        bestSize = 0;
         bestAir = 0;
+        bestWorth = 0;
         for (i = start; i < count; i += 1) {
             u = libCCAI_port_UnitAt(p, i);
             t = libCCAI_port_UnitType(u);
             if (!libCCAI_dr_Fighter(p, u, t)) { continue; }
             size = libCCAI_dr_CargoSize(libCCAI_port_UnitExactType(u));
-            if (size <= 0 || size > space || size > maxSize || size > bestSize) { continue; }
+            if (size <= 0 || size > space || size > maxSize) { continue; }
+            worth = libCCAI_rd_FighterWorth(p, u);
+            if (worth <= 0 || worth > worthRoom) { continue; }
             air = libCCAI_rd_AirValue(t);
-            if (size == bestSize && air >= bestAir) { continue; }
+            if (!libCCAI_dr_CargoPreferred(size, air, worth, bestSize, bestAir, bestWorth, priority)) { continue; }
             if (!libCCAI_rd_AirCanSpare(p, air, reserve)) { continue; }
             candidate = libCCAI_port_UnitBy(u);
             if (candidate == null || candidate == ship) { continue; }
@@ -675,7 +899,8 @@ int libCCAI_dr_Manifest(int p, unit ship, string abil, int count, int limit, int
             bestId = u;
             bestSize = size;
             bestAir = air;
-            if (!smallest) { start = i + 1; break; }
+            bestWorth = worth;
+            if (priority == libCCAI_dr_CargoNormal) { start = i + 1; break; }
         }
         if (best == null) { break; }
         slot = p * 8 + filled;
@@ -683,6 +908,7 @@ int libCCAI_dr_Manifest(int p, unit ship, string abil, int count, int limit, int
         libCCAI_dr_Passenger[slot] = best;
         libCCAI_dr_AboardAt[slot] = 0;
         reserve -= bestAir;
+        worthRoom -= bestWorth;
         space -= bestSize;
         filled += 1;
     }
@@ -691,48 +917,83 @@ int libCCAI_dr_Manifest(int p, unit ship, string abil, int count, int limit, int
     return 0;
 }
 
-// Forecast the smallest eligible squad. A ready empty carrier can also test its native load order.
-bool libCCAI_dr_ProjectedCargo(int p, int type, int count, int reserve, unit ship) {
+// Forecast a loadable squad against both budgets before spending on its carrier.
+bool libCCAI_dr_ProjectedCargo(int p, int type, int count, int reserve, int worthRoom, unit ship) {
     int i;
     int j;
-    int k;
     int u;
     int fighter;
+    int priority;
     int size;
+    int air;
+    int worth;
     int maxSize;
-    int total;
-    int[4] smallest;
+    int capacity;
+    int slots;
+    int space;
+    int remaining;
+    int remainingWorth;
+    int bestSize;
+    int bestAir;
+    int bestWorth;
+    int bestId;
+    int[4] picked;
     string ability;
     unit candidate;
     unitfilter filter;
     abilcmd load;
     ability = libCCAI_dr_MobileTransport(type);
-    if (!libCCAI_dr_CargoFits(ability, 1, libCCAI_dr_Min, libCCAI_dr_Min)) { return false; }
+    if (worthRoom <= 0 || !libCCAI_dr_CargoFits(ability, 1, libCCAI_dr_Min, libCCAI_dr_Min)) { return false; }
     maxSize = CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "MaxCargoSize", c_playerAny);
+    capacity = CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "TotalCargoSpace", c_playerAny);
+    if (ship != null) {
+        maxSize = UnitCargoValue(ship, c_unitCargoSizeMax);
+        capacity = UnitCargoValue(ship, c_unitCargoSpaceFree);
+    }
     filter = libCCAI_dr_CargoFilter(p, ability);
     load = AbilityCommand(ability, 0);
-    for (i = 0; i < count; i += 1) {
-        u = libCCAI_port_UnitAt(p, i);
-        if (u < 0) { continue; }
-        fighter = libCCAI_port_UnitType(u);
-        if (!libCCAI_dr_Fighter(p, u, fighter) || libCCAI_rd_AirValue(fighter) > MaxI(0, reserve)) { continue; }
-        size = libCCAI_dr_CargoSize(libCCAI_port_UnitExactType(u));
-        if (size <= 0 || size > maxSize || (smallest[libCCAI_dr_Min - 1] > 0 && size >= smallest[libCCAI_dr_Min - 1])) { continue; }
-        candidate = libCCAI_port_UnitBy(u);
-        if (candidate == null || candidate == ship) { continue; }
-        if (filter != null && !UnitFilterMatch(candidate, p, filter)) { continue; }
-        if (ship != null && !UnitOrderIsValid(ship, OrderTargetingUnit(load, candidate))) { continue; }
-        for (j = 0; j < libCCAI_dr_Min; j += 1) {
-            if (smallest[j] != 0 && smallest[j] <= size) { continue; }
-            for (k = libCCAI_dr_Min - 1; k > j; k -= 1) { smallest[k] = smallest[k - 1]; }
-            smallest[j] = size;
-            break;
+    for (priority = libCCAI_dr_CargoSmall; priority <= libCCAI_dr_CargoLowWorth; priority += 1) {
+        space = capacity;
+        remaining = MaxI(0, reserve);
+        remainingWorth = worthRoom;
+        for (slots = 0; slots < libCCAI_dr_Min && space > 0; slots += 1) {
+            bestId = -1;
+            bestSize = 0;
+            bestAir = 0;
+            bestWorth = 0;
+            for (i = 0; i < count; i += 1) {
+                u = libCCAI_port_UnitAt(p, i);
+                if (u < 0) { continue; }
+                fighter = libCCAI_port_UnitType(u);
+                if (!libCCAI_dr_Fighter(p, u, fighter)) { continue; }
+                size = libCCAI_dr_CargoSize(libCCAI_port_UnitExactType(u));
+                if (size <= 0 || size > maxSize || size > space) { continue; }
+                worth = libCCAI_rd_FighterWorth(p, u);
+                air = libCCAI_rd_AirValue(fighter);
+                if (worth <= 0 || worth > remainingWorth || air > remaining ||
+                    !libCCAI_dr_CargoPreferred(size, air, worth, bestSize, bestAir, bestWorth, priority)) { continue; }
+                for (j = 0; j < slots; j += 1) {
+                    if (picked[j] == u) { break; }
+                }
+                if (j < slots) { continue; }
+                candidate = libCCAI_port_UnitBy(u);
+                if (candidate == null || candidate == ship) { continue; }
+                if (filter != null && !UnitFilterMatch(candidate, p, filter)) { continue; }
+                if (ship != null && !UnitOrderIsValid(ship, OrderTargetingUnit(load, candidate))) { continue; }
+                bestId = u;
+                bestSize = size;
+                bestAir = air;
+                bestWorth = worth;
+            }
+            if (bestId < 0) { break; }
+            picked[slots] = bestId;
+            space -= bestSize;
+            remaining -= bestAir;
+            remainingWorth -= bestWorth;
         }
+        if (slots == libCCAI_dr_Min) { return true; }
     }
-    if (smallest[libCCAI_dr_Min - 1] == 0) { return false; }
-    total = 0;
-    for (i = 0; i < libCCAI_dr_Min; i += 1) { total += smallest[i]; }
-    return total <= CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "TotalCargoSpace", c_playerAny);
+    return false;
 }
 
 int libCCAI_dr_Target(int p, bool flying) {
@@ -748,7 +1009,7 @@ int libCCAI_dr_Target(int p, bool flying) {
     return target;
 }
 
-bool libCCAI_dr_MorphCarrier(int p, int count, int minerals, int gas, int airMargin) {
+bool libCCAI_dr_MorphCarrier(int p, int count, int minerals, int gas, int airMargin, int worthRoom) {
     int i;
     int u;
     int maker;
@@ -760,7 +1021,7 @@ bool libCCAI_dr_MorphCarrier(int p, int count, int minerals, int gas, int airMar
             libCCAI_ScoutUnit[p] == u + 1 || !libCCAI_port_UnitReady(u) || !libCCAI_port_UnitIdle(u)) { continue; }
         maker = libCCAI_port_UnitExactType(u);
         if (!libCCAI_rd_AirCanSpare(p, libCCAI_rd_AirValue(maker), airMargin)) { continue; }
-        form = libCCAI_dr_MorphTransportForm(maker, p, count, airMargin, null, 0);
+        form = libCCAI_dr_MorphTransportForm(maker, p, count, airMargin, worthRoom - libCCAI_rd_FighterWorth(p, u), null, 0);
         if (form == 0) { continue; }
         if (libCCAI_port_MorphBegun(p, form)) { return false; }
         if (libCCAI_port_MorphCost(maker, form, 0) > minerals || libCCAI_port_MorphCost(maker, form, 1) > gas) { continue; }
@@ -773,7 +1034,7 @@ bool libCCAI_dr_MorphCarrier(int p, int count, int minerals, int gas, int airMar
 }
 
 // Request one carrier only when a raid has a target and a plausible squad at the rally.
-void libCCAI_dr_Train(int p, int count, int now, int airMargin) {
+void libCCAI_dr_Train(int p, int count, int now, int airMargin, int worthRoom) {
     int i;
     int j;
     int u;
@@ -781,6 +1042,8 @@ void libCCAI_dr_Train(int p, int count, int now, int airMargin) {
     int product;
     int minerals;
     int gas;
+    int reserve;
+    int worth;
     unit ship;
     if (now < libCCAI_dr_TrainAt[p]) { return; }
     libCCAI_dr_TrainAt[p] = now + 15;
@@ -793,12 +1056,18 @@ void libCCAI_dr_Train(int p, int count, int now, int airMargin) {
             ship = libCCAI_port_UnitBy(u);
             if (ship != null && (!libCCAI_port_UnitReady(u) || UnitCargoValue(ship, c_unitCargoUnitCount) > 0 ||
                 libCCAI_UnitJob[u] == libCCAI_JOB_Away || libCCAI_UnitJob[u] == libCCAI_JOB_Build)) { ship = null; }
-            if (libCCAI_dr_ProjectedCargo(p, product, count, airMargin, ship)) { return; }
+            reserve = airMargin;
+            worth = worthRoom;
+            if (ship != null) {
+                reserve -= libCCAI_rd_AirValue(libCCAI_port_UnitType(u));
+                worth -= libCCAI_rd_FighterWorth(p, u);
+            }
+            if (libCCAI_dr_ProjectedCargo(p, product, count, reserve, worth, ship)) { return; }
         }
-        if (libCCAI_dr_ProjectedCargo(p, libCCAI_port_UnitMaking(u), count, airMargin, null)) { return; }
+        if (libCCAI_dr_ProjectedCargo(p, libCCAI_port_UnitMaking(u), count, airMargin, worthRoom, null)) { return; }
     }
     minerals = libCCAI_gf_ArmyMoney(p, MaxI(libCCAI_ArmyKeep[p], libCCAI_EcoReserve));
-    gas = libCCAI_port_Stock(p, 1);
+    gas = libCCAI_gf_EcoSpendableGas(p);
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
         if (u < 0 || !libCCAI_port_UnitReady(u) || libCCAI_UnitJob[u] == libCCAI_JOB_Away || !libCCAI_port_UnitIdle(u)) { continue; }
@@ -808,7 +1077,7 @@ void libCCAI_dr_Train(int p, int count, int now, int airMargin) {
             if (libCCAI_port_MakeCost(maker, j, 0) > minerals || libCCAI_port_MakeCost(maker, j, 1) > gas) { continue; }
             product = libCCAI_port_MakeProduct(maker, j);
             if (libCCAI_port_TypeIsStructure(product) ||
-                !libCCAI_dr_ProjectedCargo(p, product, count, airMargin, null) ||
+                !libCCAI_dr_ProjectedCargo(p, product, count, airMargin, worthRoom, null) ||
                 !libCCAI_gf_TechCan(p, u, maker, j) ||
                 libCCAI_dr_Target(p, libCCAI_dr_IsAir(product)) < 0) { continue; }
             if (libCCAI_port_OrderTrainRecipe(u, product, maker, j)) {
@@ -817,7 +1086,7 @@ void libCCAI_dr_Train(int p, int count, int now, int airMargin) {
             }
         }
     }
-    if (libCCAI_dr_MorphCarrier(p, count, minerals, gas, airMargin)) {
+    if (libCCAI_dr_MorphCarrier(p, count, minerals, gas, airMargin, worthRoom)) {
         libCCAI_dr_MorphOrders[p] = libCCAI_dr_MorphOrders[p] + 1;
         libCCAI_dr_TrainAt[p] = now + 60;
     }
@@ -852,6 +1121,9 @@ void libCCAI_dr_Player(int p) {
     int air;
     int airMargin;
     int reserve;
+    int worthRoom;
+    int carrierWorth;
+    int cargoWorth;
     int cargoSlot;
     int aboard;
     int confirmed;
@@ -873,6 +1145,8 @@ void libCCAI_dr_Player(int p) {
     point fighterAt;
     bool airRecall;
     bool airThreat;
+    bool transitLoss;
+    bool passengerAboard;
     bool unloadHere;
     bool flying;
     now = libCCAI_port_Time();
@@ -893,26 +1167,31 @@ void libCCAI_dr_Player(int p) {
     if (libCCAI_dr_State[p] == 0) {
         if (now < libCCAI_dr_From || now < libCCAI_dr_RestUntil[p] || libCCAI_ArmyMode[p] != libCCAI_ARMY_Gather || libCCAI_EcoHalls[p] < libCCAI_dr_Halls || libCCAI_ArmyPowerKnown[p] < libCCAI_dr_Ahead) { return; }
         airMargin = libCCAI_rd_AirMargin(p, count);
-        slots = MinI(libCCAI_rd_FreeSlots(p, count), libCCAI_ArmyCount[p] * libCCAI_dr_Share / 100);
-        if (slots < libCCAI_dr_SmallGroundMin) { return; }
+        slots = MinI(libCCAI_rd_DetachmentRoom(p, count, false), libCCAI_ArmyCount[p] * libCCAI_dr_Share / 100);
+        worthRoom = libCCAI_rd_DetachmentRoom(p, count, true);
+        if (slots < libCCAI_dr_SmallGroundMin || worthRoom <= 0) { return; }
         for (i = 0; i < count && ship == null; i += 1) {
             u = libCCAI_port_UnitAt(p, i);
             if (u < 0 || libCCAI_UnitJob[u] == libCCAI_JOB_Away || libCCAI_UnitJob[u] == libCCAI_JOB_Build ||
                 libCCAI_ScoutUnit[p] == u + 1 || !libCCAI_port_UnitReady(u)) { continue; }
             ship = libCCAI_port_UnitBy(u);
-            t = libCCAI_port_UnitType(u);
+            t = libCCAI_port_UnitExactType(u);
             flying = libCCAI_dr_IsAir(t);
             abil = libCCAI_dr_MobileTransport(t);
             if (abil == "" || UnitCargoValue(ship, c_unitCargoUnitCount) > 0) { ship = null; continue; }
             minimum = libCCAI_dr_CarrierMinimum(ship, t, abil, flying);
             passengers = slots;
-            if (minimum < libCCAI_dr_Min && libCCAI_gf_ArmyOptionOf(p, t) >= 0) { passengers -= 1; }
+            carrierWorth = libCCAI_rd_FighterWorth(p, u);
+            if (carrierWorth > 0) { passengers -= 1; }
             if (passengers < minimum || UnitCargoValue(ship, c_unitCargoSpaceFree) < minimum) { ship = null; continue; }
+            cargoWorth = worthRoom - carrierWorth;
             air = libCCAI_rd_AirValue(libCCAI_port_UnitType(u));
-            if (!libCCAI_rd_AirCanSpare(p, air, airMargin)) { ship = null; continue; }
+            if (cargoWorth <= 0 || !libCCAI_rd_AirCanSpare(p, air, airMargin)) { ship = null; continue; }
             reserve = airMargin - air;
-            k = libCCAI_dr_Manifest(p, ship, abil, count, passengers, reserve, minimum, false);
-            if (k == 0) { k = libCCAI_dr_Manifest(p, ship, abil, count, passengers, reserve, minimum, true); }
+            k = 0;
+            for (j = libCCAI_dr_CargoNormal; j <= libCCAI_dr_CargoLowWorth && k == 0; j += 1) {
+                k = libCCAI_dr_Manifest(p, ship, abil, count, passengers, reserve, cargoWorth, minimum, j);
+            }
             if (k == 0) { ship = null; continue; }
             s = libCCAI_dr_Target(p, flying);
             if (s < 0 || (!flying && !libCCAI_dr_SelectLanding(p, ship, UnitGetPosition(ship), false, 0))) {
@@ -926,19 +1205,10 @@ void libCCAI_dr_Player(int p) {
             libCCAI_dr_MinCargo[p] = minimum;
         }
         if (ship == null) {
-            if (slots >= libCCAI_dr_Min) { libCCAI_dr_Train(p, count, now, airMargin); }
+            if (slots >= libCCAI_dr_Min) { libCCAI_dr_Train(p, count, now, airMargin, worthRoom); }
             return;
         }
-        libCCAI_UnitJob[libCCAI_dr_Ship[p] - 1] = libCCAI_JOB_Away;
-        for (i = 0; i < k; i += 1) {
-            u = libCCAI_dr_Cargo[p * 8 + i] - 1;
-            libCCAI_UnitJob[u] = libCCAI_JOB_Away;
-            c = libCCAI_dr_Passenger[p * 8 + i];
-            if (i == 0) { UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), c), c_orderQueueReplace); }
-            else { UnitIssueOrder(ship, OrderTargetingUnit(AbilityCommand(abil, 0), c), c_orderQueueAddToEnd); }
-        }
-        libCCAI_dr_State[p] = 1;
-        libCCAI_dr_Since[p] = now;
+        libCCAI_dr_StartLoading(p, ship, abil, k, now);
         return;
     }
     // Who is still there, and the cargo's worth.
@@ -951,15 +1221,21 @@ void libCCAI_dr_Player(int p) {
         cargoSlot = p * 8 + k;
         c = libCCAI_dr_Passenger[cargoSlot];
         if (c == null) { continue; }
-        if (UnitGetOwner(c) != p || (!UnitIsAlive(c) && !libCCAI_dr_Aboard(ship, c))) {
+        if (UnitGetOwner(c) != p) {
             libCCAI_dr_ClearPassenger(cargoSlot);
+            continue;
+        }
+        passengerAboard = libCCAI_dr_Aboard(ship, c);
+        if (!passengerAboard && !UnitIsAlive(c)) {
+            // An unresolved passenger can reappear while the transit confirmation is pending.
+            if (libCCAI_dr_State[p] != 2) { libCCAI_dr_ClearPassenger(cargoSlot); }
             continue;
         }
         t = libCCAI_port_TypeOf(UnitGetType(c));
         own += libCCAI_gf_ArmyValue(t);
         air += libCCAI_rd_AirValue(t);
         size += 1;
-        if (libCCAI_dr_Aboard(ship, c)) {
+        if (passengerAboard) {
             aboard += 1;
             if (libCCAI_dr_AboardAt[cargoSlot] == 0) { libCCAI_dr_AboardAt[cargoSlot] = now; }
             if (now - libCCAI_dr_AboardAt[cargoSlot] >= libCCAI_dr_LoadConfirm) { confirmed += 1; }
@@ -987,9 +1263,10 @@ void libCCAI_dr_Player(int p) {
     }
     // Keep the main army covered if reconnaissance finds aircraft after launch.
     airRecall = libCCAI_dr_State[p] != 4 && air > 0 && libCCAI_rd_AirMargin(p, count) < 0;
+    transitLoss = libCCAI_dr_State[p] == 2 && libCCAI_dr_TransitLossConfirmed(p, now, aboard);
     if (airThreat) {
         libCCAI_dr_AirAborts[p] += 1;
-        if (libCCAI_dr_State[p] == 2 && aboard != libCCAI_dr_DepartedWith[p]) { libCCAI_dr_TransitLoss[p] += 1; }
+        if (transitLoss) { libCCAI_dr_TransitLoss[p] += 1; }
         libCCAI_dr_Back(p, foe, ship, abil, true);
         return;
     }
@@ -1004,7 +1281,7 @@ void libCCAI_dr_Player(int p) {
         if (confirmed < size && now - libCCAI_dr_Since[p] < libCCAI_dr_LoadTime + libCCAI_dr_LoadConfirm) { return; }
         if (confirmed < minimum || confirmed != aboard) {
             libCCAI_dr_ShortLoads[p] += 1;
-            if (UnitCargoValue(ship, c_unitCargoUnitCount) == 0) {
+            if (aboard == 0 && UnitCargoValue(ship, c_unitCargoUnitCount) == 0) {
                 UnitIssueOrder(ship, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
                 libCCAI_dr_Release(p);
             }
@@ -1023,6 +1300,7 @@ void libCCAI_dr_Player(int p) {
             if (!libCCAI_dr_Aboard(ship, libCCAI_dr_Passenger[cargoSlot])) { libCCAI_dr_ClearPassenger(cargoSlot); }
         }
         libCCAI_dr_DepartedWith[p] = confirmed;
+        libCCAI_dr_CargoGapAt[p] = -1;
         if (libCCAI_dr_Via[p]) { libCCAI_dr_Detours[p] += 1; }
         libCCAI_dr_State[p] = 2;
         libCCAI_dr_Since[p] = now;
@@ -1031,7 +1309,7 @@ void libCCAI_dr_Player(int p) {
     }
     // 2: heading to the target; return if it is defended or no longer reachable.
     if (libCCAI_dr_State[p] == 2) {
-        if (aboard != libCCAI_dr_DepartedWith[p]) {
+        if (transitLoss) {
             libCCAI_dr_TransitLoss[p] += 1;
             libCCAI_dr_Back(p, 0, ship, abil, false);
             return;
@@ -1040,7 +1318,7 @@ void libCCAI_dr_Player(int p) {
             libCCAI_dr_Back(p, foe, ship, abil, false);
             return;
         }
-        if (foe * 100 >= own * libCCAI_dr_Danger) {
+        if (foe > 0 && foe * 100 >= own * libCCAI_dr_Danger) {
             if (flying && own > 0 && libCCAI_dr_SelectLanding(p, ship, at, true, own * libCCAI_dr_Danger) &&
                 libCCAI_dr_Fly(p, ship)) {
                 if (libCCAI_dr_Via[p]) { libCCAI_dr_Detours[p] += 1; }
@@ -1058,35 +1336,22 @@ void libCCAI_dr_Player(int p) {
         unloadHere = DistanceBetweenPoints(at, landing) < 3.0 &&
             DistanceBetweenPoints(landing, Point(libCCAI_dr_LandX[p], libCCAI_dr_LandY[p])) < 0.1;
         if (unloadHere) {
+            if (aboard != libCCAI_dr_DepartedWith[p]) { return; }
             if (!libCCAI_dr_Unload(ship, abil, landing)) {
                 if (flying && !libCCAI_dr_SameLandingGround(at, landing) &&
                     !libCCAI_dr_AirThreatNear(p, ship, landing) && libCCAI_dr_KeepMove(ship, landing)) { return; }
                 libCCAI_dr_Back(p, foe, ship, abil, false);
                 return;
             }
-            libCCAI_dr_State[p] = 3;
-            libCCAI_dr_Since[p] = now;
-            if (libCCAI_dr_Site[p] >= 0) { libCCAI_rd_SiteAt[p * 64 + libCCAI_dr_Site[p]] = now; }
+            libCCAI_dr_StartLanding(p, aboard, now);
         }
-        else if (UnitOrderCount(ship) == 0) { libCCAI_dr_Fly(p, ship); }
+        else { libCCAI_dr_Fly(p, ship); }
         return;
     }
-    // 3: dropped: the workers; defended or nothing left: load and back.
+    // 3: confirm the landing before using the squad against workers.
     if (libCCAI_dr_State[p] == 3) {
-        if (aboard > 0) {
-            if (now - libCCAI_dr_Since[p] >= libCCAI_dr_LoadTime) { libCCAI_dr_Back(p, foe, ship, abil, false); }
-            return;
-        }
-        if (!libCCAI_dr_Landed[p]) {
-            libCCAI_dr_Landed[p] = true;
-            confirmed = 0;
-            for (k = 0; k < 8; k += 1) {
-                c = libCCAI_dr_Passenger[p * 8 + k];
-                if (c != null && UnitIsAlive(c) && DistanceBetweenPoints(UnitGetPosition(c),
-                    Point(libCCAI_dr_LandX[p], libCCAI_dr_LandY[p])) <= 12.0) { confirmed += 1; }
-            }
-            if (confirmed >= minimum) { libCCAI_dr_ConfirmedLandings[p] += 1; }
-        }
+        if (!libCCAI_dr_LandingReady(p, ship, abil, landing, now,
+            MaxI(aboard, UnitCargoValue(ship, c_unitCargoUnitCount)), size, foe, own, flying)) { return; }
         if (now - libCCAI_dr_Since[p] > 3 && foe * 100 >= own * libCCAI_dr_Danger) {
             libCCAI_dr_Back(p, foe, ship, abil, false);
             return;
@@ -1095,9 +1360,9 @@ void libCCAI_dr_Player(int p) {
         squadX = 0.0;
         squadY = 0.0;
         for (k = 0; k < 8; k += 1) {
-            if (libCCAI_dr_Cargo[p * 8 + k] == 0) { continue; }
-            c = libCCAI_dr_Passenger[p * 8 + k];
-            if (c == null || !UnitIsAlive(c)) { continue; }
+            cargoSlot = p * 8 + k;
+            if (!libCCAI_dr_PassengerOnGround(p, cargoSlot)) { continue; }
+            c = libCCAI_dr_Passenger[cargoSlot];
             attack = libCCAI_port_AttackCommand(libCCAI_port_TypeOf(UnitGetType(c)));
             if (attack == null) { continue; }
             if (!libCCAI_rd_KeepWorkerTarget(c, attack, foes, landing) ||
@@ -1121,31 +1386,14 @@ void libCCAI_dr_Player(int p) {
     if (libCCAI_dr_State[p] == 4) {
         if (!libCCAI_dr_Returning[p] && aboard < size && now - libCCAI_dr_Since[p] < libCCAI_dr_LoadTime) { return; }
         if (!libCCAI_dr_Returning[p] && libCCAI_dr_StartReturn(p, ship, at)) { return; }
-        if (libCCAI_dr_Via[p]) {
-            if (DistanceBetweenPoints(at, Point(libCCAI_dr_ViaX[p], libCCAI_dr_ViaY[p])) < 3.0) {
-                libCCAI_dr_Via[p] = false;
-                libCCAI_dr_Fly(p, ship);
-            }
-            else if (UnitOrderCount(ship) == 0) { libCCAI_dr_Fly(p, ship); }
-            return;
-        }
-        if (DistanceBetweenPoints(at, Point(libCCAI_dr_LandX[p], libCCAI_dr_LandY[p])) > 8.0) {
-            if (flying || (now - libCCAI_dr_Since[p] < libCCAI_dr_LoadTime + 100 &&
-                libCCAI_port_Connected(PointGetX(at), PointGetY(at), libCCAI_dr_LandX[p], libCCAI_dr_LandY[p]))) {
-                if (UnitOrderCount(ship) == 0) { libCCAI_dr_Fly(p, ship); }
-                return;
-            }
-            // A blocked ground carrier must release its passengers on its side of the obstruction.
-            libCCAI_dr_LandX[p] = PointGetX(at);
-            libCCAI_dr_LandY[p] = PointGetY(at);
-        }
-        aboard = UnitCargoValue(ship, c_unitCargoUnitCount);
-        if (aboard == 0) {
+        if (libCCAI_dr_ReturnTravel(p, ship, at, flying, now)) { return; }
+        aboard = MaxI(aboard, UnitCargoValue(ship, c_unitCargoUnitCount));
+        if (libCCAI_dr_ReturnUnloaded(p, now, aboard)) {
             UnitIssueOrder(ship, Order(AbilityCommand("stop", 0)), c_orderQueueReplace);
             libCCAI_dr_Release(p);
             return;
         }
-        libCCAI_dr_ReturnUnload(p, ship, abil, at, now, aboard);
+        if (aboard > 0) { libCCAI_dr_ReturnUnload(p, ship, abil, at, now, aboard); }
     }
 }
 bool libCCAI_dr_Tick_Func(bool testConds, bool runActions) {

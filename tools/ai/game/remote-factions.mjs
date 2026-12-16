@@ -24,8 +24,10 @@
 // (run-factions.mjs, port-check-lib.mjs, batch-runner.mjs, factions.json) every time.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { MODKIT_ROOT } from '../workspace.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -74,7 +76,7 @@ if (ssh(`if exist ${win(remote)}\\job.running (echo busy) else (echo free)`).tri
 // builder imports the modkit, which the remote machine has not: it goes as one bundle (esbuild),
 // which builds the same map byte for byte (checked 14.11.2026 by sha256).
 const tools = path.resolve(here, '..', '..')
-const stage = path.join(process.env.TEMP ?? 'C:/MKTEMP', 'universal-ai-remote-stage')
+const stage = path.join(tmpdir(), 'universal-ai-remote-stage')
 rmSync(stage, { recursive: true, force: true })
 mkdirSync(path.join(stage, 'ai', 'game'), { recursive: true })
 for (const name of readdirSync(path.join(tools, 'ai'))) if (name.endsWith('.galaxy') || name === 'race-config.json') copyFileSync(path.join(tools, 'ai', name), path.join(stage, 'ai', name))
@@ -86,10 +88,11 @@ for (const dir of ['races', 'tactics']) for (const name of readdirSync(path.join
 }
 for (const name of ['PortCheckPrelude.galaxy', 'PortCheckMap.galaxy', 'run-factions.mjs', 'port-check-lib.mjs', 'batch-runner.mjs', 'factions.json', 'seed-races.mjs']) copyFileSync(path.join(here, name), path.join(stage, 'ai', 'game', name))
 const entry = path.join(stage, 'builder-entry.mjs')
-writeFileSync(entry, readFileSync(path.join(here, 'build-port-check-map.mjs'), 'utf8').replaceAll("'file:///C:/MODDING/", "'C:/MODDING/"))
+writeFileSync(entry, readFileSync(path.join(here, 'build-port-check-map.mjs'), 'utf8'))
 copyFileSync(path.join(here, 'race-config.mjs'), path.join(stage, 'race-config.mjs'))
-writeFileSync(path.join(stage, 'port-check-archive.mjs'), readFileSync(path.join(here, 'port-check-archive.mjs'), 'utf8').replaceAll("'file:///C:/MODDING/", "'C:/MODDING/"))
-const esbuild = readdirSync('C:/MODDING/node_modules/.pnpm').filter(name => name.startsWith('esbuild@')).map(name => `C:/MODDING/node_modules/.pnpm/${name}/node_modules/esbuild/bin/esbuild`)[0]
+writeFileSync(path.join(stage, 'port-check-archive.mjs'), readFileSync(path.join(here, 'port-check-archive.mjs'), 'utf8')
+  .replace(/^import \{ modkit \} from .*$/mu, '').replace(/^const (\{.*\}) = await import\(modkit\('([^']+)'\)\)$/gmu, `import $1 from '${MODKIT_ROOT}/$2'`))
+const esbuild = readdirSync(`${MODKIT_ROOT}/node_modules/.pnpm`).filter(name => name.startsWith('esbuild@')).map(name => `${MODKIT_ROOT}/node_modules/.pnpm/${name}/node_modules/esbuild/bin/esbuild`)[0]
 const bundled = spawnSync(process.execPath, [esbuild, entry, '--bundle', '--platform=node', '--format=esm', `--outfile=${path.join(stage, 'ai', 'game', 'build-port-check-map.mjs')}`, '--log-level=warning'], { encoding: 'utf8' })
 if (bundled.status !== 0) throw new Error(`bundling the map builder failed: ${bundled.stderr}`)
 log(`copying the sources and the builder to ${host}`)

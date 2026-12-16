@@ -10,6 +10,7 @@
 //   - an extractor is something it can make that is itself a gatherable resource;
 //   - supply is something it can make that provides supply and is not a hall, the most supply
 //     for the money; never something that is itself put down to become a maker (an MCV);
+//     a constructible hall can provide extra supply when there is no dedicated provider;
 //   - a starting type that is put down to become another type (an MCV, a drone ship) brings that
 //     type's recipes with it: the yard is a maker the player does not have yet;
 //   and the recipe (cost, time, whether it is trained or placed, whether its maker is used up)
@@ -136,6 +137,13 @@ bool libCCAI_gf_ModelIsMaker(int player, int role, int type) {
         if (libCCAI_ModelMaker[(player * 8 + role) * 4 + k] == type) { return true; }
     }
     return false;
+}
+// Armed economy builders must not inflate either combat options or
+// upgrade demand. A unit placing only a turret still counts as a fighter.
+bool libCCAI_gf_ModelEconomyBuilder(int player, int type) {
+    return libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Supply, type) &&
+        (libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Hall, type) ||
+         libCCAI_gf_ModelIsMaker(player, libCCAI_ROLE_Extractor, type));
 }
 void libCCAI_gf_ModelAddMaker(int player, int role, int type) {
     int k;
@@ -333,14 +341,26 @@ bool libCCAI_gf_ModelBegin(int player) {
         }
     }
     // First what needs nothing; then, for a role still without a recipe, what has a requirement.
-    for (pass = 0; pass < 2; pass += 1) {
+    for (pass = 0; pass < 4; pass += 1) {
+        if (pass >= 2 && (libCCAI_CfgRole[player * 8 + libCCAI_ROLE_Supply] != 0 ||
+            (pass == 2 && libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Supply] > 0))) { break; }
         for (o = 0; o < libCCAI_ModelOwnCount; o += 1) {
             type = libCCAI_ModelOwn[o];
             makes = libCCAI_port_TypeMakes(type);
             for (entry = 0; entry < makes; entry += 1) {
-                if (libCCAI_port_MakeRequires(type, entry) != (pass == 1)) { continue; }
+                if (libCCAI_port_MakeRequires(type, entry) != (pass % 2 == 1)) { continue; }
                 if (libCCAI_port_MakeKind(type, entry) == libCCAI_MAKE_Research) { continue; }
                 product = libCCAI_port_MakeProduct(type, entry);
+                if (pass >= 2) {
+                    if (libCCAI_port_MakeKind(type, entry) != libCCAI_MAKE_Build ||
+                        libCCAI_gf_TypeClass(product) != libCCAI_CLASS_Hall || libCCAI_port_TypeFood(product) <= 0) { continue; }
+                    role = libCCAI_ROLE_Supply;
+                    k = player * 8 + role;
+                    if (pass == 2 || libCCAI_ModelTime[k] == 0 || libCCAI_ModelType[k] == product) {
+                        libCCAI_gf_ModelOffer(player, role, type, entry);
+                    }
+                    continue;
+                }
                 role = libCCAI_ROLE_None;
                 if (product == worker) { role = libCCAI_ROLE_Worker; }
                 else {

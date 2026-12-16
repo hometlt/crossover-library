@@ -1,0 +1,173 @@
+// Observe two stock fighters before and after each lands, then give the AI a filled air reserve.
+unit[2] ck_C7Enemy;
+unit[3] ck_C7Starport;
+int ck_C7Phase;
+int ck_C7PhaseAt;
+int ck_C7Spawned;
+int ck_C7LandOrders;
+int ck_C7AirBefore;
+int ck_C7ValueBefore;
+int ck_C7AirFirst;
+int ck_C7ValueFirst;
+int ck_C7AirLast;
+int ck_C7ValueLast;
+int ck_C7SeedOrders;
+int ck_C7InitialIncomplete;
+int ck_C7PeakCommitted;
+int ck_C7QueueStart;
+int ck_C7QueueEnd;
+int ck_C7PlannerCommitted;
+
+point ck_C7Point(fixed forward, fixed lateral) {
+    point home;
+    fixed heading;
+    home = PlayerStartLocation(1);
+    heading = AngleBetweenPoints(home, RegionGetCenter(RegionPlayableMap()));
+    return PointWithOffsetPolar(PointWithOffsetPolar(home, forward, heading), lateral, heading + 90.0);
+}
+
+unit ck_C7Create(int owner, string type, point at) {
+    if (!RegionContainsPoint(RegionPlayableMap(), at)) { return null; }
+    return UnitGroupUnit(UnitCreate(1, type, c_unitCreateIgnorePlacement + c_unitCreateIgnoreBirth, owner, at, 0.0), 1);
+}
+
+void ck_C7Setup() {
+    int i;
+    PlayerSetAlliance(1, c_allianceIdPassive, 2, false);
+    PlayerSetAlliance(2, c_allianceIdPassive, 1, false);
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 0);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 0);
+    ck_C7Create(1, "Barracks", ck_C7Point(2.0, -8.0));
+    for (i = 0; i < 3; i += 1) {
+        ck_C7Starport[i] = ck_C7Create(1, "Starport", ck_C7Point(-2.0, IntToFixed(i * 6 + 5)));
+    }
+    for (i = 0; i < 4; i += 1) {
+        ck_C7Create(1, "SupplyDepot", ck_C7Point(-5.0, IntToFixed(i * 3 - 4)));
+    }
+}
+
+void ck_C7Spawn() {
+    int i;
+    fixed forward;
+    fixed lateral;
+    point at;
+    for (i = 0; i < 2; i += 1) {
+        lateral = IntToFixed(i * 10 - 5);
+        for (forward = 17.0; forward >= 9.0; forward -= 2.0) {
+            at = ck_C7Point(forward, lateral);
+            if (!RegionContainsPoint(RegionPlayableMap(), at) || !PointPathingPassable(at)) { continue; }
+            ck_C7Enemy[i] = ck_C7Create(2, "VikingFighter", at);
+            if (ck_C7Enemy[i] == null) { continue; }
+            UnitSetState(ck_C7Enemy[i], c_unitStateInvulnerable, true);
+            VisRevealArea(1, RegionCircle(at, 3.5), 90.0, false);
+            ck_C7Spawned += 1;
+            break;
+        }
+    }
+}
+
+bool ck_C7SeenForms(string first, string second) {
+    unitfilter visible;
+    visible = UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32));
+    return libCCAI_port_EnemyVisible(1, ck_C7Enemy[0], visible) && libCCAI_port_EnemyVisible(1, ck_C7Enemy[1], visible) &&
+        UnitGetType(ck_C7Enemy[0]) == first && UnitGetType(ck_C7Enemy[1]) == second;
+}
+
+void ck_C7Land(int index) {
+    int flyer;
+    int ground;
+    flyer = libCCAI_port_UnitId(ck_C7Enemy[index]);
+    ground = libCCAI_port_TypeOf("VikingAssault");
+    if (flyer >= 0 && ground > 0 && libCCAI_port_OrderMorph(flyer, ground)) { ck_C7LandOrders += 1; }
+}
+
+void ck_C7Queue(int now) {
+    int i;
+    int producer;
+    int type;
+    int fighter;
+    int recipe;
+    unit starport;
+    PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 1500);
+    PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 1000);
+    fighter = libCCAI_port_TypeOf("VikingFighter");
+    for (i = 0; i < 2; i += 1) {
+        starport = ck_C7Starport[i];
+        if (starport == null || !UnitIsAlive(starport)) { continue; }
+        producer = libCCAI_port_UnitId(starport);
+        type = libCCAI_port_TypeOf(UnitGetType(starport));
+        recipe = libCCAI_gf_TechEntryOf(type, fighter, libCCAI_MAKE_Train);
+        if (producer >= 0 && recipe >= 0 && libCCAI_port_OrderTrainRecipe(producer, fighter, type, recipe)) {
+            ck_C7SeedOrders += 1;
+        }
+    }
+    ck_C7QueueStart = now;
+}
+
+bool ck_C7Tick(bool testConds, bool runActions) {
+    int now;
+    int air;
+    int option;
+    if (!runActions || ck_C7Phase == 5 || ck_Done) { return true; }
+    now = libCCAI_port_Time();
+    if (ck_C7Phase == 0 && now >= 25) {
+        ck_C7Spawn();
+        ck_C7Phase = 1;
+    } else if (ck_C7Phase == 1 && ck_C7SeenForms("VikingFighter", "VikingFighter")) {
+        air = libCCAI_gf_ArmyValue(libCCAI_port_TypeOf("VikingFighter"));
+        if (libCCAI_FoeAirWorth[1] >= 2 * air) {
+            ck_C7AirBefore = libCCAI_FoeAirWorth[1];
+            ck_C7ValueBefore = libCCAI_FoeValue[1];
+            ck_C7Land(0);
+            ck_C7PhaseAt = now;
+            ck_C7Phase = 2;
+        }
+    } else if (ck_C7Phase == 2 && now >= ck_C7PhaseAt + 6 && ck_C7SeenForms("VikingAssault", "VikingFighter")) {
+        ck_C7AirFirst = libCCAI_FoeAirWorth[1];
+        ck_C7ValueFirst = libCCAI_FoeValue[1];
+        ck_C7Land(1);
+        ck_C7PhaseAt = now;
+        ck_C7Phase = 3;
+    } else if (ck_C7Phase == 3 && now >= ck_C7PhaseAt + 6 && ck_C7SeenForms("VikingAssault", "VikingAssault")) {
+        ck_C7AirLast = libCCAI_FoeAirWorth[1];
+        ck_C7ValueLast = libCCAI_FoeValue[1];
+        ck_C7Queue(now);
+        ck_C7Phase = 4;
+    } else if (ck_C7Phase == 4) {
+        if (ck_C7InitialIncomplete == 0 && now <= ck_C7QueueStart + 2) {
+            ck_C7InitialIncomplete = TechTreeUnitCount(1, "VikingFighter", c_techCountIncompleteOnly);
+        }
+        ck_C7PeakCommitted = MaxI(ck_C7PeakCommitted, TechTreeUnitCount(1, "VikingFighter", c_techCountQueuedOrBetter));
+        if (now >= ck_C7QueueStart + 12) {
+            option = libCCAI_gf_ArmyOptionOf(1, libCCAI_port_TypeOf("VikingFighter"));
+            if (option >= 0) { ck_C7PlannerCommitted = libCCAI_OptHave[30 + option]; }
+            ck_C7QueueEnd = now;
+            ck_C7Phase = 5;
+        }
+    }
+    return true;
+}
+
+void ck_C7Install() {
+    trigger tick;
+    tick = TriggerCreate("ck_C7Tick");
+    TriggerAddEventTimePeriodic(tick, 1.0, c_timeGame);
+}
+
+void ck_PutC7() {
+    ck_Put(811, ck_C7Spawned);
+    ck_Put(812, ck_C7LandOrders);
+    ck_Put(813, ck_C7AirBefore);
+    ck_Put(814, ck_C7ValueBefore);
+    ck_Put(815, ck_C7AirFirst);
+    ck_Put(816, ck_C7ValueFirst);
+    ck_Put(817, ck_C7AirLast);
+    ck_Put(818, ck_C7ValueLast);
+    ck_Put(819, ck_C7SeedOrders);
+    ck_Put(820, ck_C7InitialIncomplete);
+    ck_Put(821, ck_C7PeakCommitted);
+    ck_Put(822, ck_C7QueueStart);
+    ck_Put(823, ck_C7QueueEnd);
+    ck_Put(824, ck_C7PlannerCommitted);
+}
+

@@ -6,6 +6,7 @@
 //   node run-port-check.mjs <absolute map> <absolute output dir> [Terran|Protoss|Zerg] [port]
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import '../sc2-env.mjs'
 import { Sc2Api } from '../../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
 import { playGame } from './port-check-lib.mjs'
 

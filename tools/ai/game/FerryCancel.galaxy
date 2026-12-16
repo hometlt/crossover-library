@@ -1,0 +1,77 @@
+// Withdraw the economy's ferry request during a witnessed outbound J1 trip.
+int ck_JCancelRequestedLoop;
+int ck_JCancelFinishedLoop;
+int ck_JCancelState;
+int ck_JCancelAbortsBefore;
+int ck_JCancelRecoveredBefore;
+int ck_JCancelLostBefore;
+int ck_JCancelAborts;
+int ck_JCancelRecovered;
+int ck_JCancelLost;
+point ck_JCancelPickup;
+point ck_JCancelAt;
+
+int ck_JCancelLoop() {
+    return FixedToInt(GameGetMissionTime() * 16.0);
+}
+
+bool ck_JCancelTick(bool testConds, bool runActions) {
+    int site;
+    unit ship;
+    unit worker;
+    point at;
+    point pickup;
+    if (!runActions || ck_Done || ck_JCancelFinishedLoop > 0) { return true; }
+    if (ck_JCancelRequestedLoop > 0) {
+        if (libCCAI_fy_State[1] != 5) {
+            ck_JCancelFinishedLoop = ck_JCancelLoop();
+            ck_JCancelAborts = libCCAI_fy_Aborts[1] - ck_JCancelAbortsBefore;
+            ck_JCancelRecovered = libCCAI_fy_Recovered[1] - ck_JCancelRecoveredBefore;
+            ck_JCancelLost = libCCAI_fy_CargoLost[1] - ck_JCancelLostBefore;
+        }
+        return true;
+    }
+    if (libCCAI_fy_State[1] != 2) { return true; }
+    site = libCCAI_fy_Destination[1] - 1;
+    if (site < 0 || libCCAI_EcoFerrySite[1] != site + 1 || libCCAI_SiteOwner[site] != 0 ||
+        DistanceBetweenPoints(Point(libCCAI_SiteX[site], libCCAI_SiteY[site]), Point(ck_ScnMirror(30.0), 53.0)) > 8.0) { return true; }
+    ship = libCCAI_fy_TransportUnit[1];
+    worker = libCCAI_fy_Passenger[1];
+    if (!libCCAI_dr_Aboard(ship, worker)) { return true; }
+    at = UnitGetPosition(ship);
+    pickup = Point(libCCAI_fy_PickupX[1], libCCAI_fy_PickupY[1]);
+    if (at == null || DistanceBetweenPoints(at, pickup) < 4.0) { return true; }
+    ck_JCancelRequestedLoop = ck_JCancelLoop();
+    ck_JCancelAt = at;
+    ck_JCancelPickup = pickup;
+    ck_JCancelAbortsBefore = libCCAI_fy_Aborts[1];
+    ck_JCancelRecoveredBefore = libCCAI_fy_Recovered[1];
+    ck_JCancelLostBefore = libCCAI_fy_CargoLost[1];
+    libCCAI_EcoFerrySite[1] = 0;
+    // Let the normal ferry tick observe the withdrawn request before the economy can pick another site.
+    libCCAI_fy_Player(1);
+    ck_JCancelState = libCCAI_fy_State[1];
+    return true;
+}
+
+void ck_JCancelSetup() {
+    ck_ScnRing(30.0, 53.0, 11.0, 3.0, 0.0, 0.0, 1, 0);
+}
+
+void ck_JCancelInstall() {
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_JCancelTick"), 0.25, c_timeGame);
+}
+
+void ck_PutJCancel() {
+    ck_Put(811, ck_JCancelRequestedLoop);
+    ck_Put(812, ck_JCancelFinishedLoop);
+    ck_Put(813, ck_JCancelState);
+    ck_Put(814, ck_JCancelAborts);
+    ck_Put(815, ck_JCancelRecovered);
+    ck_Put(816, ck_JCancelLost);
+    if (ck_JCancelPickup == null || ck_JCancelAt == null) { return; }
+    ck_Put(817, FixedToInt(PointGetX(ck_JCancelPickup) * 16.0));
+    ck_Put(818, FixedToInt(PointGetY(ck_JCancelPickup) * 16.0));
+    ck_Put(819, FixedToInt(PointGetX(ck_JCancelAt) * 16.0));
+    ck_Put(820, FixedToInt(PointGetY(ck_JCancelAt) * 16.0));
+}

@@ -37,8 +37,45 @@
       "buffs": { "AugmentationPit": ["AugmentationPitLesser", "AugmentationPitGreater", "AugmentationPitTowering", "AugmentationPitFrontier"] },
       "scouts": ["RazorbackNoFootprint", "Plodder"]
     },
-    "Nod": { "note": "Harvesters are dear and slow: the scout is an early emissary from the construction yard, as in the Nod AI.", "scouts": ["NodEmissary"] },
-    "GDI": { "scouts": ["GDISurveyor"] },
+    "Nod": { "busyBehaviors": [
+        {
+          "behavior": "RTSAirplaneLocked"
+        },
+        {
+          "behavior": "RTSAirplaneDocked",
+          "returnAbility": "RTSAirplaneRetreat",
+          "charge": "NodVertigoBomb"
+        }
+      ], "note": "Harvesters are dear and slow: the scout is an early emissary from the construction yard, as in the Nod AI.", "scouts": ["NodEmissary"] },
+    "GDI": { "busyBehaviors": [
+        {
+          "behavior": "RTSAirplaneLocked"
+        },
+        {
+          "behavior": "RTSAirplaneDocked",
+          "returnAbility": "RTSAirplaneRetreat",
+          "charge": "GDIOrcaRocketsAmmo",
+          "mode": "GDIOrcaRocketsLoadoutBuff"
+        },
+        {
+          "behavior": "RTSAirplaneDocked",
+          "returnAbility": "RTSAirplaneRetreat",
+          "charge": "GDIOrcaSonicAmmo",
+          "mode": "GDIOrcaSonicLoadoutBuff"
+        },
+        {
+          "behavior": "RTSAirplaneDocked",
+          "returnAbility": "RTSAirplaneRetreat",
+          "charge": "GDIFirehawkRocketsAA@Ammo",
+          "mode": "GDIFirehawkAALoadout"
+        },
+        {
+          "behavior": "RTSAirplaneDocked",
+          "returnAbility": "RTSAirplaneRetreat",
+          "charge": "GDIFirehawkBomb",
+          "mode": "GDIFirehawkAGLoadout"
+        }
+      ], "scouts": ["GDISurveyor"] },
     "Scrin": { "scouts": ["ScrinExplorer"] },
     "Empire": { "note": "The construction yard trains nanocores (EmpireNanoCoreTrain); a core deploys (CAbilMorphPlacement) into its structure: the yard's train entries make those structures.", "carriers": ["EmpireConstructionYard"] },
     "ZOCOM": { "note": "The command centre trains crawlers; a crawler deploys (CAbilMorphPlacement) into a structure that trains the army or defends: the centre's train entries make those structures.", "carriers": ["ZOCOMCommandCenter"] },

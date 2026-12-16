@@ -1,0 +1,92 @@
+// Exercise an add-on loss using the regular technology and production planners.
+unit ck_F11Barracks;
+unit ck_F11OldLab;
+int ck_F11InitialReady;
+int ck_F11Loss;
+int ck_F11ReplacementReady;
+int ck_F11Train;
+
+unit ck_F11PlaceBarracks() {
+    int angle;
+    int radius;
+    point home;
+    point at;
+    home = PlayerStartLocation(1);
+    for (radius = 7; radius <= 13; radius += 3) {
+        for (angle = 0; angle < 360; angle += 30) {
+            at = UnitTypePlacementFromPoint("Barracks", 1, PointWithOffsetPolar(home, IntToFixed(radius), IntToFixed(angle)), 1.0);
+            if (at == null || CliffLevel(at) != CliffLevel(home)) { continue; }
+            return UnitGroupUnit(UnitCreate(1, "Barracks", c_unitCreateIgnoreBirth, 1, at, 0.0), 1);
+        }
+    }
+    return null;
+}
+
+bool ck_F11Observe(bool testConds, bool runActions) {
+    int tick;
+    int uid;
+    int maker;
+    int product;
+    int entry;
+    int count;
+    int i;
+    unit lab;
+    if (!runActions || ck_F11Train > 0 || !libCCAI_ArmyActive[1]) { return true; }
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
+    if (tick < 320 || tick >= ck_EconomySeconds * 16) { return true; }
+    if (ck_F11Barracks == null) {
+        ck_F11Barracks = ck_F11PlaceBarracks();
+        if (ck_F11Barracks != null) {
+            PlayerModifyPropertyInt(1, c_playerPropMinerals, c_playerPropOperSetTo, 900);
+            PlayerModifyPropertyInt(1, c_playerPropVespene, c_playerPropOperSetTo, 300);
+        }
+        return true;
+    }
+    if (!UnitIsAlive(ck_F11Barracks) || UnitGetType(ck_F11Barracks) != "Barracks") { return true; }
+    uid = libCCAI_port_UnitId(ck_F11Barracks);
+    if (uid < 0) { return true; }
+    maker = libCCAI_port_UnitExactType(uid);
+    product = libCCAI_port_TypeOf("Marauder");
+    entry = libCCAI_gf_TechEntryOf(maker, product, libCCAI_MAKE_Train);
+    if (entry < 0) { return true; }
+    count = libCCAI_port_UnitCount(1);
+    lab = null;
+    for (i = 0; i <= 2; i += 1) {
+        lab = UnitAddOnChild(ck_F11Barracks, i);
+        if (lab != null && UnitIsAlive(lab) && UnitGetType(lab) == "BarracksTechLab" &&
+            !UnitTestState(lab, c_unitStateUnderConstruction)) { break; }
+        lab = null;
+    }
+    if (!libCCAI_gf_TechCan(1, uid, maker, entry)) {
+        libCCAI_gf_TechDo(1, maker, entry, uid, libCCAI_ROLE_Tech, libCCAI_EcoReserve, count, false);
+        return true;
+    }
+    if (lab == null) { return true; }
+    if (ck_F11InitialReady == 0) {
+        ck_F11OldLab = lab;
+        ck_F11InitialReady = tick;
+    }
+    if (ck_F11Loss == 0 && lab == ck_F11OldLab && tick >= ck_F11InitialReady + 48) {
+        ck_F11Loss = tick;
+        UnitKill(lab);
+        return true;
+    }
+    if (ck_F11Loss == 0 || lab == ck_F11OldLab) { return true; }
+    if (ck_F11ReplacementReady == 0) { ck_F11ReplacementReady = tick; }
+    if (!libCCAI_port_TrainHas(uid, product) && !libCCAI_gf_ArmyTrainingPending(1, product, count)) {
+        libCCAI_gf_ArmyTrainUnit(1, product, count, true);
+    }
+    if (libCCAI_port_TrainHas(uid, product)) { ck_F11Train = tick; }
+    return true;
+}
+
+void ck_F11Install() {
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_F11Observe"), 0.25, c_timeGame);
+}
+
+void ck_PutF11() {
+    ck_Put(811, ck_F11InitialReady);
+    ck_Put(812, ck_F11Loss);
+    ck_Put(813, ck_F11ReplacementReady);
+    ck_Put(814, ck_F11Train);
+}

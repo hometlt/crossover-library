@@ -126,7 +126,7 @@ void libCCAI_df_Player(int p) {
         level = libCCAI_df_Danger(p, s);
         if (level > bestLevel) { bestLevel = level; best = s; }
     }
-    if (best >= 0 && forts < libCCAI_df_Fortresses && libCCAI_df_Count(p, "EngineeringBay", Point(libCCAI_SiteX[libCCAI_EcoHome[p] - 1], libCCAI_SiteY[libCCAI_EcoHome[p] - 1]), 1000.0) > 0 && libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) >= 150 + libCCAI_df_Spare && libCCAI_port_Stock(p, 1) >= 150) {
+    if (best >= 0 && forts < libCCAI_df_Fortresses && libCCAI_df_Count(p, "EngineeringBay", Point(libCCAI_SiteX[libCCAI_EcoHome[p] - 1], libCCAI_SiteY[libCCAI_EcoHome[p] - 1]), 1000.0) > 0 && libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) >= 150 + libCCAI_df_Spare && libCCAI_gf_EcoSpendableGas(p) >= 150) {
         halls = UnitGroup("CommandCenter", p, RegionCircle(Point(libCCAI_SiteX[best], libCCAI_SiteY[best]), 8.0), UnitFilter(0, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
         for (i = 1; i <= UnitGroupCount(halls, c_unitCountAll); i += 1) {
             u = UnitGroupUnit(halls, i);

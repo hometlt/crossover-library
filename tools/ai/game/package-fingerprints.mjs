@@ -3,9 +3,11 @@ import { createReadStream } from 'node:fs'
 import { cp, lstat, mkdir, mkdtemp, open, readdir, readFile, rename, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { openMpqReader } from 'file:///C:/MODDING/modkit-extensions-blizzard/mpq/src/mpq/codec.js'
-import { parseDocumentHeader } from 'file:///C:/MODDING/modkit-extensions-blizzard/starcraft2/dist/modules/mod/codecs/document-metadata/core/document-header.js'
-import { documentInfoValues, parseDocumentInfo } from 'file:///C:/MODDING/modkit-extensions-blizzard/starcraft2/dist/modules/mod/codecs/document-metadata/core/document-info.js'
+import { modkit } from '../workspace.mjs'
+import { FIXTURE_CATALOG_PATH } from './port-check-archive.mjs'
+const { openMpqReader } = await import(modkit('modkit-extensions-blizzard/mpq/src/mpq/codec.js'))
+const { parseDocumentHeader } = await import(modkit('modkit-extensions-blizzard/starcraft2/dist/modules/mod/codecs/document-metadata/core/document-header.js'))
+const { documentInfoValues, parseDocumentInfo } = await import(modkit('modkit-extensions-blizzard/starcraft2/dist/modules/mod/codecs/document-metadata/core/document-info.js'))
 
 const normalize = reference => reference.replaceAll('\\', '/')
 const nativeMod = /^Mods\/(?:Core|Liberty(?:Multi|Story)?|Swarm(?:Multi|Story)?|Void(?:Multi|Story)?|War3|WarCoop)\.SC2Mod$/iu
@@ -52,7 +54,15 @@ export function requirePreparedPackages(preflight, mapSha256, before) {
   }
   if (mapSha256 !== preflight.mapSha256) throw new Error('Map SHA-256 differs from prepared run')
   if (before.errors.length > 0) throw new Error('Cannot read the prepared dependency chain: ' + before.errors.join('; '))
-  if (!isDeepStrictEqual(before, expected)) throw new Error('SC2 dependencies or package bytes differ from prepared run')
+  if (!isDeepStrictEqual(before, expected)) {
+    const wanted = new Map(expected.packages.map(entry => [entry.reference, entry]))
+    const actual = new Map(before.packages.map(entry => [entry.reference, entry]))
+    const references = new Set([...wanted.keys(), ...actual.keys()])
+    const changes = [...references].filter(reference => !isDeepStrictEqual(wanted.get(reference), actual.get(reference)))
+    if (!isDeepStrictEqual(before.roots, expected.roots)) changes.push('map dependency roots')
+    const detail = changes.length > 0 ? changes.join(', ') : 'package graph order'
+    throw new Error('SC2 dependencies or package bytes differ from prepared run: ' + detail)
+  }
 }
 
 function dependencies(headerBytes, infoBytes) {
@@ -66,7 +76,7 @@ function dependencies(headerBytes, infoBytes) {
   return info
 }
 
-async function readArchive(file, readMembers) {
+async function readArchive(file, readMembers, maxArchiveBytes = 64 << 20) {
   const handle = file instanceof Uint8Array ? null : await open(file, 'r')
   try {
     const size = handle ? (await handle.stat({ bigint: true })).size : 0n
@@ -78,7 +88,7 @@ async function readArchive(file, readMembers) {
         if (bytesRead !== length) throw new Error('Short SC2 archive read')
         return bytes
       },
-    } : file, { maxArchiveBytes: 64 << 20, maxEntries: 200000, maxEntryBytes: 8 << 20 })
+    } : file, { maxArchiveBytes, maxEntries: 200000, maxEntryBytes: 8 << 20 })
     try {
       if (reader.recovered || reader.headerRepaired) throw new Error('SC2 archive required repair')
       return await readMembers(reader)
@@ -94,6 +104,9 @@ export function readArchiveDependencies(file) {
 }
 export function readMapScript(file) {
   return readArchive(file, async reader => new TextDecoder('utf-8', { fatal: true }).decode(await reader.read('MapScript.galaxy')))
+}
+export function readMapFixtureCatalog(file) {
+  return readArchive(file, async reader => new TextDecoder('utf-8', { fatal: true }).decode(await reader.read(FIXTURE_CATALOG_PATH)))
 }
 export function fingerprintMapLayout(file) {
   return readArchive(file, async reader => {
@@ -140,6 +153,39 @@ async function readPackage(file) {
     ? dependencies(await readFile(path.join(file, 'DocumentHeader')), await readFile(path.join(file, 'DocumentInfo')))
     : await readArchiveDependencies(file)
   return { sha256: hash.digest('hex'), dependencies: deps }
+}
+export { readPackage as fingerprintPackage }
+
+export async function readPackageTriggerLibraries(file) {
+  const triggerMember = /^base\.sc2data\/triggerlibs\/.+\.galaxy$/iu
+  if (!(await stat(file)).isDirectory()) {
+    return readArchive(file, async reader => {
+      const libraries = []
+      for (const entry of reader.entries) {
+        const member = normalize(entry.path)
+        if (!entry.hidden && triggerMember.test(member)) libraries.push([member, new TextDecoder().decode(await reader.read(entry.id))])
+      }
+      return libraries
+    }, 512 << 20)
+  }
+  const findDirectory = async (root, name) => {
+    const entries = await readdir(root, { withFileTypes: true })
+    const matches = entries.filter(entry => entry.isDirectory() && entry.name.toLowerCase() === name)
+    if (matches.length > 1) throw new Error('Ambiguous package directory: ' + path.join(root, name))
+    return matches[0] && path.join(root, matches[0].name)
+  }
+  const base = await findDirectory(file, 'base.sc2data')
+  const root = base && await findDirectory(base, 'triggerlibs')
+  if (!root) return []
+  const libraries = []
+  for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+    const target = path.join(entry.parentPath, entry.name)
+    const member = path.relative(file, target).split(path.sep).join('/')
+    if (!triggerMember.test(member)) continue
+    if (!entry.isFile()) throw new Error('Unsupported trigger library entry: ' + target)
+    libraries.push([member, await readFile(target, 'utf8')])
+  }
+  return libraries
 }
 
 function packageLocation(gameRoot, local) {

@@ -1,0 +1,168 @@
+// Compare two native Reaper requests while a worker has an unpaid Factory order.
+const int ck_F5Low = 149;
+const int ck_F5High = 150;
+const int ck_F5Player = 1;
+unit ck_F5Barracks;
+int ck_F5Stage;
+int ck_F5Tick;
+int ck_F5Reserve;
+int ck_F5TrainCost;
+int ck_F5StartBank;
+int ck_F5LowOrder;
+int ck_F5LowBankAfter;
+int ck_F5HighOrder;
+int ck_F5HighBankAfter;
+int ck_F5BuilderOrder;
+int ck_F5QueueTick;
+int ck_F5SiteX;
+int ck_F5SiteY;
+
+point ck_F5Site(int type, int near, int far, int role) {
+    int radius;
+    int i;
+    int builder;
+    point base;
+    point at;
+    point from;
+    base = PlayerStartLocation(ck_F5Player);
+    for (radius = near; radius <= far; radius += 3) {
+        for (i = 0; i < 16; i += 1) {
+            at = PointWithOffsetPolar(base, IntToFixed(radius), IntToFixed(i) * 22.5);
+            if (!RegionContainsPoint(RegionPlayableMap(), at) ||
+                !libCCAI_port_Fits(ck_F5Player, type, PointGetX(at), PointGetY(at))) { continue; }
+            if (role > 0) {
+                builder = libCCAI_gf_EcoMaker(ck_F5Player, role, PointGetX(at), PointGetY(at), false);
+                if (builder < 0) { continue; }
+                from = Point(libCCAI_port_UnitX(builder), libCCAI_port_UnitY(builder));
+                if (DistanceBetweenPoints(from, at) < 10.0 || !PointPathingIsConnected(from, at)) { continue; }
+            }
+            return at;
+        }
+    }
+    return null;
+}
+
+bool ck_F5Prepare() {
+    point at;
+    at = ck_F5Site(libCCAI_port_TypeOf("Barracks"), 6, 15, 0);
+    if (at == null) { return false; }
+    ck_F5Barracks = UnitGroupUnit(UnitCreate(1, "Barracks", c_unitCreateIgnoreBirth, ck_F5Player, at, 0.0), 1);
+    at = ck_F5Site(libCCAI_port_TypeOf("SupplyDepot"), 6, 15, 0);
+    if (at == null || ck_F5Barracks == null) { return false; }
+    return UnitGroupUnit(UnitCreate(1, "SupplyDepot", c_unitCreateIgnoreBirth, ck_F5Player, at, 0.0), 1) != null;
+}
+
+bool ck_F5OrderFactory() {
+    int worker;
+    int factory;
+    int entry;
+    int builder;
+    int row;
+    int role = libCCAI_ROLE_Factory;
+    unit scv;
+    order current;
+    point at;
+    worker = libCCAI_port_TypeOf("SCV");
+    factory = libCCAI_port_TypeOf("Factory");
+    entry = libCCAI_gf_TechEntryOf(worker, factory, libCCAI_MAKE_Build);
+    if (entry < 0 || libCCAI_port_MakeCost(worker, entry, 1) != 100 ||
+        libCCAI_gf_EcoPendingCount(ck_F5Player, role) != 0) { return false; }
+    for (row = 8; row < 16; row += 1) {
+        if (libCCAI_PendingRole[row] != 0 && libCCAI_PendingCostB[row] > 0) { return false; }
+    }
+    libCCAI_gf_ModelPoint(ck_F5Player, role, worker, entry);
+    at = ck_F5Site(factory, 18, 36, role);
+    if (at == null) { return false; }
+    builder = libCCAI_gf_EcoMaker(ck_F5Player, role, PointGetX(at), PointGetY(at), false);
+    if (builder < 0) { return false; }
+    if (!libCCAI_gf_EcoBuildRecipe(ck_F5Player, role, PointGetX(at), PointGetY(at), -1, worker, entry)) { return false; }
+    ck_F5SiteX = FixedToInt(PointGetX(at));
+    ck_F5SiteY = FixedToInt(PointGetY(at));
+    scv = libCCAI_port_UnitBy(builder);
+    for (row = 8; row < 16; row += 1) {
+        if (libCCAI_PendingRole[row] != role || libCCAI_PendingType[row] != factory ||
+            libCCAI_PendingUnit[row] != builder || libCCAI_PendingCarrier[row] != 0) { continue; }
+        ck_F5Reserve = libCCAI_PendingCostB[row];
+    }
+    if (scv != null && UnitOrderCount(scv) > 0) {
+        current = UnitOrder(scv, 0);
+        row = libCCAI_port_MakeAt(worker, entry);
+        if (current != null && OrderGetAbilityCommand(current) ==
+            AbilityCommand(libCCAI_port_MakeAbil[row], libCCAI_port_MakeCommand[row])) { ck_F5BuilderOrder = 1; }
+    }
+    return ck_F5Reserve == 100 && ck_F5BuilderOrder == 1;
+}
+
+bool ck_F5Observe(bool testConds, bool runActions) {
+    int now;
+    int product;
+    int producer;
+    int maker;
+    int entry;
+    int count;
+    if (!runActions || ck_F5Stage >= 4) { return true; }
+    now = libCCAI_port_Time();
+    if (now < 20 || now >= ck_EconomySeconds || !libCCAI_EcoActive[ck_F5Player] ||
+        libCCAI_EcoWorkers[ck_F5Player] == 0) { return true; }
+    if (ck_F5Stage == 0) {
+        if (ck_F5Prepare()) { ck_F5Stage = 1; }
+        else { ck_F5Stage = 90; }
+        return true;
+    }
+    if (ck_F5Barracks == null || !UnitIsAlive(ck_F5Barracks)) { ck_F5Stage = 91; return true; }
+    product = libCCAI_port_TypeOf("Reaper");
+    producer = libCCAI_port_UnitId(ck_F5Barracks);
+    maker = libCCAI_port_UnitExactType(producer);
+    if (ck_F5Stage == 1) {
+        if (now >= 95) { ck_F5Stage = 95; return true; }
+        entry = libCCAI_gf_TechEntryOf(maker, product, libCCAI_MAKE_Train);
+        if (entry < 0 || !libCCAI_port_TrainOpen(producer) ||
+            !libCCAI_gf_TechCan(ck_F5Player, producer, maker, entry) ||
+            libCCAI_port_SupplyCap(ck_F5Player) <= libCCAI_port_SupplyUsed(ck_F5Player)) { return true; }
+        ck_F5TrainCost = libCCAI_port_MakeCost(maker, entry, 1);
+        if (ck_F5TrainCost != 50 || libCCAI_gf_ArmyTrainingPending(ck_F5Player, product, libCCAI_port_UnitCount(ck_F5Player))) {
+            ck_F5Stage = 92;
+            return true;
+        }
+        PlayerModifyPropertyInt(ck_F5Player, c_playerPropMinerals, c_playerPropOperSetTo, 1000);
+        PlayerModifyPropertyInt(ck_F5Player, c_playerPropVespene, c_playerPropOperSetTo, ck_F5Low);
+        if (!ck_F5OrderFactory()) { ck_F5Stage = 93; return true; }
+        ck_F5StartBank = libCCAI_port_Stock(ck_F5Player, 1);
+        if (ck_F5StartBank != ck_F5Low) { ck_F5Stage = 94; return true; }
+        ck_F5Tick = FixedToInt(GameGetMissionTime() * 16.0);
+        count = libCCAI_port_UnitCount(ck_F5Player);
+        ck_F5LowOrder = ck_B(libCCAI_gf_ArmyTrainUnit(ck_F5Player, product, count, false));
+        ck_F5LowBankAfter = libCCAI_port_Stock(ck_F5Player, 1);
+        if (ck_F5LowOrder == 0 && ck_F5LowBankAfter == ck_F5Low) {
+            PlayerModifyPropertyInt(ck_F5Player, c_playerPropVespene, c_playerPropOperSetTo, ck_F5High);
+            ck_F5HighOrder = ck_B(libCCAI_gf_ArmyTrainUnit(ck_F5Player, product, count, false));
+            ck_F5HighBankAfter = libCCAI_port_Stock(ck_F5Player, 1);
+        }
+        ck_F5Stage = 2;
+    }
+    if (libCCAI_port_TrainHas(producer, product)) {
+        ck_F5QueueTick = FixedToInt(GameGetMissionTime() * 16.0);
+        ck_F5Stage = 4;
+    }
+    return true;
+}
+
+void ck_F5Install() {
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_F5Observe"), 0.25, c_timeGame);
+}
+
+void ck_PutF5() {
+    ck_Put(811, ck_F5Stage);
+    ck_Put(812, ck_F5Tick);
+    ck_Put(813, ck_F5Reserve);
+    ck_Put(814, ck_F5TrainCost);
+    ck_Put(815, ck_F5StartBank);
+    ck_Put(816, ck_F5LowOrder);
+    ck_Put(817, ck_F5LowBankAfter);
+    ck_Put(818, ck_F5HighOrder);
+    ck_Put(819, ck_F5HighBankAfter);
+    ck_Put(820, ck_F5BuilderOrder);
+    ck_Put(821, ck_F5QueueTick);
+    ck_Put(822, ck_F5SiteX);
+    ck_Put(823, ck_F5SiteY);
+}

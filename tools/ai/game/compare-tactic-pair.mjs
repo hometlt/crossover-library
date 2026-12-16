@@ -8,9 +8,10 @@ import { requirePreparedPackages } from './package-fingerprints.mjs'
 import { packPortCheckMap } from './port-check-archive.mjs'
 import { disabledTacticOptions } from './tactic-options.mjs'
 import { checkedReplayPlayer, checkedTechRuns, SCENARIO_CLOCK_RATE } from './tech-coverage.mjs'
-import { readReplay, replayReport } from 'file:///C:/MODDING/modkit-extensions-blizzard/starcraft2/modules/replay/cli/replay-report.mjs'
+import { modkit } from '../workspace.mjs'
+const { readReplay, replayReport } = await import(modkit('modkit-extensions-blizzard/starcraft2/modules/replay/cli/replay-report.mjs'))
 
-const read = async file => JSON.parse(await readFile(file, 'utf8'))
+const read = async file => JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/u, ''))
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const raceCodes = { Terran: 1, Zerg: 2, Protoss: 3 }
 const disabledCounters = {
@@ -90,6 +91,10 @@ async function main() {
     'Usage: node compare-tactic-pair.mjs TACTIC FULL_REPORT CONTROL_REPORT FULL_PREFLIGHT CONTROL_PREFLIGHT')
   const [fullFile, controlFile] = args
   const [fullReport, controlReport, fullPreflight, controlPreflight] = await Promise.all(args.map(read))
+  const expectedBuild = Object.hasOwn(fullPreflight, 'expectedBaseBuild') ? fullPreflight.expectedBaseBuild : 98310
+  const controlBuild = Object.hasOwn(controlPreflight, 'expectedBaseBuild') ? controlPreflight.expectedBaseBuild : 98310
+  assert.ok(Number.isSafeInteger(expectedBuild) && expectedBuild > 0, 'Invalid expected SC2 base build')
+  assert.equal(controlBuild, expectedBuild, 'Preflight reports target different SC2 base builds')
   const mask = await verifyTacticMaps(fullReport, controlReport, tactic)
   const { runs, provenance } = checkedTechRuns([fullFile, controlFile], 1, fullReport.faction)
   const expectedEnd = fullReport.match.seconds * SCENARIO_CLOCK_RATE
@@ -97,7 +102,7 @@ async function main() {
   for (const [index, [report, prepared]] of [[fullReport, fullPreflight], [controlReport, controlPreflight]].entries()) {
     assert.equal(report.status, 'completed', 'The timed run must finish and publish telemetry')
     assert.equal(report.observer, true)
-    assert.equal(report.engineVersion.baseBuild, 98310)
+    assert.equal(report.engineVersion.baseBuild, expectedBuild, 'SC2 base build differs from the preflight')
     assert.equal(report.faction, prepared.faction)
     verifyPlannedMatch(report.match, prepared.match)
     assert.deepEqual(report.opponent, prepared.opponent)

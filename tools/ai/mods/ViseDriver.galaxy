@@ -15,6 +15,7 @@ string libVISE_Announced = " ";
 bool libVISE_Driver_Func(bool testConds, bool runActions) {
     int p;
     int tries;
+    int nextMacroSample;
     fixed retryDelay;
     string startupKey;
     trigger driver;
@@ -29,6 +30,7 @@ bool libVISE_Driver_Func(bool testConds, bool runActions) {
     if (p > 15) { return true; }
     // Maps may assign the starting roster after the melee callback.
     startupKey = "UniversalAI/Startup/" + IntToString(p);
+    libVISE_port_MacroOrderTrace[p] = DataTableGetBool(true, "UniversalAI/MacroOrderTrace/" + IntToString(p));
     DataTableSetInt(true, startupKey, 1);
     tries = 0;
     retryDelay = 1.0;
@@ -64,7 +66,14 @@ bool libVISE_Driver_Func(bool testConds, bool runActions) {
     libVISE_gf_ArmyBegin(p);
     libVISE_bo_Load(p);
     DataTableSetInt(true, startupKey, 4);
+    nextMacroSample = 0;
     while (PlayerStatus(p) == c_playerStatusActive) {
+        if (libVISE_port_MacroOrderTrace[p] && libVISE_port_Time() >= nextMacroSample) {
+            TriggerDebugOutput(1, StringToText("VISE MACRO player=" + IntToString(p) +
+                " loop=" + IntToString(FixedToInt(GameGetMissionTime() * 16.0)) +
+                " accepted=" + IntToString(libVISE_port_MacroAcceptedOrders[p])), true);
+            nextMacroSample = libVISE_port_Time() + 5;
+        }
         if (!libVISE_bo_Step(p)) {
             libVISE_gf_EcoStep(p);
             libVISE_gf_ArmyStep(p);

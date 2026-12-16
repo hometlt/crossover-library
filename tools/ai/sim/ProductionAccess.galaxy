@@ -1,0 +1,157 @@
+// One catalog branch in the offline host. The full game ranks all branches
+// with the upgrades tactic. Use the same reserve gate and production chain.
+int SimStudy_Money;
+int SimStudy_Gas;
+int SimStudy_Preview;
+int SimStudy_Decision;
+void Sim_ProductionStudy(int player, int lab) {
+    int count;
+    int i;
+    int e;
+    libCCAI_StudyUntil[player] = 0;
+    SimStudy_Money = libCCAI_gf_ArmyMoney(player, libCCAI_ArmyKeep[player]);
+    SimStudy_Gas = libCCAI_gf_EcoSpendableGas(player);
+    SimStudy_Preview = -2;
+    libCCAI_EcoUpgradeGasTarget[player] = 0;
+    SimStudy_Decision = 1;
+    if (SimStudy_Lab > 0 || !libCCAI_gf_TechEarlyStudy(player, false)) { return; }
+    count = libCCAI_port_UnitCount(player);
+    if (libCCAI_gf_ArmyHas(player, lab, count) > 0) {
+        SimStudy_Decision = 2;
+        libCCAI_gf_TechSpend(player, libCCAI_ArmyKeep[player], count);
+    }
+    else {
+        for (i = 0; i < count; i += 1) {
+            if (libCCAI_port_UnitPreparing(libCCAI_port_UnitAt(player, i)) != lab &&
+                libCCAI_port_UnitHolding(libCCAI_port_UnitAt(player, i)) != lab) { continue; }
+            SimStudy_Decision = 3;
+            e = libCCAI_gf_TechStudyPreview(player, lab);
+            SimStudy_Preview = e;
+            if (e >= 0) { libCCAI_gf_TechStudyWait(player, 0, count, libCCAI_port_MakeCost(lab, e, 1), true); }
+            return;
+        }
+        SimStudy_Decision = 4;
+        if (!libCCAI_gf_TechEarlyStudy(player, true)) {
+            libCCAI_gf_TechStudyReview(player, lab, count);
+            return;
+        }
+        if (libCCAI_TechWantA[player] > 0 || libCCAI_TechWantB[player] > 0) { return; }
+        SimStudy_Decision = 5;
+        if (libCCAI_gf_TechStudyWait(player, lab, count, 0, false)) { return; }
+        SimStudy_Decision = 6;
+        libCCAI_gf_TechDo(player, lab, -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[player], count, false);
+    }
+}
+// Update the same value used by ArmyCommand when a fighter completes.
+void Sim_ProductionFighter(int player, int product) {
+    libCCAI_OwnValue[player] += libCCAI_gf_ArmyValue(product);
+}
+// The loss drill removes a completed combatant with no queue or supply grant.
+int Sim_ProductionLoseFighter(int player, int uid) {
+    int type;
+    if (uid < 0 || uid >= SimEco_UnitTotal || SimEco_Owner[uid] != player || !SimEco_Ready[uid] ||
+        SimEco_Queue[uid] != 0 || SimEco_Uses[uid] < 0 || SimEco_Provides[uid] != 0) { return -1; }
+    type = SimEco_Type[uid];
+    // Batch supply is apportioned as integers in SimEco_Tick. One member
+    // can carry zero of the shared cost even when the type consumes food.
+    if (SimEco_Uses[uid] == 0 && libCCAI_port_TypeFood(type) >= 0) { return -1; }
+    if (libCCAI_port_TypeIsStructure(type) || libCCAI_port_TypeHarvests(type)) { return -1; }
+    SimEco_Owner[uid] = -1;
+    SimEco_Ready[uid] = false;
+    libCCAI_OwnValue[player] -= libCCAI_gf_ArmyValue(type);
+    return SimEco_Uses[uid];
+}
+void Sim_ProductionCensus(int player, int readyFighters) {
+    int site;
+    // As in libCCAI_ug_Init, let only the study controller order research.
+    // ArmyDispatch can otherwise spend surplus before the first eligible review.
+    libCCAI_TechManagedResearch = true;
+    // ArmyCommand normally initializes the rally and counts the combat roster.
+    // Without the rally StrategyStep exits before it sets the gas goal.
+    site = libCCAI_EcoHome[player] - 1;
+    if (site >= 0 && !libCCAI_ArmyRallySet[player]) {
+        libCCAI_gf_ArmyRally(player, libCCAI_SiteX[site], libCCAI_SiteY[site]);
+    }
+    libCCAI_ArmyCount[player] = readyFighters;
+}
+int Sim_ProductionGas(int player, int field) {
+    int node;
+    int open;
+    if (field == 0) { return libCCAI_EcoGasWanted[player]; }
+    if (field == 1) { return libCCAI_ModelType[player * 8 + libCCAI_ROLE_Extractor]; }
+    if (field == 2) { return libCCAI_EcoWhy[player * 8 + libCCAI_ROLE_Extractor]; }
+    if (field == 3) { return libCCAI_EcoExtractors[player]; }
+    if (field == 4) { return libCCAI_gf_EcoGasRoom(player); }
+    if (field == 5) { return libCCAI_EcoHalls[player]; }
+    if (field == 6) { return libCCAI_gf_ArmyMoney(player, libCCAI_ArmyKeep[player]); }
+    if (field == 8) { return libCCAI_EcoWhy[player * 8 + libCCAI_ROLE_Supply]; }
+    if (field == 9) { return libCCAI_EcoWhyCount[player * 8 + libCCAI_ROLE_Supply]; }
+    if (field == 10) { return libCCAI_EcoSupplyComing[player]; }
+    if (field == 11) { return libCCAI_EcoWorkers[player]; }
+    if (field == 12) { return libCCAI_EcoQueued[player]; }
+    if (field == 13) { return libCCAI_EcoCapacity[player]; }
+    if (field == 14) { return libCCAI_EcoMakers[player]; }
+    if (field == 15) { return libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Worker]; }
+    if (field == 16) { return libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Hall]; }
+    if (field == 17) { return libCCAI_EcoExpandSite[player]; }
+    if (field == 18) { return libCCAI_EcoWhy[player * 8 + libCCAI_ROLE_Hall]; }
+    if (field == 19) { return libCCAI_EcoWhyCount[player * 8 + libCCAI_ROLE_Hall]; }
+    if (field == 20) { return libCCAI_EcoSaving[player]; }
+    if (field == 21) { return libCCAI_EcoReserve; }
+    if (field == 22) { return libCCAI_EcoIncome[player]; }
+    open = 0;
+    for (node = 0; node < libCCAI_SiteResourceCount; node += 1) {
+        if (libCCAI_gf_EcoGasSiteOpen(player, node, libCCAI_port_Time())) { open += 1; }
+    }
+    return open;
+}
+// Paired estimates after scouting. No enemy movement or combat is simulated.
+void Sim_ProductionContact(int player, int value, int air) {
+    libCCAI_FoeValue[player] = value;
+    libCCAI_FoeAirWorth[player] = air;
+}
+int Sim_ProductionRead(int uid, int field) {
+    if (field == 0) { return SimStudy_Start; }
+    if (field == 1) { return SimStudy_End; }
+    if (field == 2) { return SimStudy_Lab - 1; }
+    if (field == 3) { return SimEco_Queue[uid]; }
+    if (field == 4) { return SimEco_ReadyLoop[uid]; }
+    if (field == 5) { return SimYard_Release[uid]; }
+    if (field == 6) { return SimYard_Entry[uid]; }
+    if (field == 8) { return SimProd_Order[uid]; }
+    // UIDs are never recycled. A consumed builder still identifies the paid foundation.
+    if (field == 9) { return SimEco_Type[uid]; }
+    if (field == 10) { return libCCAI_UnitRestUntil[uid]; }
+    if (field == 11) { return libCCAI_UnitAsked[uid]; }
+    if (field == 12) { return libCCAI_ArmyHoldUnit[1] - 1; }
+    if (field == 13) { return libCCAI_TechMorphHoldUnit[1] - 1; }
+    if (field == 14) { return libCCAI_TechWantA[1]; }
+    if (field == 15) { return libCCAI_TechWantB[1]; }
+    if (field == 16) { return libCCAI_OptCount[1]; }
+    if (field == 17) { return libCCAI_OptType[30 + uid]; }
+    if (field == 18) { return libCCAI_OptBlocked[30 + uid]; }
+    if (field == 19) { return libCCAI_OptWeight[30 + uid]; }
+    if (field == 20) { return libCCAI_OptFails[30 + uid]; }
+    if (field == 21) { if (libCCAI_OptReady[30 + uid]) { return 1; } return 0; }
+    if (field == 22) { if (libCCAI_OptOn[30 + uid]) { return 1; } return 0; }
+    if (field == 23) { if (libCCAI_port_Time() < libCCAI_StudyUntil[1]) { return libCCAI_StudyGas[1]; } return 0; }
+    if (field == 24) { return libCCAI_OwnValue[1]; }
+    if (field == 25) { return libCCAI_EcoRushUntil[1]; }
+    if (field == 26) { return SimStudy_Money; }
+    if (field == 27) { return SimStudy_Gas; }
+    if (field == 28) { return SimStudy_Preview; }
+    if (field == 29) { return libCCAI_EcoSaving[1]; }
+    if (field == 30) { return libCCAI_EcoSupplyRate[1]; }
+    if (field == 31) { return libCCAI_EcoSupplyGrowth[1]; }
+    if (field == 32) { if (libCCAI_EcoGasOnlyArmy[1]) { return 1; } return 0; }
+    if (field == 33) { return libCCAI_EcoSupplyWave[1]; }
+    if (field == 34) { return libCCAI_ArmyMakerAt[1]; }
+    if (field == 35) { return libCCAI_EcoWorkers[1]; }
+    if (field == 36) { return libCCAI_EcoQueued[1]; }
+    if (field == 37) { return libCCAI_EcoArmyLane[1] - 1; }
+    if (field == 38) { return libCCAI_ModelSupply[8 + libCCAI_ROLE_Worker]; }
+    if (field == 39) { return SimStudy_Decision; }
+    if (field == 40) { return libCCAI_ArmyWhy[11]; }
+    if (field == 41) { return libCCAI_ArmyWhy[16]; }
+    return SimEco_BatchSize[uid];
+}

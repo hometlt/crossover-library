@@ -178,7 +178,101 @@ int libCCAI_fm_Score(int type, int ground, int air) {
     if (air > 0 && libCCAI_port_TypeFight(type, 1) <= 0) { score = score / 4; }
     return score;
 }
+// Timed equipment changes preserve unit type. Only select reciprocal self
+// switches for magazine modes declared by the current player's profile.
+int[128] libCCAI_fm_ModeType;
+int[128] libCCAI_fm_ModePlane;
+int[128] libCCAI_fm_ModeDelay;
+string[128] libCCAI_fm_ModeCommand;
+string[128] libCCAI_fm_ModeFrom;
+void libCCAI_fm_ReadMode(int t, int slot) {
+    int i;
+    int n;
+    int plane;
+    int delay;
+    string id;
+    string ability;
+    string effect;
+    string waiting;
+    string pair;
+    string enter;
+    string leave;
+    string mode;
+    string weapon;
+    libCCAI_fm_ModeType[slot] = t;
+    libCCAI_port_BusyEquip[slot] = "";
+    libCCAI_fm_ModePlane[slot] = 0;
+    mode = libCCAI_port_BusyMode[slot];
+    if (!CatalogEntryIsValid(c_gameCatalogBehavior, mode) || CatalogEntryClass(c_gameCatalogBehavior, mode) != c_classIdCBehaviorBuff ||
+        CatalogFieldValueCount(c_gameCatalogBehavior, mode, "Modification.WeaponEnableArray", c_playerAny) != 1) { return; }
+    weapon = CatalogFieldValueGet(c_gameCatalogBehavior, mode, "Modification.WeaponEnableArray[0]", c_playerAny);
+    if (!CatalogEntryIsValid(c_gameCatalogWeapon, weapon)) { return; }
+    plane = libCCAI_port_WeaponPlanes(CatalogFieldValueGet(c_gameCatalogWeapon, weapon, "TargetFilters", c_playerAny));
+    if (plane != 1 && plane != 2) { return; }
+    id = libCCAI_port_TypeName[t];
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        ability = libCCAI_fm_AbilityAt(id, i);
+        if (ability == "" || !CatalogEntryIsValid(c_gameCatalogAbil, ability) || CatalogEntryClass(c_gameCatalogAbil, ability) != c_classIdCAbilEffectInstant) { continue; }
+        effect = CatalogFieldValueGet(c_gameCatalogAbil, ability, "Effect[0]", c_playerAny);
+        if (!CatalogEntryIsValid(c_gameCatalogEffect, effect) || CatalogEntryClass(c_gameCatalogEffect, effect) != c_classIdCEffectApplyBehavior ||
+            CatalogFieldValueGet(c_gameCatalogEffect, effect, "WhichUnit.Value", c_playerAny) != "Caster") { continue; }
+        waiting = CatalogFieldValueGet(c_gameCatalogEffect, effect, "Behavior", c_playerAny);
+        if (!CatalogEntryIsValid(c_gameCatalogBehavior, waiting) || CatalogEntryClass(c_gameCatalogBehavior, waiting) != c_classIdCBehaviorBuff) { continue; }
+        delay = CeilingI(StringToFixed(CatalogFieldValueGet(c_gameCatalogBehavior, waiting, "Duration", c_playerAny)));
+        if (delay <= 0) { continue; }
+        pair = CatalogFieldValueGet(c_gameCatalogBehavior, waiting, "ExpireEffect", c_playerAny);
+        if (!CatalogEntryIsValid(c_gameCatalogEffect, pair) || CatalogEntryClass(c_gameCatalogEffect, pair) != c_classIdCEffectSet ||
+            CatalogFieldValueCount(c_gameCatalogEffect, pair, "EffectArray", c_playerAny) != 2) { continue; }
+        enter = CatalogFieldValueGet(c_gameCatalogEffect, pair, "EffectArray[0]", c_playerAny);
+        leave = CatalogFieldValueGet(c_gameCatalogEffect, pair, "EffectArray[1]", c_playerAny);
+        if (!CatalogEntryIsValid(c_gameCatalogEffect, enter) || !CatalogEntryIsValid(c_gameCatalogEffect, leave) ||
+            CatalogEntryClass(c_gameCatalogEffect, enter) != c_classIdCEffectApplyBehavior ||
+            CatalogEntryClass(c_gameCatalogEffect, leave) != c_classIdCEffectRemoveBehavior ||
+            CatalogFieldValueGet(c_gameCatalogEffect, enter, "WhichUnit.Value", c_playerAny) != "Caster" ||
+            CatalogFieldValueGet(c_gameCatalogEffect, leave, "WhichUnit.Value", c_playerAny) != "Caster" ||
+            CatalogFieldValueGet(c_gameCatalogEffect, enter, "Behavior", c_playerAny) != mode) { continue; }
+        if (libCCAI_fm_ModePlane[slot] != 0) { libCCAI_fm_ModePlane[slot] = 0; return; }
+        libCCAI_fm_ModeFrom[slot] = CatalogFieldValueGet(c_gameCatalogEffect, leave, "BehaviorLink", c_playerAny);
+        libCCAI_fm_ModePlane[slot] = plane;
+        libCCAI_port_BusyEquip[slot] = waiting;
+        libCCAI_fm_ModeCommand[slot] = ability;
+        libCCAI_fm_ModeDelay[slot] = delay;
+    }
+}
+
+int libCCAI_fm_Alternate(int p, int t, unit w) {
+    int i;
+    int slot;
+    int active;
+    int other;
+    active = 0;
+    other = 0;
+    for (i = 0; i < libCCAI_port_BusyCount[p]; i += 1) {
+        slot = p * 8 + i;
+        if (libCCAI_port_BusyMode[slot] == "" || !UnitAbilityExists(w, libCCAI_port_BusyCharge[slot])) { continue; }
+        // Switch only on the profile's dock, once the current magazine is ready.
+        if (UnitBehaviorCount(w, libCCAI_port_BusyLink[slot]) == 0) { return 0; }
+        if (libCCAI_fm_ModeType[slot] != t) { libCCAI_fm_ReadMode(t, slot); }
+        if (libCCAI_fm_ModePlane[slot] == 0) { return 0; }
+        if (UnitBehaviorCount(w, libCCAI_port_BusyMode[slot]) > 0) {
+            if (active != 0) { return 0; }
+            active = slot;
+        }
+        else {
+            if (other != 0) { return 0; }
+            other = slot;
+        }
+    }
+    if (active == 0 || other == 0 || libCCAI_fm_ModePlane[active] == libCCAI_fm_ModePlane[other] ||
+        libCCAI_fm_ModeFrom[active] != libCCAI_port_BusyMode[other] ||
+        libCCAI_fm_ModeFrom[other] != libCCAI_port_BusyMode[active]) { return 0; }
+    return other;
+}
+
 void libCCAI_fm_Player(int p) {
+    int alternate;
+    order change;
     int i;
     int j;
     int k;
@@ -200,31 +294,47 @@ void libCCAI_fm_Player(int p) {
     fixed reach;
     fixed nearest;
     bool moving;
+    bool retreat;
+    bool withdrawing;
+    abilcmd move;
     point at;
     now = libCCAI_port_Time();
+    retreat = libCCAI_gf_ArmyRetreatActive(p, now);
     count = libCCAI_port_UnitCount(p);
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
         if (u < 0 || u >= 4096 || now < libCCAI_fm_RestUntil[u] || !libCCAI_port_UnitReady(u) || libCCAI_UnitJob[u] == libCCAI_JOB_Away) { continue; }
         w = libCCAI_port_UnitBy(u);
-        if (w == null) { continue; }
+        if (w == null || libCCAI_port_ExternalBusy(w)) { continue; }
         t = libCCAI_port_TypeOf(UnitGetType(w));
         if (t <= 0 || t >= 2048) { continue; }
         if (!libCCAI_fm_Known[t]) { libCCAI_fm_Learn(t); }
         if (libCCAI_fm_Back[t] == "" && libCCAI_fm_Stock(p, t)) { continue; }
-        // A standing unit with an ability back: used after fm_Calm seconds with nothing in reach.
+        withdrawing = retreat && libCCAI_gf_ArmyRetreatMember(p, u) &&
+            libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u),
+                libCCAI_ArmyRallyX[p], libCCAI_ArmyRallyY[p]) > libCCAI_ARMY_RetreatSafe;
+        // A standing unit returns to its moving form for a retreat or after its local fight ends.
         if (libCCAI_fm_Back[t] != "") {
-            reach = IntToFixed(libCCAI_port_TypeFight(t, 3)) / 10.0 + 2.0;
-            if (UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), reach), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { libCCAI_fm_IdleSince[u] = now; continue; }
-            if (libCCAI_fm_IdleSince[u] == 0) { libCCAI_fm_IdleSince[u] = now; }
-            if (now - libCCAI_fm_IdleSince[u] < libCCAI_fm_Calm) { continue; }
+            if (!withdrawing) {
+                reach = IntToFixed(libCCAI_port_TypeFight(t, 3)) / 10.0 + 2.0;
+                if (UnitGroupCount(UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), reach), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 1), c_unitCountAll) > 0) { libCCAI_fm_IdleSince[u] = now; continue; }
+                if (libCCAI_fm_IdleSince[u] == 0) { libCCAI_fm_IdleSince[u] = now; }
+                if (now - libCCAI_fm_IdleSince[u] < libCCAI_fm_Calm) { continue; }
+            }
             libCCAI_fm_RestUntil[u] = now + libCCAI_fm_Rest;
             libCCAI_fm_IdleSince[u] = 0;
             if (UnitIssueOrder(w, Order(AbilityCommand(libCCAI_fm_Back[t], 0)), c_orderQueueReplace)) { libCCAI_fm_Changes[p] += 1; }
             continue;
         }
-        if (libCCAI_fm_To[t * 4] == 0 || libCCAI_fm_Pair(t)) { continue; }
-        moving = UnitOrderCount(w) > 0 && OrderGetAbilityCommand(UnitOrder(w, 0)) == AbilityCommand("move", 0);
+        alternate = 0;
+        if (libCCAI_fm_To[t * 4] == 0) {
+            if (retreat || libCCAI_port_BusyCount[p] == 0 || (libCCAI_port_TypeHits(t) / 512) % 2 == 0) { continue; }
+            alternate = libCCAI_fm_Alternate(p, t, w);
+            if (alternate == 0 || libCCAI_port_TacticalBusy(u, w)) { continue; }
+        }
+        else if (libCCAI_fm_Pair(t)) { continue; }
+        move = libCCAI_port_MoveCommand(t);
+        moving = withdrawing || (move != null && UnitOrderCount(w) > 0 && OrderGetAbilityCommand(UnitOrder(w, 0)) == move);
         // What is near: the worth of the enemy on the ground and in the air, and the nearest one.
         foes = UnitGroupAlliance(p, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(w), libCCAI_fm_Near), UnitFilter(1 << c_targetFilterVisible, 0, 0, 1 << (c_targetFilterDead - 32)), 0);
         ground = 0;
@@ -242,6 +352,27 @@ void libCCAI_fm_Player(int p) {
                 ground += k;
                 if (DistanceBetweenPoints(UnitGetPosition(f), UnitGetPosition(w)) < nearest) { nearest = DistanceBetweenPoints(UnitGetPosition(f), UnitGetPosition(w)); at = UnitGetPosition(f); }
             }
+        }
+        if (alternate > 0) {
+            // The pad may be far from combat. With no local target, consult
+            // only the army's latest visible contacts, never production forecasts.
+            if (ground + air == 0 && libCCAI_FoeSeenAt[p] > 0 && now - libCCAI_FoeSeenAt[p] <= libCCAI_ARMY_Fresh) {
+                for (j = p * 32; j < p * 32 + libCCAI_FoeTypes[p]; j += 1) {
+                    if (libCCAI_FoeNow[j] <= 0) { continue; }
+                    if (libCCAI_FoeFlies[j]) { air += 1; }
+                    else { ground += 1; }
+                }
+            }
+            // A timed change stops firing. Keep the active equipment whenever
+            // it can still engage a visible target, or when leaving the fight.
+            if (moving || (libCCAI_fm_ModePlane[alternate] == 1 && (ground == 0 || air > 0)) ||
+                (libCCAI_fm_ModePlane[alternate] == 2 && (air == 0 || ground > 0))) { continue; }
+            change = Order(AbilityCommand(libCCAI_fm_ModeCommand[alternate], 0));
+            if (UnitOrderIsValid(w, change) && libCCAI_port_TryTacticalOrder(u, w, change, now)) {
+                libCCAI_fm_RestUntil[u] = now + libCCAI_fm_ModeDelay[alternate] + libCCAI_fm_Rest;
+                libCCAI_fm_Changes[p] += 1;
+            }
+            continue;
         }
         // The present form, and the best of the others.
         // Nothing near: a form in the air first (the user: a landed viking is slower and more

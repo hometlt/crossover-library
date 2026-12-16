@@ -1,0 +1,127 @@
+// Aim a real point-target spell between two stationary air targets six cells away.
+unit ck_C10Caster;
+unit[2] ck_C10Foes;
+fixed[2] ck_C10Life;
+int[2] ck_C10Damage16;
+point ck_C10Middle;
+int ck_C10Born;
+int ck_C10Eligible;
+int ck_C10Order;
+int ck_C10Impact;
+int ck_C10Hits;
+int ck_C10Gap16;
+int ck_C10AimOffset16;
+
+void ck_C10Stage(int tick) {
+    int i;
+    fixed heading;
+    fixed angle;
+    point home;
+    point at;
+    point middle;
+    point a;
+    point b;
+    ck_C10Born = tick;
+    home = PlayerStartLocation(1);
+    heading = AngleBetweenPoints(home, RegionGetCenter(RegionPlayableMap()));
+    for (i = 0; i < 16; i += 1) {
+        angle = heading + 22.5 * IntToFixed(i);
+        at = PointWithOffsetPolar(home, 22.0, angle);
+        middle = PointWithOffsetPolar(at, 6.0, angle);
+        a = PointWithOffsetPolar(middle, 1.5, angle + 90.0);
+        b = PointWithOffsetPolar(middle, 1.5, angle - 90.0);
+        if (!PointPathingPassable(at) || !PointPathingIsConnected(home, at) ||
+            !RegionContainsPoint(RegionPlayableMap(), a) || !RegionContainsPoint(RegionPlayableMap(), b)) { continue; }
+        ck_C10Caster = UnitGroupUnit(UnitCreate(1, "HighTemplar", c_unitCreateIgnoreBirth, 1, at, angle), 1);
+        ck_C10Foes[0] = UnitGroupUnit(UnitCreate(1, "Medivac", c_unitCreateIgnoreBirth, 2, a, angle), 1);
+        ck_C10Foes[1] = UnitGroupUnit(UnitCreate(1, "Medivac", c_unitCreateIgnoreBirth, 2, b, angle), 1);
+        if (ck_C10Caster == null || ck_C10Foes[0] == null || ck_C10Foes[1] == null) { return; }
+        ck_C10Middle = middle;
+        ck_C10Gap16 = FixedToInt(DistanceBetweenPoints(UnitGetPosition(ck_C10Foes[0]), UnitGetPosition(ck_C10Foes[1])) * 16.0);
+        UnitSetPropertyFixed(ck_C10Caster, c_unitPropEnergy, 200.0);
+        UnitAbilityEnable(ck_C10Caster, "Feedback", false);
+        UnitAbilityEnable(ck_C10Caster, "ArchonWarp", false);
+        UnitSetState(ck_C10Caster, c_unitStateMoveSuppressed, true);
+        for (i = 0; i < 2; i += 1) {
+            UnitSetState(ck_C10Foes[i], c_unitStateMoveSuppressed, true);
+            ck_C10Life[i] = UnitGetPropertyFixed(ck_C10Foes[i], c_unitPropLife, c_unitPropCurrent);
+        }
+        return;
+    }
+}
+
+bool ck_C10Effect(bool testConds, bool runActions) {
+    int i;
+    point at;
+    if (!runActions || ck_C10Impact > 0 || ck_C10Middle == null ||
+        EventPlayerEffectUsedUnit(c_effectUnitCaster) != ck_C10Caster) { return true; }
+    at = EventPlayerEffectUsedPoint(c_effectLocationTargetUnitOrPoint);
+    if (at == null) { return true; }
+    ck_C10Impact = FixedToInt(GameGetMissionTime() * 16.0);
+    ck_C10AimOffset16 = FixedToInt(DistanceBetweenPoints(at, ck_C10Middle) * 16.0);
+    for (i = 0; i < 2; i += 1) {
+        if (UnitIsAlive(ck_C10Foes[i]) && DistanceBetweenPoints(at, UnitGetPosition(ck_C10Foes[i])) <= 2.0) {
+            ck_C10Hits += 1;
+        }
+    }
+    return true;
+}
+
+bool ck_C10Observe(bool testConds, bool runActions) {
+    int tick;
+    int i;
+    int uid;
+    order requested;
+    abilcmd spell;
+    unitfilter visible;
+    if (!runActions || !libCCAI_EcoActive[1]) { return true; }
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
+    if (tick < 24 * 16) { return true; }
+    if (ck_C10Born == 0) { ck_C10Stage(tick); return true; }
+    if (ck_C10Middle == null || tick > ck_C10Born + 10 * 16) { return true; }
+    spell = AbilityCommand("PsiStorm", 0);
+    if (ck_C10Eligible == 0) {
+        visible = UnitFilter(1 << c_targetFilterVisible, 0, 0, 0);
+        if (libCCAI_port_EnemyVisible(1, ck_C10Foes[0], visible) &&
+            libCCAI_port_EnemyVisible(1, ck_C10Foes[1], visible) &&
+            UnitOrderIsValid(ck_C10Caster, OrderTargetingPoint(spell, ck_C10Middle))) { ck_C10Eligible = tick; }
+    }
+    uid = libCCAI_port_UnitId(ck_C10Caster);
+    if (ck_C10Order == 0 && uid >= 0 && libCCAI_port_TacticalUnit[uid] == ck_C10Caster) {
+        requested = libCCAI_port_TacticalOrder[uid];
+        if (OrderGetAbilityCommand(requested) == spell && OrderGetTargetType(requested) == c_orderTargetPoint &&
+            DistanceBetweenPoints(OrderGetTargetPoint(requested), ck_C10Middle) <= 0.625) { ck_C10Order = tick; }
+    }
+    if (ck_C10Impact > 0) {
+        for (i = 0; i < 2; i += 1) {
+            ck_C10Damage16[i] = MaxI(ck_C10Damage16[i], FixedToInt((ck_C10Life[i] -
+                UnitGetPropertyFixed(ck_C10Foes[i], c_unitPropLife, c_unitPropCurrent)) * 16.0));
+        }
+    }
+    return true;
+}
+
+void ck_C10Install() {
+    trigger effect;
+    libCCAI_fm_Yield = false;
+    TechTreeUpgradeAddLevel(1, "PsiStormTech", 1);
+    effect = TriggerCreate("ck_C10Effect");
+    TriggerAddEventPlayerEffectUsed(effect, 1, "PsiStormPersistent");
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_C10Observe"), 0.0625, c_timeGame);
+}
+
+void ck_PutC10() {
+    ck_Put(811, ck_C10Born);
+    ck_Put(812, ck_C10Eligible);
+    ck_Put(813, ck_C10Order);
+    ck_Put(814, ck_C10Impact);
+    ck_Put(815, ck_C10Hits);
+    ck_Put(816, ck_C10Damage16[0]);
+    ck_Put(817, ck_C10Damage16[1]);
+    if (ck_C10Middle != null) {
+        ck_Put(818, FixedToInt(PointGetX(ck_C10Middle) * 16.0));
+        ck_Put(819, FixedToInt(PointGetY(ck_C10Middle) * 16.0));
+    }
+    ck_Put(820, ck_C10Gap16);
+    ck_Put(821, ck_C10AimOffset16);
+}

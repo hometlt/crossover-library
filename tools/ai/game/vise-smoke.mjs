@@ -5,18 +5,22 @@
 //   node vise-smoke.mjs ABS_OUTPUT_DIR Terran Protoss [--seconds=600] [--difficulty=VeryHard] [--port=9500]
 //       [--test-mod] [--base=ABS_MAP] [--dep=file:Mods/...SC2Mod]... [--seed=1]
 //       [--opening-snapshot] [--expect=ABS_JSON] [--package-evidence] [--expect-preflight=ABS_JSON] [--build-only]
+//       [--expect-base-build=N] [--check-only]
 //
 // It prints, every 60 game seconds, what each computer owns (workers, halls, structures, army) and says PASS when both grew
 // (more workers than at the start, a second hall or an army, structures). One game at a time.
+import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import '../sc2-env.mjs'
 import { Sc2Api, LOOPS_PER_SECOND } from '../../../../crossover-tiberium/tools/sc2api/sc2api.mjs'
 import { TELEMETRY_LIMIT, verifySmokeRoster } from './port-check-lib.mjs'
 import { lockWorkingMap } from './port-check-archive.mjs'
+import { resolveExpectedBaseBuild, verifySc2BaseBuild } from './match-observation.mjs'
 import { fingerprintMapPackages, requirePreparedPackages } from './package-fingerprints.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -50,25 +54,61 @@ if (expectationsFile && (!expect || typeof expect !== 'object' || Object.keys(ex
 const expectedPreflightFile = option('expect-preflight', '')
 if (expectedPreflightFile && !path.isAbsolute(expectedPreflightFile)) throw new Error('--expect-preflight requires an absolute report path')
 const expectedPreflight = expectedPreflightFile ? JSON.parse(await readFile(expectedPreflightFile, 'utf8')) : null
+const baseBuildOption = option('expect-base-build')
+const expectedBaseBuild = resolveExpectedBaseBuild(baseBuildOption === undefined ? undefined : Number(baseBuildOption),
+  expectedPreflight?.expectedBaseBuild)
+const checkOnly = args.includes('--check-only')
+if (expectedPreflight && (checkOnly || expectedBaseBuild !== undefined)) {
+  assert.deepEqual([expectedPreflight.races, expectedPreflight.seed, expectedPreflight.difficulty, expectedPreflight.seconds],
+    [[race1, race2], seed, difficulty, seconds], 'Smoke settings differ from the prepared run')
+}
+if (checkOnly && (!expectedPreflight || args.includes('--build-only'))) {
+  throw new Error('--check-only needs --expect-preflight and does not write a build')
+}
 const readOpening = Boolean(expect) || args.includes('--opening-snapshot')
 const buildArgs = args.filter(argument => argument.startsWith('--build-arg=')).map(argument => argument.slice(12))
-mkdirSync(output, { recursive: true })
 const sharedMap = option('shared-map')
 if (sharedMap !== undefined && (!path.isAbsolute(sharedMap) || !/\.SC2Map$/iu.test(sharedMap))) {
   throw new Error('--shared-map needs an absolute .SC2Map path')
 }
 const map = sharedMap ?? path.join(output, 'ViseSmoke.SC2Map')
+const gameRoot = process.env.MODKITX_SC2_ROOT ? path.resolve(process.env.MODKITX_SC2_ROOT) : path.resolve(here, '../../../../..')
+const fileHash = bytes => createHash('sha256').update(bytes).digest('hex')
+if (expectedBaseBuild !== undefined) {
+  // Sc2Api launches the highest Base directory in the selected installation.
+  const releases = await readdir(path.join(gameRoot, 'Versions'))
+  const available = releases.filter(entry => /^Base[0-9]+$/u.test(entry)).map(entry => Number(entry.slice(4)))
+  verifySc2BaseBuild(Math.max(0, ...available) || undefined, expectedBaseBuild)
+}
+
+function buildSmokeMap(destination) {
+  const options = buildArgs.length > 0 ? buildArgs : ['--keep-script']
+  const built = spawnSync(process.execPath, [path.join(here, 'build-port-check-map.mjs'), base, destination, ...options,
+    ...deps.map(dep => `--dep=${dep}`), ...(sharedMap ? ['--no-script-sidecar'] : [])], { maxBuffer: 256 << 20 })
+  if (built.error) throw built.error
+  if (built.status !== 0) throw new Error(`map build failed: ${built.stderr?.toString() || built.stdout?.toString()}`)
+  return built.stdout
+}
+
+async function checkPreparedSmoke() {
+  const bytes = buildSmokeMap('-')
+  const mapSha256 = fileHash(bytes)
+  const before = await fingerprintMapPackages(gameRoot, bytes)
+  requirePreparedPackages(expectedPreflight, mapSha256, before)
+  console.log(JSON.stringify({ status: 'ready', mapSha256, expectedBaseBuild: expectedBaseBuild ?? null,
+    localPackages: before.packages.length }))
+}
+
 async function run() {
-  const built = spawnSync(process.execPath, [path.join(here, 'build-port-check-map.mjs'), base, map, ...(buildArgs.length > 0 ? buildArgs : ['--keep-script']), ...deps.map(dep => `--dep=${dep}`), ...(sharedMap ? ['--no-script-sidecar'] : [])], { encoding: 'utf8' })
-  if (built.status !== 0) throw new Error(`map build failed: ${built.stderr || built.stdout}`)
+  mkdirSync(output, { recursive: true })
+  buildSmokeMap(map)
 
   const WORKERS = new Set(['SCV', 'Probe', 'Drone'])
   const HALLS = /^(CommandCenter|OrbitalCommand|PlanetaryFortress|Nexus|Hatchery|Lair|Hive)$/u
   const STRUCTURE_WORDS = /(Barracks|Factory|Starport|Gateway|Forge|Cybernetics|Depot|Pylon|Refinery|Assimilator|Extractor|SpawningPool|Roach|Hydralisk|Spire|Engineering|Armory|Stargate|Robotics|Twilight|Bunker|Turret|Cannon|Evolution|Infestation|Academy|FusionCore)/u
   const report = { map, races: [race1, race2], difficulty, seconds, seed, samples: [] }
+  if (expectedBaseBuild !== undefined) report.expectedBaseBuild = expectedBaseBuild
   const save = () => writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 1))
-  const gameRoot = process.env.MODKITX_SC2_ROOT ? path.resolve(process.env.MODKITX_SC2_ROOT) : path.resolve(here, '../../../../..')
-  const fileHash = bytes => createHash('sha256').update(bytes).digest('hex')
   if (args.includes('--package-evidence') || expectedPreflightFile) {
     report.mapSha256 = fileHash(await readFile(map))
     report.packageEvidence = { before: await fingerprintMapPackages(gameRoot, map) }
@@ -93,12 +133,13 @@ async function run() {
   let api
   try {
     api = await Sc2Api.launch({ port, width: 640, height: 360, tempDir: path.join(output, 'client'), triggerDebug: true, startupTimeoutMs: 300_000 })
-    if (report.packageEvidence) {
+    if (report.packageEvidence || expectedBaseBuild !== undefined) {
       try {
         const { ping } = await api.request({ ping: {} })
         report.engineVersion = ping ?? null
       } catch (error) { report.engineVersionError = error.message }
     }
+    verifySc2BaseBuild(report.engineVersion?.baseBuild, expectedBaseBuild)
     // The observer sees every player's units (observed player 0); if the game refuses that, it joins as before.
     const send = api.request.bind(api)
     api.request = async request => {
@@ -190,9 +231,12 @@ async function run() {
   }
 }
 
-const releaseMap = sharedMap ? await lockWorkingMap(sharedMap, base) : null
-try {
-  await run()
-} finally {
-  await releaseMap?.()
+if (checkOnly) await checkPreparedSmoke()
+else {
+  const releaseMap = sharedMap ? await lockWorkingMap(sharedMap, base) : null
+  try {
+    await run()
+  } finally {
+    await releaseMap?.()
+  }
 }

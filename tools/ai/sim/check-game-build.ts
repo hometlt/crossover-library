@@ -5,21 +5,26 @@
  * with the wrong number or types of arguments. It does not run anything: what the natives do
  * with these calls only the game can show (see ENGINE_PORT_CHECKLIST.md).
  *
- * Run from C:/MODDING/modkit-extensions-blizzard/starcraft2:
+ * Run from <Modkit>/modkit-extensions-blizzard/starcraft2:
  *   node_modules/.bin/tsx <this file> [<TriggerLibs dir>] [--with=<more.galaxy> ...]
  * --with adds a file after the build, e.g. the map script of the engine port check.
  * --dependency loads an external library or header for name and type resolution.
+ * --roster-facts=<battle export> with --vise checks phase-one and stock controls.
+ * --audit-report=<new.json> saves the result alongside role and glossary coverage.
  * --stock-catalog=<resolved stock dump> and repeatable --faction-catalog=<resolved faction dump>
  * add a package audit when used with --vise. Include VoidMulti in the stock dump for ladder data.
  * Exit code 1 when anything is found.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { rosterAudit } from '../game/audit-universality.mjs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { MODKIT_ROOT } from '../workspace.mjs'
 
-const GALAXY = 'C:/MODDING/modkit-extensions-blizzard/starcraft2/modules/galaxy/'
+const GALAXY = `${MODKIT_ROOT}/modkit-extensions-blizzard/starcraft2/modules/galaxy/`
 const here = fileURLToPath(new URL('.', import.meta.url))
-const libs = process.argv.slice(2).find(argument => !argument.startsWith('--')) ?? 'C:/MODDING/references/SC2GameData/mods/core.sc2mod/base.sc2data/TriggerLibs'
+const libs = process.argv.slice(2).find(argument => !argument.startsWith('--')) ?? `${MODKIT_ROOT}/references/SC2GameData/mods/core.sc2mod/base.sc2data/TriggerLibs`
 const more = process.argv.slice(2).filter(argument => argument.startsWith('--with=')).map(argument => argument.slice('--with='.length))
 const external = process.argv.slice(2).filter(argument => argument.startsWith('--dependency=')).map(argument => argument.slice('--dependency='.length))
 const stockCatalog = process.argv.slice(2).find(argument => argument.startsWith('--stock-catalog='))?.slice('--stock-catalog='.length)
@@ -64,11 +69,36 @@ async function main() {
     ...external]
   // --vise=<TriggerLibs/Vise dir of ViseAI.SC2Mod>: check the generated mod (libVISE_, in the order of its Vise.galaxy) instead of the sources.
   const viseDir = process.argv.slice(2).find(argument => argument.startsWith('--vise='))?.slice('--vise='.length)
-  const auditPackage = stockCatalog !== undefined || factionCatalogs.length > 0
-  if (auditPackage && (!stockCatalog || factionCatalogs.length === 0 || !viseDir)) {
+  const rosterFile = process.argv.slice(2).find(arg => arg.startsWith('--roster-facts='))?.slice('--roster-facts='.length)
+  const report = process.argv.slice(2).find(arg => arg.startsWith('--audit-report='))?.slice('--audit-report='.length)
+  if (rosterFile !== undefined && (!rosterFile || !viseDir)) throw new Error('--roster-facts requires --vise and a catalog export')
+  if (report !== undefined && (!report || !rosterFile)) throw new Error('--audit-report requires --roster-facts and a fresh destination')
+  const fullCatalog = stockCatalog !== undefined || factionCatalogs.length > 0
+  const auditPackage = fullCatalog || !!rosterFile
+  if (fullCatalog && (!stockCatalog || factionCatalogs.length === 0 || !viseDir)) {
     throw new Error('Package audit requires --vise, --stock-catalog and at least one --faction-catalog')
   }
-  const viseFiles = viseDir === undefined ? [] : [...readFileSync(join(viseDir, 'Vise.galaxy'), 'utf8').matchAll(/include "TriggerLibs\/Vise\/([^"]+)"/gu)].map(match => join(viseDir, `${match[1]}.galaxy`))
+  const roster = rosterFile ? rosterAudit(rosterFile, stockRaces) : undefined
+  const missing: string[] = []
+  if (roster && viseDir) {
+    const root = dirname(viseDir)
+    for (const required of ['Computer.galaxy', 'switch.galaxy', 'Vise/Vise.galaxy', 'Vise/UnitModel.galaxy',
+      'Vise/ViseDriver.galaxy', 'Vise/RaceConfig.galaxy', 'Vise/Army.galaxy', 'Vise/Economy.galaxy']) {
+      if (!existsSync(join(root, required))) missing.push(required)
+    }
+  }
+  const viseFiles = viseDir === undefined || missing.includes('Vise/Vise.galaxy') ? [] : [...readFileSync(join(viseDir, 'Vise.galaxy'), 'utf8').matchAll(/include "TriggerLibs\/Vise\/([^"]+)"/gu)].map(match => join(viseDir, `${match[1]}.galaxy`))
+  if (roster && viseDir) {
+    for (const file of viseFiles) {
+      const name = relative(dirname(viseDir), file).replaceAll('\\', '/')
+      if (!existsSync(file) && !missing.includes(name)) missing.push(name)
+    }
+    if (missing.length) {
+      const findings = missing.map(name => 'isolation: missing ' + name)
+      if (report) writeFileSync(report, JSON.stringify({pass:false, missing, findings, ...roster.summary}, null, 2) + '\n', {flag:'wx'})
+      throw new Error(findings.join(', '))
+    }
+  }
   const targets = [...(viseDir === undefined ? BUILD.map(name => join(here, '..', name)) : viseFiles), ...more]
 
   // 1. Syntax and names, file by file.
@@ -124,12 +154,17 @@ async function main() {
 
   // 5. Check the shipped scripts, including files outside the Vise include list.
   if (auditPackage) {
-    const stock = catalogIds(stockCatalog!)
+    const stock = fullCatalog ? catalogIds(stockCatalog!) : new Set<string>()
     stock.add('$null')
     const customIds = new Set(factionCatalogs.flatMap(file => [...catalogIds(file)].filter(id => !stock.has(id))))
+    if (roster) for (const id of roster.ids) if (!stock.has(id)) customIds.add(id)
     if (customIds.size === 0) throw new Error('Faction catalogs contain no IDs outside the stock catalog')
     const triggerLibs = dirname(viseDir!)
-    const files = galaxyFiles(triggerLibs)
+    const files = galaxyFiles(triggerLibs).sort()
+    const sha = createHash('sha256')
+    let strings = 0
+    const hits: { file: string; line: number; id: string }[] = []
+    const branches = new Set<string>()
     const expected = new Set(callbacks.flatMap(name => ['', ...stockRaces].map(race => name + race)))
     const prefix = new RegExp(`^(?:VISE START |${callbacks.join('|')})`, 'u')
     const definitions = new RegExp(`^\\s*(?:void|unit)\\s+((?:${callbacks.join('|')})\\w*)\\s*\\([^)]*\\)\\s*\\{`, 'gmu')
@@ -141,8 +176,20 @@ async function main() {
     for (const name of expected) findings.push(`isolation: missing switch callback ${name}`)
     for (const file of files) {
       const input = readFileSync(file, 'utf8')
+      const name = relative(triggerLibs, file).replaceAll('\\', '/')
+      sha.update(name + '\0' + input + '\0')
+      const recent: string[] = []
       scanner.setText(input)
       for (let token = scanner.scan(); token !== SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+        if (token === SyntaxKind.StringLiteral) strings++
+        if (roster && name === 'Vise/RaceConfig.galaxy') {
+          const text = scanner.getTokenText()
+          if (token === SyntaxKind.StringLiteral && recent.join(' ') === 'race ==') branches.add(text.slice(1, -1))
+          if (text.trim() && !text.startsWith('//') && !text.startsWith('/*')) {
+            recent.push(text)
+            if (recent.length > 2) recent.shift()
+          }
+        }
         if (token !== SyntaxKind.Identifier && token !== SyntaxKind.StringLiteral) continue
         const value = scanner.getTokenValue()
         if (value === null) continue
@@ -152,10 +199,18 @@ async function main() {
         const catalogLiteral = token === SyntaxKind.StringLiteral && customIds.has(value.toLowerCase())
         if (!catalogLiteral && !(suffix !== value && customIds.has(suffix.toLowerCase()))) continue
         const line = input.slice(0, scanner.getTokenPos()).split('\n').length
+        hits.push({file: name, line, id: value})
         findings.push(`isolation: ${relative(triggerLibs, file)}:${line}: faction catalog ID ${value}`)
       }
     }
-    console.log(`Package audit: ${files.length} Galaxy files, ${customIds.size} faction IDs, ${factionCatalogs.length} faction catalogs`)
+    if (roster && (branches.size !== stockRaces.length || stockRaces.some(id => !branches.has(id)))) {
+      findings.push('isolation: unexpected RaceConfig branches ' + [...branches].join(', '))
+    }
+    if (report && roster) writeFileSync(report, JSON.stringify({
+      pass: !findings.length, strings, missing, hits, files: files.length, galaxySha256: sha.digest('hex'), ids: customIds.size,
+      branches: [...branches], findings, ...roster.summary
+    }, null, 2) + '\n', {flag:'wx'})
+    console.log(`Package audit: ${files.length} Galaxy files, ${customIds.size} faction IDs, ${factionCatalogs.length} faction catalogs${roster ? `, ${Object.keys(roster.summary.coverage).length} roster profiles` : ''}`)
   }
   for (const finding of findings) console.log(finding)
   console.log(`${targets.length} files of the game build against ${dependencies.length} library files: ${findings.length} findings`)

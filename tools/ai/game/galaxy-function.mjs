@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict'
+
+export function galaxyFunction(source, name) {
+  const code = source.replaceAll('\r\n', '\n')
+    .match(new RegExp(`^(?:bool|int|void) (${name})\\(([^)]*)\\) \\{([\\s\\S]+?)^\\}`, 'mu'))
+  assert.ok(code, name)
+  const args = code[2].replace(/\b(?:bool|int|fixed|string) /gu, '')
+  const body = code[3].replace(/^([ \t]+)(?:bool|int|fixed|unit|point|order|string) (\w+)(?=\s*[=;])/gmu, '$1let $2')
+  return `function ${name}(${args}) {${body}}`
+}

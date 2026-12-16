@@ -1,0 +1,233 @@
+// Reuse one Amphion for a live field, a pending impact and a trigger-owned air-only field.
+int ck_C9Stage;
+unit ck_C9Fighter;
+unit ck_C9Caster;
+unit ck_C9Ground;
+point ck_C9Centre;
+point ck_C9Spawn;
+int[3] ck_C9Born;
+int[3] ck_C9Order;
+int[3] ck_C9Launch;
+int[3] ck_C9Impact;
+int[3] ck_C9Dodge;
+int[3] ck_C9Progress;
+int[3] ck_C9Escaped;
+int[3] ck_C9Alive;
+int[3] ck_C9X;
+int[3] ck_C9Y;
+int[3] ck_C9Exposed;
+int[3] ck_C9ControlTicks;
+
+void ck_C9Build(string type, fixed range) {
+    point at;
+    at = UnitTypePlacementFromPoint(type, 1, PlayerStartLocation(1), range);
+    if (at != null) { UnitCreate(1, type, c_unitCreateIgnoreBirth, 1, at, 0.0); }
+}
+
+void ck_C9Setup() {
+    ck_C9Build("Barracks", 10.0);
+    ck_C9Build("Factory", 14.0);
+    ck_C9Build("Starport", 17.0);
+    TechTreeUpgradeAddLevel(2, "PsiStormTech", 1);
+}
+
+fixed ck_C9Radius(int stage) {
+    if (stage == 0) { return 2.0; }
+    return 2.25;
+}
+
+void ck_C9Place(int tick) {
+    int step;
+    fixed angle;
+    fixed heading;
+    point home;
+    point at;
+    point casterAt;
+    home = PlayerStartLocation(1);
+    heading = AngleBetweenPoints(home, RegionGetCenter(RegionPlayableMap())) + IntToFixed(ck_C9Stage * 45);
+    ck_C9Born[ck_C9Stage] = tick;
+    for (step = 0; step < 16; step += 1) {
+        angle = heading + 22.5 * IntToFixed(step);
+        at = PointWithOffsetPolar(home, 21.0, angle);
+        casterAt = PointWithOffsetPolar(at, 8.0, angle + 90.0);
+        if (!PointPathingPassable(at) || !PointPathingPassable(casterAt) ||
+            !PointPathingIsConnected(at, home) || CliffLevel(at) != CliffLevel(casterAt)) { continue; }
+        if (ck_C9Stage == 2) {
+            ck_C9Ground = UnitGroupUnit(UnitCreate(1, "Marine", c_unitCreateIgnoreBirth, 1, at, 0.0), 1);
+            ck_C9Fighter = UnitGroupUnit(UnitCreate(1, "VikingFighter", c_unitCreateIgnoreBirth, 1, at, 0.0), 1);
+        }
+        else {
+            ck_C9Fighter = UnitGroupUnit(UnitCreate(1, "Marine", c_unitCreateIgnoreBirth, 1, at, 0.0), 1);
+            if (ck_C9Stage == 0) {
+                ck_C9Caster = UnitGroupUnit(UnitCreate(1, "HighTemplar", c_unitCreateIgnoreBirth, 2, casterAt, 0.0), 1);
+            }
+            else {
+                ck_C9Caster = UnitGroupUnit(UnitCreate(1, "Infestor", c_unitCreateIgnoreBirth, 2, casterAt, 0.0), 1);
+            }
+            if (ck_C9Caster != null) { UnitSetPropertyFixed(ck_C9Caster, c_unitPropEnergy, 200.0); }
+        }
+        if (ck_C9Fighter != null) {
+            ck_C9Spawn = UnitGetPosition(ck_C9Fighter);
+            ck_C9X[ck_C9Stage] = FixedToInt(PointGetX(ck_C9Spawn) * 16.0);
+            ck_C9Y[ck_C9Stage] = FixedToInt(PointGetY(ck_C9Spawn) * 16.0);
+        }
+        return;
+    }
+}
+
+// Corroborate the real spell and point independently of the ViseAI threat registry.
+bool ck_C9Effect(bool testConds, bool runActions) {
+    int stage;
+    int tick;
+    string effect;
+    point at;
+    stage = ck_C9Stage;
+    if (!runActions || stage > 1 || ck_C9Centre == null || ck_C9Caster == null) { return true; }
+    effect = EventPlayerEffectUsed();
+    if ((stage == 0 && effect != "PsiStormPersistent") ||
+        (stage == 1 && effect != "FungalGrowthLaunchMissile" && effect != "FungalGrowthInitialSet")) { return true; }
+    at = EventPlayerEffectUsedPoint(c_effectLocationTargetUnitOrPoint);
+    if (at == null || DistanceBetweenPoints(at, ck_C9Centre) > 0.5) { return true; }
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
+    if (effect == "FungalGrowthInitialSet") {
+        if (ck_C9Launch[stage] > 0 && ck_C9Impact[stage] == 0) { ck_C9Impact[stage] = tick; }
+        return true;
+    }
+    if (EventPlayerEffectUsedUnit(c_effectUnitCaster) != ck_C9Caster) { return true; }
+    if (ck_C9Launch[stage] == 0) {
+        ck_C9Launch[stage] = tick;
+        if (stage == 0) { ck_C9Impact[stage] = tick; }
+        if (UnitIsAlive(ck_C9Fighter) && VisIsVisibleForPlayer(1, at) &&
+            libCCAI_port_EnemyVisible(1, ck_C9Caster, UnitFilter(1 << c_targetFilterVisible, 0, 0, 0)) &&
+            DistanceBetweenPoints(UnitGetPosition(ck_C9Fighter), at) <= ck_C9Radius(stage)) { ck_C9Exposed[stage] = 1; }
+    }
+    return true;
+}
+
+void ck_C9TryCast(int stage, int tick) {
+    string ability;
+    order cast;
+    if (tick - ck_C9Born[stage] > 32 || ck_C9Fighter == null || !UnitIsAlive(ck_C9Fighter)) { return; }
+    if (libCCAI_port_UnitId(ck_C9Fighter) < 0) { return; }
+    ck_C9Centre = UnitGetPosition(ck_C9Fighter);
+    if (stage == 2) {
+        if (ck_C9Ground == null || !UnitIsAlive(ck_C9Ground) || libCCAI_port_UnitId(ck_C9Ground) < 0 ||
+            !UnitTestPlane(ck_C9Fighter, c_planeAir) || UnitTestPlane(ck_C9Ground, c_planeAir) ||
+            DistanceBetweenPoints(UnitGetPosition(ck_C9Ground), ck_C9Centre) > ck_C9Radius(stage) ||
+            !VisIsVisibleForPlayer(1, ck_C9Centre)) { return; }
+        ck_C9Order[stage] = tick;
+        ck_C9Launch[stage] = tick;
+        ck_C9Impact[stage] = tick + 32;
+        ck_C9Exposed[stage] = 1;
+        libCCAI_gf_AreaThreat("FixtureAirField", 2, null, ck_C9Centre, 0.0, ck_C9Radius(stage), 3.0, false);
+        return;
+    }
+    if (ck_C9Caster == null || !UnitIsAlive(ck_C9Caster)) { return; }
+    ability = "PsiStorm";
+    if (stage == 1) { ability = "FungalGrowth"; }
+    cast = OrderTargetingPoint(AbilityCommand(ability, 0), ck_C9Centre);
+    if (UnitOrderIsValid(ck_C9Caster, cast) && UnitIssueOrder(ck_C9Caster, cast, c_orderQueueReplace)) {
+        ck_C9Order[stage] = tick;
+    }
+}
+
+void ck_C9Sample(int stage, int tick) {
+    int i;
+    int uid;
+    fixed distance;
+    point at;
+    point target;
+    order current;
+    if (ck_C9Launch[stage] == 0 || !UnitIsAlive(ck_C9Fighter)) { return; }
+    at = UnitGetPosition(ck_C9Fighter);
+    distance = DistanceBetweenPoints(at, ck_C9Centre);
+    uid = libCCAI_port_UnitId(ck_C9Fighter);
+    if (uid < 0) { return; }
+    if (ck_C9Dodge[stage] == 0 && libCCAI_port_TacticalBusy(uid, ck_C9Fighter) && UnitOrderCount(ck_C9Fighter) > 0) {
+        current = UnitOrder(ck_C9Fighter, 0);
+        if (OrderGetTargetType(current) == c_orderTargetPoint &&
+            OrderGetAbilityCommand(current) == libCCAI_port_MoveCommand(libCCAI_port_UnitExactType(uid))) {
+            target = OrderGetTargetPoint(current);
+            if (DistanceBetweenPoints(target, ck_C9Centre) > ck_C9Radius(stage) + 0.5) { ck_C9Dodge[stage] = tick; }
+        }
+    }
+    if (ck_C9Dodge[stage] > 0 && (stage != 1 || ck_C9Impact[stage] == 0)) {
+        ck_C9Progress[stage] = MaxI(ck_C9Progress[stage], FixedToInt(distance * 16.0));
+        if (ck_C9Escaped[stage] == 0 && distance > ck_C9Radius(stage) + 0.375) { ck_C9Escaped[stage] = tick; }
+    }
+    if (stage == 2 && tick < ck_C9Impact[stage] && ck_C9Ground != null && UnitIsAlive(ck_C9Ground) && ck_C9ControlTicks[stage] >= 0) {
+        uid = libCCAI_port_UnitId(ck_C9Ground);
+        if (libCCAI_port_TacticalBusy(uid, ck_C9Ground)) { ck_C9ControlTicks[stage] = -1; }
+        else if (DistanceBetweenPoints(UnitGetPosition(ck_C9Ground), ck_C9Centre) <= ck_C9Radius(stage)) {
+            ck_C9ControlTicks[stage] += 1;
+        }
+    }
+    if (stage == 1 && ck_C9Impact[stage] > 0 && tick >= ck_C9Impact[stage] + 2 &&
+        tick <= ck_C9Impact[stage] + 12 && ck_C9ControlTicks[stage] >= 0) {
+        for (i = 0; i < libCCAI_fc_AreaSlots; i += 1) {
+            if (libCCAI_fc_AreaPredicted[i] && libCCAI_fc_AreaExpires[i] > tick &&
+                libCCAI_fc_AreaOwners[i] == 2 && libCCAI_fc_AreaIds[i] == "FungalGrowthLaunchMissile" &&
+                DistanceBetweenPoints(libCCAI_fc_AreaPoints[i], ck_C9Centre) <= 1.0) {
+                ck_C9ControlTicks[stage] = -1;
+                return;
+            }
+        }
+        ck_C9ControlTicks[stage] += 1;
+    }
+}
+
+bool ck_C9Observe(bool testConds, bool runActions) {
+    int stage;
+    int tick;
+    if (!runActions || !libCCAI_EcoActive[1] || ck_C9Stage >= 3) { return true; }
+    stage = ck_C9Stage;
+    tick = FixedToInt(GameGetMissionTime() * 16.0);
+    if (tick < (24 + stage * 26) * 16) { return true; }
+    if (ck_C9Born[stage] == 0) { ck_C9Place(tick); return true; }
+    if (tick >= ck_C9Born[stage] + 12 * 16) {
+        if (ck_C9Fighter != null) {
+            ck_C9Alive[stage] = ck_B(UnitIsAlive(ck_C9Fighter));
+            UnitRemove(ck_C9Fighter);
+        }
+        if (ck_C9Caster != null) { UnitRemove(ck_C9Caster); }
+        if (ck_C9Ground != null) { UnitRemove(ck_C9Ground); }
+        ck_C9Fighter = null;
+        ck_C9Caster = null;
+        ck_C9Ground = null;
+        ck_C9Centre = null;
+        ck_C9Stage += 1;
+        return true;
+    }
+    if (ck_C9Order[stage] == 0) { ck_C9TryCast(stage, tick); return true; }
+    ck_C9Sample(stage, tick);
+    return true;
+}
+
+void ck_C9Install() {
+    trigger effect;
+    effect = TriggerCreate("ck_C9Effect");
+    TriggerAddEventPlayerEffectUsed(effect, 2, "PsiStormPersistent");
+    TriggerAddEventPlayerEffectUsed(effect, 2, "FungalGrowthLaunchMissile");
+    TriggerAddEventPlayerEffectUsed(effect, 2, "FungalGrowthInitialSet");
+    TriggerAddEventTimePeriodic(TriggerCreate("ck_C9Observe"), 0.0625, c_timeGame);
+}
+
+void ck_PutC9() {
+    int i;
+    int base;
+    for (i = 0; i < 3; i += 1) {
+        base = 811 + 12 * i;
+        ck_Put(base, ck_C9Born[i]);
+        ck_Put(base + 1, ck_C9Order[i]);
+        ck_Put(base + 2, ck_C9Launch[i]);
+        ck_Put(base + 3, ck_C9Impact[i]);
+        ck_Put(base + 4, ck_C9Dodge[i]);
+        ck_Put(base + 5, ck_C9Progress[i]);
+        ck_Put(base + 6, ck_C9Escaped[i]);
+        ck_Put(base + 7, ck_C9Alive[i]);
+        ck_Put(base + 8, ck_C9X[i]);
+        ck_Put(base + 9, ck_C9Y[i]);
+        ck_Put(base + 10, ck_C9Exposed[i]);
+        ck_Put(base + 11, ck_C9ControlTicks[i]);
+    }
+}

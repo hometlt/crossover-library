@@ -32,7 +32,9 @@ export async function verifyUpgradeEffects(report, prepared) {
   assert.deepEqual(inputs(prepared), { races: ['Terran', 'Terran'], difficulty: 'Medium', seed: 5, seconds: 30 })
   assert.deepEqual(inputs(report), inputs(prepared))
   assert.equal(report.samples?.at(-1)?.second, prepared.seconds)
-  assert.equal(report.engineVersion?.baseBuild, 98310)
+  const expectedBuild = Object.hasOwn(prepared, 'expectedBaseBuild') ? prepared.expectedBaseBuild : 98310
+  assert.ok(Number.isInteger(expectedBuild) && expectedBuild > 0, 'Invalid prepared SC2 base build')
+  assert.equal(report.engineVersion?.baseBuild, expectedBuild, 'SC2 base build differs from preflight')
   assert.ok(report.engineVersion.dataBuild > 0 && report.engineVersion.dataVersion, 'No game data identity')
   assert.equal(report.packageEvidence?.consistent, true)
   assert.ok(report.packageEvidence.before.roots.includes(release), 'Missing ViseAI dependency')
