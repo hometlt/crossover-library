@@ -34,6 +34,9 @@ const airState = army.match(/^(?:int\[(?:16|480)\] libCCAI_(?:OptHits|OptAirOppo
 assert.equal(airState?.length, 11)
 const chargeState = army.match(/^(?:int\[16\] libCCAI_ArmyCharge(?:At|Seen|Asked|Taken)|const int libCCAI_ARMY_(?:ChargeSources|Surplus) = \d+);$/gmu)
 assert.equal(chargeState?.length, 6)
+// Final-cap packing reads the census's ready producer of each option.
+const packState = army.match(/^(?:(?:bool|int)(?:\[\d+\])? libCCAI_(?:ArmyPack(?:able|Foods|Room)|OptReadyUnit)|const int libCCAI_ARMY_PackRoom = \d+);$/gmu)
+assert.equal(packState?.length, 5)
 const sightState = army.match(/^(?:(?:int|bool)\[\d+\] libCCAI_Foe(?:Type|History|Epoch|ContactTag|ContactForm|ContactEpoch|ContactSince|LossPending|SightForm|Now|Flies|Types|Armored|Light|AntiArmored|AntiLight|TraitWorth|BonusWorth|AntiAir|Siege|Splash|SplashRange|SplashCount|Count|FirstAt|SeenAt)|const (?:int|fixed) libCCAI_(?:ARMY_(?:Memory|MemoryBuckets|ContactSets|ContactWays|SiegeRange)|PW_FoeKnown) = [\d.]+);/gmu)
 assert.ok(sightState)
 const parts = ['ArmyBudgetBlock', 'ArmyBatchOff', 'ArmyRecordOrder', 'ArmyAirExtraWeight', 'ArmyPriorityAirMaker', 'ArmyTurnScore', 'ArmyOnOfStruct', 'ArmyOptionEligible', 'ArmyPickOption', 'ArmyUseOption', 'ArmyTurnOn',
@@ -566,6 +569,12 @@ void Hold(int uid) { libCCAI_TechMorphHoldUnit[1] = uid + 1; }
 void Enemy(int visible, int forecast) { libCCAI_FoeValue[1] = visible; libCCAI_ForeTotal[1] = forecast; }
 int ObservedMaker(int i) { return libCCAI_OptReadyMaker[30 + i]; }
 int ObservedEntry(int i) { return libCCAI_OptReadyEntry[30 + i]; }
+// The production census normally records a ready producer for each option before dispatch.
+void ReadyCensus(int i, int uid, int maker, int entry) {
+    libCCAI_OptReadyUnit[i] = uid;
+    libCCAI_OptReadyMaker[30 + i] = maker;
+    libCCAI_OptReadyEntry[30 + i] = entry;
+}
 int Signals() { return starvationSignals; }
 bool ReplaceAtSupply(int p, int now, int minerals, int gas, int room) {
     clock = now;
@@ -958,7 +967,7 @@ bool libCCAI_port_TrainRecipeCheck(int uid, int maker, int entry, bool recordSta
 `
 const fileName = 'army-mix.galaxy'
 sightState.push(army.match(/^int\[16\] libCCAI_FoeMajoritySlot;.*$/mu)![0])
-const source = [...state!, ...orderState!, ...dispatchState!, ...constants!, ...airState!, ...chargeState!, ...sightState, standIns, portInputs, actualPort, recipeChecks,
+const source = [...state!, ...orderState!, ...dispatchState!, ...constants!, ...airState!, ...chargeState!, ...packState!, ...sightState, standIns, portInputs, actualPort, recipeChecks,
   ...parts, openingOrder[0], calls].join('\n')
 const captured = captureGalaxyRuntimeSources([{ fileName, includeNames: ['army-mix'], text: source }], { root: fileName, prelude: [] })
 if (captured.state !== 'admitted') throw new Error(JSON.stringify(captured))
@@ -1818,6 +1827,37 @@ try {
       assert.equal(call('RefillUntil'), until)
     }
   }
+  // At the final supply cap an order must not strand the last room that ready batches fill exactly.
+  // Option 84 takes 3 supply and has the larger share; option 85 takes 2. With one producer the
+  // choice falls to 85 only where 84 would leave an unfillable remainder. Below the cap nothing changes.
+  // With two producers the choice is per producer: one that can only strand still orders, because
+  // an off-plan spare batch outside the table may fill the rest.
+  for (const [cap, used, split, expected, orders] of [
+    [200, 196, false, 85, 1], [200, 197, false, 84, 1], [200, 195, false, 84, 1], [150, 146, false, 84, 1],
+    [200, 196, true, 84, 1], [200, 197, true, 84, 1], [150, 145, true, 84, 2],
+  ] as const) {
+    call('Reset', 1)
+    call('CatalogClearRecipes', 100)
+    call('Product', 86, 50, 0, -100)
+    for (const [i, food] of [[0, 3], [1, 2]] as const) {
+      const maker = split ? 100 + i : 100, entry = split ? 0 : i
+      call('Product', 84 + i, 75, 0, -100 * food)
+      call('NativeEntry', maker, entry, 1, 84 + i, 60 + i, entry)
+      call('CatalogBatch', maker, entry, 60 + i, 84 + i, 1, 0, 0, true)
+      call('ProductOption', 30 + i, 84 + i, 75, 0, food, true)
+      call('AirRecipe', i, maker, 1)
+      call('CatalogRecipe', i, entry)
+      call('ReadyCensus', i, split ? i : 0, maker, entry)
+    }
+    call('Producer', 0, 100, true, true, true)
+    if (split) call('Producer', 1, 101, true, true, true)
+    call('CatalogContact', 86, 1, false, 3)
+    call('OpeningBudget', 1000, 0, used, cap)
+    call('CatalogCountArmy', 0, 20, 0)
+    assert.equal(call('CatalogDispatch', 100), orders, 'packing orders ' + [cap, used, split])
+    assert.equal(call('CatalogDispatchOrder', 0, 1), expected, 'packing choice ' + [cap, used, split])
+  }
+  console.log('Final-cap packing passed (strand, exact, fillable, below cap, lone lane, exact lane, free lanes)')
   console.log('Army mix, production, opening and shared budgets passed')
   const [catalogPath, reportPath, ...flags] = process.argv.slice(2)
   if (catalogPath) {

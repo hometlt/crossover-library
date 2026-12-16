@@ -604,6 +604,14 @@ int[16] libCCAI_ArmyAirTargetLife;
 int[16] libCCAI_ArmyAirSupplyHold;
 int[16] libCCAI_ArmyAirBatchGas;
 int[16] libCCAI_ArmyAirBatchFood;
+// Supply left at the final cap that no available batch can fill stays empty for good.
+// ArmyPackable[r] marks remainders r that sums of ready on-plan batch footprints fill exactly.
+// ArmyPackRoom is the room the table covers during the current dispatch, 0 when off.
+// The table reuses an existing array shape: each new shape costs the Runtime one more function.
+const int libCCAI_ARMY_PackRoom = 127;
+bool[128] libCCAI_ArmyPackable;
+int[30] libCCAI_ArmyPackFoods;
+int libCCAI_ArmyPackRoom;
 bool[16] libCCAI_ArmyAirWarning;
 int[16] libCCAI_ArmyAirGuardSite;
 int[16] libCCAI_ArmyAirReserve;
@@ -3030,6 +3038,12 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
     bool secondMemoryOrder;
     bool airBudgetChanged;
     int airPriceSite;
+    int packKinds;
+    int packRest;
+    bool strand;
+    bool bestStrand;
+    bool boosted;
+    bool bestBoosted;
     // Technology and the island order can consume the budget used in the first choice.
     // Activate another option only if its open lane can take an order now.
     rememberedSite = libCCAI_ArmyAirMemorySite[player];
@@ -3141,6 +3155,40 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
                 (libCCAI_OptHits[at] / 2) % 2 == 0) { continue; }
             refill += deficit * libCCAI_OptSupply[at];
         }
+    }
+    // At the final cap the last room is packed: an order that leaves a remainder no ready batch
+    // fills loses that supply until the next loss. Below the cap more supply can still be built.
+    // ArmyPackable[r] marks remainders that sums of footprints fill exactly. A footprint is the
+    // batch the census's ready producer trains for a weighted on-plan option, if the budget pays it.
+    // (Inline: the simulation closure is at the Runtime's 512-function limit.)
+    libCCAI_ArmyPackRoom = 0;
+    packKinds = 0;
+    if (room > 0 && room <= spareLimit && room <= libCCAI_ARMY_PackRoom &&
+        libCCAI_port_SupplyCap(player) >= libCCAI_port_SupplyMax(player)) {
+        for (i = 0; i < n && packKinds < 30; i += 1) {
+            at = player * 30 + i;
+            if (!libCCAI_OptOn[at] || !libCCAI_OptReady[at] || libCCAI_OptWeight[at] <= 0 || libCCAI_OptReadyUnit[i] < 0) { continue; }
+            batch = libCCAI_port_TrainBatch(libCCAI_OptReadyUnit[i], libCCAI_OptType[at], libCCAI_OptReadyMaker[at], libCCAI_OptReadyEntry[at]);
+            food = libCCAI_port_TrainBatchSupply(batch, libCCAI_OptSupply[at]);
+            if (food <= 0 || food > room ||
+                libCCAI_gf_ArmyBudgetBlock(money, gas, room, libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostA[at], 0),
+                    libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostB[at], 1), food) != 0) { continue; }
+            libCCAI_ArmyPackFoods[packKinds] = food;
+            packKinds += 1;
+        }
+    }
+    if (packKinds > 0) {
+        libCCAI_ArmyPackable[0] = true;
+        for (packRest = 1; packRest <= room; packRest += 1) {
+            libCCAI_ArmyPackable[packRest] = false;
+            for (k = 0; k < packKinds; k += 1) {
+                if (libCCAI_ArmyPackFoods[k] <= packRest && libCCAI_ArmyPackable[packRest - libCCAI_ArmyPackFoods[k]]) {
+                    libCCAI_ArmyPackable[packRest] = true;
+                    break;
+                }
+            }
+        }
+        libCCAI_ArmyPackRoom = room;
     }
     airGasHold = 0;
     if (libCCAI_ArmyAirBatchGas[player] > 0 && now < libCCAI_ArmyGasRecentUntil[player] && supply >= spareLimit &&
@@ -3273,6 +3321,8 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
             bestShare = 0;
             bestRecipe = -1;
             bestBatch = 0;
+            bestStrand = false;
+            bestBoosted = false;
             // Use the least fulfilled share first. With surplus, a second pass may buy
             // the cheapest inactive option, leaving at least three quarters of supply for the plan.
             for (pass = 0; pass < 2 && best < 0; pass += 1) {
@@ -3320,6 +3370,7 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
                         (pass == 1 || libCCAI_OptHave[at] * libCCAI_OptSupply[at] * total > libCCAI_OptWeight[at] * supply)) { continue; }
                     if (pass == 1 && off + libCCAI_gf_ArmyBatchOff(player, at, batch, false) > spareLimit &&
                         (refill <= 0 || !libCCAI_gf_ArmyRestoresBatch(player, at, batch))) { continue; }
+                    boosted = false;
                     if (pass == 0) {
                         share = libCCAI_OptWeight[at] * 1000 / total;
                         if (supply > 0) { share -= libCCAI_OptHave[at] * libCCAI_OptSupply[at] * 1000 / supply; }
@@ -3340,23 +3391,35 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
                             if (money - costA < libCCAI_ArmyAirPrice[player] &&
                                 libCCAI_OptAirOpportunity[airOption] >= libCCAI_ARMY_AirGasReady) { continue; }
                         }
-                        if (u == airMaker && at == airOption) { share += 2000; }
+                        if (u == airMaker && at == airOption) { share += 2000; boosted = true; }
                         if (secondMemoryOrder && at == airOption &&
                             libCCAI_port_TrainBatchCount(batch, libCCAI_OptType[at]) <= libCCAI_ArmyAirMemoryRaiders[player] &&
                             libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u),
                                 libCCAI_SiteX[rememberedSite], libCCAI_SiteY[rememberedSite]) <= libCCAI_ARMY_DangerRange) {
                             share += 2000;
+                            boosted = true;
                         }
-                        if (localAirOnly && (libCCAI_OptHits[at] / 2) % 2 == 1) { share += 2000; }
+                        if (localAirOnly && (libCCAI_OptHits[at] / 2) % 2 == 1) { share += 2000; boosted = true; }
                     } else {
                         if (!libCCAI_port_TypeAttacks(libCCAI_OptType[at]) &&
                             libCCAI_OptHave[at] * libCCAI_ARMY_SupportRatio >= libCCAI_ArmyCount[player]) { continue; }
                         share = 0 - costA - 2 * costB;
                     }
-                    if (best < 0 || share > bestShare) { best = at; bestShare = share; bestRecipe = recipe; bestBatch = batch; }
+                    // Priority orders keep their place. Among the rest a batch that leaves fillable
+                    // room at the final cap comes before one that strands the remainder.
+                    // Strands: leaves a positive remainder that no ready batch combination fills.
+                    strand = libCCAI_ArmyPackRoom > 0 && food > 0 && food < room && room <= libCCAI_ArmyPackRoom &&
+                        !libCCAI_ArmyPackable[room - food];
+                    if (best < 0 || (boosted && !bestBoosted) ||
+                        (boosted == bestBoosted && ((bestStrand && !strand) || (strand == bestStrand && share > bestShare)))) {
+                        best = at; bestShare = share; bestRecipe = recipe; bestBatch = batch;
+                        bestStrand = strand; bestBoosted = boosted;
+                    }
                 }
             }
             if (best < 0) { libCCAI_DbgPass[2] = libCCAI_DbgPass[2] + 1; break; }
+            // A producer whose every batch strands still orders: the table sees only on-plan batches,
+            // and an off-plan spare batch may fill the rest (a waiting lane cost Nod two fighters).
             if (!libCCAI_port_OrderTrainRecipe(u, libCCAI_OptType[best], type, bestRecipe)) {
                 libCCAI_DbgPass[3] = libCCAI_DbgPass[3] + 1;
                 libCCAI_OptDrops[best] = libCCAI_OptDrops[best] + 1;
