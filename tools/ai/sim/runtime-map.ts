@@ -897,7 +897,39 @@ bool libCCAI_port_TrainRecipeCheck(int uid, int maker, int entry, bool recordSta
 int Sim_ProductionSite(int site, int field) {
     int i;
     int amount;
+    int at;
+    int maker;
+    int recipe;
+    int batch;
+    int costA;
+    int costB;
+    int food;
+    int room;
     if (field == 0) { return libCCAI_SiteCount; }
+    // Producer site: the best planned batch this ready line could queue now, by the
+    // dispatch's own recipe, batch price and supply. 0 no planned recipe on this line,
+    // 1 short of stock, 2 short of supply, 3 paid only from reserved stock, 4 funded.
+    if (field == 36) {
+        if (!libCCAI_port_UnitReady(site)) { return 0; }
+        maker = libCCAI_port_UnitType(site);
+        room = libCCAI_port_SupplyCap(1) - libCCAI_port_SupplyUsed(1);
+        amount = 0;
+        for (at = 30; at < 30 + libCCAI_OptCount[1]; at += 1) {
+            if (!libCCAI_OptOn[at] && !(libCCAI_FoeAirWorth[1] > 0 && (libCCAI_OptHits[at] / 2) % 2 == 1)) { continue; }
+            recipe = libCCAI_gf_ArmyMatchRecipe(1, site, at, maker, false);
+            if (recipe < 0) { continue; }
+            batch = libCCAI_port_TrainBatch(site, libCCAI_OptType[at], maker, recipe);
+            costA = libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostA[at], 0);
+            costB = libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostB[at], 1);
+            food = libCCAI_port_TrainBatchSupply(batch, libCCAI_OptSupply[at]);
+            if (libCCAI_port_Stock(1, 0) < costA || libCCAI_port_Stock(1, 1) < costB) { i = 1; }
+            else if (food > 0 && room < food) { i = 2; }
+            else if (libCCAI_gf_ArmyMoney(1, libCCAI_ArmyKeep[1]) < costA || libCCAI_gf_EcoSpendableGas(1) < costB) { i = 3; }
+            else { i = 4; }
+            amount = MaxI(amount, i);
+        }
+        return amount;
+    }
     if (field == 1) { return Sim_WorkerSeconds; }
     if (field == 2) { return libCCAI_EcoBaseLimit[1]; }
     if (field == 3) {
@@ -3171,8 +3203,11 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
   const siteRead = (site: number, key: number) => n('Sim_ProductionSite', site, key)
   const maximum = economySites ? siteRead(0, 6) : 0
   let emptyAtMax = 0, emptyAtTemporaryCap = 0, emptyWithRoom = 0
+  // Idle producer-seconds with supply room, by the best planned batch the line could queue.
+  const roomReasons = { noRecipe: 0, stock: 0, supply: 0, reserved: 0, funded: 0 }
   const advanceSecond = (second: number) => {
     const idleBefore = idle
+    const fits = [0, 0, 0, 0, 0]
     for (const [pool, { s, w }] of pools) {
       let stock = 0
       for (const [uid, source] of sources) {
@@ -3341,6 +3376,7 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
       }
       else {
         idle++
+        if (economySites) fits[siteRead(uid, 36)]!++
         line.empty++
         if (!line.since) line.since = second
         else line.waiting++
@@ -3397,7 +3433,11 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
     }
     const supply = [true, false].map(v => Number(call('Sim_EcoSupply', p, v)))
     if (economySites) {
-      if (supply[0]! < supply[1]!) emptyWithRoom += idle - idleBefore
+      assert.equal(fits.reduce((a, b) => a + b, 0), idle - idleBefore, 'Unclassified idle producer')
+      if (supply[0]! < supply[1]!) {
+        emptyWithRoom += idle - idleBefore
+        Object.keys(roomReasons).forEach((key, k) => roomReasons[key as keyof typeof roomReasons] += fits[k]!)
+      }
       else if (supply[1]! >= maximum) emptyAtMax += idle - idleBefore
       else emptyAtTemporaryCap += idle - idleBefore
     }
@@ -3434,7 +3474,7 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
       }
       checkpoints.push({ second, bank, income, supply,
         ...(economySites && { expansion: { sites, limit: siteRead(0, 2), workers: siteRead(0, 28), target: siteRead(0, 29), workerSeconds, idleWorkers,
-          emptyAtMax, emptyAtTemporaryCap, emptyWithRoom,
+          emptyAtMax, emptyAtTemporaryCap, emptyWithRoom, roomReasons: { ...roomReasons },
           idleReasons: { unexamined: siteRead(0, 19), noSlot: siteRead(0, 20), full: siteRead(0, 21),
             unreachable: siteRead(0, 22), selected: siteRead(0, 23) },
           dispatch: { open: siteRead(0, 7), considered: siteRead(0, 8), issued: siteRead(0, 9), refused: siteRead(0, 10),

@@ -796,6 +796,7 @@ export function checkSiteProduction(row, facts, expectedLoss) {
 
 const dispatchKeys = ['unknown', 'specialist', 'airSupply', 'refill', 'airGas', 'groundShare', 'airSavings', 'mixed']
 const workerKeys = ['unexamined', 'noSlot', 'full', 'unreachable', 'selected']
+const roomKeys = ['noRecipe', 'stock', 'supply', 'reserved', 'funded']
 
 function checkReasonDeltas(counts, prior, keys, expected) {
   assert.ok(counts && Object.keys(counts).length === keys.length, 'Missing or unexpected reasons')
@@ -827,6 +828,9 @@ export function checkSiteEconomy(report) {
     const measured = samples.some(p => Object.hasOwn(p.expansion, 'dispatch'))
     const explained = samples.some(p => Object.hasOwn(p.expansion.dispatch ?? {}, 'reasons'))
     const workers = samples.some(p => Object.hasOwn(p.expansion, 'idleReasons'))
+    // Idle producer-seconds with supply room, split by the best planned batch the line could queue.
+    const lines = samples.some(p => Object.hasOwn(p.expansion, 'roomReasons'))
+    const room = Object.fromEntries(roomKeys.map(key => [key, 0]))
     let dispatch
     assert.equal(samples.length, 30)
     const sites = Array.from({ length: count }, () => ({ readyAt: null, incomeAt: null, delivered: [0, 0] }))
@@ -917,15 +921,30 @@ export function checkSiteEconomy(report) {
       active = point.active
       idle = point.idle
       assert.equal(e.emptyAtMax + e.emptyAtTemporaryCap + e.emptyWithRoom, idle)
+      assert.equal(Object.hasOwn(e, 'roomReasons'), lines, 'Mixed line coverage')
+      if (lines) {
+        assert.deepEqual(Object.keys(e.roomReasons), roomKeys)
+        for (const key of roomKeys) {
+          assert.ok(Number.isSafeInteger(e.roomReasons[key]) && e.roomReasons[key] >= room[key], 'Invalid room reason ' + key)
+          room[key] = e.roomReasons[key]
+        }
+        assert.equal(roomKeys.reduce((sum, key) => sum + room[key], 0), e.emptyWithRoom, 'Room reasons must cover the idle time with room')
+      }
       assert.ok(Number.isSafeInteger(economy.workerSupplyBlocked) &&
         economy.workerSupplyBlocked >= blocked && economy.workerSupplyBlocked - blocked <= 60)
       blocked = economy.workerSupplyBlocked
       if ([360, 480, 600, 1200, 1800].includes(second)) milestones.push({ second, income, bank: point.bank,
         supply: point.supply, halls: economy.halls, mining, limit: e.limit, active, idle, blocked, ...total,
-        ...(measuredStock && { minerals: snapshot }), ...(measured && { dispatch }), ...(workers && { idleReasons: e.idleReasons }) })
+        ...(measuredStock && { minerals: snapshot }), ...(measured && { dispatch }), ...(workers && { idleReasons: e.idleReasons }),
+        ...(lines && { roomReasons: { ...room } }) })
     }
     assert.ok(total.workerSeconds > 0)
-    return { air: row.air, concurrent, sites, milestones, ...(measuredStock && { firstIdleBy, firstDepletionBy }), ...(measured && { dispatch }),
+    // Plan stage 2: funded idle time of suitable lines below 15 percent. The base is producer
+    // time not held by the supply cap; reserved stock is reported apart, not counted as funded.
+    const open = active - total.emptyAtMax - total.emptyAtTemporaryCap
+    const lineIdle = lines && { ...room, open, fundedFraction: open > 0 ? room.funded / open : 0,
+      reservedFraction: open > 0 ? room.reserved / open : 0, belowLineTarget: room.funded * 100 < 15 * open }
+    return { air: row.air, concurrent, sites, milestones, ...(lines && { lineIdle }), ...(measuredStock && { firstIdleBy, firstDepletionBy }), ...(measured && { dispatch }),
       ...(workers && { idleReasons: samples.at(-1).expansion.idleReasons }), workerIdleFraction: total.idleWorkers / total.workerSeconds,
       workerBlockedFraction: blocked / 1800, belowIdleTarget: total.idleWorkers * 100 < 3 * total.workerSeconds,
       belowBlockTarget: blocked * 100 < 3 * 1800, allSitesMining: concurrent === count }
