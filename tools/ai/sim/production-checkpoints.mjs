@@ -662,6 +662,10 @@ export function checkSiteProduction(row, facts, expectedLoss) {
   const paid = [0, 0], paidAA = [0, 0]
   const milestones = [], completions = []
   let aa = 0, firstAAOrder, firstReadyAA, restoredAA, restoredAt
+  // Army supply from catalogue food, exact for half-supply units. A measurement only:
+  // the verdict stays on fighter counts, so a heavier refilled army is visible, not credited.
+  const foodOf = type => Math.max(0, -(types.get(type)?.food ?? 0))
+  let armyFood = 0, beforeFood, restoredFoodAt
   const orders = [], events = []
   for (const [segment, from, through] of [[row, 0, 600], [middle, 600, 840], [end, 840, end.through]]) {
     assert.ok(Array.isArray(segment.orders), 'Missing site order history')
@@ -708,8 +712,10 @@ export function checkSiteProduction(row, facts, expectedLoss) {
       assert.ok(batch && batch.type === e.type, 'Unmatched completion ' + e.type)
       if (--batch.remaining === 0) queue.shift()
       alive.set(e.uid, batch)
+      armyFood += foodOf(e.type)
       // Work already in the queue may finish before any new order.
       if (recovery && second > recovery.second && alive.size >= recovery.before.fighters) restoredAt ??= second
+      if (recovery && second > recovery.second && armyFood >= beforeFood) restoredFoodAt ??= second
       if (batch.hits & 2) {
         aa++
         firstReadyAA ??= second
@@ -733,11 +739,13 @@ export function checkSiteProduction(row, facts, expectedLoss) {
     }
     if (second === recovery?.second) {
       assert.deepEqual([alive.size, aa], [recovery.before.fighters, recovery.before.aa])
+      beforeFood = armyFood
       for (const u of recovery.removed) {
         const lost = alive.get(u.uid)
         assert.ok(lost && lost.type === u.type && !!(lost.hits & 2) === u.antiAir, 'Unmatched loss')
         if (row.air) assert.ok(u.antiAir, 'Air drill must remove anti-air fighters')
         if (u.antiAir) aa--
+        armyFood -= foodOf(u.type)
         alive.delete(u.uid)
       }
       assert.deepEqual([alive.size, aa], [recovery.after.fighters, recovery.after.aa])
@@ -780,7 +788,8 @@ export function checkSiteProduction(row, facts, expectedLoss) {
       assert.equal(recovery.passed, passed, 'recovery.passed')
       if (!passed) assert.notEqual(row.status, 'passed', 'Failed drill credited as passed')
     }
-    result.recovery = { restoredAt, missing, missingAA }
+    result.recovery = { restoredAt, missing, missingAA,
+      armySupply: [beforeFood, armyFood], missingSupply: Math.max(0, beforeFood - armyFood), restoredSupplyAt: restoredFoodAt }
   }
   return result
 }

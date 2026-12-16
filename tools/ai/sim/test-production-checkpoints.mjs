@@ -651,7 +651,8 @@ function siteReceipts() {
 test('site receipts distinguish payment, completed batches, in-flight replacements and the 600/840 boundaries', () => {
   const { row, facts } = siteReceipts()
   const result = checkSiteProduction(row, facts)
-  assert.deepEqual(result.recovery, { restoredAt: 1230, missing: 0, missingAA: 0 })
+  // The fixture types carry no food: army supply stays at zero and is restored with the first arrival.
+  assert.deepEqual(result.recovery, { restoredAt: 1230, missing: 0, missingAA: 0, armySupply: [0, 0], missingSupply: 0, restoredSupplyAt: 1230 })
   assert.deepEqual([result.firstAAOrder, result.firstReadyAA, result.restoredAA, result.pending], [600, 630, 1230, 1])
   assert.deepEqual(result.milestones[2].paid, [0, 0])
   assert.deepEqual(result.milestones[3].paidAA, [150, 40])
@@ -702,7 +703,8 @@ test('a replacement order and a return to strength are independent observations'
   r.restored = r.restoredAA = r.passed = false
   assert.throws(() => checkSiteProduction(row, facts), /Failed drill/)
   row.status = 'unresolved'
-  assert.deepEqual(checkSiteProduction(row, facts).recovery, { restoredAt: undefined, missing: 1, missingAA: 1 })
+  assert.deepEqual(checkSiteProduction(row, facts).recovery,
+    { restoredAt: undefined, missing: 1, missingAA: 1, armySupply: [0, 0], missingSupply: 0, restoredSupplyAt: undefined })
   r.passed = true
   assert.throws(() => checkSiteProduction(row, facts), /recovery.passed/)
 })
