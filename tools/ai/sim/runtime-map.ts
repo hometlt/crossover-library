@@ -866,7 +866,7 @@ bool libCCAI_port_TrainRecipeCheck(int uid, int maker, int entry, bool recordSta
   if (campaign?.economySites) {
     // One observation per producer in the existing dispatch scan, after economy,
     // technology and competing orders have taken their reserves. No second recipe scan.
-    simulatedPort += '\nint SimPlan_Open;\nint SimPlan_Considered;\nint SimPlan_Issued;\nint SimPlan_Refused;\nbool[480] SimPlan_Funded;\nint[8] SimPlan_Reasons;\nint[512] SimPlan_Pick;\nint[5] SimPlan_Idle;\n'
+    simulatedPort += '\nint SimPlan_Open;\nint SimPlan_Considered;\nint SimPlan_Issued;\nint SimPlan_Refused;\nbool[480] SimPlan_Funded;\nint[8] SimPlan_Reasons;\nint[512] SimPlan_Pick;\nint[5] SimPlan_Idle;\nint SimPlan_HoldA;\nint SimPlan_HoldB;\nint SimPlan_HoldRoom;\n'
     // Capture the stock change inside the successful queue transaction. The
     // order stamp identifies one recipe per producer per step. Fail closed
     // if a second recipe would overwrite the receipt on the same tick.
@@ -906,26 +906,31 @@ int Sim_ProductionSite(int site, int field) {
     int food;
     int room;
     if (field == 0) { return libCCAI_SiteCount; }
-    // Producer site: the best planned batch this ready line could queue now, by the
-    // dispatch's own recipe, batch price and supply. 0 no planned recipe on this line,
-    // 1 short of stock, 2 short of supply, 3 paid only from reserved stock, 4 funded.
+    // Producer site: the best wanted batch this ready line could queue now, by the
+    // dispatch's own recipe, batch price, supply and weight. 0 no wanted recipe on this
+    // line, 1 short of minerals, 2 minerals enough but short of gas, 3 short of supply,
+    // 4 held by a reserve of the dispatch budget, 5 funded from that budget.
+    if (field == 37) { return libCCAI_gf_ArmyMoney(1, libCCAI_ArmyKeep[1]) - SimPlan_HoldA; }
+    if (field == 38) { return libCCAI_gf_EcoSpendableGas(1) - SimPlan_HoldB; }
     if (field == 36) {
         if (!libCCAI_port_UnitReady(site)) { return 0; }
         maker = libCCAI_port_UnitType(site);
         room = libCCAI_port_SupplyCap(1) - libCCAI_port_SupplyUsed(1);
         amount = 0;
         for (at = 30; at < 30 + libCCAI_OptCount[1]; at += 1) {
-            if (!libCCAI_OptOn[at] && !(libCCAI_FoeAirWorth[1] > 0 && (libCCAI_OptHits[at] / 2) % 2 == 1)) { continue; }
+            if (libCCAI_OptWeight[at] <= 0) { continue; }
             recipe = libCCAI_gf_ArmyMatchRecipe(1, site, at, maker, false);
             if (recipe < 0) { continue; }
             batch = libCCAI_port_TrainBatch(site, libCCAI_OptType[at], maker, recipe);
             costA = libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostA[at], 0);
             costB = libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostB[at], 1);
             food = libCCAI_port_TrainBatchSupply(batch, libCCAI_OptSupply[at]);
-            if (libCCAI_port_Stock(1, 0) < costA || libCCAI_port_Stock(1, 1) < costB) { i = 1; }
-            else if (food > 0 && room < food) { i = 2; }
-            else if (libCCAI_gf_ArmyMoney(1, libCCAI_ArmyKeep[1]) < costA || libCCAI_gf_EcoSpendableGas(1) < costB) { i = 3; }
-            else { i = 4; }
+            if (libCCAI_port_Stock(1, 0) < costA) { i = 1; }
+            else if (libCCAI_port_Stock(1, 1) < costB) { i = 2; }
+            else if (food > 0 && room < food) { i = 3; }
+            else if (libCCAI_gf_ArmyMoney(1, libCCAI_ArmyKeep[1]) - SimPlan_HoldA < costA ||
+                libCCAI_gf_EcoSpendableGas(1) - SimPlan_HoldB < costB || (food > 0 && room - SimPlan_HoldRoom < food)) { i = 4; }
+            else { i = 5; }
             amount = MaxI(amount, i);
         }
         return amount;
@@ -1071,6 +1076,14 @@ int Sim_ProductionSite(int site, int field) {
                     }`)
     }
     army = army.slice(0, start) + selection + army.slice(end)
+    // What ArmyProduce holds back from the dispatch budget beyond the spendable stock:
+    // technology chains, study and air-counter gas, the first island aircraft's food.
+    const dispatchCall = 'libCCAI_gf_ArmyDispatch(player, count, n, now, money, gas, room, supply, islandMaker, gasKeep);'
+    assert.equal(army.split(dispatchCall).length, 2, 'Dispatch call changed')
+    army = army.replace(dispatchCall, `SimPlan_HoldA = libCCAI_gf_ArmyMoney(player, keep) - money;
+    SimPlan_HoldB = libCCAI_gf_EcoSpendableGas(player) - gas;
+    SimPlan_HoldRoom = libCCAI_port_SupplyCap(player) - libCCAI_port_SupplyUsed(player) - room;
+    ` + dispatchCall)
     army = army.replace('bool workerYield;', 'bool workerYield;\n    bool observePlan;\n    int pendingReasons;\n    int skipReason;')
       .replace(resetOption, resetOption + '\n            SimPlan_Funded[at] = false;')
       .replace('workerYield = false;', 'workerYield = false;\n        observePlan = false;\n        pendingReasons = 0;\n        skipReason = 0;')
@@ -3204,10 +3217,14 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
   const maximum = economySites ? siteRead(0, 6) : 0
   let emptyAtMax = 0, emptyAtTemporaryCap = 0, emptyWithRoom = 0
   // Idle producer-seconds with supply room, by the best planned batch the line could queue.
-  const roomReasons = { noRecipe: 0, stock: 0, supply: 0, reserved: 0, funded: 0 }
+  const roomReasons = { noRecipe: 0, minerals: 0, gas: 0, supply: 0, reserved: 0, funded: 0 }
+  // Seconds below the supply cap with a large spendable bank (initial hypothesis: 400
+  // minerals or 200 gas after reserves), split by whether an idle line could buy a batch,
+  // every suitable line was busy, or idle suitable lines could not buy one.
+  const bankSeconds = { open: 0, high: 0, highMinerals: 0, highGas: 0, withFundedLine: 0, busy: 0, unbuyable: 0 }
   const advanceSecond = (second: number) => {
     const idleBefore = idle
-    const fits = [0, 0, 0, 0, 0]
+    const fits = [0, 0, 0, 0, 0, 0]
     for (const [pool, { s, w }] of pools) {
       let stock = 0
       for (const [uid, source] of sources) {
@@ -3437,6 +3454,16 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
       if (supply[0]! < supply[1]!) {
         emptyWithRoom += idle - idleBefore
         Object.keys(roomReasons).forEach((key, k) => roomReasons[key as keyof typeof roomReasons] += fits[k]!)
+        const money = siteRead(0, 37), gas = siteRead(0, 38)
+        bankSeconds.open++
+        if (money >= 400 || gas >= 200) {
+          bankSeconds.high++
+          if (money >= 400) bankSeconds.highMinerals++
+          if (gas >= 200) bankSeconds.highGas++
+          if (fits[5]) bankSeconds.withFundedLine++
+          else if (fits[1]! + fits[2]! + fits[3]! + fits[4]! === 0) bankSeconds.busy++
+          else bankSeconds.unbuyable++
+        }
       }
       else if (supply[1]! >= maximum) emptyAtMax += idle - idleBefore
       else emptyAtTemporaryCap += idle - idleBefore
@@ -3474,7 +3501,7 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
       }
       checkpoints.push({ second, bank, income, supply,
         ...(economySites && { expansion: { sites, limit: siteRead(0, 2), workers: siteRead(0, 28), target: siteRead(0, 29), workerSeconds, idleWorkers,
-          emptyAtMax, emptyAtTemporaryCap, emptyWithRoom, roomReasons: { ...roomReasons },
+          emptyAtMax, emptyAtTemporaryCap, emptyWithRoom, roomReasons: { ...roomReasons }, bankSeconds: { ...bankSeconds },
           idleReasons: { unexamined: siteRead(0, 19), noSlot: siteRead(0, 20), full: siteRead(0, 21),
             unreachable: siteRead(0, 22), selected: siteRead(0, 23) },
           dispatch: { open: siteRead(0, 7), considered: siteRead(0, 8), issued: siteRead(0, 9), refused: siteRead(0, 10),

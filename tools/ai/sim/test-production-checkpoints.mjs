@@ -740,3 +740,50 @@ test('an entire paid fighter type missing from the census cannot masquerade as p
   row.events.push({ second: 20, uid: 2, type: 'A', maker: 1 })
   assert.throws(() => checkSiteProduction(row, facts))
 })
+
+test('idle lines with supply room and the spendable bank are split by one reason each second', () => {
+  const points = Array.from({ length: 30 }, (_, i) => {
+    const n = i + 1
+    return { second: n * 60, income: [n * 15, n], active: n * 4, idle: n * 3, economy: { workerSupplyBlocked: 0 },
+      expansion: { sites: [{ ready: true, delivered: [15 * n, n] }, { ready: false, delivered: [0, 0] }], workerSeconds: n * 100, idleWorkers: 0,
+        emptyAtMax: n, emptyAtTemporaryCap: n, emptyWithRoom: n,
+        roomReasons: { noRecipe: 0, minerals: 0, gas: n - Math.floor(n / 2), supply: 0, reserved: 0, funded: Math.floor(n / 2) },
+        bankSeconds: { open: 40 * n, high: 20 * n, highMinerals: 20 * n, highGas: 5 * n, withFundedLine: 2 * n, busy: 10 * n, unbuyable: 8 * n } } }
+  })
+  const report = { scenario: 'SiteEconomyChain', economySites: 2, rows: [false, true].map(air => ({
+    race: 'fixture', air, checkpoints: points.slice(0, 10), research840: { checkpoints: points.slice(10, 14) },
+    researchExtended: { through: 1800, checkpoints: points.slice(14) } })) }
+  const branch = checkSiteEconomy(report).branches[0]
+  // Open producer time: 120 active seconds less 30 at the cap and 30 at a temporary cap.
+  assert.deepEqual([branch.lineIdle.open, branch.lineIdle.funded, branch.lineIdle.gas], [60, 15, 15])
+  assert.equal(branch.lineIdle.belowLineTarget, false)
+  assert.equal(branch.bankIdle.excessFraction, 60 / 1200)
+  assert.equal(branch.bankIdle.belowBankTarget, true)
+  assert.deepEqual(branch.milestones.at(-1).bankSeconds.busy, 300)
+  const samples = r => [...r.checkpoints, ...r.research840.checkpoints, ...r.researchExtended.checkpoints]
+  // The first measurement had one stock reason in place of minerals and gas.
+  const legacy = structuredClone(report)
+  // Both branches share the same point objects, so convert each point once.
+  for (const p of new Set(legacy.rows.flatMap(samples))) {
+    const { noRecipe, minerals, gas, supply, reserved, funded } = p.expansion.roomReasons
+    p.expansion.roomReasons = { noRecipe, stock: minerals + gas, supply, reserved, funded }
+    delete p.expansion.bankSeconds
+  }
+  const old = checkSiteEconomy(legacy).branches[0]
+  assert.equal(old.lineIdle.stock, 15)
+  assert.equal(old.bankIdle, undefined)
+  for (const change of [e => e.roomReasons.funded++, e => { e.roomReasons.gas--; e.roomReasons.supply++ ; e.roomReasons.funded -= 2 },
+    e => delete e.roomReasons.supply, e => delete e.roomReasons, e => delete e.bankSeconds,
+    e => e.bankSeconds.busy++, e => e.bankSeconds.withFundedLine--, e => { e.bankSeconds.open += 61; e.bankSeconds.open -= 0 },
+    e => { e.bankSeconds.highMinerals = 0; e.bankSeconds.highGas = 0 }]) {
+    const broken = structuredClone(report)
+    change(samples(broken.rows[0])[7].expansion)
+    assert.throws(() => checkSiteEconomy(broken))
+  }
+  for (const key of ['roomReasons', 'bankSeconds']) {
+    const mixed = structuredClone(report)
+    mixed.rows[1] = structuredClone(mixed.rows[1])
+    for (const p of samples(mixed.rows[1])) delete p.expansion[key]
+    assert.throws(() => checkSiteEconomy(mixed), /between branches/)
+  }
+})

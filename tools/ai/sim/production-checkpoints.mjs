@@ -796,7 +796,9 @@ export function checkSiteProduction(row, facts, expectedLoss) {
 
 const dispatchKeys = ['unknown', 'specialist', 'airSupply', 'refill', 'airGas', 'groundShare', 'airSavings', 'mixed']
 const workerKeys = ['unexamined', 'noSlot', 'full', 'unreachable', 'selected']
-const roomKeys = ['noRecipe', 'stock', 'supply', 'reserved', 'funded']
+// The first measurement (fbeb2910) had one 'stock' reason; it is now split into minerals and gas.
+const roomKeySets = [['noRecipe', 'stock', 'supply', 'reserved', 'funded'], ['noRecipe', 'minerals', 'gas', 'supply', 'reserved', 'funded']]
+const bankKeys = ['open', 'high', 'highMinerals', 'highGas', 'withFundedLine', 'busy', 'unbuyable']
 
 function checkReasonDeltas(counts, prior, keys, expected) {
   assert.ok(counts && Object.keys(counts).length === keys.length, 'Missing or unexpected reasons')
@@ -830,7 +832,10 @@ export function checkSiteEconomy(report) {
     const workers = samples.some(p => Object.hasOwn(p.expansion, 'idleReasons'))
     // Idle producer-seconds with supply room, split by the best planned batch the line could queue.
     const lines = samples.some(p => Object.hasOwn(p.expansion, 'roomReasons'))
+    const roomKeys = roomKeySets.find(keys => keys.length === Object.keys(samples.at(-1).expansion.roomReasons ?? {}).length) ?? roomKeySets[1]
     const room = Object.fromEntries(roomKeys.map(key => [key, 0]))
+    const banked = samples.some(p => Object.hasOwn(p.expansion, 'bankSeconds'))
+    const bank = Object.fromEntries(bankKeys.map(key => [key, 0]))
     let dispatch
     assert.equal(samples.length, 30)
     const sites = Array.from({ length: count }, () => ({ readyAt: null, incomeAt: null, delivered: [0, 0] }))
@@ -930,13 +935,25 @@ export function checkSiteEconomy(report) {
         }
         assert.equal(roomKeys.reduce((sum, key) => sum + room[key], 0), e.emptyWithRoom, 'Room reasons must cover the idle time with room')
       }
+      assert.equal(Object.hasOwn(e, 'bankSeconds'), banked, 'Mixed bank coverage')
+      if (banked) {
+        assert.deepEqual(Object.keys(e.bankSeconds), bankKeys)
+        const change = Object.fromEntries(bankKeys.map(key => {
+          assert.ok(Number.isSafeInteger(e.bankSeconds[key]) && e.bankSeconds[key] >= bank[key], 'Invalid bank count ' + key)
+          return [key, e.bankSeconds[key] - bank[key]]
+        }))
+        assert.ok(change.open <= 60 && change.high <= change.open)
+        assert.ok(change.highMinerals <= change.high && change.highGas <= change.high && change.highMinerals + change.highGas >= change.high)
+        assert.equal(change.withFundedLine + change.busy + change.unbuyable, change.high)
+        Object.assign(bank, e.bankSeconds)
+      }
       assert.ok(Number.isSafeInteger(economy.workerSupplyBlocked) &&
         economy.workerSupplyBlocked >= blocked && economy.workerSupplyBlocked - blocked <= 60)
       blocked = economy.workerSupplyBlocked
       if ([360, 480, 600, 1200, 1800].includes(second)) milestones.push({ second, income, bank: point.bank,
         supply: point.supply, halls: economy.halls, mining, limit: e.limit, active, idle, blocked, ...total,
         ...(measuredStock && { minerals: snapshot }), ...(measured && { dispatch }), ...(workers && { idleReasons: e.idleReasons }),
-        ...(lines && { roomReasons: { ...room } }) })
+        ...(lines && { roomReasons: { ...room } }), ...(banked && { bankSeconds: { ...bank } }) })
     }
     assert.ok(total.workerSeconds > 0)
     // Plan stage 2: funded idle time of suitable lines below 15 percent. The base is producer
@@ -944,7 +961,11 @@ export function checkSiteEconomy(report) {
     const open = active - total.emptyAtMax - total.emptyAtTemporaryCap
     const lineIdle = lines && { ...room, open, fundedFraction: open > 0 ? room.funded / open : 0,
       reservedFraction: open > 0 ? room.reserved / open : 0, belowLineTarget: room.funded * 100 < 15 * open }
-    return { air: row.air, concurrent, sites, milestones, ...(lines && { lineIdle }), ...(measuredStock && { firstIdleBy, firstDepletionBy }), ...(measured && { dispatch }),
+    // Plan stage 2: an excess bank under 10 percent of the time while spending is available.
+    // Only seconds below the supply cap with a funded idle line count against the target.
+    const bankIdle = banked && { ...bank, excessFraction: bank.open ? bank.withFundedLine / bank.open : 0,
+      busyFraction: bank.open ? bank.busy / bank.open : 0, unbuyableFraction: bank.open ? bank.unbuyable / bank.open : 0, belowBankTarget: bank.withFundedLine * 100 < 10 * bank.open }
+    return { air: row.air, concurrent, sites, milestones, ...(lines && { lineIdle }), ...(banked && { bankIdle }), ...(measuredStock && { firstIdleBy, firstDepletionBy }), ...(measured && { dispatch }),
       ...(workers && { idleReasons: samples.at(-1).expansion.idleReasons }), workerIdleFraction: total.idleWorkers / total.workerSeconds,
       workerBlockedFraction: blocked / 1800, belowIdleTarget: total.idleWorkers * 100 < 3 * total.workerSeconds,
       belowBlockTarget: blocked * 100 < 3 * 1800, allSitesMining: concurrent === count }
@@ -952,6 +973,8 @@ export function checkSiteEconomy(report) {
   assert.equal(Boolean(branches[0].dispatch), Boolean(branches[1].dispatch), 'Mixed dispatch coverage')
   assert.equal(Boolean(branches[0].dispatch?.reasons), Boolean(branches[1].dispatch?.reasons), 'Mixed dispatch reasons')
   assert.equal(Boolean(branches[0].idleReasons), Boolean(branches[1].idleReasons), 'Mixed idle coverage')
+  assert.equal(Boolean(branches[0].lineIdle), Boolean(branches[1].lineIdle), 'Mixed line coverage between branches')
+  assert.equal(Boolean(branches[0].bankIdle), Boolean(branches[1].bankIdle), 'Mixed bank coverage between branches')
   return { race: rows[0].race, count, branches }
 }
 
