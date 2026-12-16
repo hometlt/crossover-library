@@ -3040,6 +3040,7 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
     int airPriceSite;
     int packKinds;
     int packRest;
+    int planMin;
     bool strand;
     bool bestStrand;
     bool boosted;
@@ -3163,6 +3164,10 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
     // (Inline: the simulation closure is at the Runtime's 512-function limit.)
     libCCAI_ArmyPackRoom = 0;
     packKinds = 0;
+    // The smallest ready on-plan footprint. Room below it at the final cap is useless to the plan,
+    // so the off-plan share limit does not hold it back (whole-supply rounding of half-supply
+    // units made 50 Militants fill the quarter and left 1 supply empty for ten minutes).
+    planMin = 0;
     if (room > 0 && room <= spareLimit && room <= libCCAI_ARMY_PackRoom &&
         libCCAI_port_SupplyCap(player) >= libCCAI_port_SupplyMax(player)) {
         for (i = 0; i < n && packKinds < 30; i += 1) {
@@ -3170,6 +3175,7 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
             if (!libCCAI_OptOn[at] || !libCCAI_OptReady[at] || libCCAI_OptWeight[at] <= 0 || libCCAI_OptReadyUnit[i] < 0) { continue; }
             batch = libCCAI_port_TrainBatch(libCCAI_OptReadyUnit[i], libCCAI_OptType[at], libCCAI_OptReadyMaker[at], libCCAI_OptReadyEntry[at]);
             food = libCCAI_port_TrainBatchSupply(batch, libCCAI_OptSupply[at]);
+            if (food > 0 && (planMin == 0 || food < planMin)) { planMin = food; }
             if (food <= 0 || food > room ||
                 libCCAI_gf_ArmyBudgetBlock(money, gas, room, libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostA[at], 0),
                     libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostB[at], 1), food) != 0) { continue; }
@@ -3257,7 +3263,7 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
         workerYield = false;
         // A newly missing batch may restore the previous off-plan share,
         // but cannot expand it or take the last minerals from the main plan.
-        spareBudget = money > libCCAI_ARMY_Spare && (off < spareLimit || refill > 0);
+        spareBudget = money > libCCAI_ARMY_Spare && (off < spareLimit || refill > 0 || (planMin > 0 && room > 0 && room < planMin));
         for (at = player * 30; at < player * 30 + n; at += 1) {
             onPlan = libCCAI_OptOn[at];
             if (now < libCCAI_OptBlocked[at] || (onPlan && !libCCAI_OptReady[at])) { continue; }
@@ -3272,7 +3278,7 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
             food = libCCAI_port_TrainBatchSupply(batch, libCCAI_OptSupply[at]);
             if (!onPlan && (libCCAI_gf_ArmyBudgetBlock(money, gas, room, costA, costB, food) != 0 ||
                 (off + libCCAI_gf_ArmyBatchOff(player, at, batch, false) > spareLimit &&
-                (refill <= 0 || !libCCAI_gf_ArmyRestoresBatch(player, at, batch))))) { continue; }
+                (refill <= 0 || !libCCAI_gf_ArmyRestoresBatch(player, at, batch)) && (planMin == 0 || room >= planMin)))) { continue; }
             k = at;
             if (!onPlan || (costB > 0 && gas < costB)) { continue; }
             recipeRate = food * 1000 / MaxI(libCCAI_port_MakeTime(type, recipe), 1);
@@ -3369,7 +3375,7 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
                         libCCAI_OptHits[at] % 4 == 1 && airReady >= 0 &&
                         (pass == 1 || libCCAI_OptHave[at] * libCCAI_OptSupply[at] * total > libCCAI_OptWeight[at] * supply)) { continue; }
                     if (pass == 1 && off + libCCAI_gf_ArmyBatchOff(player, at, batch, false) > spareLimit &&
-                        (refill <= 0 || !libCCAI_gf_ArmyRestoresBatch(player, at, batch))) { continue; }
+                        (refill <= 0 || !libCCAI_gf_ArmyRestoresBatch(player, at, batch)) && (planMin == 0 || room >= planMin)) { continue; }
                     boosted = false;
                     if (pass == 0) {
                         share = libCCAI_OptWeight[at] * 1000 / total;

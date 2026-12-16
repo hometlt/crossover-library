@@ -1858,6 +1858,30 @@ try {
     assert.equal(call('CatalogDispatchOrder', 0, 1), expected, 'packing choice ' + [cap, used, split])
   }
   console.log('Final-cap packing passed (strand, exact, fillable, below cap, lone lane, exact lane, free lanes)')
+  // Room below every on-plan footprint at the final cap: the off-plan share limit no longer holds a
+  // spare batch back. Option 84 (on plan) takes 2 supply, option 85 (off plan) 1; 60 off-plan units
+  // exceed a quarter of the 200 limit. Below the cap, or with room for 84, the limit still applies.
+  for (const [cap, used, expected] of [[200, 199, 85], [150, 149, 0], [200, 198, 84]] as const) {
+    call('Reset', 1)
+    call('CatalogClearRecipes', 100)
+    call('Product', 86, 50, 0, -100)
+    for (const [i, food] of [[0, 2], [1, 1]] as const) {
+      call('Product', 84 + i, 75, 0, -100 * food)
+      call('NativeEntry', 100, i, 1, 84 + i, 60 + i, i)
+      call('CatalogBatch', 100, i, 60 + i, 84 + i, 1, 0, 0, true)
+      call('ProductOption', 30 + i, 84 + i, 75, 0, food, i === 0)
+      call('AirRecipe', i, 100, 1)
+      call('CatalogRecipe', i, i)
+      call('ReadyCensus', i, 0, 100, i)
+    }
+    call('Producer', 0, 100, true, true, true)
+    call('CatalogContact', 86, 1, false, 3)
+    call('OpeningBudget', 1000, 0, used, cap)
+    call('CatalogCountArmy', 10, 60, 0)
+    assert.equal(call('CatalogDispatch', 100), expected ? 1 : 0, 'stranded room orders ' + [cap, used])
+    if (expected) assert.equal(call('CatalogDispatchOrder', 0, 1), expected, 'stranded room choice ' + [cap, used])
+  }
+  console.log('Stranded room passed (off-plan fill at the cap, limit below the cap, plan first with room)')
   console.log('Army mix, production, opening and shared budgets passed')
   const [catalogPath, reportPath, ...flags] = process.argv.slice(2)
   if (catalogPath) {
