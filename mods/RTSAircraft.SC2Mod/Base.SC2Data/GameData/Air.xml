@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
+    <CValidatorUnitFilters id="RTSAircraftCasterAlive">
+        <WhichUnit Value="Caster"/>
+        <Filters value="-;Dead"/>
+    </CValidatorUnitFilters>
     <CBehaviorBuff id="RTSAirplane"><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
     <CBehaviorBuff id="RTSAirplaneMedium"><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
     <CBehaviorBuff id="RTSAirplaneHeavy"><InfoFlags index="Hidden" value="1"/></CBehaviorBuff>
@@ -67,22 +71,22 @@
     <CEffectRemoveBehavior id="RTSAirplaneLockedSlot2@RB"><WhichUnit Value="Caster"/><BehaviorLink value="RTSAirplaneLockedSlot2"/></CEffectRemoveBehavior>
     <CEffectRemoveBehavior id="RTSAirplaneLockedSlot3@RB"><WhichUnit Value="Caster"/><BehaviorLink value="RTSAirplaneLockedSlot3"/></CEffectRemoveBehavior>
     <CEffectRemoveBehavior id="RTSAirplaneLockedSlot4@RB"><WhichUnit Value="Caster"/><BehaviorLink value="RTSAirplaneLockedSlot4"/></CEffectRemoveBehavior>
-    <CBehaviorBuff id="RTSAirplaneLockedSlot1"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-1.dds"             /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirplaneLockedSlot2"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-2.dds"             /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirplaneLockedSlot3"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-3.dds"             /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirplaneLockedSlot4"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-4.dds"             /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirplaneDockedSlot1"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirplaneDockedSlot2"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirplaneDockedSlot3"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirplaneDockedSlot4"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirportLockedSlot1" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-1.dds"             /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirportLockedSlot2" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-2.dds"             /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirportLockedSlot3" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-3.dds"             /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirportLockedSlot4" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-4.dds"             /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirportDockedSlot1" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirportDockedSlot2" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirportDockedSlot3" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
-    <CBehaviorBuff id="RTSAirportDockedSlot4" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="CasterIsAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirplaneLockedSlot1"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-1.dds"             /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirplaneLockedSlot2"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-2.dds"             /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirplaneLockedSlot3"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-3.dds"             /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirplaneLockedSlot4"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-4.dds"             /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirplaneDockedSlot1"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirplaneDockedSlot2"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirplaneDockedSlot3"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirplaneDockedSlot4"><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirportLockedSlot1" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-1.dds"             /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirportLockedSlot2" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-2.dds"             /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirportLockedSlot3" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-3.dds"             /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirportLockedSlot4" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-number-4.dds"             /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirportDockedSlot1" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirportDockedSlot2" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirportDockedSlot3" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
+    <CBehaviorBuff id="RTSAirportDockedSlot4" ><!-- <InfoFlags index="Hidden" value="1"/> --><InfoIcon value="Assets\Textures\btn-building-terran-engineeringbay.dds" /><RemoveValidatorArray value="RTSAircraftCasterAlive"/></CBehaviorBuff>
     <CBehaviorUnitTracker id="RTSAirportDockedTrackerSlot1"><InfoFlags index="Hidden" value="1"/><MaxTrackedUnits value="1"/></CBehaviorUnitTracker>
     <CBehaviorUnitTracker id="RTSAirportDockedTrackerSlot2"><InfoFlags index="Hidden" value="1"/><MaxTrackedUnits value="1"/></CBehaviorUnitTracker>
     <CBehaviorUnitTracker id="RTSAirportDockedTrackerSlot3"><InfoFlags index="Hidden" value="1"/><MaxTrackedUnits value="1"/></CBehaviorUnitTracker>
@@ -349,7 +353,7 @@
             <BehaviorLinkDisableArray value="RTSAirplanePassiveCircling"/>
         <BehaviorLinkDisableArray value="RTSAirplaneAutoTakeOff"/>
         </Modification>
-        <RemoveValidatorArray value="CasterIsAlive"/>
+        <RemoveValidatorArray value="RTSAircraftCasterAlive"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="RTSAirplaneTakingOff">
         <!-- <InfoFlags index="Hidden" value="1"/> -->
@@ -379,7 +383,7 @@
     <CBehaviorBuff id="RTSAirplaneLocked">
         <!-- <InfoFlags index="Hidden" value="1"/> -->
         <InfoIcon value="Assets\Textures\btn-ability-terran-cloak.dds"/>
-        <RemoveValidatorArray value="CasterIsAlive"/>
+        <RemoveValidatorArray value="RTSAircraftCasterAlive"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="RTSAirplaneDocked">
         <!-- <InfoFlags index="Hidden" value="1"/> -->
@@ -397,7 +401,7 @@
             <PlaneDelta index="Air" value="-1"/>
         </Modification>
         <RemoveValidatorArray value="TheTargetIsIdle"/>
-        <RemoveValidatorArray value="CasterIsAlive"/>
+        <RemoveValidatorArray value="RTSAircraftCasterAlive"/>
     </CBehaviorBuff>
     <CBehaviorBuff id="RTSAirport">
         <InfoFlags index="Hidden" value="1"/>
