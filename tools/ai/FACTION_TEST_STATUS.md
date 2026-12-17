@@ -2,6 +2,12 @@
 
 
 
+## 17.12.2026 · лишний банк: доля наземных против простоя
+
+[Отчёт](VISE_BANK_SHARE.md) · [Архив](<C:/Projects/ModKit/.temp/Owners/crossover-library/retained/vise-bankshare/replay.zip>)
+
+Стенд делит секунды лишнего банка по записи диспетчера той же секунды: пропуск из-за доли наземных (`heldByShare`), по другой причине (`heldByOther`) и свободный банк. Решения ИИ не менялись (Army 09651acd, Economy cb25c8b1, ядро 1024): 16 синтетических веток и три ветки Newkirk совпали с контролем, тесты 225/225. Scrin air на Newkirk: лишний банк 13,4% = доля наземных 10,9% + свободный 2,5%; свободный банк ниже 10% во всех ветках. Следующий шаг: позднее первое исследование на Newkirk (резерв минералов под готовое исследование), затем этап 0 плана мощностей. SC2 и редактор не запускались. Зачёта Hard нет.
+
 ## 17.12.2026 · стенды на ядре Capacity revision 2
 
 [Отчёт и повтор](VISE_KERNEL_1024.md) · [Запрос и ответ Runtime](VISE_RUNTIME_FUNCTION_LIMIT.md) · [Архив](<C:/Projects/ModKit/.temp/Owners/crossover-library/retained/vise-kernel1024/replay.zip>)

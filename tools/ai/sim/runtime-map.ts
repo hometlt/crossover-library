@@ -3258,7 +3258,10 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
   // minerals or 200 gas after reserves), split by whether an idle line could buy a batch,
   // the budget paid a wanted unit while every line able to make one was busy, or the bank
   // could not buy a wanted unit.
-  const bankSeconds = { open: 0, high: 0, highMinerals: 0, highGas: 0, withFundedLine: 0, busy: 0, unbuyable: 0 }
+  // heldByShare and heldByOther split withFundedLine by the dispatcher's own skip record in the
+  // same second: a funded option passed over for the ground share, or for another skip reason.
+  const bankSeconds = { open: 0, high: 0, highMinerals: 0, highGas: 0, withFundedLine: 0, busy: 0, unbuyable: 0, heldByShare: 0, heldByOther: 0 }
+  let priorSkips = [0, 0, 0, 0, 0, 0, 0, 0]
   const advanceSecond = (second: number) => {
     const idleBefore = idle
     const fits = [0, 0, 0, 0, 0, 0]
@@ -3499,13 +3502,19 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
           if (gas >= 200) bankSeconds.highGas++
           // busy: the budget pays a wanted unit with a ready recipe, yet no line able to make
           // one is idle. Otherwise the bank cannot buy a wanted unit (a resource imbalance).
-          if (fits[5]) bankSeconds.withFundedLine++
+          if (fits[5]) {
+            bankSeconds.withFundedLine++
+            const skips = priorSkips.map((v, k) => siteRead(0, 11 + k) - v)
+            if (skips[5]) bankSeconds.heldByShare++
+            else if (skips.some((v, k) => k > 0 && v > 0)) bankSeconds.heldByOther++
+          }
           else if (fits[1]! + fits[2]! + fits[3]! + fits[4]! === 0 && siteRead(0, 39)) bankSeconds.busy++
           else bankSeconds.unbuyable++
         }
       }
       else if (supply[1]! >= maximum) emptyAtMax += idle - idleBefore
       else emptyAtTemporaryCap += idle - idleBefore
+      priorSkips = priorSkips.map((_, k) => siteRead(0, 11 + k))
     }
     const waits = read(0, 40), recipes = read(0, 41)
     assert.ok(waits >= priorWaits && recipes - priorRecipes >= waits - priorWaits)

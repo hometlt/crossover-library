@@ -818,3 +818,30 @@ test('a real map site is checked against its own first stock and patch count', (
     assert.throws(() => checkSiteEconomy(broken))
   }
 })
+
+test('the excess bank is split by the dispatcher skip record of the same second', () => {
+  const points = Array.from({ length: 30 }, (_, i) => {
+    const n = i + 1
+    return { second: n * 60, income: [n * 15, n], active: n * 4, idle: n * 3, economy: { workerSupplyBlocked: 0 },
+      expansion: { sites: [{ ready: true, delivered: [15 * n, n] }, { ready: false, delivered: [0, 0] }], workerSeconds: n * 100, idleWorkers: 0,
+        emptyAtMax: n, emptyAtTemporaryCap: n, emptyWithRoom: n,
+        roomReasons: { noRecipe: 0, minerals: 0, gas: n - Math.floor(n / 2), supply: 0, reserved: 0, funded: Math.floor(n / 2) },
+        bankSeconds: { open: 40 * n, high: 20 * n, highMinerals: 20 * n, highGas: 5 * n, withFundedLine: 6 * n, busy: 6 * n, unbuyable: 8 * n,
+          heldByShare: 3 * n, heldByOther: n } } }
+  })
+  const report = { scenario: 'SiteEconomyChain', economySites: 2, rows: [false, true].map(air => ({
+    race: 'fixture', air, checkpoints: points.slice(0, 10), research840: { checkpoints: points.slice(10, 14) },
+    researchExtended: { through: 1800, checkpoints: points.slice(14) } })) }
+  const samples = r => [...r.checkpoints, ...r.research840.checkpoints, ...r.researchExtended.checkpoints]
+  const bank = checkSiteEconomy(report).branches[0].bankIdle
+  // 180 funded seconds of 1200 open: 90 held by the ground share, 30 by other skips, 60 free.
+  assert.equal(bank.excessFraction, 180 / 1200)
+  assert.equal(bank.belowBankTarget, false)
+  assert.deepEqual([bank.shareFraction, bank.otherHeldFraction, bank.freeExcessFraction], [90 / 1200, 30 / 1200, 60 / 1200])
+  assert.equal(bank.belowFreeBankTarget, true)
+  for (const change of [e => { e.bankSeconds.heldByShare += 5 }, e => { e.bankSeconds.heldByOther = 0 }, e => delete e.bankSeconds.heldByOther]) {
+    const broken = structuredClone(report)
+    change(samples(broken.rows[0])[7].expansion)
+    assert.throws(() => checkSiteEconomy(broken))
+  }
+})

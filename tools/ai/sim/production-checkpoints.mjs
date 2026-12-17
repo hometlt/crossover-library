@@ -798,7 +798,9 @@ const dispatchKeys = ['unknown', 'specialist', 'airSupply', 'refill', 'airGas', 
 const workerKeys = ['unexamined', 'noSlot', 'full', 'unreachable', 'selected']
 // The first measurement (fbeb2910) had one 'stock' reason; it is now split into minerals and gas.
 const roomKeySets = [['noRecipe', 'stock', 'supply', 'reserved', 'funded'], ['noRecipe', 'minerals', 'gas', 'supply', 'reserved', 'funded']]
-const bankKeys = ['open', 'high', 'highMinerals', 'highGas', 'withFundedLine', 'busy', 'unbuyable']
+// The first bank measurement (74ff5cc0) did not split withFundedLine by the dispatcher's skip record.
+const bankKeySets = [['open', 'high', 'highMinerals', 'highGas', 'withFundedLine', 'busy', 'unbuyable'],
+  ['open', 'high', 'highMinerals', 'highGas', 'withFundedLine', 'busy', 'unbuyable', 'heldByShare', 'heldByOther']]
 
 function checkReasonDeltas(counts, prior, keys, expected) {
   assert.ok(counts && Object.keys(counts).length === keys.length, 'Missing or unexpected reasons')
@@ -842,6 +844,8 @@ export function checkSiteEconomy(report) {
     const roomKeys = roomKeySets.find(keys => keys.length === Object.keys(samples.at(-1).expansion.roomReasons ?? {}).length) ?? roomKeySets[1]
     const room = Object.fromEntries(roomKeys.map(key => [key, 0]))
     const banked = samples.some(p => Object.hasOwn(p.expansion, 'bankSeconds'))
+    const bankKeys = bankKeySets.find(keys => keys.length === Object.keys(samples.at(-1).expansion.bankSeconds ?? {}).length) ?? bankKeySets[1]
+    const held = bankKeys.includes('heldByShare')
     const bank = Object.fromEntries(bankKeys.map(key => [key, 0]))
     let dispatch
     assert.equal(samples.length, 30)
@@ -958,6 +962,7 @@ export function checkSiteEconomy(report) {
         assert.ok(change.open <= 60 && change.high <= change.open)
         assert.ok(change.highMinerals <= change.high && change.highGas <= change.high && change.highMinerals + change.highGas >= change.high)
         assert.equal(change.withFundedLine + change.busy + change.unbuyable, change.high)
+        if (held) assert.ok(change.heldByShare + change.heldByOther <= change.withFundedLine, 'Held bank exceeds the excess bank')
         Object.assign(bank, e.bankSeconds)
       }
       assert.ok(Number.isSafeInteger(economy.workerSupplyBlocked) &&
@@ -977,7 +982,12 @@ export function checkSiteEconomy(report) {
     // Plan stage 2: an excess bank under 10 percent of the time while spending is available.
     // Only seconds below the supply cap with a funded idle line count against the target.
     const bankIdle = banked && { ...bank, excessFraction: bank.open ? bank.withFundedLine / bank.open : 0,
-      busyFraction: bank.open ? bank.busy / bank.open : 0, unbuyableFraction: bank.open ? bank.unbuyable / bank.open : 0, belowBankTarget: bank.withFundedLine * 100 < 10 * bank.open }
+      busyFraction: bank.open ? bank.busy / bank.open : 0, unbuyableFraction: bank.open ? bank.unbuyable / bank.open : 0, belowBankTarget: bank.withFundedLine * 100 < 10 * bank.open,
+      // Seconds the dispatcher itself passed over a funded option are held by its composition rules,
+      // not idle money; the rest is the free excess bank. The old verdict above is kept unchanged.
+      ...(held && { shareFraction: bank.open ? bank.heldByShare / bank.open : 0, otherHeldFraction: bank.open ? bank.heldByOther / bank.open : 0,
+        freeExcessFraction: bank.open ? (bank.withFundedLine - bank.heldByShare - bank.heldByOther) / bank.open : 0,
+        belowFreeBankTarget: (bank.withFundedLine - bank.heldByShare - bank.heldByOther) * 100 < 10 * bank.open }) }
     return { air: row.air, concurrent, sites, milestones, ...(lines && { lineIdle }), ...(banked && { bankIdle }), ...(measuredStock && { firstIdleBy, firstDepletionBy }), ...(measured && { dispatch }),
       ...(workers && { idleReasons: samples.at(-1).expansion.idleReasons }), workerIdleFraction: total.idleWorkers / total.workerSeconds,
       workerBlockedFraction: blocked / 1800, belowIdleTarget: total.idleWorkers * 100 < 3 * total.workerSeconds,
