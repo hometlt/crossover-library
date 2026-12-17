@@ -787,3 +787,34 @@ test('idle lines with supply room and the spendable bank are split by one reason
     assert.throws(() => checkSiteEconomy(mixed), /between branches/)
   }
 })
+
+test('a real map site is checked against its own first stock and patch count', () => {
+  // Three sites of different stock and patch count; only the first is mined.
+  const first = [{ initial: 10800, patches: 8 }, { initial: 7200, patches: 6 }, { initial: 0, patches: 0 }]
+  const points = Array.from({ length: 30 }, (_, i) => {
+    const n = i + 1
+    return { second: n * 60, income: [n * 15, 0], active: n * 4, idle: n * 3, economy: { workerSupplyBlocked: 0 },
+      expansion: { workers: 12, target: 16, workerSeconds: n * 100, idleWorkers: 0,
+        idleReasons: { unexamined: 0, noSlot: 0, full: 0, unreachable: 0, selected: 0 },
+        emptyAtMax: n, emptyAtTemporaryCap: n, emptyWithRoom: n,
+        sites: first.map((site, k) => ({ ready: k === 0, delivered: [k ? 0 : 15 * n, 0],
+          minerals: { initial: site.initial, left: site.initial - (k ? 0 : 15 * n), patches: site.patches,
+            slots: k ? 0 : 16, assigned: k ? 0 : 12, free: k ? 0 : 4 } })) } }
+  })
+  const report = { scenario: 'SiteEconomyChain', economySites: 3,
+    map: { file: 'Newkirk.SC2Map', sha256: 'a'.repeat(64), catalogSha256: 'b'.repeat(64), resources: 140, start: [34.5, 25.5] },
+    rows: [false, true].map(air => ({ race: 'fixture', air, checkpoints: points.slice(0, 10),
+      research840: { checkpoints: points.slice(10, 14) }, researchExtended: { through: 1800, checkpoints: points.slice(14) } })) }
+  const branch = checkSiteEconomy(report).branches[0]
+  assert.equal(branch.sites[1].initial, 7200)
+  assert.equal(branch.firstDepletionBy, null)
+  assert.equal(branch.allSitesMining, undefined)
+  const samples = r => [...r.checkpoints, ...r.research840.checkpoints, ...r.researchExtended.checkpoints]
+  for (const change of [r => { r.mineralsPerPatch = 1500 }, r => { r.map.sha256 = 'x' }, r => { r.economySites = 1 },
+    r => { samples(r.rows[0])[9].expansion.sites[1].minerals.initial += 1 },
+    r => { samples(r.rows[0])[9].expansion.sites[1].minerals.patches = 7 }]) {
+    const broken = structuredClone(report)
+    change(broken)
+    assert.throws(() => checkSiteEconomy(broken))
+  }
+})

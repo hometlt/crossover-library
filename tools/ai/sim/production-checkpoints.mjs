@@ -817,9 +817,16 @@ export function checkSiteEconomy(report) {
   const { scenario, economySites: count, rows } = report
   assert.equal(scenario, 'SiteEconomyChain')
   const stock = report.mineralsPerPatch
-  const measuredStock = Object.hasOwn(report, 'mineralsPerPatch')
-  if (measuredStock) assert.ok(Number.isInteger(stock) && stock > 0 && stock <= 99999, 'Invalid patch size')
-  assert.ok([2, 3, 4].includes(count))
+  // A real map records its file and catalogue in place of the synthetic patch size. Its sites
+  // differ in patches and stock, so each site is checked against its own first reading.
+  const mapped = Object.hasOwn(report, 'map')
+  if (mapped) {
+    assert.ok(!Object.hasOwn(report, 'mineralsPerPatch') && !Object.hasOwn(report, 'terrainSha256'), 'A map has no synthetic terrain')
+    assert.ok(/^[0-9a-f]{64}$/u.test(report.map.sha256) && /^[0-9a-f]{64}$/u.test(report.map.catalogSha256), 'Unidentified map')
+    assert.ok(Number.isSafeInteger(count) && count >= 2, 'A map needs at least two sites')
+  } else assert.ok([2, 3, 4].includes(count))
+  const measuredStock = Object.hasOwn(report, 'mineralsPerPatch') || mapped
+  if (measuredStock && !mapped) assert.ok(Number.isInteger(stock) && stock > 0 && stock <= 99999, 'Invalid patch size')
   assert.deepEqual(rows.map(r => r.air), [false, true])
   assert.ok(rows[0].race && rows[0].race === rows[1].race)
   const branches = rows.map(row => {
@@ -885,16 +892,22 @@ export function checkSiteEconomy(report) {
           const last = prior?.sites[index].minerals
           // Each synthetic site has eight patches. The isolated debris node
           // is outside the sites. Cargo in transit is mined but not delivered.
-          assert.equal(m.initial, 8 * stock)
+          // A map site keeps the stock and patch count of its first reading.
+          if (mapped) {
+            sites[index].initial ??= m.initial
+            sites[index].patches ??= m.patches
+            assert.ok(Number.isSafeInteger(m.initial) && m.initial >= 0 && m.initial === sites[index].initial, 'Map site stock changed')
+          } else assert.equal(m.initial, 8 * stock)
           for (const key of ['left', 'patches', 'slots', 'assigned', 'free']) {
             assert.ok(Number.isSafeInteger(m[key]) && m[key] >= 0, 'Invalid mineral ' + key)
             snapshot[key] += m[key]
           }
           assert.ok(m.left <= (last?.left ?? m.initial) && m.left + delivered[0] <= m.initial)
-          assert.ok(m.patches <= (last?.patches ?? 8) && m.patches <= m.left && m.left <= m.patches * stock)
+          assert.ok(m.patches <= (last?.patches ?? (mapped ? sites[index].patches : 8)) && m.patches <= m.left &&
+            (mapped || m.left <= m.patches * stock))
           assert.ok(m.free <= m.slots && m.slots - m.free <= m.assigned)
           if (!ready || !m.patches) assert.equal(m.slots + m.assigned + m.free, 0)
-          if (m.patches < 8) firstDepletionBy ??= second
+          if (m.patches < (mapped ? sites[index].patches : 8)) firstDepletionBy ??= second
         }
         assert.equal(typeof ready, 'boolean')
         assert.equal(delivered.length, 2)
@@ -968,7 +981,9 @@ export function checkSiteEconomy(report) {
     return { air: row.air, concurrent, sites, milestones, ...(lines && { lineIdle }), ...(banked && { bankIdle }), ...(measuredStock && { firstIdleBy, firstDepletionBy }), ...(measured && { dispatch }),
       ...(workers && { idleReasons: samples.at(-1).expansion.idleReasons }), workerIdleFraction: total.idleWorkers / total.workerSeconds,
       workerBlockedFraction: blocked / 1800, belowIdleTarget: total.idleWorkers * 100 < 3 * total.workerSeconds,
-      belowBlockTarget: blocked * 100 < 3 * 1800, allSitesMining: concurrent === count }
+      belowBlockTarget: blocked * 100 < 3 * 1800,
+      // On a map with many free sites only the number mined at once is meaningful.
+      ...(!mapped && { allSitesMining: concurrent === count }) }
   })
   assert.equal(Boolean(branches[0].dispatch), Boolean(branches[1].dispatch), 'Mixed dispatch coverage')
   assert.equal(Boolean(branches[0].dispatch?.reasons), Boolean(branches[1].dispatch?.reasons), 'Mixed dispatch reasons')

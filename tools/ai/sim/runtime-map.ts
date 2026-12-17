@@ -888,7 +888,8 @@ bool libCCAI_port_TrainRecipeCheck(int uid, int maker, int entry, bool recordSta
     // Count only cargo credited to the stockpile. The node's assigned site comes from MapSites.
     const credit = 'SimEco_Gathered[owner * 2 + kind] = SimEco_Gathered[owner * 2 + kind] + SimEco_Cargo[u];'
     assert.ok(simulatedPort.includes(credit))
-    simulatedPort = simulatedPort.replace('int[32] SimEco_Gathered;', 'int[32] SimEco_Gathered;\nint[35] SimEco_Delivered;')
+    // One slot per resource node, bounded like the other node tables (a real map has hundreds).
+    simulatedPort = simulatedPort.replace('int[32] SimEco_Gathered;', 'int[32] SimEco_Gathered;\nint[512] SimEco_Delivered;')
       .replace(credit, credit + '\n        SimEco_Delivered[node] += SimEco_Cargo[u];')
     commonAccess = commonAccess.replace('int Sim_EcoIdle(int player) {', 'int Sim_WorkerSeconds;\nint Sim_EcoIdle(int player) {')
       .replace('SimEco_Gathers[u] && SimEco_Act[u] == SimEco_ACT_Idle) { count += 1; }',
@@ -1664,7 +1665,9 @@ async function synthetic(strategy = false) {
   console.log('MapSites, MapAreas, MapRoutes, UnitModel and Economy in the Runtime kernel, synthetic world: all checks passed')
 }
 
-async function onMap(source: string, outDir: string, name: string, catalogPath: string, race?: string) {
+/** A real map's world for the kernel: the UVW document, the port's world stand-ins and the
+ * map's mineral and gas resources, read through the existing map readers. */
+async function loadMapWorld(source: string, catalogPath: string) {
   const lab = await import(pathToFileURL(join(here, 'map-lab.ts')).href)
   const { map, catalog, nav, spatial } = await lab.loadMap(source, catalogPath)
   if (!Array.isArray(catalog?.entities) || catalog.entities.length === 0) {
@@ -1698,22 +1701,35 @@ async function onMap(source: string, outDir: string, name: string, catalogPath: 
         exits: rows(ground.width, ground.height, (x, y) => sample(x, y).exits) },
     ] }], connections: [] }
   console.log(`world: ground ${ground.width}x${ground.height} quarter cells, build grid ${spatial.width}x${spatial.height}`)
+  const resources: { kind: string; x: number; y: number; resources?: number }[] =
+    spatial.blockers.filter((blocker: { kind: string }) => blocker.kind === 'mineral' || blocker.kind === 'geyser')
+  const standIns = worldStandIns(spatial.startLocations, spatial.width, spatial.height)
+  /** Put the map's resources into a freshly booted kernel, as the map editor placed them. */
+  const placeResources = (booted: { call: Call; resourceDefinition: unknown }) => {
+    for (const resource of resources)
+      booted.call('ai.sites/addResource', { defRef: booted.resourceDefinition }, { playerRef: 1n },
+        { pos: { space: 'main', x: toFixed(resource.x).fixed64, y: 0n, z: toFixed(resource.y).fixed64 } },
+        toFixed(resource.resources ?? 0), toFixed(resource.kind === 'geyser' ? 1 : 0))
+  }
+  const fileHash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
+  return { map, catalog, nav, spatial, document, resources, standIns, placeResources, source,
+    starts: spatial.startLocations as number[][], sha256: fileHash(source), catalogSha256: fileHash(catalogPath) }
+}
+type MapWorld = Awaited<ReturnType<typeof loadMapWorld>>
 
+async function onMap(source: string, outDir: string, name: string, catalogPath: string, race?: string) {
+  const { map, catalog, nav, spatial, document, resources, standIns, placeResources } = await loadMapWorld(source, catalogPath)
   const facts = cutFacts(catalog.entities, race)
-  const resources = spatial.blockers.filter((blocker: { kind: string }) => blocker.kind === 'mineral' || blocker.kind === 'geyser')
   if (spatial.startLocations.length > 0 && facts.races.length > 0 &&
       !resources.some((resource: { kind: string; resources?: number }) => resource.kind === 'mineral' && (resource.resources ?? 0) > 0)) {
     throw new Error('No mineable minerals resolved for the starting locations. Check the map objects and resource behaviors in --catalog.')
   }
   const started = Date.now()
-  const bootKernel = await prepareSimulation(worldStandIns(spatial.startLocations, spatial.width, spatial.height) + factsStandIns(facts), { document, withRoster: true })
+  const bootKernel = await prepareSimulation(standIns + factsStandIns(facts), { document, withRoster: true })
   const boot = async () => {
     const booted = await bootKernel()
     try {
-      for (const resource of resources)
-        booted.call('ai.sites/addResource', { defRef: booted.resourceDefinition }, { playerRef: 1n },
-          { pos: { space: 'main', x: toFixed(resource.x).fixed64, y: 0n, z: toFixed(resource.y).fixed64 } },
-          toFixed(resource.resources ?? 0), toFixed(resource.kind === 'geyser' ? 1 : 0))
+      placeResources(booted)
       return booted
     } catch (error) {
       booted.kernel.dispose()
@@ -1829,9 +1845,16 @@ async function main() {
     assert.ok(stock.length <= 1 && stock.every(f => /^--minerals-per-patch=[1-9]\d{0,4}$/u.test(f)) &&
       (!stock.length || flags.some(f => f.startsWith('--economy-sites='))), 'Invalid mineral stock or missing site count')
     const mineralsPerPatch = Number(stock[0]?.split('=')[1] ?? 1500)
+    // A real map (with its resolved catalogue) replaces the synthetic sites: --map=<SC2Map> --map-catalog=<json>.
+    const mapFlags = flags.filter(f => /^--map(?:-catalog)?=.+$/u.test(f))
+    const mapFile = mapFlags.find(f => f.startsWith('--map='))?.slice('--map='.length)
+    const mapCatalog = mapFlags.find(f => f.startsWith('--map-catalog='))?.slice('--map-catalog='.length)
+    assert.ok(mapFlags.length === 0 || (mapFlags.length === 2 && mapFile && mapCatalog && !stock.length &&
+      !flags.some(f => f.startsWith('--economy-sites=')) && process.argv[2] === '--research-chain-campaign'),
+      'A map needs --map and --map-catalog and replaces --economy-sites and --minerals-per-patch')
     assert.ok(facts && output && race && ability && maker && /^\d+$/u.test(firstSlot) &&
       flags.filter(f => f === '--loss-drill').length <= 1 && flags.filter(f => /^--economy-sites=[234]$/u.test(f)).length <= 1 &&
-      flags.every(f => f === '--loss-drill' || stock.includes(f) || /^--economy-sites=[234]$/u.test(f)))
+      flags.every(f => f === '--loss-drill' || stock.includes(f) || mapFlags.includes(f) || /^--economy-sites=[234]$/u.test(f)))
     const chain = { ability, maker, firstSlot: Number(firstSlot) }
     assert.ok(chain.firstSlot >= 1 && chain.firstSlot <= 28, 'Three research slots must fit in the catalogue ability')
     if (process.argv[2] === '--research-chain-replay') {
@@ -1844,7 +1867,8 @@ async function main() {
       const lossDrill = flags.includes('--loss-drill')
       const economySites = Number(flags.find(f => f.startsWith('--economy-sites='))?.split('=')[1] ?? 0)
       assert.ok(!lossDrill || researchThrough >= LOSS_DRILL_SECOND + 120, 'Allow two minutes after the loss drill')
-      await technologyCampaign(facts, output, [race], undefined, true, true, undefined, true, 3, true, false, chain, researchThrough, lossDrill, economySites, mineralsPerPatch)
+      const mapWorld = mapFile && mapCatalog ? await loadMapWorld(mapFile, mapCatalog) : undefined
+      await technologyCampaign(facts, output, [race], undefined, true, true, undefined, true, 3, true, false, chain, researchThrough, lossDrill, economySites, mineralsPerPatch, mapWorld)
     }
     return
   }
@@ -3145,7 +3169,8 @@ function exerciseMorphSpawn(call: Call, kernel: { snapshot(): Uint8Array; restor
 }
 
 function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catalog: CatalogFacts, studyPeriod: number,
-  rankResearch = false, researchGates?: ReturnType<typeof addResearchChain>, researchThrough = 840, lossDrill = false, economySites = 0) {
+  rankResearch = false, researchGates?: ReturnType<typeof addResearchChain>, researchThrough = 840, lossDrill = false, economySites = 0,
+  startAt: readonly number[] = [59.5, 40.5]) {
   const race = facts.races[0]!, p = 1n
   let study: NonNullable<CatalogFacts['studies']>[number] | undefined = facts.studies![0]
   const n = (name: string, ...args: number[]) => Number(call(name, ...args.map(BigInt)))
@@ -3168,7 +3193,7 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
   const field = (uid: number, key: number) => n('Sim_EcoTechUnit', uid, key)
   const pair = (name: string) => [0, 1].map(k => n(name, 1, k))
   call('Sim_EcoMoney', p, ...race.stock.map(BigInt))
-  for (const u of race.start) call('Sim_EcoUnits', p, BigInt(u.type), BigInt(u.count), toFixed(59.5), toFixed(40.5))
+  for (const u of race.start) call('Sim_EcoUnits', p, BigInt(u.type), BigInt(u.count), toFixed(startAt[0]!), toFixed(startAt[1]!))
   for (const [maker, t] of facts.types.entries()) for (const [entry, m] of t.makes.entries()) {
     const y = facts.yards!.find(y => y.maker === maker && y.entry === entry)
     const needs = y?.readyAll ?? m.technology?.units ?? []
@@ -3777,7 +3802,10 @@ export function probeMissingRequirements(facts: CatalogFacts, requested: string[
 
 async function technologyCampaign(input: string, output: string, ids: string[], product?: string, yardProbe = false,
     mcv = false, missing?: string[], production = false, studyPeriod = 5, rankResearch = false, morphReplay = false,
-    chain?: StudyChain, researchThrough = 840, lossDrill = false, economySites = 0, mineralsPerPatch = 1500) {
+    chain?: StudyChain, researchThrough = 840, lossDrill = false, economySites = 0, mineralsPerPatch = 1500, mapWorld?: MapWorld) {
+  // On a real map the sites come from the map analysis; any positive count enables the site measurements.
+  assert.ok(!mapWorld || (production && economySites === 0), 'A map replaces the synthetic sites of the production chain')
+  if (mapWorld) economySites = 1
   const runtimeInputs = production ? Object.fromEntries([
     'modkit-extensions-blizzard/starcraft2/modules/galaxy/services/runtime/boolean-projection.ts',
     'modkit-extensions-blizzard/starcraft2/modules/runtime/services/galaxy-authored-profile.ts',
@@ -3808,10 +3836,17 @@ async function technologyCampaign(input: string, output: string, ids: string[], 
       // The single-study control and the two-command replay keep their fixed scope.
       if (production && !morphReplay && !chain) addStudy(projected, requirements, rankResearch ? Infinity : 1)
       // The short fixture has both geysers at the distant expansion.
-      const terrain = production ? productionTerrain(economySites, mineralsPerPatch) : SYNTHETIC_STAND_INS
-      const boot = await prepareSimulation(terrain + factsStandIns(projected), undefined,
+      const terrain = mapWorld ? mapWorld.standIns : production ? productionTerrain(economySites, mineralsPerPatch) : SYNTHETIC_STAND_INS
+      const compiled = await prepareSimulation(terrain + factsStandIns(projected),
+        mapWorld && { document: mapWorld.document, withRoster: true },
         { typeCount: projected.types.length, wasm, openingHallFood: 0, technology: true, autonomous: projected, production, rankResearch,
           morphReplay, profile: projected.profile, lossDrill, economySites })
+      const boot = !mapWorld ? compiled : async () => {
+        const booted = await compiled()
+        try { mapWorld.placeResources(booted as unknown as { call: Call; resourceDefinition: unknown }) }
+        catch (error) { booted.kernel.dispose(); throw error }
+        return booted
+      }
       if (morphReplay) {
         const { kernel, call } = await boot()
         try { rows.push({ race, graph, status: 'passed', controls: exerciseMorphSpawn(call, kernel, projected) }) }
@@ -3829,7 +3864,10 @@ async function technologyCampaign(input: string, output: string, ids: string[], 
           const { kernel, call } = await boot()
           try {
             prepare(call)
-            const result = exerciseProduction(call, projected, air, facts, studyPeriod, rankResearch, researchGates, researchThrough, lossDrill, economySites)
+            const sites = mapWorld ? Number(call('Sim_ProductionSite', 0n, 0n)) : economySites
+            if (mapWorld) assert.ok(sites >= 2, 'The map needs at least two base sites')
+            const result = exerciseProduction(call, projected, air, facts, studyPeriod, rankResearch, researchGates, researchThrough, lossDrill,
+              sites, mapWorld?.starts[0])
             pair.push(result)
             const research = result.researchExtended ?? result.research840
             const chainComplete = chain && projected.studies!.every(study =>
@@ -3951,7 +3989,13 @@ async function technologyCampaign(input: string, output: string, ids: string[], 
   const scenario = economySites ? 'SiteEconomyChain' : morphReplay ? 'StructureMorphSpawnReplay' : chain ? 'RankedResearchChain' :
     production ? (missing ? 'ProductionRequirementProbe' : rankResearch ? 'RankedProduction600' : 'Production600') :
     missing ? 'MissingRequirementProbe' : mcv ? 'MobileStart' : yardProbe ? 'YardPreparation' : 'ConstructionToProduction'
-  writeFileSync(output, JSON.stringify({ scenario, runtimeInputs, ...(economySites && { economySites, mineralsPerPatch, terrainSha256: hash(productionTerrain(economySites, mineralsPerPatch)) }), ...(chain && { chain }),
+  // A real map records the map file, its resolved catalogue and the analysed site count instead
+  // of the synthetic patch size and terrain.
+  const siteRecord = !economySites ? {} : mapWorld ? { economySites: (rows[0] as any).checkpoints[0].expansion.sites.length,
+    map: { file: mapWorld.source, sha256: mapWorld.sha256, catalogSha256: mapWorld.catalogSha256, resources: mapWorld.resources.length,
+      start: mapWorld.starts[0] } } :
+    { economySites, mineralsPerPatch, terrainSha256: hash(productionTerrain(economySites, mineralsPerPatch)) }
+  writeFileSync(output, JSON.stringify({ scenario, runtimeInputs, ...siteRecord, ...(chain && { chain }),
     ...(production && { morphCatalogSha256: hash(readFileSync(join(here, 'morph-catalog.mts'))),
       studyPeriod, galaxyFiles: Object.keys(source) }),
     catalogueSha256: hash(bytes), kernelSha256: hash(wasm),
