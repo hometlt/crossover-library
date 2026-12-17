@@ -912,6 +912,15 @@ int Sim_ProductionSite(int site, int field) {
     // 4 held by a reserve of the dispatch budget, 5 funded from that budget.
     if (field == 37) { return libCCAI_gf_ArmyMoney(1, libCCAI_ArmyKeep[1]) - SimPlan_HoldA; }
     if (field == 38) { return libCCAI_gf_EcoSpendableGas(1) - SimPlan_HoldB; }
+    // Can the dispatch budget pay one unit of a wanted option that has a ready recipe somewhere?
+    if (field == 39) {
+        for (at = 30; at < 30 + libCCAI_OptCount[1]; at += 1) {
+            if (libCCAI_OptWeight[at] > 0 && libCCAI_OptReady[at] &&
+                libCCAI_gf_ArmyMoney(1, libCCAI_ArmyKeep[1]) - SimPlan_HoldA >= libCCAI_OptCostA[at] &&
+                libCCAI_gf_EcoSpendableGas(1) - SimPlan_HoldB >= libCCAI_OptCostB[at]) { return 1; }
+        }
+        return 0;
+    }
     if (field == 36) {
         if (!libCCAI_port_UnitReady(site)) { return 0; }
         maker = libCCAI_port_UnitType(site);
@@ -3220,7 +3229,8 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
   const roomReasons = { noRecipe: 0, minerals: 0, gas: 0, supply: 0, reserved: 0, funded: 0 }
   // Seconds below the supply cap with a large spendable bank (initial hypothesis: 400
   // minerals or 200 gas after reserves), split by whether an idle line could buy a batch,
-  // every suitable line was busy, or idle suitable lines could not buy one.
+  // the budget paid a wanted unit while every line able to make one was busy, or the bank
+  // could not buy a wanted unit.
   const bankSeconds = { open: 0, high: 0, highMinerals: 0, highGas: 0, withFundedLine: 0, busy: 0, unbuyable: 0 }
   const advanceSecond = (second: number) => {
     const idleBefore = idle
@@ -3460,8 +3470,10 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
           bankSeconds.high++
           if (money >= 400) bankSeconds.highMinerals++
           if (gas >= 200) bankSeconds.highGas++
+          // busy: the budget pays a wanted unit with a ready recipe, yet no line able to make
+          // one is idle. Otherwise the bank cannot buy a wanted unit (a resource imbalance).
           if (fits[5]) bankSeconds.withFundedLine++
-          else if (fits[1]! + fits[2]! + fits[3]! + fits[4]! === 0) bankSeconds.busy++
+          else if (fits[1]! + fits[2]! + fits[3]! + fits[4]! === 0 && siteRead(0, 39)) bankSeconds.busy++
           else bankSeconds.unbuyable++
         }
       }
@@ -3603,6 +3615,8 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
     studies: researchTimeline(through), checkpoints: checkpoints.filter(c => c.second > from),
     events: events.filter(event => event.second > from),
     ...(studyReviews.length && { reviews: studyReviews.filter(review => review.second >= from) }),
+    // The VISE_TRACE_PRODUCTION dispatch trace of the same interval; empty without the trace.
+    ...(dispatch.length && { dispatch: dispatch.filter(entry => entry.second > from && entry.second <= through) }),
   })
   // Advance records an order at the start of the second. The frozen
   // opening ends at 599 and researchExtended starts strictly after 840.
