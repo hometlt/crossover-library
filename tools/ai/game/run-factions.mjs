@@ -126,6 +126,34 @@ async function hideWindow(pid) {
     `$p = Get-Process -Id ${pid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { [void][W.H]::ShowWindow($p.MainWindowHandle, 0); 'hidden' } else { 'no window' }`
   try { return (await promisify(execFile)('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: 45_000 })).stdout.trim() } catch (error) { return `not hidden: ${error.message.slice(0, 120)}` }
 }
+/** A hidden game must not show at all, not even in the taskbar while it starts (the user, 17.12.2026): the client
+ * opens a normal window and hideWindow only runs once the map is loaded. Before the launch this watcher finds the
+ * client by its own API port on the command line (never another client) and keeps every window of it hidden until
+ * the process exits. */
+function startHideWatcher(port) {
+  const script = `Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class HideAll {
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+  public static void Hide(uint pid) { EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { ShowWindow(h, 0); } return true; }, IntPtr.Zero); }
+}
+'@
+$until = (Get-Date).AddMinutes(6); $id = $null
+while (-not $id -and (Get-Date) -lt $until) {
+  $id = (Get-CimInstance Win32_Process -Filter "Name like 'SC2%'" | Where-Object { $_.CommandLine -match '-listen' -and $_.CommandLine -match '-port\\s+${port}(\\s|$)' } | Select-Object -First 1).ProcessId
+  if (-not $id) { Start-Sleep -Milliseconds 100 }
+}
+if (-not $id) { exit }
+$process = [System.Diagnostics.Process]::GetProcessById($id)
+while (-not $process.HasExited) { [HideAll]::Hide([uint32]$id); Start-Sleep -Milliseconds 30 }`
+  const child = spawn('powershell', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { stdio: 'ignore', windowsHide: true })
+  child.unref()
+  return child
+}
 /** Move a game's window to its cell and report the size it took; the harness opens every window at the top left corner. */
 async function placeWindow(pid, slot) {
   const x = (slot % WINDOW.columns) * WINDOW.columnStep, y = Math.floor(slot / WINDOW.columns) * WINDOW.rowStep
@@ -355,6 +383,7 @@ async function play(name, slot) {
       report.macroLiveOrdersLog = macroLiveOrdersLog
     }
     const monitor = macroProfile && !macroReset ? createMacroLiveMonitor(macroProfile) : undefined
+    if (hide) startHideWatcher(report.port)
     api = await Sc2Api.launch({ port: report.port, width: WINDOW.width, height: WINDOW.height, tempDir: path.join(directory, 'client'), triggerDebug: true, startupTimeoutMs: 300_000 })
     report.launch = api.log.find(entry => entry.launched)
     if (report.packageEvidence || expectedBaseBuild !== undefined) {
