@@ -308,9 +308,11 @@ function rosterCapacity(facts: CatalogFacts, extendedResearch = false) {
   // Only consumed producers keep allocating new IDs. A passive spawn
   // (for example, a repair drone) does not need larger per-unit tables.
   if (extendedResearch) {
-    const replenished = facts.types.some(t => t.spawn &&
-      facts.types[t.spawn.product]?.makes.some(m => m.kind === 'train' && m.consumes))
-    return replenished ? 512 : 384
+    // Consumed spawned producers keep allocating IDs, yet the trial stays well inside 384.
+    // 384 for consumed spawned producers too: Xayid used at most 263 IDs in 840 s, and 512 put its
+    // RankedProduction600 State exactly at the Runtime's 262144 cells (17.12.2026). The roster
+    // assertion stops the run if a trial ever needs more.
+    return 384
   }
   return facts.types.some(t => t.spawn) ? 256 : 192
 }

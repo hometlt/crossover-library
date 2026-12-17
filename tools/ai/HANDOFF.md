@@ -2,6 +2,12 @@
 
 
 
+## 17.12.2026 · стенды на ядре Capacity revision 2
+
+[Отчёт и повтор](VISE_KERNEL_1024.md) · [Запрос и ответ Runtime](VISE_RUNTIME_FUNCTION_LIMIT.md) · [Архив](<C:/Projects/ModKit/.temp/Owners/crossover-library/retained/vise-kernel1024/replay.zip>)
+
+Новое ядро UV Runtime fbc287b9… (1024 функции, 2 МиБ на модуль, multiverse 8cf0bfb): `MULTIVERSE_KERNEL_WASM=C:/Projects/ModKit/.temp/Owners/multiverse/retained/kernel-1024/multiverse_runtime_kernel.wasm`. Решения ИИ не менялись: Army 09651acd, Economy cb25c8b1. Стенд 7fd7ff79 → 075f654a. На новом ядре совпали со старым f415402a все 16 синтетических веток, три ветки Newkirk, RankedProduction600 21/21 и 347/347 наблюдений стратегии; тесты 224/224. Отказ Xayi в RankedProduction600 по пределу состояния (262 144 ячейки) существовал до ревизии: правка упаковки последней партии добавила 159 ячеек к ровно заполненному пределу. Исправлено на стороне стенда: таблицы по юнитам 384 вместо 512 (Xayi использует до 263 номеров), запас 7 649 ячеек. Старые архивы воспроизводятся старым ядром. Следующий шаг: разделить лишний банк по `groundShare`, разобрать позднее первое исследование на Newkirk, затем этап 0 плана мощностей. SC2 и редактор не запускались. Зачёта Hard нет.
+
 ## 17.12.2026 · длинные ветки на рельефе Newkirk
 
 [Отчёт и повтор](VISE_NEWKIRK.md) · [План мощностей](VISE_CAPACITY_PLAN.md) · [Запрос Runtime о пределе 512](VISE_RUNTIME_FUNCTION_LIMIT.md) · [Архив](<C:/Projects/ModKit/.temp/Owners/crossover-library/retained/vise-newkirk/replay.zip>)
