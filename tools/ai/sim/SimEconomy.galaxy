@@ -100,6 +100,9 @@ int libCCAI_port_NodeGatherers(int player, bool gas) {
     return 2;
 }
 int libCCAI_port_SupplyMax(int player) { return 200; }
+// The simulated economy has no global energy grid.
+int libCCAI_port_GridYield(int type) { return 0; }
+int libCCAI_port_GridBalance(int player) { return 1000000; }
 int libCCAI_port_Time() { return SimEco_Loop / SimEco_Loops; }
 int libCCAI_port_Stock(int player, int kind) { return SimEco_Stock[player * 2 + kind]; }
 int libCCAI_port_Gathered(int player, int kind) { return SimEco_Gathered[player * 2 + kind]; }

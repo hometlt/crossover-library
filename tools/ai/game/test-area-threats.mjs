@@ -380,6 +380,7 @@ test('caster learns stock and Tiberium combat spells and respects range, validit
       CatalogFieldValueCount: (catalog, key, field) => get(catalog, key, field)?.length ?? 0,
       CatalogFieldValueGet: (catalog, key, field) => get(catalog, key, field) ?? '',
       libCCAI_port_Flag: (cat, key, field) => Number(get(cat, key, field)) === 1,
+      libCCAI_port_AbilOnCard: () => true,
     })
     slot(1)
     return names.slice(4).map((name, i) =>

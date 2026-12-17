@@ -143,6 +143,8 @@ void libCCAI_cs_Learn(int type) {
         abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
         if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil)) { continue; }
         cls = CatalogEntryClass(c_gameCatalogAbil, abil);
+        // Only what the unit's command card shows (the user, 17.12.2026).
+        if ((cls == c_classIdCAbilEffectTarget || cls == c_classIdCAbilEffectInstant) && !libCCAI_port_AbilOnCard(id, abil)) { continue; }
         // The engine owns default autocast and its target validators.
         if ((cls == c_classIdCAbilEffectTarget || cls == c_classIdCAbilEffectInstant) &&
             libCCAI_port_Flag(c_gameCatalogAbil, abil, "Flags[AutoCastOn]")) { continue; }

@@ -235,7 +235,7 @@ test('the study reserve prices a reachable lab and yields to army technology', (
     libCCAI_ArmyGasRecentUntil: [0, 315], libCCAI_gf_EcoSpendableGas: () => 60,
     libCCAI_EcoArmyFirst: [false, false], libCCAI_ArmyCount: [0, 4],
     libCCAI_TechWantA: [0, 0], libCCAI_TechWantB: [0, 0],
-    libCCAI_StudyGas: [], libCCAI_StudyUntil: [], libCCAI_EcoUpgradeGasTarget: [],
+    libCCAI_StudyGas: [], libCCAI_StudyMoney: [], libCCAI_StudyUntil: [], libCCAI_EcoUpgradeGasTarget: [],
   }
   const name = 'libCCAI_gf_TechStudyWait'
   const wait = runInNewContext(galaxyFunction(army, name) + '\n' + name, scope)
@@ -266,7 +266,7 @@ test('only budgeting can anticipate a single near-complete queue with an eligibl
     libCCAI_port_UnitQueue: () => 1, libCCAI_port_UnitRemaining: () => 3, libCCAI_gf_TechCan: () => true,
     libCCAI_ArmyGasRecentUntil: [0, 420], libCCAI_gf_EcoSpendableGas: () => 50,
     libCCAI_EcoArmyFirst: [false, false], libCCAI_ArmyCount: [0, 4], libCCAI_TechWantA: [0, 0], libCCAI_TechWantB: [0, 0],
-    libCCAI_StudyGas: [], libCCAI_StudyUntil: [], libCCAI_EcoUpgradeGasTarget: [],
+    libCCAI_StudyGas: [], libCCAI_StudyMoney: [], libCCAI_StudyUntil: [], libCCAI_EcoUpgradeGasTarget: [],
   }
   const functions = ['TechUnitInWindow', 'TechUnitForEntry', 'TechStudyWait'].map(n => galaxyFunction(army, 'libCCAI_gf_' + n))
   const [unit, wait] = runInNewContext(functions.join('\n') + '\n;[libCCAI_gf_TechUnitForEntry, libCCAI_gf_TechStudyWait]', scope)
@@ -432,7 +432,7 @@ test('the upgrade controller overlaps prerequisites and ranks affordable researc
     libCCAI_ArmyCount: [0, 0], libCCAI_ug_From: 480, libCCAI_ug_Halls: 2, libCCAI_ug_Census: 0, libCCAI_ug_ProducerEpoch: [],
     libCCAI_ug_ChainAt: [0, 0], libCCAI_ug_Chains: [0, 0], libCCAI_ug_BuildAt: [0, 0],
     libCCAI_EcoHome: [0, 1], libCCAI_EcoArmyFirst: [false, false], libCCAI_EcoHalls: [0, 1],
-    libCCAI_ArmyKeep: [0, 0], libCCAI_EcoUpgradeGasTarget: [0, 0], libCCAI_StudyUntil: [0, 0], libCCAI_ModelType: { 9: 1 },
+    libCCAI_ArmyKeep: [0, 0], libCCAI_EcoUpgradeGasTarget: [0, 0], libCCAI_StudyUntil: [0, 0], libCCAI_StudyMoney: [0, 0], libCCAI_ModelType: { 9: 1 },
     libCCAI_TechWantA: [0, 0], libCCAI_TechWantB: [0, 0], libCCAI_TechKnown: { 64: 7 }, libCCAI_TechLast: [],
     libCCAI_MAKE_Build: 1, libCCAI_MAKE_Attach: 2, libCCAI_MAKE_Research: 3,
     libCCAI_COND_Have: 1, libCCAI_COND_Upgrade: 2, libCCAI_COND_Attached: 3, libCCAI_COND_Behavior: 4,
@@ -468,7 +468,7 @@ test('the upgrade controller overlaps prerequisites and ranks affordable researc
     },
   }
   const commands = ['CanPlanBusy', 'Player'].map(name => galaxyFunction(upgrades, 'libCCAI_ug_' + name))
-  commands.push(...['TechEarlyStudy', 'TechDo', 'TechStudyPending', 'TechStudyWait'].map(name => galaxyFunction(army, 'libCCAI_gf_' + name)), 'libCCAI_ug_Player')
+  commands.push(...['TechEarlyStudy', 'TechDo', 'TechStudyPending', 'TechStudyWait', 'TechStudySave'].map(name => galaxyFunction(army, 'libCCAI_gf_' + name)), 'libCCAI_ug_Player')
   const tick = runInNewContext(commands.join('\n'), scope)
   buildingGlobal = false
   tick(1)
@@ -534,6 +534,17 @@ test('the upgrade controller overlaps prerequisites and ranks affordable researc
     research.length = 0
     tick(1)
     assert.deepEqual(research, [[1, 40, expectedEntry]])
+  }
+  // The gas is there and only minerals are short: hold the price of the most useful study
+  // for one review instead of letting train orders spend it. A gas shortage keeps the gas reserve.
+  scope.libCCAI_gf_ArmyMoney = () => 60
+  for (const [gas, expected] of [[100, [100, 100]], [50, [100, 25]]]) {
+    scope.libCCAI_gf_EcoSpendableGas = () => gas
+    scope.libCCAI_StudyUntil[1] = 0
+    research.length = 0
+    tick(1)
+    assert.deepEqual(research, [])
+    assert.deepEqual([scope.libCCAI_StudyMoney[1], scope.libCCAI_StudyGas[1], scope.libCCAI_StudyUntil[1]], [...expected, now + 6])
   }
 })
 
@@ -694,6 +705,8 @@ test('a depleted extractor keeps its geyser occupied but leaves room to develop 
     libCCAI_EcoGasHold: [0, 0], libCCAI_EcoGasAttemptAt: [0, 0], libCCAI_EcoGasWanted: [0, 2],
     libCCAI_EcoGasSkip: [0, 0, 0], libCCAI_EcoGasLast: [0, 0, 0], libCCAI_EcoGasTries: [0, 0, 0],
     libCCAI_EcoReserve: 0,
+    libCCAI_ECO_WorkersAim: 60, libCCAI_ModelCostA: {}, libCCAI_SiteValid: [], libCCAI_EcoSiteBan: {}, libCCAI_EcoSiteDepleted: {},
+    libCCAI_EcoWallSkip: {}, libCCAI_EcoWorthCapacity: [], libCCAI_EcoWorkerAim: [], MaxI: Math.max, MinI: Math.min,
     libCCAI_port_Time: () => 100, libCCAI_port_UnitCount: () => units.length, libCCAI_port_UnitAt: (_p, i) => i,
     libCCAI_port_UnitType: i => units[i].role, libCCAI_port_UnitReady: i => !units[i].unfinished,
     libCCAI_port_UnitX: i => units[i].x, libCCAI_port_UnitY: () => 0,
@@ -939,7 +952,7 @@ test('a long expansion reserves supply only for a shared yard with one wave of h
     libCCAI_port_Stock: () => 250, libCCAI_ModelCostA: { 11: 100 },
     libCCAI_EcoWorkers: [0, 16], libCCAI_EcoQueued: [0, 0], libCCAI_EcoHalls: [0, 1],
     libCCAI_EcoRushUntil: [0, 0], libCCAI_port_SupplyCap: () => 80, libCCAI_port_SupplyUsed: () => 80 - room,
-    libCCAI_port_SupplyMax: () => 200, libCCAI_gf_EcoPendingCount: () => 0, libCCAI_gf_EcoWorkerTarget: () => 16,
+    libCCAI_port_SupplyMax: () => 200, libCCAI_port_GridYield: () => 0, libCCAI_port_GridBalance: () => 1000000, libCCAI_ECO_GridMargin: 20, libCCAI_gf_EcoPendingCount: () => 0, libCCAI_gf_EcoWorkerTarget: () => 16,
     libCCAI_port_PrepStuck: [false, false], libCCAI_port_Time: () => 510, libCCAI_port_UnitCount: () => 1,
     libCCAI_port_UnitAt: () => 4, libCCAI_port_UnitType: () => 9, libCCAI_gf_EcoAfford: () => true,
     libCCAI_EcoPlaceX: 1, libCCAI_EcoPlaceY: 1,
@@ -1221,9 +1234,10 @@ test('a saturated economy trains ahead only when a free site remains eligible fo
     libCCAI_port_UnitReady: () => true, libCCAI_port_UnitBusy: () => false, libCCAI_port_TypeIsCarrier: () => false,
     libCCAI_gf_ModelIsMaker: () => true, libCCAI_gf_EcoMorphHeld: () => false, libCCAI_gf_EcoAfford: () => true,
     libCCAI_port_OrderTrain: (_producer, type) => { orders.push(type); return true },
-    MaxI: Math.max, MinI: Math.min,
+    MaxI: Math.max, MinI: Math.min, libCCAI_EcoWorkerAim: [0, 0],
   }
-  const { train, target } = runInNewContext(['EcoFreeSites', 'EcoWorkerTarget', 'EcoTrain']
+  scope.libCCAI_EcoWorthCapacity = scope.libCCAI_EcoCapacity
+  const { train, target } = runInNewContext(['EcoFreeSites', 'EcoAim', 'EcoWorkerTarget', 'EcoTrain']
     .map(name => galaxyFunction(economy, 'libCCAI_gf_' + name))
     .concat('({ train: libCCAI_gf_EcoTrain, target: libCCAI_gf_EcoWorkerTarget })').join('\n'), scope)
   assert.equal(target(1), 18)
@@ -1252,6 +1266,60 @@ test('a saturated economy trains ahead only when a free site remains eligible fo
   now = 1200
   train(1)
   assert.deepEqual(orders, [1, 1], 'the first recovery worker retains priority with no free sites')
+})
+
+test('the worker aim follows the mining places left on own and free sites, never above 60', () => {
+  // Site 0 is the player's: one full line, one near its end, one mined out. Site 1 is free,
+  // site 2 banned, site 3 free but not yet safe.
+  const stock = [1000, 60, 0, 1500, 1500, 300, 1500, 1500]
+  const scope = {
+    libCCAI_ROLE_Worker: 1, libCCAI_ROLE_Hall: 2, libCCAI_ROLE_Supply: 3, libCCAI_ROLE_Extractor: 4, libCCAI_ROLE_Deployed: 5,
+    libCCAI_ECO_WorkersAim: 60, libCCAI_ECO_MaxWorkers: 70, libCCAI_ECO_WorkerSupply: 80, libCCAI_ECO_Ahead: 12,
+    libCCAI_ModelCostA: { 9: 50 }, libCCAI_ModelType: { 9: 1 }, libCCAI_ModelSupply: { 9: 1 }, libCCAI_ModelTime: { 9: 12 },
+    libCCAI_ECO_BuildSlack: 5,
+    libCCAI_SiteCount: 4, libCCAI_SiteValid: [true, true, true, true], libCCAI_SiteOwner: [2, 0, 0, 0],
+    libCCAI_SiteDangerUntil: [0, 0, 0, 500], libCCAI_SiteHall: [1], libCCAI_SiteHallReady: [true],
+    libCCAI_SiteResourceCount: 8, libCCAI_SiteResourceSite: [1, 1, 1, 2, 2, 2, 3, 4],
+    libCCAI_SiteResourceGas: [false, false, false, false, false, true, false, false], libCCAI_SiteResourceWall: [],
+    libCCAI_SiteResourceX: [], libCCAI_SiteResourceY: [], libCCAI_NodeStructure: [], libCCAI_NodeWorkers: [],
+    libCCAI_EcoSiteBan: { 66: true }, libCCAI_EcoSiteDepleted: {}, libCCAI_EcoWallSkip: new Array(70).fill(0),
+    libCCAI_EcoWorkers: [], libCCAI_EcoQueued: [0, 0], libCCAI_EcoHalls: [], libCCAI_EcoHallsUnready: [], libCCAI_EcoMakers: [],
+    libCCAI_EcoWorkerDue: [], libCCAI_EcoSupplyComing: [], libCCAI_EcoExtractors: [], libCCAI_EcoHome: [0, 0],
+    libCCAI_EcoIncomeTime: [0, 100], libCCAI_EcoCapacity: [], libCCAI_EcoMineralCapacity: [], libCCAI_EcoWorkerPlaces: [],
+    libCCAI_EcoWorthCapacity: [], libCCAI_EcoWorkerAim: [], libCCAI_EcoNode: [], libCCAI_EcoNodeCount: 0,
+    libCCAI_EcoArmyFirst: [false, false], libCCAI_PendingRole: new Array(16).fill(0), libCCAI_PendingUnit: [],
+    libCCAI_SiteX: [0, 50, 100, 150], libCCAI_SiteY: [0, 0, 0, 0],
+    libCCAI_port_Time: () => 100, libCCAI_port_UnitCount: () => 1, libCCAI_port_UnitAt: () => 0,
+    libCCAI_port_UnitType: () => 2, libCCAI_port_UnitReady: () => true, libCCAI_port_UnitX: () => 0, libCCAI_port_UnitY: () => 0,
+    libCCAI_port_UnitMaking: () => 0, libCCAI_port_TypeFood: () => 0,
+    libCCAI_port_ResourceAmount: node => stock[node], libCCAI_port_TypeGatherers: () => 2,
+    libCCAI_gf_ModelRole: (_p, type) => type, libCCAI_gf_ModelIsMaker: () => false,
+    libCCAI_gf_EcoPendingSeen: () => {}, libCCAI_gf_EcoPendingOnNode: () => false,
+    libCCAI_gf_EcoGasWorker: () => 0, libCCAI_gf_EcoGasRoom: () => 3, libCCAI_gf_EcoNodeUsable: () => true,
+    libCCAI_gf_EcoWorkerWeight: () => 1, MaxI: Math.max, MinI: Math.min,
+  }
+  const { census, target } = runInNewContext(['EcoCensus', 'EcoFreeSites', 'EcoAim', 'EcoWorkerTarget']
+    .map(name => galaxyFunction(economy, 'libCCAI_gf_' + name))
+    .concat('({ census: libCCAI_gf_EcoCensus, target: libCCAI_gf_EcoWorkerTarget })').join('\n'), scope)
+  census(1)
+  assert.equal(scope.libCCAI_EcoCapacity[1], 4, 'the line near its end still has places for the workers already there')
+  assert.equal(scope.libCCAI_EcoWorthCapacity[1], 2, 'only the full line repays a new worker')
+  assert.equal(scope.libCCAI_EcoWorkerAim[1], 2 + 2 + 2 + 3, 'own repaying places plus the free site\'s lines and gas')
+  assert.equal(target(1), 6, 'training ahead is held to the places at the own lines')
+  scope.libCCAI_EcoWorkerPlaces[1] = 40
+  assert.equal(target(1), 9, 'and to the aim the map allows')
+  scope.libCCAI_SiteResourceCount = 3
+  census(1)
+  assert.equal(scope.libCCAI_EcoWorkerAim[1], 2, 'no free site: the aim falls with the own lines')
+  assert.equal(target(1), 2, 'a mostly mined-out base asks for fewer workers')
+  scope.libCCAI_SiteResourceCount = 8
+  scope.libCCAI_port_TypeGatherers = () => 16
+  scope.libCCAI_gf_EcoGasRoom = () => 16
+  census(1)
+  assert.equal(scope.libCCAI_EcoWorkerAim[1], 16 + 16 + 16 + 16, 'the census keeps the places the map offers')
+  scope.libCCAI_EcoWorkerPlaces[1] = 100
+  scope.libCCAI_EcoWorthCapacity[1] = 70
+  assert.equal(target(1), 60, 'a rich map is capped at ECO_WorkersAim')
 })
 
 test('depleted gas evidence requires the original refinery, a new refinery on the other geyser and resumed income', () => {

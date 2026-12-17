@@ -997,6 +997,12 @@ bool ck_Check_Func(bool testConds, bool runActions) {
     ck_Put(719, libCCAI_ArmyPlan[p]);
     ck_Put(659, libCCAI_ArmyKeep[p]);
     ck_Put(700, libCCAI_DbgHeldType);
+    for (i = 0; i < 6; i += 1) { ck_Put(770 + i, libCCAI_DbgYard[i]); }
+    ck_Put(776, libCCAI_ModelQueueMaker[p]);
+    ck_Put(777, libCCAI_ModelOutpost[p]);
+    ck_Put(778, libCCAI_ArmyKeep[p]);
+    ck_Put(779, libCCAI_EcoSaving[p]);
+    for (i = 0; i < 18; i += 1) { ck_Put(780 + i, libCCAI_DbgPend[i]); }
     ck_Put(701, libCCAI_DbgHeldFail);
     ck_Put(702, libCCAI_DbgHeldOk);
     ck_Put(703, libCCAI_DbgHeldRole);

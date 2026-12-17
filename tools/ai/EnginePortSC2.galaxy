@@ -439,6 +439,45 @@ bool libCCAI_port_ButtonShown(string unitId, string product) {
     }
     return true;
 }
+// The same rule read from the type's own data, for every mod (the user, 17.12.2026: the Nod war factory's Train14,
+// the Devil's Tongue, has no button and the AI made it): every AbilCmd of the type's CardLayouts, "|abil,cmd|".
+// A command of an ability that has a button on the card must have its own; an ability with no button there at all
+// (its buttons on another form) is kept.
+string libCCAI_port_CardOf(string unitId) {
+    string card;
+    string cmd;
+    int layouts;
+    int buttons;
+    int i;
+    int j;
+    card = "|";
+    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, unitId), "CardLayouts")) { return card; }
+    layouts = CatalogFieldValueCount(c_gameCatalogUnit, unitId, "CardLayouts", c_playerAny);
+    for (i = 0; i < layouts; i += 1) {
+        buttons = CatalogFieldValueCount(c_gameCatalogUnit, unitId, "CardLayouts[" + IntToString(i) + "].LayoutButtons", c_playerAny);
+        for (j = 0; j < buttons; j += 1) {
+            cmd = CatalogFieldValueGet(c_gameCatalogUnit, unitId, "CardLayouts[" + IntToString(i) + "].LayoutButtons[" + IntToString(j) + "].AbilCmd", c_playerAny);
+            if (cmd != null && cmd != "") { card = card + cmd + "|"; }
+        }
+    }
+    return card;
+}
+bool libCCAI_port_OnCard(string card, string abil, string cmd) {
+    if (!libCCAI_port_ButtonFilter || card == "|") { return true; }
+    if (StringFind(card, "|" + abil + ",", c_stringNoCase) <= 0) { return true; }
+    if (StringFind(card, "|" + abil + "," + cmd + "|", c_stringNoCase) > 0) { return true; }
+    libCCAI_port_ButtonsHidden += 1;
+    return false;
+}
+// An ability the AI casts or toggles itself must have a button on the type's card (a type with no card keeps all).
+bool libCCAI_port_AbilOnCard(string unitId, string abil) {
+    string card;
+    if (!libCCAI_port_ButtonFilter) { return true; }
+    card = libCCAI_port_CardOf(unitId);
+    if (card == "|" || StringFind(card, "|" + abil + ",", c_stringNoCase) > 0) { return true; }
+    libCCAI_port_ButtonsHidden += 1;
+    return false;
+}
 // Build, Train and Research have 30 numbered slots each. The command is the slot number
 // minus one, even when the catalog omits earlier slots or two slots offer the same product.
 const int libCCAI_PORT_ProductionCommands = 30;
@@ -539,6 +578,8 @@ void libCCAI_port_ReadMakesPass(int type) {
     int m;
     int w;
     string prepares;
+    string card;
+    string cmdName;
     int hid0;
     bool inferredCarrier;
     if (!libCCAI_port_TypeKnown(type) || libCCAI_port_MakesRead[type]) { return; }
@@ -550,6 +591,7 @@ void libCCAI_port_ReadMakesPass(int type) {
     libCCAI_port_TypeHarvest[type] = "";
     id = libCCAI_port_TypeName[type];
     if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, id), "AbilArray")) { return; }
+    card = libCCAI_port_CardOf(id);
     abils = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny);
     for (a = 0; a < abils; a += 1) {
         abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(a) + "].Link", c_playerAny);
@@ -615,6 +657,10 @@ void libCCAI_port_ReadMakesPass(int type) {
             else { made = libCCAI_port_TypeOf(product); }
             if (made == 0) { continue; }
             if (!libCCAI_port_ButtonShown(id, product)) { continue; }
+            if (cls == c_classIdCAbilBuild) { cmdName = "Build" + IntToString(k + 1); }
+            else if (cls == c_classIdCAbilResearch) { cmdName = "Research" + IntToString(k + 1); }
+            else { cmdName = "Train" + IntToString(k + 1); }
+            if (!libCCAI_port_OnCard(card, abil, cmdName)) { continue; }
             m = libCCAI_port_MakeUsed;
             libCCAI_port_MakeUsed += 1;
             libCCAI_port_MakeTotal[type] += 1;
@@ -680,6 +726,7 @@ void libCCAI_port_ReadMakesPass(int type) {
             product = CatalogFieldValueGet(c_gameCatalogAbil, abil, path + ".Unit", c_playerAny);
             made = libCCAI_port_TypeOf(product);
             if (made == 0 || !libCCAI_port_ButtonShown(id, product)) { continue; }
+            if (!libCCAI_port_OnCard(card, abil, "Train" + IntToString(k + 1))) { continue; }
             w = 0;
             for (m = libCCAI_port_MakeFirst[type]; m < libCCAI_port_MakeFirst[type] + libCCAI_port_MakeTotal[type]; m += 1) {
                 if (libCCAI_port_MakeProductOf[m] == made && libCCAI_port_MakeKindOf[m] == libCCAI_MAKE_Train &&
@@ -1123,6 +1170,91 @@ fixed libCCAI_port_PowerReach(int type) {
         }
     }
     return libCCAI_port_TypePower[type];
+}
+// Global energy (the RTSPower mod): generation and drain in 1/240 energy per second, the
+// units its pool counts in. A map without that mod has no grid: yield 0, balance unlimited.
+const int libCCAI_port_GRID_None = 1000000;
+int[2048] libCCAI_port_TypeGridYield;
+int[2048] libCCAI_port_TypeGridDrain;
+bool[2048] libCCAI_port_TypeGridRead;
+int[16] libCCAI_port_GridAt;
+int[16] libCCAI_port_GridValue;
+bool libCCAI_port_GridOn() { return CatalogEntryIsValid(c_gameCatalogBehavior, "RTSPowerGeneration015"); }
+// What one behavior adds to the grid (yield > 0) or takes from it (< 0), as the pool counts it.
+int libCCAI_port_GridOf(string b) {
+    if (b == "RTSPowerGeneration015") { return 30; }
+    if (b == "RTSPowerGeneration030") { return 60; }
+    if (b == "RTSPowerGeneration045") { return 90; }
+    if (b == "RTSPowerGeneration") { return 1; }
+    if (b == "RTSEnergyDrain5") { return -10; }
+    if (b == "RTSEnergyDrain10") { return -20; }
+    if (b == "RTSEnergyDrain15") { return -30; }
+    if (b == "RTSPowerDrain") { return -1; }
+    return 0;
+}
+void libCCAI_port_GridRead(int type) {
+    int k;
+    int n;
+    int v;
+    if (libCCAI_port_TypeGridRead[type]) { return; }
+    libCCAI_port_TypeGridRead[type] = true;
+    if (!libCCAI_port_GridOn()) { return; }
+    n = CatalogFieldValueCount(c_gameCatalogUnit, libCCAI_port_TypeName[type], "BehaviorArray", c_playerAny);
+    for (k = 0; k < n; k += 1) {
+        v = libCCAI_port_GridOf(CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[type], "BehaviorArray[" + IntToString(k) + "].Link", c_playerAny));
+        if (v > 0) { libCCAI_port_TypeGridYield[type] += v; }
+        else { libCCAI_port_TypeGridDrain[type] -= v; }
+    }
+}
+// The energy a finished unit of this type adds to its owner's grid.
+int libCCAI_port_GridYield(int type) {
+    if (!libCCAI_port_TypeKnown(type)) { return 0; }
+    libCCAI_port_GridRead(type);
+    return libCCAI_port_TypeGridYield[type];
+}
+// Generation minus drain of all own units, as the pool sums them (a unit's first fixed
+// generation or drain behavior, plus stacked ones and the production boost). Unfinished
+// buildings count with what their type will add or take once done. Read at most every 2 s.
+int libCCAI_port_GridBalance(int player) {
+    unitgroup group;
+    unit u;
+    int i;
+    int n;
+    int type;
+    int sum;
+    int own;
+    if (player < 0 || player > 15 || !libCCAI_port_GridOn()) { return libCCAI_port_GRID_None; }
+    if (libCCAI_port_GridAt[player] > 0 && libCCAI_port_Time() < libCCAI_port_GridAt[player] + 2) { return libCCAI_port_GridValue[player]; }
+    group = UnitGroup(null, player, RegionEntireMap(), UnitFilter(0, 0, 1 << c_targetFilterMissile, 1 << (c_targetFilterDead - 32)), 0);
+    n = UnitGroupCount(group, c_unitCountAll);
+    sum = 0;
+    for (i = 1; i <= n; i += 1) {
+        u = UnitGroupUnit(group, i);
+        if (UnitTestState(u, c_unitStateUnderConstruction)) {
+            type = libCCAI_port_TypeOf(UnitGetType(u));
+            if (libCCAI_port_TypeKnown(type)) {
+                libCCAI_port_GridRead(type);
+                sum += libCCAI_port_TypeGridYield[type] - libCCAI_port_TypeGridDrain[type];
+            }
+            continue;
+        }
+        own = 0;
+        if (UnitHasBehavior2(u, "RTSEnergyDrain5")) { own = 10; }
+        else if (UnitHasBehavior2(u, "RTSEnergyDrain10")) { own = 20; }
+        else if (UnitHasBehavior2(u, "RTSEnergyDrain15")) { own = 30; }
+        else if (UnitHasBehavior2(u, "RTSPowerGeneration015")) { sum += 30; }
+        else if (UnitHasBehavior2(u, "RTSPowerGeneration030")) { sum += 60; }
+        else if (UnitHasBehavior2(u, "RTSPowerGeneration045")) { sum += 90; }
+        sum -= own + UnitBehaviorCount(u, "RTSPowerDrain");
+        sum += UnitBehaviorCount(u, "RTSPowerGeneration");
+        if (CatalogEntryIsValid(c_gameCatalogBehavior, "NodProductionBoost") && UnitHasBehavior2(u, "NodProductionBoost")) {
+            if (own == 0) { own = 10; }
+            sum -= own;
+        }
+    }
+    libCCAI_port_GridAt[player] = MaxI(1, libCCAI_port_Time());
+    libCCAI_port_GridValue[player] = sum;
+    return sum;
 }
 // Cache the first spawn, including absence, for repeated production forecasts.
 int[2048] libCCAI_port_TypeFirstSpawn;

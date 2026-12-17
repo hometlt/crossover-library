@@ -209,7 +209,7 @@ int libCCAI_ck2_MorphDetector(int p, int count, int money, int gas, int room, in
         for (j = 0; j < n; j += 1) {
             ability = CatalogFieldValueGet(c_gameCatalogUnit, name, "AbilArray[" + IntToString(j) + "].Link", c_playerAny);
             forms = libCCAI_port_MorphInfoCount(ability);
-            if (forms <= 0) { continue; }
+            if (forms <= 0 || !libCCAI_port_AbilOnCard(name, ability)) { continue; }
             // A single Execute command can pass through a cocoon on its way to the final unit.
             entry = "InfoArray[" + IntToString(forms - 1) + "]";
             product = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, ability, entry + ".Unit", c_playerAny));
@@ -386,6 +386,7 @@ void libCCAI_ck2_Learn(int type) {
     for (i = 0; i < n; i += 1) {
         abil = CatalogFieldValueGet(c_gameCatalogUnit, libCCAI_port_TypeName[type], "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
         if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) || CatalogEntryClass(c_gameCatalogAbil, abil) != c_classIdCAbilBehavior) { continue; }
+        if (!libCCAI_port_AbilOnCard(libCCAI_port_TypeName[type], abil)) { continue; }
         beh = CatalogFieldValueGet(c_gameCatalogAbil, abil, "BehaviorArray[0]", c_playerAny);
         if (beh == null || beh == "" || !CatalogEntryIsValid(c_gameCatalogBehavior, beh)) { continue; }
         if (CatalogFieldValueGet(c_gameCatalogAbil, abil, "AbilSetId", c_playerAny) != "Clok" && CatalogFieldValueGet(c_gameCatalogBehavior, beh, "Modification.StateFlags[Cloaked]", c_playerAny) != "1") { continue; }

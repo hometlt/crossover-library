@@ -320,7 +320,7 @@ test('a full sight snapshot rechecks visible targets within budget and keeps the
   const scope = {
     libCCAI_KnownCount: [0, 8], libCCAI_KnownReview: [0, 0], libCCAI_ARMY_KnownProbes: 4,
     libCCAI_KnownX: filled(), libCCAI_KnownY: filled(), libCCAI_KnownType: filled(), libCCAI_KnownScan: [],
-    libCCAI_EnemyAir: [0, 0], libCCAI_EnemyGround: [0, 0], libCCAI_DbgKnown: [0, 0], libCCAI_ArmyIslandTarget: [0, 8],
+    libCCAI_EnemyAir: [0, 0], libCCAI_EnemyGround: [0, 0], libCCAI_DbgKnown: [0, 0], libCCAI_ArmyIslandTarget: [0, 8], libCCAI_FoeUnitX: [0, 0], libCCAI_FoeUnitY: [0, 0], libCCAI_FoeUnitAt: [0, 0], libCCAI_port_Time: () => 600,
     libCCAI_port_SeenStructure: index => index === 0, libCCAI_port_SeenFlies: () => false,
     libCCAI_port_SeenType: () => 42, libCCAI_port_SeenX: () => 40, libCCAI_port_SeenY: () => 0,
     libCCAI_port_Distance: (x, _y, tx) => distance(x, tx), libCCAI_port_Visible: (_player, x) => x !== 20,

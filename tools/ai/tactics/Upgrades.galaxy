@@ -393,6 +393,33 @@ int libCCAI_ug_TypeWorth(int p, int type, bool uncoveredOnly) {
     }
     return best;
 }
+// How many researches of a structure type could run side by side now: worth something to the army, not begun, and
+// their requirements met at a standing one (weapons and armour levels of different lines). A further one of the
+// type is built only for more of these than there are of it (the user, 17.12.2026: Nod built a second tech lab
+// for nothing; research structures are doubled when several upgrades of one are wanted at once).
+int libCCAI_ug_ParallelStudies(int p, int type, int count) {
+    int e;
+    int i;
+    int u;
+    int makes;
+    int upgrade;
+    int open;
+    u = -1;
+    for (i = 0; i < count; i += 1) {
+        if (libCCAI_port_UnitType(libCCAI_port_UnitAt(p, i)) == type && libCCAI_port_UnitReady(libCCAI_port_UnitAt(p, i))) { u = libCCAI_port_UnitAt(p, i); break; }
+    }
+    if (u < 0) { return 0; }
+    open = 0;
+    makes = libCCAI_port_TypeMakes(type);
+    for (e = 0; e < makes; e += 1) {
+        if (libCCAI_port_MakeKind(type, e) != libCCAI_MAKE_Research) { continue; }
+        upgrade = libCCAI_port_MakeProduct(type, e);
+        if (upgrade <= 0 || upgrade > libCCAI_port_UpgTotal || libCCAI_port_UpgradeBegun(p, upgrade)) { continue; }
+        if (libCCAI_ug_Worth(p, upgrade) <= 0 || !libCCAI_gf_TechCan(p, u, type, e)) { continue; }
+        open += 1;
+    }
+    return open;
+}
 string libCCAI_ug_BuildWaitKey(int p, int type) {
     return "libCCAI_UpgradeBuildWait/" + IntToString(p) + "/" + IntToString(type);
 }
@@ -547,6 +574,9 @@ void libCCAI_ug_Player(int p) {
     int pendingGas;
     int preparing;
     int pendingWeight;
+    int shortMoney;
+    int shortMoneyGas;
+    int shortMoneyWeight;
     int worker;
     int now;
     int recipe;
@@ -603,6 +633,9 @@ void libCCAI_ug_Player(int p) {
     demandWeight = 0;
     pendingGas = 0;
     pendingWeight = 0;
+    shortMoney = 0;
+    shortMoneyGas = 0;
+    shortMoneyWeight = 0;
     // The army has already reserved money for the next production prerequisite.
     money = libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) - libCCAI_TechWantA[p];
     gas = libCCAI_gf_EcoSpendableGas(p) - libCCAI_TechWantB[p];
@@ -678,7 +711,16 @@ void libCCAI_ug_Player(int p) {
                     }
                     continue;
                 }
-                if (money < libCCAI_port_MakeCost(t, e, 0) || gas < costGas) { continue; }
+                if (money < libCCAI_port_MakeCost(t, e, 0)) {
+                    // The gas is there; only minerals are short. Hold them for the most worth.
+                    if (w > shortMoneyWeight) {
+                        shortMoney = libCCAI_port_MakeCost(t, e, 0);
+                        shortMoneyGas = costGas;
+                        shortMoneyWeight = w;
+                    }
+                    continue;
+                }
+                if (gas < costGas) { continue; }
                 if (w <= bestW) { continue; }
                 bestW = w; bestU = u; bestE = e; bestType = t;
             }
@@ -696,6 +738,7 @@ void libCCAI_ug_Player(int p) {
     if (shortGas > 0) {
         if (libCCAI_gf_TechStudyWait(p, 0, count, shortGas, false)) { return; }
     }
+    if (shortMoney > 0 && libCCAI_gf_TechStudySave(p, shortMoney, shortMoneyGas)) { return; }
     if (pendingGas > 0 && libCCAI_gf_TechStudyWait(p, 0, count, pendingGas, true)) { return; }
     if (now < libCCAI_ug_From && !libCCAI_gf_TechEarlyStudy(p, true)) {
         if (have == 0 && now >= libCCAI_ug_BuildAt[p] && libCCAI_ModelType[p * 8 + libCCAI_ROLE_Deployed] > 0) {
@@ -732,6 +775,7 @@ void libCCAI_ug_Player(int p) {
     bestType = libCCAI_ug_BuildChoice(p, false, now);
     more = have > 0;
     if (bestType == 0) { return; }
+    if (more && libCCAI_ug_ParallelStudies(p, bestType, count) <= libCCAI_gf_ArmyHas(p, bestType, count)) { return; }
     libCCAI_ug_TryBuild(p, bestType, count, more, now);
 }
 bool libCCAI_ug_Tick_Func(bool testConds, bool runActions) {

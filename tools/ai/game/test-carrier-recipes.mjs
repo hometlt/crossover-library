@@ -9,7 +9,7 @@ const extract = (source, name) => {
   const match = source.match(new RegExp('^(?:bool|void|int) ' + name + '\\(([^\\n]*)\\) \\{([\\s\\S]+?)^\\}', 'mu'))
   assert.ok(match, name)
   const args = match[1].replace(/\b(?:int|bool) /gu, '')
-  const body = match[2].replace(/^( +)int (\w+);/gmu, '$1let $2;')
+  const body = match[2].replace(/^( +)(?:int|bool) (\w+);/gmu, '$1let $2;')
   return `function ${name}(${args}) {${body}}`
 }
 const source = [
@@ -52,6 +52,8 @@ function prepare() {
     CatalogEntryClass: () => 2,
     libCCAI_port_UnitType: unit => unit,
     libCCAI_port_UnitAt: (_player, index) => owned[index],
+    libCCAI_port_UnitReady: () => true, libCCAI_ModelQueueMaker: [0, 0], libCCAI_EcoYardFull: [0, 0],
+    libCCAI_DbgYard: [0, 0, 0, 0, 0, 0, 0, 0], libCCAI_port_Time: () => 0, libCCAI_EcoExpandSite: [0, 0], libCCAI_ModelOutpost: [0, 0], libCCAI_gf_EcoOutpostCovers: () => false,
     libCCAI_port_TypeMakes: type => type === yard ? products.length : 0,
     libCCAI_port_MakeKind: (_type, index) => kinds[index],
     libCCAI_port_MakeProduct: (_type, index) => products[index],
@@ -93,4 +95,28 @@ test('an explicit expansion can still use a mobile copy of its own hall', () => 
   assert.deepEqual(p.products, [p.yard, p.generatorCore])
   assert.deepEqual(p.kinds, [p.build, p.train])
   assert.deepEqual(p.carriers, [p.mobileYard, 0])
+})
+
+test('another build queue is a crane unless an uncovered expansion also wants a yard', () => {
+  const run = (expandSite, covered, outpost = 0) => {
+    const made = []
+    const tech = []
+    const yards = runInNewContext(`${extract(army, 'libCCAI_gf_ArmyYards')}\nlibCCAI_gf_ArmyYards`, {
+      libCCAI_ROLE_Deployed: 3, libCCAI_ROLE_Tech: 5, libCCAI_DbgYard: [0, 0, 0, 0, 0, 0, 0, 0], libCCAI_port_Time: () => 0,
+      libCCAI_ModelType: { 3: 1 }, libCCAI_ModelMaker: { 12: 2 }, libCCAI_ModelQueueMaker: [9],
+      libCCAI_EcoExpandSite: [expandSite], libCCAI_ModelOutpost: [outpost], libCCAI_ArmyKeep: [0],
+      libCCAI_port_UnitAt: (_player, index) => [1][index],
+      libCCAI_port_UnitType: unit => unit, libCCAI_port_UnitReady: () => true,
+      libCCAI_gf_EcoYardWanted: () => true, libCCAI_gf_EcoOutpostCovers: () => covered,
+      libCCAI_gf_EcoPendingCount: () => 0,
+      libCCAI_gf_TechDo: (_player, type) => { tech.push(type) },
+      libCCAI_gf_ArmyMakeUnit: (_player, type) => { made.push(type) },
+    })
+    yards(0, 1)
+    return { made, tech }
+  }
+  assert.deepEqual(run(0, false), { made: [], tech: [9] }, 'no expansion: a crane')
+  assert.deepEqual(run(3, true), { made: [], tech: [9] }, 'an outpost already holds the site: a crane')
+  assert.deepEqual(run(3, false), { made: [2], tech: [] }, 'an uncovered expansion and no outpost: the mobile yard')
+  assert.deepEqual(run(3, false, 7), { made: [], tech: [9] }, 'an outpost founds the base: a crane')
 })

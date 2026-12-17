@@ -54,6 +54,11 @@ int[512] libCCAI_ModelMaker;
 // player (a C&C build radius): something the yard hands out that is itself put down to become a
 // structure - an emissary, a surveyor, an explorer. 0 for a race whose workers build anywhere.
 int[16] libCCAI_ModelOutpost;
+// A further construction queue cheaper than a new yard: the cheapest structure the yard builds that itself builds
+// at least half of what the yard builds (a C&C crane: 150 against a 300 MCV, the same build list), and its entry in
+// the yard's list. 0: none. (The user, 17.12.2026: an extra build queue comes from the cheaper crane.)
+int[16] libCCAI_ModelQueueMaker;
+int[16] libCCAI_ModelQueueEntry;
 // Scratch: the distinct types of the player's units.
 int[16] libCCAI_ModelOwn;
 int libCCAI_ModelOwnCount;
@@ -153,6 +158,41 @@ void libCCAI_gf_ModelAddMaker(int player, int role, int type) {
     }
 }
 // One thing a starting type can make, offered for the role it would play.
+// The cheapest structure the yard builds that builds at least half of the yard's build list itself.
+void libCCAI_gf_ModelQueueMaker(int player, int yard) {
+    int entry;
+    int makes;
+    int builds;
+    int product;
+    int own;
+    int k;
+    int theirs;
+    int cost;
+    int best;
+    makes = libCCAI_port_TypeMakes(yard);
+    builds = 0;
+    for (entry = 0; entry < makes; entry += 1) {
+        if (libCCAI_port_MakeKind(yard, entry) == libCCAI_MAKE_Build) { builds += 1; }
+    }
+    if (builds < 2) { return; }
+    best = 0;
+    for (entry = 0; entry < makes; entry += 1) {
+        if (libCCAI_port_MakeKind(yard, entry) != libCCAI_MAKE_Build) { continue; }
+        product = libCCAI_port_MakeProduct(yard, entry);
+        if (product <= 0 || product == yard || !libCCAI_port_TypeIsStructure(product)) { continue; }
+        own = libCCAI_port_TypeMakes(product);
+        theirs = 0;
+        for (k = 0; k < own; k += 1) {
+            if (libCCAI_port_MakeKind(product, k) == libCCAI_MAKE_Build) { theirs += 1; }
+        }
+        if (theirs * 2 < builds) { continue; }
+        cost = libCCAI_port_TypeCost(product, 0) + libCCAI_port_TypeCost(product, 1);
+        if (libCCAI_ModelQueueMaker[player] != 0 && cost >= best) { continue; }
+        libCCAI_ModelQueueMaker[player] = product;
+        libCCAI_ModelQueueEntry[player] = entry;
+        best = cost;
+    }
+}
 void libCCAI_gf_ModelOffer(int player, int role, int maker, int entry) {
     int slot;
     int product;
@@ -383,8 +423,11 @@ bool libCCAI_gf_ModelBegin(int player) {
         }
     }
     libCCAI_ModelOutpost[player] = 0;
+    libCCAI_ModelQueueMaker[player] = 0;
+    libCCAI_ModelQueueEntry[player] = 0;
     type = libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed];
     if (type != 0) {
+        libCCAI_gf_ModelQueueMaker(player, type);
         makes = libCCAI_port_TypeMakes(type);
         for (entry = 0; entry < makes; entry += 1) {
             product = libCCAI_port_MakeProduct(type, entry);
