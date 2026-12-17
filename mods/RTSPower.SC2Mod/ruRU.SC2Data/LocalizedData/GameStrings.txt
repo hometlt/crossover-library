@@ -26,4 +26,5 @@ Abil/Name/RTSPowerShutdown=Отключение энергии
 Behavior/Name/RTSRepairDrone@PowerShutdown=CNC Repair Drone
 Behavior/Tooltip/RTSRepairDrone@PowerShutdown=CNC Repair Drone.
 UI/RTSPower/Reserve=Запас энергии: текущий / максимум
+UI/RTSPower/Tooltip=Запас энергии: текущий / максимум<n/><n/>%0%<n/>Электростанции, здания, оборона и ускорение производства (энергия по правилам C&C); последнее — изменение запаса за секунду
 UI/RTSPower/Legend=Электростанции, здания, оборона и ускорение производства (энергия по правилам C&C); последнее — изменение запаса за секунду
