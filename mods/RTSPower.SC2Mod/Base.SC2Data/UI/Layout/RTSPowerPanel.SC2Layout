@@ -229,10 +229,10 @@
             <Anchor side="Top" relative="$parent" pos="Min" offset="0"/>
             <Anchor side="Bottom" relative="$parent" pos="Max" offset="0"/>
             <Anchor side="Right" relative="$parent/PlayerRaceImage" pos="Min" offset="0"/>
-            <!-- as wide as a stock resource field (ResourcePanel: a 32 px icon and a 95 px label) -->
-            <Width val="127"/>
+            <!-- a 32 px icon and a bar wide enough for 999/999; the reserve never goes above 999 (LibRPWR) -->
+            <Width val="170"/>
 
-            <!-- the generation and drains published by LibRPUI, shown on hover like a stock resource's income -->
+            <!-- the generation and drains published by LibRPUI, one per line, shown on hover over the number -->
             <Frame type="Label" name="SummaryText">
                 <Anchor relative="$parent"/>
                 <Visible val="False"/>
@@ -251,9 +251,6 @@
                 <Height val="32"/>
                 <Width val="32"/>
                 <Texture val="Assets/Icons/ui/icon-power-nobg.dds"/>
-                <Tooltip val="{$parent/TooltipFormat/@Text}"/>
-                <TooltipAnchorPosition val="TopToBottom | RightToLeft"/>
-                <AcceptsMouseTooltip val="True"/>
             </Frame>
 
             <Frame type="UnitStatusEnergyBar" name="PowerBar">
@@ -262,9 +259,6 @@
                 <Anchor side="Left" relative="$parent/PowerIcon" pos="Max" offset="2"/>
                 <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
                 <Texture val="@UI/HealthBar"/>
-                <Tooltip val="{$parent/TooltipFormat/@Text}"/>
-                <TooltipAnchorPosition val="TopToBottom | RightToLeft"/>
-                <AcceptsMouseTooltip val="True"/>
                 <OwnerColor val="A00080FF" index="0"/>
                 <AllyColor val="A00080FF" index="0"/>
                 <EnemyColor val="A00080FF" index="0"/>
@@ -286,6 +280,9 @@
                     <Anchor side="Right" relative="$parent" pos="Max" offset="0"/>
                     <Style val="ModCenterSize16Bold"/>
                     <Text val="{FormatEnergyLabel/@Text}"/>
+                    <Tooltip val="{$parent/$parent/TooltipFormat/@Text}"/>
+                    <TooltipAnchorPosition val="TopToBottom | RightToLeft"/>
+                    <AcceptsMouseTooltip val="True"/>
 
                     <Frame type="TextFormatFrame" name="FormatEnergyLabel">
                         <Anchor relative="$parent"/>
@@ -293,17 +290,19 @@
                         <Replacement val="{MathEnergyCurrent/@ResultInt}" index="0"/>
                         <Replacement val="{MathEnergyMax/@ResultInt}" index="1"/>
 
-                        <Frame type="MathFrame" name="MathEnergyCurrent">
-                            <A val="{$parent/UnitFrame/@CurrentEnergy}"/>
-                            <B val="0.0"/>
-                            <Operator val="Add"/>
-                        </Frame>
+                        <!-- MathEnergyCurrent: min(value, 999) = (value + 999 - |value - 999|) / 2 (a MathFrame has no Min) -->
+                        <Frame type="MathFrame" name="MathEnergyCurrentOver"><A val="{$parent/UnitFrame/@CurrentEnergy}"/><B val="999.0"/><Operator val="Subtract"/></Frame>
+                        <Frame type="MathFrame" name="MathEnergyCurrentGap"><A val="{$parent/MathEnergyCurrentOver/@Result}"/><Operator val="Absolute"/></Frame>
+                        <Frame type="MathFrame" name="MathEnergyCurrentSum"><A val="{$parent/UnitFrame/@CurrentEnergy}"/><B val="999.0"/><Operator val="Add"/></Frame>
+                        <Frame type="MathFrame" name="MathEnergyCurrentTwice"><A val="{$parent/MathEnergyCurrentSum/@Result}"/><B val="{$parent/MathEnergyCurrentGap/@Result}"/><Operator val="Subtract"/></Frame>
+                        <Frame type="MathFrame" name="MathEnergyCurrent"><A val="{$parent/MathEnergyCurrentTwice/@Result}"/><B val="2.0"/><Operator val="Divide"/></Frame>
 
-                        <Frame type="MathFrame" name="MathEnergyMax">
-                            <A val="{$parent/UnitFrame/@MaxEnergy}"/>
-                            <B val="0.0"/>
-                            <Operator val="Add"/>
-                        </Frame>
+                        <!-- MathEnergyMax: min(value, 999) = (value + 999 - |value - 999|) / 2 (a MathFrame has no Min) -->
+                        <Frame type="MathFrame" name="MathEnergyMaxOver"><A val="{$parent/UnitFrame/@MaxEnergy}"/><B val="999.0"/><Operator val="Subtract"/></Frame>
+                        <Frame type="MathFrame" name="MathEnergyMaxGap"><A val="{$parent/MathEnergyMaxOver/@Result}"/><Operator val="Absolute"/></Frame>
+                        <Frame type="MathFrame" name="MathEnergyMaxSum"><A val="{$parent/UnitFrame/@MaxEnergy}"/><B val="999.0"/><Operator val="Add"/></Frame>
+                        <Frame type="MathFrame" name="MathEnergyMaxTwice"><A val="{$parent/MathEnergyMaxSum/@Result}"/><B val="{$parent/MathEnergyMaxGap/@Result}"/><Operator val="Subtract"/></Frame>
+                        <Frame type="MathFrame" name="MathEnergyMax"><A val="{$parent/MathEnergyMaxTwice/@Result}"/><B val="2.0"/><Operator val="Divide"/></Frame>
 
                         <Frame type="UnitFrame" name="UnitFrame">
                             <Anchor relative="$parent"/>

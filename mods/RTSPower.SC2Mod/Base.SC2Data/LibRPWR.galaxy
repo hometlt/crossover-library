@@ -261,7 +261,50 @@ void libRPWR_gt_EnergyCalculation_Init () {
     libRPWR_gt_EnergyCalculation = TriggerCreate("libRPWR_gt_EnergyCalculation_Func");
 }
 
+// The reserve, every game loop: never above 999 (nor its maximum), and held at the maximum while the player earns more
+// than its passive drain. The pool moves the reserve unit by unit, so at the maximum a drain lands before a generation
+// is cut off by the cap and the number jumped 99-100-99-100 (the user, 18.12.2026): what was earned over the cap pays
+// the next drains instead.
+bool libRPWR_gt_ReserveHold_Func (bool testConds, bool runActions) {
+    int lv_p;
+    unit lv_dummy;
+    fixed lv_current;
+    fixed lv_cap;
+    fixed lv_drain;
+    if (!runActions) {
+        return true;
+    }
+    for (lv_p = 0; lv_p <= 15; lv_p += 1) {
+        lv_dummy = libRPWR_gv_sCION_POWERDUMMIES[lv_p];
+        if ((lv_dummy == null) || (UnitIsAlive(lv_dummy) == false)) {
+            lv_dummy = UnitGroupUnit(UnitGroup("GenetronPowerSupplyDummy", lv_p, null, UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32))), 0), 1);
+            if (lv_dummy == null) {
+                continue;
+            }
+            libRPWR_gv_sCION_POWERDUMMIES[lv_p] = lv_dummy;
+        }
+        lv_current = UnitGetPropertyFixed(lv_dummy, c_unitPropEnergy, c_unitPropCurrent);
+        lv_cap = MinF(UnitGetPropertyFixed(lv_dummy, c_unitPropEnergyMax, c_unitPropCurrent), 999.0);
+        if (lv_current > lv_cap) {
+            UnitSetPropertyFixed(lv_dummy, c_unitPropEnergy, lv_cap);
+            continue;
+        }
+        // libRPWR_gv_powerBalance and the rates are per pool tick (0.25 s): one tick of drain may have landed already.
+        lv_drain = (libRPWR_gv_energyGeneration[lv_p] - libRPWR_gv_powerBalance[lv_p]);
+        if ((libRPWR_gv_powerBalance[lv_p] >= 0.0) && (lv_current < lv_cap) && (lv_current >= (lv_cap - lv_drain - 0.01))) {
+            UnitSetPropertyFixed(lv_dummy, c_unitPropEnergy, lv_cap);
+        }
+    }
+    return true;
+}
+
+void libRPWR_gt_ReserveHold_Init () {
+    libRPWR_gt_ReserveHold = TriggerCreate("libRPWR_gt_ReserveHold_Func");
+    TriggerAddEventTimePeriodic(libRPWR_gt_ReserveHold, 0.0625, c_timeGame);
+}
+
 void libRPWR_InitTriggers () {
+    libRPWR_gt_ReserveHold_Init();
     libRPWR_gt_PowerUsersManagement_Init();
     libRPWR_gt_PowerDummyInit_Init();
     libRPWR_gt_EnergyCalculation_Init();

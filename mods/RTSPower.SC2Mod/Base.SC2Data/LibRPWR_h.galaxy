@@ -12,6 +12,7 @@ bool libRPWR_gv_poolStarted;
 trigger libRPWR_gt_PowerUsersManagement;
 trigger libRPWR_gt_PowerDummyInit;
 trigger libRPWR_gt_EnergyCalculation;
+trigger libRPWR_gt_ReserveHold;
 void libRPWR_InitVariables ();
 
 

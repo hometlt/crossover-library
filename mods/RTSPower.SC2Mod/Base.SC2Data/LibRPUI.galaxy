@@ -247,6 +247,7 @@ string libRPUI_gf_Part (int lp_player, string lp_field, fixed lp_value) {
     if ((lp_value < 0.5)) {
         return "";
     }
-    return (libRPUI_gf_Icon(lp_player, lp_field) + (FixedToString(lp_value, 0) + "  "));
+    // one category to a line in the tooltip; the reserve change per second follows on the last line
+    return (libRPUI_gf_Icon(lp_player, lp_field) + (FixedToString(lp_value, 0) + "<n/>"));
 }
 

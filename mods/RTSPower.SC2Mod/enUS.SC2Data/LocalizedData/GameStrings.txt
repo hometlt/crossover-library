@@ -28,5 +28,5 @@ Abil/Name/RTSPowerShutdown=Power Shutdown
 Behavior/Name/RTSRepairDrone@PowerShutdown=CNC Repair Drone
 Behavior/Tooltip/RTSRepairDrone@PowerShutdown=CNC Repair Drone.
 UI/RTSPower/Reserve=Power reserve: current / maximum
-UI/RTSPower/Tooltip=Power reserve: current / maximum<n/><n/>%0%<n/>Power plants, buildings, defenses and production boost (power per C&C rules); last: reserve change per second
+UI/RTSPower/Tooltip=%0%
 UI/RTSPower/Legend=Power plants, buildings, defenses and production boost (power per C&C rules); last: reserve change per second
