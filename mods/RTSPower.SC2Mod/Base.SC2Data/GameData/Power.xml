@@ -260,6 +260,13 @@
         <CombineArray value="RTSStructureNotSabotaged"/>
         <CombineArray value="HasPowerShortage"/>
     </CValidatorCombine>
+    <!-- On the reserve dummy while LibRPWR ReserveHold holds the reserve at its maximum: the buildings that mirror the reserve
+         show it full then, not the drain that lands a tick before the generation (their energy bar came and went, 18.12.2026). -->
+    <CBehaviorBuff id="RTSPowerReserveHeld">
+        <EditorCategories value="AbilityorEffectType:Units"/>
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CValidatorUnitCompareBehaviorCount id="RTSPowerReserveHeldTarget"><WhichUnit Value="Target"/><Value value="1"/><Behavior value="RTSPowerReserveHeld"/></CValidatorUnitCompareBehaviorCount>
     <CValidatorUnitCompareBehaviorCount id="HasNoPowerShortage">
         <Behavior value="RTSPowerShortage"/>
     </CValidatorUnitCompareBehaviorCount>

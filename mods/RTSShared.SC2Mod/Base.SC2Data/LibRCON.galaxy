@@ -176,9 +176,83 @@ void libRCON_gt_ConstructionStartSwitch_Init () {
     TriggerAddEventUnitCreated(libRCON_gt_ConstructionStartSwitch, null, null, null);
 }
 
+// A unit a yard trains through its ConstructionData abilityTrain (the Nod Emissary) takes the construction queue of its
+// type (<type>@Build, as a placed structure) while it trains: no structure of that queue can be prepared meanwhile, and
+// it cannot be ordered while one is prepared (its button asks RTSTrainSupport). RTS<Queue>QueueTraining marks the queue as
+// taken by the training: the queue's discard button (a structure's) is not shown then. Read from the training's own progress
+// events (start, cancel, complete): an ability event of the queue stage did not come for the train (18.12.2026).
+// Follows ConstructionStartSwitch being enabled.
+void libRCON_gf_TrainQueue (bool lp_occupy) {
+    unit lv_cyunit;
+    string lv_type;
+    string lv_ability;
+    string lv_queue;
+    int lv_i;
+    int lv_k;
+    bool lv_found;
+    lv_cyunit = EventUnit();
+    lv_type = EventUnitProgressObjectType();
+    if (!TriggerIsEnabled(libRCON_gt_ConstructionStartSwitch) || lv_cyunit == null || lv_type == null || lv_type == "") {
+        return;
+    }
+    lv_found = false;
+    for (lv_i = 1; lv_i <= UserDataInstanceCount("ConstructionData") && !lv_found; lv_i += 1) {
+        lv_ability = UserDataGetGameLink("ConstructionData", UserDataInstance("ConstructionData", lv_i), "abilityTrain", 1);
+        if ((lv_ability == null) || (lv_ability == "") || !UnitAbilityExists(lv_cyunit, lv_ability)) {
+            continue;
+        }
+        for (lv_k = 1; lv_k <= 30; lv_k += 1) {
+            if (CatalogFieldValueGet(c_gameCatalogAbil, lv_ability, ("InfoArray[Train" + IntToString(lv_k) + "].Unit[0]"), c_playerAny) == lv_type) {
+                lv_found = true;
+                break;
+            }
+        }
+    }
+    if (!lv_found || !CatalogEntryIsValid(c_gameCatalogValidator, (lv_type + "@Build"))) {
+        return;
+    }
+    if ((CatalogFieldValueGet(c_gameCatalogValidator, (lv_type + "@Build"), ("CombineArray[" + IntToString(0) + "]"), c_playerAny) == "RTSConstructionPrimaryNotOccupied")) {
+        lv_queue = "Primary";
+    } else {
+        lv_queue = "Support";
+    }
+    if (lp_occupy) {
+        if (!UnitHasBehavior2(lv_cyunit, ("RTS" + lv_queue + "QueueOccupied"))) {
+            UnitBehaviorAdd(lv_cyunit, ("RTS" + lv_queue + "QueueOccupied"), lv_cyunit, 1);
+        }
+        if (!UnitHasBehavior2(lv_cyunit, ("RTS" + lv_queue + "QueueTraining"))) {
+            UnitBehaviorAdd(lv_cyunit, ("RTS" + lv_queue + "QueueTraining"), lv_cyunit, 1);
+        }
+    } else {
+        UnitBehaviorRemove(lv_cyunit, ("RTS" + lv_queue + "QueueOccupied"), 1);
+        UnitBehaviorRemove(lv_cyunit, ("RTS" + lv_queue + "QueueTraining"), 1);
+    }
+}
+
+bool libRCON_gt_ConstructionTrainQueued_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    libRCON_gf_TrainQueue(true);
+    return true;
+}
+
+bool libRCON_gt_ConstructionTrainCancelled_Func (bool testConds, bool runActions) {
+    if (!runActions) {
+        return true;
+    }
+    libRCON_gf_TrainQueue(false);
+    return true;
+}
+
 void libRCON_InitTriggers () {
     libRCON_gt_ConstructionDiscard_Init();
     libRCON_gt_ConstructionStartSwitch_Init();
+    libRCON_gt_ConstructionTrainQueued = TriggerCreate("libRCON_gt_ConstructionTrainQueued_Func");
+    TriggerAddEventUnitTrainProgress(libRCON_gt_ConstructionTrainQueued, null, c_unitProgressStageStart);
+    libRCON_gt_ConstructionTrainCancelled = TriggerCreate("libRCON_gt_ConstructionTrainCancelled_Func");
+    TriggerAddEventUnitTrainProgress(libRCON_gt_ConstructionTrainCancelled, null, c_unitProgressStageCancel);
+    TriggerAddEventUnitTrainProgress(libRCON_gt_ConstructionTrainCancelled, null, c_unitProgressStageComplete);
 }
 
 bool libRCON_InitLib_completed = false;

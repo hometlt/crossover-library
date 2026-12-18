@@ -548,6 +548,16 @@
                     <Anchor relative="$parent"/>
                     <Argument name="GalaxyVar" val="libRPUI_gv_activePlayer1"/>
                 </Frame>
+                <!-- this player's native resource-row race icon (libRPUI_gv_raceIcon1), compared with the observer rows -->
+                <Frame type="DataRefFrame" name="RaceVar">
+                    <Anchor relative="$parent"/>
+                    <Argument name="GalaxyVar" val="libRPUI_gv_raceIcon1"/>
+                </Frame>
+                <Frame type="Image" name="RaceProbe">
+                    <Anchor relative="$parent"/>
+                    <Visible val="False"/>
+                    <Texture val="{$parent/RaceVar/@StringValue}"/>
+                </Frame>
             </Frame>
 
             <Frame type="Label" name="RTSPowerActivePlayer2Id" template="RTSPowerPanel/PlayerId">
@@ -558,6 +568,16 @@
                 <Frame type="DataRefFrame" name="DataVar">
                     <Anchor relative="$parent"/>
                     <Argument name="GalaxyVar" val="libRPUI_gv_activePlayer2"/>
+                </Frame>
+                <!-- this player's native resource-row race icon (libRPUI_gv_raceIcon2), compared with the observer rows -->
+                <Frame type="DataRefFrame" name="RaceVar">
+                    <Anchor relative="$parent"/>
+                    <Argument name="GalaxyVar" val="libRPUI_gv_raceIcon2"/>
+                </Frame>
+                <Frame type="Image" name="RaceProbe">
+                    <Anchor relative="$parent"/>
+                    <Visible val="False"/>
+                    <Texture val="{$parent/RaceVar/@StringValue}"/>
                 </Frame>
             </Frame>
         </Frame>
@@ -575,6 +595,20 @@
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus" UnitTag="{$RTSPowerSelectionPlayerId/PowerTag/@Text}"/>
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus/SummaryText" Text="{$RTSPowerSelectionPlayerId/Summary/@Text}"/>
                 <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus/PowerIcon" Texture="{$RTSPowerSelectionPlayerId/Icon/@Text}"/>
+            </State>
+            <!-- the native rows do not follow player order (a replay can show player 2 first): when the first row shows
+                 the second active player's race icon and not the first one's, the two panels swap; otherwise as listed -->
+            <State name="IsObserverVersusSwapped">
+                <When type="Property" frame="ObserverPanelMovingContainer/ObserverPanel" Visible="True"/>
+                <When type="Property" frame="ResourcePanel/ResourceFrameSecond" Visible="True"/>
+                <When type="Property" frame="ResourcePanel/ResourceFrame/PlayerRaceImage" Texture="{$RTSPowerActivePlayer2Id/RaceProbe/@Texture}"/>
+                <When type="Property" frame="ResourcePanel/ResourceFrame/PlayerRaceImage" operator="NotEqual" Texture="{$RTSPowerActivePlayer1Id/RaceProbe/@Texture}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus" UnitTag="{$RTSPowerActivePlayer2Id/PowerTag/@Text}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus/SummaryText" Text="{$RTSPowerActivePlayer2Id/Summary/@Text}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrame/RTSPowerStatus/PowerIcon" Texture="{$RTSPowerActivePlayer2Id/Icon/@Text}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrameSecond/RTSPowerStatus" UnitTag="{$RTSPowerActivePlayer1Id/PowerTag/@Text}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrameSecond/RTSPowerStatus/SummaryText" Text="{$RTSPowerActivePlayer1Id/Summary/@Text}"/>
+                <Action type="SetProperty" frame="ResourcePanel/ResourceFrameSecond/RTSPowerStatus/PowerIcon" Texture="{$RTSPowerActivePlayer1Id/Icon/@Text}"/>
             </State>
             <State name="IsObserverVersus">
                 <When type="Property" frame="ObserverPanelMovingContainer/ObserverPanel" Visible="True"/>

@@ -50,6 +50,8 @@ string libRPUI_gv_icon15;
 fixed[16] libRPUI_gv_lastReserve;
 int libRPUI_gv_activePlayer1;
 int libRPUI_gv_activePlayer2;
+string libRPUI_gv_raceIcon1;
+string libRPUI_gv_raceIcon2;
 trigger libRPUI_gt_PanelUpdate;
 void libRPUI_InitVariables ();
 

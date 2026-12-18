@@ -3578,12 +3578,14 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
     if (n == 0 || libCCAI_ArmyOn[player] == 0 || libCCAI_EcoHome[player] == 0) { return; }
     now = libCCAI_port_Time();
     keep = libCCAI_EcoReserve;
+    libCCAI_EcoSavingInKeep[player] = 0;
     // (Not while there is no army yet: the army's first structure goes before the hall's savings, or a CABAL kept 450 of 635 minerals
     // for its next command centre and had no crawler by the fifth minute, 21.11.2026.)
     if (libCCAI_EcoSaving[player] > 0 && libCCAI_ArmyMode[player] != libCCAI_ARMY_Defend && (libCCAI_ArmyCount[player] > 0 || now < 100)) {
         have = (now - libCCAI_EcoSavingSince[player]) * 100 / libCCAI_ARMY_SavingWindow;
         if (have > 100 || libCCAI_ArmyCount[player] >= libCCAI_ARMY_Floor) { have = 100; }
         keep += libCCAI_EcoSaving[player] * have / 100;
+        libCCAI_EcoSavingInKeep[player] = libCCAI_EcoSaving[player] * have / 100;
     }
     // Workers first while the bases have room for them: a worker's price stays for the halls.
     // (Warp gates took every mineral the moment it came in, and two nexuses stood idle with 28
@@ -3602,6 +3604,7 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         keep += have;
     }
     libCCAI_ArmyKeep[player] = keep;
+    libCCAI_EcoSavingKeep[player] = keep;
     islandDemand = libCCAI_ArmyMode[player] == libCCAI_ARMY_Attack && libCCAI_ArmyIslandTarget[player] > 0;
     // Count the units already present and available recipes before reconciling queues.
     for (i = 0; i < n; i += 1) {

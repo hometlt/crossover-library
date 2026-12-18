@@ -27,6 +27,15 @@ int ck_YardHolding;
 int ck_YardReady;
 int ck_YardHeldType;
 int ck_YardMarks;
+// The support construction queue of the yard against an outpost it trains (an Emissary): seconds it trained one, of those
+// seconds with the queue taken, and seconds the queue stood taken with nothing trained, prepared or held.
+int ck_OutpostTrainSec;
+int ck_OutpostTrainTaken;
+int ck_QueueStaleSec;
+// The reserve held at its maximum (RTSPowerReserveHeld on the dummy): seconds, and samples where a building mirroring it
+// (TrackAndMirrorGenetronPowerSupply) still showed less than its maximum energy (its bar would show, 18.12.2026).
+int ck_ReserveHeldSec;
+int ck_MirrorNotFull;
 int ck_Cursor;
 bool ck_Done;
 // The game second from which the numbers are shown; 0 until the units were stopped.
@@ -244,6 +253,22 @@ bool ck_Dmg_Func(bool testConds, bool runActions) {
     if (UnitIsAlive(b)) { ck_Put(549, FloorI(UnitGetPropertyFixed(b, c_unitPropLife, c_unitPropCurrent))); }
     if (UnitIsAlive(a)) { ck_Put(550, FloorI(UnitGetPropertyFixed(a, c_unitPropLife, c_unitPropCurrent))); }
     return true;
+}
+// The deployed maker's recipes: trains * 10000 + carriers * 100 + all (diagnostics of the outpost model, 18.12.2026).
+void ck_MirrorProbe(int p) {
+    unit dummy;
+    unitgroup mirrors;
+    unit u;
+    int i;
+    dummy = UnitGroupUnit(UnitGroup("GenetronPowerSupplyDummy", p, null, UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32))), 0), 1);
+    if (dummy == null || !UnitHasBehavior2(dummy, "RTSPowerReserveHeld")) { return; }
+    ck_ReserveHeldSec += 1;
+    mirrors = UnitGroup(null, p, null, UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32))), 0);
+    for (i = 1; i <= UnitGroupCount(mirrors, c_unitCountAll); i += 1) {
+        u = UnitGroupUnit(mirrors, i);
+        if (!UnitHasBehavior2(u, "TrackAndMirrorGenetronPowerSupply") || UnitGetPropertyFixed(u, c_unitPropEnergyMax, c_unitPropCurrent) <= 0.0) { continue; }
+        if (UnitGetPropertyFixed(u, c_unitPropEnergy, c_unitPropCurrent) < UnitGetPropertyFixed(u, c_unitPropEnergyMax, c_unitPropCurrent) - 0.01) { ck_MirrorNotFull += 1; }
+    }
 }
 bool ck_StockRace(int player) {
     string race;
@@ -641,9 +666,16 @@ bool ck_Check_Func(bool testConds, bool runActions) {
                 if (libCCAI_port_UnitHolding(u) != 0) { ck_YardReady += 1; }
                 ck_YardHeldType = libCCAI_port_UnitHolding(u);
                 ck_YardMarks = UnitBehaviorCountAll(libCCAI_port_UnitBy(u));
+                if (libCCAI_ModelOutpost[p] != 0 && libCCAI_port_UnitMaking(u) == libCCAI_ModelOutpost[p]) {
+                    ck_OutpostTrainSec += 1;
+                    if (UnitHasBehavior2(libCCAI_port_UnitBy(u), "RTSSupportQueueOccupied")) { ck_OutpostTrainTaken += 1; }
+                }
+                else if (UnitHasBehavior2(libCCAI_port_UnitBy(u), "RTSSupportQueueOccupied") && libCCAI_port_UnitMaking(u) == 0 &&
+                    libCCAI_port_UnitPreparing(u) == 0 && libCCAI_port_UnitHolding(u) == 0) { ck_QueueStaleSec += 1; }
                 break;
             }
         }
+        ck_MirrorProbe(p);
         if (libCCAI_ArmyCount[p] > ck_ArmyMost) { ck_ArmyMost = libCCAI_ArmyCount[p]; }
         idle += ck_IdleWorkers(p);
         // A second at the supply cap while workers are still wanted.
@@ -1003,6 +1035,8 @@ bool ck_Check_Func(bool testConds, bool runActions) {
     ck_Put(778, libCCAI_ArmyKeep[p]);
     ck_Put(779, libCCAI_EcoSaving[p]);
     for (i = 0; i < 18; i += 1) { ck_Put(780 + i, libCCAI_DbgPend[i]); }
+    ck_Put(798, ck_OutpostTrainSec * 1000000 + ck_OutpostTrainTaken * 1000 + ck_QueueStaleSec);
+    ck_Put(799, ck_ReserveHeldSec * 1000 + ck_MirrorNotFull);
     ck_Put(701, libCCAI_DbgHeldFail);
     ck_Put(702, libCCAI_DbgHeldOk);
     ck_Put(703, libCCAI_DbgHeldRole);
@@ -1504,7 +1538,9 @@ void InitMap() {
     }
     ck_Melee = TriggerCreate("ck_Melee_Func");
     TriggerAddEventMapInit(ck_Melee);
-    if (!ck_InstalledVise) {
+    // Not in a match played against a chosen AI or to its end: the user saw the probe's Militant appear at 21 s as if a
+    // death had spawned it (18.12.2026).
+    if (!ck_InstalledVise && !ck_ToEnd && !ck_OppSet) {
         ck_Dmg = TriggerCreate("ck_Dmg_Func");
         TriggerAddEventTimeElapsed(ck_Dmg, 30.0, c_timeGame);
     }

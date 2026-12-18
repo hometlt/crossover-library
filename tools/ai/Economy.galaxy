@@ -93,6 +93,9 @@ fixed[16] libCCAI_EcoYardX;
 fixed[16] libCCAI_EcoYardY;
 // The minerals a wanted hall is waiting for: who else spends should leave them (0: nothing waits).
 int[16] libCCAI_EcoSaving;
+// The army's keep (libCCAI_ArmyKeep, written by the army) and the part of the saving it holds: EcoAfford does not take that twice.
+int[16] libCCAI_EcoSavingKeep;
+int[16] libCCAI_EcoSavingInKeep;
 // The balance of the two resources. Whoever spends says whether it has a use for gas; every ten
 // seconds the economy looks at what lies unspent: gas short and minerals piling up - one more gas
 // structure (two a base at most) and one more worker to each (a C&C harvester more on gas); gas
@@ -385,7 +388,12 @@ bool libCCAI_gf_EcoAfford(int player, int role, int keep) {
     // 185 minerals each time the third refinery was asked, 682 times in 900 s, two refineries and some twenty prospectors all game (25.11.2026).
     // Only from the army's structures (factory, tech): held from everything but halls and supply, a UPL saving for its next headquarters
     // had 15 drones at 400 s instead of 28 and lost its game; from all but the workers too, still 17 (25.11.2026).
-    if (role == 6 || role == 7) { a -= libCCAI_EcoSaving[player]; }
+    // A keep that is the army's own already holds part of the saving: only the rest is taken here (a Nod saving 400 for its next
+    // yard had 400 taken twice from every army structure, needed some 950 minerals for a 150 crane and never built one, 18.12.2026).
+    if (role == 6 || role == 7) {
+        if (keep == libCCAI_EcoSavingKeep[player]) { a -= MaxI(0, libCCAI_EcoSaving[player] - libCCAI_EcoSavingInKeep[player]); }
+        else { a -= libCCAI_EcoSaving[player]; }
+    }
     for (slot = 0; slot < 8; slot += 1) {
         pending = player * 8 + slot;
         if (libCCAI_PendingRole[pending] == 0 || libCCAI_PendingCarrier[pending] > 0) { continue; }

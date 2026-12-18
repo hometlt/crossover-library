@@ -264,13 +264,15 @@ void libRPWR_gt_EnergyCalculation_Init () {
 // The reserve, every game loop: never above 999 (nor its maximum), and held at the maximum while the player earns more
 // than its passive drain. The pool moves the reserve unit by unit, so at the maximum a drain lands before a generation
 // is cut off by the cap and the number jumped 99-100-99-100 (the user, 18.12.2026): what was earned over the cap pays
-// the next drains instead.
+// the next drains instead. While it is held the dummy carries RTSPowerReserveHeld: the buildings mirroring the reserve
+// show it full (their energy bar came and went at the maximum, 18.12.2026).
 bool libRPWR_gt_ReserveHold_Func (bool testConds, bool runActions) {
     int lv_p;
     unit lv_dummy;
     fixed lv_current;
     fixed lv_cap;
     fixed lv_drain;
+    bool lv_held;
     if (!runActions) {
         return true;
     }
@@ -285,14 +287,24 @@ bool libRPWR_gt_ReserveHold_Func (bool testConds, bool runActions) {
         }
         lv_current = UnitGetPropertyFixed(lv_dummy, c_unitPropEnergy, c_unitPropCurrent);
         lv_cap = MinF(UnitGetPropertyFixed(lv_dummy, c_unitPropEnergyMax, c_unitPropCurrent), 999.0);
-        if (lv_current > lv_cap) {
-            UnitSetPropertyFixed(lv_dummy, c_unitPropEnergy, lv_cap);
-            continue;
-        }
         // libRPWR_gv_powerBalance and the rates are per pool tick (0.25 s): one tick of drain may have landed already.
         lv_drain = (libRPWR_gv_energyGeneration[lv_p] - libRPWR_gv_powerBalance[lv_p]);
-        if ((libRPWR_gv_powerBalance[lv_p] >= 0.0) && (lv_current < lv_cap) && (lv_current >= (lv_cap - lv_drain - 0.01))) {
+        lv_held = false;
+        if (lv_current > lv_cap) {
             UnitSetPropertyFixed(lv_dummy, c_unitPropEnergy, lv_cap);
+            lv_held = (libRPWR_gv_powerBalance[lv_p] >= 0.0);
+        }
+        else if ((libRPWR_gv_powerBalance[lv_p] >= 0.0) && (lv_cap > 0.0) && (lv_current >= (lv_cap - lv_drain - 0.01))) {
+            if (lv_current < lv_cap) {
+                UnitSetPropertyFixed(lv_dummy, c_unitPropEnergy, lv_cap);
+            }
+            lv_held = true;
+        }
+        if (lv_held && !UnitHasBehavior2(lv_dummy, "RTSPowerReserveHeld")) {
+            UnitBehaviorAdd(lv_dummy, "RTSPowerReserveHeld", lv_dummy, 1);
+        }
+        else if (!lv_held && UnitHasBehavior2(lv_dummy, "RTSPowerReserveHeld")) {
+            UnitBehaviorRemove(lv_dummy, "RTSPowerReserveHeld", 1);
         }
     }
     return true;

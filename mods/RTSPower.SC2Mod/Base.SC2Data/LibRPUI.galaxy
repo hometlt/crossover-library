@@ -13,6 +13,8 @@ void libRPUI_InitVariables () {
         return;
     }
     libRPUI_InitVariables_completed = true;
+    libRPUI_gv_raceIcon1 = "";
+    libRPUI_gv_raceIcon2 = "";
     libRPUI_gv_tag0 = "";
     libRPUI_gv_summary0 = "";
     libRPUI_gv_icon0 = "";
@@ -88,6 +90,10 @@ bool libRPUI_gt_PanelUpdate_Func (bool testConds, bool runActions) {
     while (true) {
         libRPUI_gv_activePlayer1 = PlayerGroupPlayer(PlayerGroupActive(), 1);
         libRPUI_gv_activePlayer2 = PlayerGroupPlayer(PlayerGroupActive(), 2);
+        // the race icon the native resource row of each active player shows: the layout compares it with the
+        // first observer row to learn which player that row belongs to
+        libRPUI_gv_raceIcon1 = ("@UI/LeaderPanelRaceIcon_" + PlayerRace(libRPUI_gv_activePlayer1));
+        libRPUI_gv_raceIcon2 = ("@UI/LeaderPanelRaceIcon_" + PlayerRace(libRPUI_gv_activePlayer2));
         lv_p = 0;
         while ((lv_p <= 15)) {
             lv_dummy = UnitGroupUnit(UnitGroup("GenetronPowerSupplyDummy", lv_p, null, UnitFilter(0, 0, 0, (1 << (c_targetFilterDead - 32))), 0), 1);

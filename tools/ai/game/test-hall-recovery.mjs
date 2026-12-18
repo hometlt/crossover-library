@@ -1774,3 +1774,27 @@ test('Empire recovery ties the actual yard and refinery morphs to the surviving 
     complete.map(row => row.gameloop === 1110 ? { ...row, creatorUnitTagIndex: 8 } : row), 3840).pass, false)
   assert.equal(scoreYardRecovery({ published: { ...recovery, 820: 0 } }, complete, 3840).pass, false)
 })
+
+test('an army structure does not pay the next base saving twice when the keep is the army\'s own', () => {
+  let minerals = 550
+  const scope = {
+    libCCAI_ROLE_Supply: 3, libCCAI_ROLE_Hall: 2, libCCAI_EcoArmyWant: [0, 0], libCCAI_EcoMineralCapacity: [0, 16],
+    libCCAI_EcoSaving: [0, 400], libCCAI_EcoSavingKeep: [0, 400], libCCAI_EcoSavingInKeep: [0, 400],
+    libCCAI_PendingRole: Array(16).fill(0), libCCAI_PendingCarrier: Array(16).fill(0), libCCAI_PendingCostA: Array(16).fill(0),
+    libCCAI_ModelCostA: { 15: 150 }, libCCAI_ModelCostB: { 15: 0 },
+    libCCAI_port_Stock: () => minerals, libCCAI_gf_EcoSpendableGas: () => 0, MaxI: Math.max,
+  }
+  const afford = runInNewContext(galaxyFunction(economy, 'libCCAI_gf_EcoAfford') + '\nlibCCAI_gf_EcoAfford', scope)
+  assert.equal(afford(1, 7, 400), true, 'the 400 kept by the army is the saving itself')
+  minerals = 549
+  assert.equal(afford(1, 7, 400), false)
+  minerals = 950
+  assert.equal(afford(1, 7, 0), true, 'another keep still leaves the whole saving alone')
+  minerals = 549
+  assert.equal(afford(1, 7, 0), false)
+  scope.libCCAI_EcoSavingInKeep[1] = 100
+  minerals = 850
+  assert.equal(afford(1, 7, 400), true, 'only the part of the saving not in the keep is taken')
+  minerals = 849
+  assert.equal(afford(1, 7, 400), false)
+})

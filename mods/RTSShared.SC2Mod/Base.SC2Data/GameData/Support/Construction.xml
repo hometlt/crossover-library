@@ -489,13 +489,18 @@
         <!-- <NodeArray index="Show" Link="RTSSupportQueueNotOccupiedAndNotPowerShutdown"/> -->
         <NodeArray index="Show" Link="RTSSupportQueueNotOccupied"/>
     </CRequirement>
+    <!-- a unit a yard trains in its support construction queue (LibRCON TrainQueue): ordered only while the queue is free -->
+    <CRequirement id="RTSTrainSupport">
+        <CanBeSuppressed index="Use" value="0"/>
+        <NodeArray index="Use" Link="RTSSupportQueueNotOccupied"/>
+    </CRequirement>
     <CRequirement id="RTSDiscardConstructionPrimary">
         <CanBeSuppressed index="Use" value="0"/>
-        <NodeArray index="Show" Link="RTSPrimaryQueueOccupied"/>
+        <NodeArray index="Show" Link="RTSPrimaryQueueDiscardable"/>
     </CRequirement>
     <CRequirement id="RTSDiscardConstructionSupport">
         <CanBeSuppressed index="Use" value="0"/>
-        <NodeArray index="Show" Link="RTSSupportQueueOccupied"/>
+        <NodeArray index="Show" Link="RTSSupportQueueDiscardable"/>
     </CRequirement>
     <CRequirement id="RTSConstructionYardPack">
         <CanBeSuppressed index="Use" value="0"/>
@@ -544,6 +549,20 @@
     <CRequirementCountBehavior parent="CBU" id="RTSSupportQueueOccupied"       behavior="RTSSupportQueueOccupied"       />
     <CRequirementNot id="RTSPrimaryQueueNotOccupied"><OperandArray index="0" value="RTSPrimaryQueueOccupied"/></CRequirementNot>
     <CRequirementNot id="RTSSupportQueueNotOccupied"><OperandArray index="0" value="RTSSupportQueueOccupied"/></CRequirementNot>
+    <!-- The queue taken by a unit the yard trains (LibRCON TrainQueue: an Emissary): its training is cancelled in the production
+         queue, so the queue's discard button is shown only while a structure takes it (18.12.2026). -->
+    <CBehaviorBuff id="RTSPrimaryQueueTraining">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CBehaviorBuff id="RTSSupportQueueTraining">
+        <InfoFlags index="Hidden" value="1"/>
+    </CBehaviorBuff>
+    <CRequirementCountBehavior parent="CBU" id="RTSPrimaryQueueTraining" behavior="RTSPrimaryQueueTraining"/>
+    <CRequirementCountBehavior parent="CBU" id="RTSSupportQueueTraining" behavior="RTSSupportQueueTraining"/>
+    <CRequirementNot id="RTSPrimaryQueueNotTraining"><OperandArray index="0" value="RTSPrimaryQueueTraining"/></CRequirementNot>
+    <CRequirementNot id="RTSSupportQueueNotTraining"><OperandArray index="0" value="RTSSupportQueueTraining"/></CRequirementNot>
+    <CRequirementAnd id="RTSPrimaryQueueDiscardable"><OperandArray value="RTSPrimaryQueueOccupied"/><OperandArray value="RTSPrimaryQueueNotTraining"/></CRequirementAnd>
+    <CRequirementAnd id="RTSSupportQueueDiscardable"><OperandArray value="RTSSupportQueueOccupied"/><OperandArray value="RTSSupportQueueNotTraining"/></CRequirementAnd>
     <CBehaviorBuff id="RTSPrimaryQueueOccupied">
        <InfoFlags index="Hidden" value="1"/>
     </CBehaviorBuff>
