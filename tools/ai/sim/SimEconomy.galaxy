@@ -42,6 +42,11 @@ fixed MinF(fixed first, fixed second) {
     return second;
 }
 
+fixed MaxF(fixed first, fixed second) {
+    if (first > second) { return first; }
+    return second;
+}
+
 int SimEco_Loop;
 int SimEco_UnitTotal;
 int SimEco_ResourceTotal;

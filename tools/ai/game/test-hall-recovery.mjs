@@ -433,6 +433,8 @@ test('the upgrade controller overlaps prerequisites and ranks affordable researc
     libCCAI_ug_ChainAt: [0, 0], libCCAI_ug_Chains: [0, 0], libCCAI_ug_BuildAt: [0, 0],
     libCCAI_EcoHome: [0, 1], libCCAI_EcoArmyFirst: [false, false], libCCAI_EcoHalls: [0, 1],
     libCCAI_ArmyKeep: [0, 0], libCCAI_EcoUpgradeGasTarget: [0, 0], libCCAI_StudyUntil: [0, 0], libCCAI_StudyMoney: [0, 0], libCCAI_ModelType: { 9: 1 },
+    libCCAI_StudyWaitSince: [0, 0], libCCAI_ARMY_StudyPatience: 60, libCCAI_EcoAirContact: [false, false],
+    libCCAI_ArmyMode: [0, 0], libCCAI_ARMY_Defend: 2,
     libCCAI_TechWantA: [0, 0], libCCAI_TechWantB: [0, 0], libCCAI_TechKnown: { 64: 7 }, libCCAI_TechLast: [],
     libCCAI_MAKE_Build: 1, libCCAI_MAKE_Attach: 2, libCCAI_MAKE_Research: 3,
     libCCAI_COND_Have: 1, libCCAI_COND_Upgrade: 2, libCCAI_COND_Attached: 3, libCCAI_COND_Behavior: 4,
@@ -467,8 +469,8 @@ test('the upgrade controller overlaps prerequisites and ranks affordable researc
       builds.push([player, role, maker, entry]); armoryQueued = true; return true
     },
   }
-  const commands = ['CanPlanBusy', 'Player'].map(name => galaxyFunction(upgrades, 'libCCAI_ug_' + name))
-  commands.push(...['TechEarlyStudy', 'TechDo', 'TechStudyPending', 'TechStudyWait', 'TechStudySave'].map(name => galaxyFunction(army, 'libCCAI_gf_' + name)), 'libCCAI_ug_Player')
+  const commands = ['CanPlanBusy', 'StudyWaiting', 'WatchStudy', 'Player'].map(name => galaxyFunction(upgrades, 'libCCAI_ug_' + name))
+  commands.push(...['TechEarlyStudy', 'TechDo', 'TechStudyPending', 'TechStudyStarved', 'TechStudyWait', 'TechStudySave'].map(name => galaxyFunction(army, 'libCCAI_gf_' + name)), 'libCCAI_ug_Player')
   const tick = runInNewContext(commands.join('\n'), scope)
   buildingGlobal = false
   tick(1)
@@ -546,6 +548,32 @@ test('the upgrade controller overlaps prerequisites and ranks affordable researc
     assert.deepEqual(research, [])
     assert.deepEqual([scope.libCCAI_StudyMoney[1], scope.libCCAI_StudyGas[1], scope.libCCAI_StudyUntil[1]], [...expected, now + 6])
   }
+  // A study that could start, but stands behind a structure want, waits out its patience and is then
+  // not charged for the want. Contact or a defence restarts the wait; a want alone never starts it.
+  scope.libCCAI_gf_ArmyMoney = () => 200
+  scope.libCCAI_gf_EcoSpendableGas = () => 100
+  scope.libCCAI_StudyUntil[1] = 0
+  scope.libCCAI_StudyMoney[1] = 0
+  scope.libCCAI_TechWantA[1] = 150
+  research.length = 0
+  tick(1)
+  assert.deepEqual(research, [], 'the wanted structure is paid first')
+  assert.equal(scope.libCCAI_StudyWaitSince[1], now, 'the wait starts when the study could start')
+  assert.equal(scope.libCCAI_StudyMoney[1], 0, 'no price is held while the study still yields')
+  now += 59
+  tick(1)
+  assert.deepEqual(research, [], 'the study yields until its patience is over')
+  scope.libCCAI_EcoAirContact[1] = true
+  tick(1)
+  assert.equal(scope.libCCAI_StudyWaitSince[1], 0, 'contact restarts the wait')
+  scope.libCCAI_EcoAirContact[1] = false
+  tick(1)
+  now += 60
+  tick(1)
+  assert.equal(research.length, 1, 'a study that outwaited its patience is bought from the money beyond the keep')
+  scope.libCCAI_gf_TechCan = () => false
+  tick(1)
+  assert.equal(scope.libCCAI_StudyWaitSince[1], 0, 'a study that cannot start has no wait')
 })
 
 test('a surviving producer replaces a lost add-on and retries after its footprint clears', () => {

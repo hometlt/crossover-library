@@ -84,6 +84,9 @@ const fixed libCCAI_ARMY_RetreatSafe = 14.0;
 // stops training while it builds supply) is not kept on one base for good by its own army.
 const int libCCAI_ARMY_Floor = 6;
 const int libCCAI_ARMY_SavingWindow = 40;
+// Seconds a study that could start now may stand behind structure wants before it outranks them.
+// One want gets a whole saving window plus a review to be paid; a chain of wants gets one turn at a time.
+const int libCCAI_ARMY_StudyPatience = 60;
 // Of one kind: with money left over and all of a kind busy, another is added up to this many.
 const int libCCAI_ARMY_MaxFactories = 8;
 // Makers of one kind at most per base (and ARMY_MakersBase more): eight barracks on two bases
@@ -335,6 +338,7 @@ int[16] libCCAI_ArmyGasRecentUntil;
 int[16] libCCAI_StudyGas;
 int[16] libCCAI_StudyMoney;
 int[16] libCCAI_StudyUntil;
+int[16] libCCAI_StudyWaitSince;
 int[16] libCCAI_ArmyGasAddons;
 // When the next maker may be added.
 int[16] libCCAI_ArmyMakerAt;
@@ -2305,6 +2309,13 @@ void libCCAI_gf_TechStudyReview(int player, int lab, int count) {
         libCCAI_gf_TechUnitForEntry(player, maker, mk % 256, false, count, true) < 0) { return; }
     libCCAI_EcoStudyReview[player] = libCCAI_port_Time() + 3;
 }
+// A study the lab could start now, but that has stood behind structure wants for a whole patience
+// period, no longer yields to them: the lab was bought for it, and a chain of wants (each payable only
+// after the last) would keep it idle until the chain ends. Never during contact or a defence.
+bool libCCAI_gf_TechStudyStarved(int player) {
+    return libCCAI_StudyWaitSince[player] > 0 &&
+        libCCAI_port_Time() - libCCAI_StudyWaitSince[player] >= libCCAI_ARMY_StudyPatience;
+}
 // Renew only for a priced lab or an eligible research command. One missed
 // review releases the gas, including when the producer becomes unavailable.
 bool libCCAI_gf_TechStudyWait(int player, int lab, int count, int gas, bool pending) {
@@ -2343,7 +2354,7 @@ bool libCCAI_gf_TechStudySave(int player, int money, int gas) {
     now = libCCAI_port_Time();
     if (money <= 0 || now < libCCAI_StudyUntil[player] || gas > libCCAI_gf_EcoSpendableGas(player) ||
         libCCAI_EcoArmyFirst[player] || libCCAI_ArmyCount[player] < 4 ||
-        libCCAI_TechWantA[player] > 0 || libCCAI_TechWantB[player] > 0) { return false; }
+        ((libCCAI_TechWantA[player] > 0 || libCCAI_TechWantB[player] > 0) && !libCCAI_gf_TechStudyStarved(player))) { return false; }
     libCCAI_StudyMoney[player] = money;
     libCCAI_StudyGas[player] = gas;
     libCCAI_StudyUntil[player] = now + 6;
@@ -3998,7 +4009,7 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
     // A study whose gas is already there waits only for minerals. The gas-shortage gates above
     // do not apply to it: an army that never lacked gas spent every mineral before each review.
     if (now < libCCAI_StudyUntil[player] && libCCAI_StudyMoney[player] > 0 && !libCCAI_EcoArmyFirst[player] &&
-        libCCAI_TechWantA[player] == 0 && !libCCAI_EcoAirContact[player] && libCCAI_ArmyMode[player] != libCCAI_ARMY_Defend &&
+        (libCCAI_TechWantA[player] == 0 || libCCAI_gf_TechStudyStarved(player)) && !libCCAI_EcoAirContact[player] && libCCAI_ArmyMode[player] != libCCAI_ARMY_Defend &&
         (now >= libCCAI_EcoRushUntil[player] ||
          (libCCAI_FoeAirWorth[player] > 0 && libCCAI_OwnValue[player] * 10 >= libCCAI_FoeValue[player] * 9))) {
         // Never withhold the first available answer to known aircraft.

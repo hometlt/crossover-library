@@ -2,6 +2,10 @@
 
 
 
+## 21.12.2026 · исследование не голодает за резервом структур
+
+Стенд, не реальный SC2. Newkirk: Nod гр. passed (первое исследование 396–556 с вместо 603–763 с), Nod возд. unresolved (591–751 с), GDI гр. passed, GDI возд. unresolved (606–766 с), Scrin гр. passed, Scrin возд. unresolved. Синтетика: 7 из 8 пар без изменений статуса, Nod-2-3000 гр. passed → unresolved (не хватает 1 юнита). Баллов против Hard нет.
+
 ## 17.12.2026 · лишний банк: доля наземных против простоя
 
 [Отчёт](VISE_BANK_SHARE.md) · [Архив](<C:/Projects/ModKit/.temp/Owners/crossover-library/retained/vise-bankshare/replay.zip>)

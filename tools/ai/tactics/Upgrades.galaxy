@@ -542,6 +542,38 @@ bool libCCAI_ug_CanPlanBusy(int p, int uid, int type, int entry) {
     return needsBuilding;
 }
 
+// A ready, idle research structure with a study whose conditions are met and whose gas is in stock.
+bool libCCAI_ug_StudyWaiting(int p) {
+    int count;
+    int i;
+    int e;
+    int u;
+    int t;
+    int makes;
+    int upgrade;
+    count = libCCAI_port_UnitCount(p);
+    for (i = 0; i < count; i += 1) {
+        u = libCCAI_port_UnitAt(p, i);
+        t = libCCAI_port_UnitExactType(u);
+        if (!libCCAI_port_TypeIsStructure(t) || !libCCAI_port_UnitReady(u) || !libCCAI_port_UnitIdle(u)) { continue; }
+        makes = libCCAI_port_TypeMakes(t);
+        for (e = 0; e < makes; e += 1) {
+            if (libCCAI_port_MakeKind(t, e) != libCCAI_MAKE_Research) { continue; }
+            upgrade = libCCAI_port_MakeProduct(t, e);
+            if (upgrade <= 0 || upgrade > libCCAI_port_UpgTotal || libCCAI_port_UpgradeBegun(p, upgrade)) { continue; }
+            if (libCCAI_port_MakeCost(t, e, 1) <= libCCAI_gf_EcoSpendableGas(p) && libCCAI_gf_TechCan(p, u, t, e)) { return true; }
+        }
+    }
+    return false;
+}
+// Time the first study has been startable: the clock a study waiting behind structure wants runs on.
+void libCCAI_ug_WatchStudy(int p, int now) {
+    if (libCCAI_EcoAirContact[p] || libCCAI_ArmyMode[p] == libCCAI_ARMY_Defend || !libCCAI_ug_StudyWaiting(p)) {
+        libCCAI_StudyWaitSince[p] = 0;
+        return;
+    }
+    if (libCCAI_StudyWaitSince[p] == 0) { libCCAI_StudyWaitSince[p] = now; }
+}
 void libCCAI_ug_Player(int p) {
     int i;
     int e;
@@ -591,9 +623,13 @@ void libCCAI_ug_Player(int p) {
     libCCAI_EcoUpgradeGasTarget[p] = 0;
     libCCAI_StudyUntil[p] = 0;
     if (!libCCAI_ug_Resolve(p, now)) { return; }
-    if (libCCAI_EcoHome[p] == 0 || libCCAI_EcoArmyFirst[p] || libCCAI_bo_Active(p)) { return; }
+    if (libCCAI_EcoHome[p] == 0 || libCCAI_EcoArmyFirst[p] || libCCAI_bo_Active(p)) {
+        libCCAI_StudyWaitSince[p] = 0;
+        return;
+    }
+    libCCAI_ug_WatchStudy(p, now);
     if (now < libCCAI_ug_From && (!libCCAI_gf_TechEarlyStudy(p, false) ||
-        libCCAI_TechWantA[p] > 0 || libCCAI_TechWantB[p] > 0)) { return; }
+        ((libCCAI_TechWantA[p] > 0 || libCCAI_TechWantB[p] > 0) && !libCCAI_gf_TechStudyStarved(p)))) { return; }
     worker = libCCAI_ModelType[p * 8 + libCCAI_ROLE_Worker];
     count = libCCAI_port_UnitCount(p);
     libCCAI_ug_Census += 1;
@@ -637,8 +673,13 @@ void libCCAI_ug_Player(int p) {
     shortMoneyGas = 0;
     shortMoneyWeight = 0;
     // The army has already reserved money for the next production prerequisite.
-    money = libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]) - libCCAI_TechWantA[p];
-    gas = libCCAI_gf_EcoSpendableGas(p) - libCCAI_TechWantB[p];
+    money = libCCAI_gf_ArmyMoney(p, libCCAI_ArmyKeep[p]);
+    gas = libCCAI_gf_EcoSpendableGas(p);
+    // A study that has waited out its patience is not charged for the wants it stood behind.
+    if (!libCCAI_gf_TechStudyStarved(p)) {
+        money -= libCCAI_TechWantA[p];
+        gas -= libCCAI_TechWantB[p];
+    }
     for (i = 0; i < count; i += 1) {
         u = libCCAI_port_UnitAt(p, i);
         t = libCCAI_port_UnitExactType(u);
