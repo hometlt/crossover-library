@@ -1,5 +1,14 @@
 # ViseAI — передача работы
 
+## 21.12.2026 · этап 2 плана мощностей: поля каталога
+
+- Основание: HEAD `55fdabf48`. Подробности: `VISE_CAPACITY_STAGE2.md`. Доказательства: `.temp/Owners/crossover-library/retained/vise-capacity-stage2/`.
+- `catalog-facts.ts`: `lanes` (очереди способностями юнита), `addOn` (родители, точка крепления, роль) и `addOnSlots`. Тест `sim/test-catalog-lanes.mjs`. Тесты: 234/234.
+- На штатном Terran: Barracks/Factory/Starport по 1 очереди, в одной точке TechLab (technology) и Reactor (passive).
+- Прирост очередей Reactor не читается: поведение `ReactorQueue` отсутствует в выгрузке. Нужен профиль или полная выгрузка (решение владельца плана).
+- Регрессия стенда не запускалась. SC2 не запускался.
+- Следующий шаг: решить источник прироста очередей пристройкой, затем этап 3 (модель мощности в наблюдении).
+
 ## 21.12.2026 · этап 0 плана мощностей: замер
 
 - Основание: HEAD `1fdf759ca`. Подробности: `VISE_CAPACITY_STAGE0.md`. Доказательства: `.temp/Owners/crossover-library/retained/vise-capacity-stage0/`.

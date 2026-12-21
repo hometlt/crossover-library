@@ -85,6 +85,33 @@ export interface TypeFacts {
     execution?: { button?: string; automatic?: true; validators: string[]; abilityFeeOnly?: [number, number] } }[]
   /** One timed catalog spawn rule that the quiet economy can execute. Counts are units per parent. */
   spawn?: { product: number; count: number; start: number; max: number; period: number; requirement?: string }
+  /**
+   * Parallel production queues the unit's own queue abilities open (CAbilQueue.QueueCount, summed). Absent without one.
+   * A queue a behavior adds later (an attached add-on) is not in this number: the data of that behavior is not readable
+   * from every catalog dump, so the added count is left to the profile or to the live unit.
+   */
+  lanes?: number
+  /**
+   * The unit attaches to a parent structure. `parents` are the structures it may attach to, `slot` groups add-ons
+   * that share one attachment point (the same footprint offset), and `role` says what the data shows it does:
+   * 'technology' when it has abilities of its own (research, training), 'passive' when it has none.
+   */
+  addOn?: { parents: string[]; slot: string; role: 'technology' | 'passive' }
+}
+
+/**
+ * The attachment points of a parent structure and the add-ons that fit each one. Add-ons that share a point exclude
+ * each other; a parent with several points can carry one add-on at each of them.
+ */
+export function addOnSlots(facts: CatalogFacts, parent: string): Map<string, TypeFacts[]> {
+  const slots = new Map<string, TypeFacts[]>()
+  for (const type of facts.types) {
+    if (!type.addOn?.parents.includes(parent)) continue
+    const same = slots.get(type.addOn.slot)
+    if (same) same.push(type)
+    else slots.set(type.addOn.slot, [type])
+  }
+  return slots
 }
 export interface BattleWeapon {
   commonImpact?: { switches: string[]; paths: string[]; damage: string }
@@ -981,6 +1008,15 @@ export function cutFacts(entities: Entity[], raceId?: string, owner?: OwnerEcono
     const id = queue.shift()!, ownerUnit = units.get(id)!, f = ownerUnit.fields
     const { harvests, makes } = abilities(f, id)
     const deploy = deployment(f)
+    const lanes = list(f.AbilArray).reduce((sum, { value }) => {
+      const queued = abils.get(value?.Link)
+      const count = queued?.typeId === 'CAbilQueue' ? Math.floor(Number(queued.fields.QueueCount ?? 1)) : 0
+      return Number.isSafeInteger(count) && count > 0 ? sum + count : sum
+    }, 0)
+    const attachTo = list(f.AddedOnArray).map(({ value }) => value?.UnitLink)
+      .filter((link): link is string => typeof link === 'string' && units.has(link))
+    const addOn: TypeFacts['addOn'] = attachTo.length ? { parents: [...new Set(attachTo)],
+      slot: `${Number(f.AddOnOffsetX ?? 0)},${Number(f.AddOnOffsetY ?? 0)}`, role: makes.length || list(f.AbilArray).some(({ value }) => ['CAbilResearch', 'CAbilTrain', 'CAbilBuild'].includes(abils.get(value?.Link)?.typeId ?? '')) ? 'technology' : 'passive' } : undefined
     let spawn: TypeFacts['spawn']
     for (const link of list(f.BehaviorArray)) {
       const behavior = behaviors.get(link.value?.Link)
@@ -1131,7 +1167,16 @@ export function cutFacts(entities: Entity[], raceId?: string, owner?: OwnerEcono
       makes: makes.map(({ id: product, carrier, batch, ...make }) => ({ ...make, product: typeOf(product),
         ...(carrier && { carrier: typeOf(carrier) }), ...(batch && { batch: { ...batch, products: batch.products.map(typeOf) } }) })),
       ...(includeBattle && f.WarpSources?.length && { warpSources: f.WarpSources }),
-      ...(deploy && { deploy: { product: typeOf(deploy.id), inPlace: deploy.inPlace, seconds: deploy.seconds, ability: deploy.ability } }), ...(spawn && { spawn }) }
+      ...(deploy && { deploy: { product: typeOf(deploy.id), inPlace: deploy.inPlace, seconds: deploy.seconds, ability: deploy.ability } }), ...(spawn && { spawn }),
+      ...(lanes > 0 && { lanes }), ...(addOn && { addOn }) }
+  }
+  // A shared add-on entry can name every structure of a family; only the structures whose own ability builds it attach it.
+  for (const type of types) {
+    if (!type.addOn) continue
+    const builders = new Set(types.filter(maker => maker.makes.some(make => make.kind === 'build' && types[make.product] === type)).map(maker => maker.id))
+    const parents = type.addOn.parents.filter(parent => builders.has(parent))
+    if (parents.length) type.addOn = { ...type.addOn, parents }
+    else delete type.addOn
   }
   const unsupportedCarriers = [...carrierMakers].filter(maker => !types[index.get(maker)!]!.makes.some(make => make.carrier))
   if (profile && unsupportedCarriers.length > 0) profile.unsupportedCarriers = unsupportedCarriers
