@@ -224,6 +224,7 @@
 `RTSAutoHarvestVespeneRich` (8 за 2,1 с) со снятием по исчерпанию (`AutoHarvesterFinish`), надписи «+N газа» `RTSAutomatedRefineryTextKicker4/5/8/10`.
 Условия расы — в наследнике (Tiberium: `AutoHarvestVespeneNod` — нет нефтезавода Nod на тиберии и нет нехватки энергии).
 
+
 ## Базовые шаблоны юнитов (20.11.2026)
 
 `GameData/TemplateData.xml` — базовый слой шаблонов RTS, перенесён из tib-data; общие шаблоны переименованы `CNC*` → `RTS*`:
@@ -235,12 +236,13 @@
   способности `RTSAbilEffectInstant`, `RTSAbilEffectTarget`, `RTSAbilBehavior`.
 
 В шаблонах только общие строки: стандартные звуки, анимации и модели SC2. Строки фракции (иконки, портреты, пути моделей, категории
-редактора, механики мода вроде `RTSUnpoweredAnim`) остаются в шаблонах фракции, например `<CUnit id="SovietInfantry" parent="RTSInfantry">`.
+редактора, механики мода вроде `CNCUnpoweredAnim`) остаются в шаблонах фракции, например `<CUnit id="SovietInfantry" parent="RTSInfantry">`.
 Поле переносится в общий шаблон только целиком: массивы актёра (`On`, `Macros`, `SoundArray`) сливаются по позиции, и часть записей
 в родителе изменила бы их порядок.
 
 Проверка: разрешённые данные tib-data (24 666 сущностей) и greygoo-data (4 601) до и после переноса совпали полностью; игровые данные
 юнитов и способностей (1 918 и 9 485 записей, SC2 API) тоже совпали.
+
 
 ## Префикс RTS (20.11.2026)
 
@@ -306,3 +308,52 @@ DocumentHeader модов данных), лейаут — в `UI/Layout/RTSPower
 
 Проверка: разрешённые данные четырёх модов (24 666, 4 601, 5 645 и 1 012 сущностей) совпали со старыми с точностью до переименования;
 идентификаторы Galaxy во всех 25 файлах не изменились; игровые данные юнитов и способностей (1 918 и 9 485) совпали.
+
+## Универсальный ИИ (20.11.2026)
+
+`tools/ai` — универсальная библиотека ИИ для SC2 на Galaxy (перенесена из `crossover-tiberium/tools/ai`, содержимое без изменений):
+Galaxy-ядро, адаптер движка, тактики, расы, сборка (`build.py`), харнесс игровых прогонов (`game/run-factions.mjs`) и мод-переключатель
+`tools/ai/mods/UniversalAISwitch.SC2Mod` (зависимость карт: `file:Mods/crossover-library/tools/ai/mods/UniversalAISwitch.SC2Mod`).
+
+Внешние зависимости:
+
+- клиент SC2 API — `../crossover-tiberium/tools/sc2api/sc2api.mjs` (соседний каталог в `Mods/`, импорт относительный);
+- моды рас — `file:Mods/...` в `tools/ai/game/factions.json` (`crossover-tiberium/mods/tib-data.SC2Mod`, `allraces-factions/*`);
+- сборка карт и проверка Galaxy — `C:/MODDING/modkit-extensions-blizzard` (абсолютные пути в `game/build-port-check-map.mjs`, `sim/*.ts`, `mods/make-ai-switch.mjs`);
+- временные файлы прогонов — `C:/MKTEMP`.
+
+## ViseAI.SC2Mod — универсальный ИИ как мод (20.11.2026)
+
+`mods/ViseAI.SC2Mod` — универсальный ИИ из `tools/ai`, подключаемый к любой карте или моду: зависимость
+`file:Mods/crossover-library/mods/ViseAI.SC2Mod` (DocumentInfo и двоичный DocumentHeader), больше ничего не нужно.
+Зависимость от Void; сам мод данных не содержит, только `Base.SC2Data/TriggerLibs`.
+
+Как работает:
+
+- мод заменяет `TriggerLibs/Computer.galaxy` (его включает скрипт карты): стоковый каркас ИИ и ИИ трёх стоковых рас с переименованными
+  точками входа `...Native`, `switch.galaxy` с точками входа, которые зовёт игра (`AIMelee<раса>` и остальные), и движок `TriggerLibs/Vise/`;
+- компьютер расы мода (или с режимом 3), для которого игра запускает melee-ИИ, играет универсальный ИИ (`libVISE_Start`): карта анализируется один раз (базы, области,
+  проходы), затем каждый компьютер раз в игровую секунду делает шаг экономики и армии в своём триггере;
+- режим игрока: `DataTableSetInt(true, "UniversalAI/Mode/<игрок>", n)` до `MeleeInitAI` — 1 стоковый ИИ игры, 2 выключен (играет скрипт карты),
+  3 универсальный ИИ. Режим не задан: стоковая раса (Terran, Protoss, Zerg) — стоковый ИИ игры (1), любая другая раса (раса мода) — универсальный ИИ (3);
+- расы модов: точки входа есть у стоковых рас и у id рас всех модов рядом с игрой на момент генерации. Новая раса — пересборка с
+  `--races=` или без (скан `Mods/`).
+
+Сборка (из исходников `tools/ai`, ничего руками не править):
+
+```
+node tools/ai/mods/make-ai-switch.mjs --vise [--races=Nod,GDI] [--stock=<void.sc2mod TriggerLibs>]
+node tools/ai/sim/check-game-build.ts --vise=mods/ViseAI.SC2Mod/Base.SC2Data/TriggerLibs/Vise   # офлайн-проверка, из modkit-extensions-blizzard/starcraft2 через tsx
+node tools/ai/game/vise-smoke.mjs <ABS_OUT> Terran Protoss --dep=file:Mods/crossover-tiberium/mods/tib-data.SC2Mod   # игра: карта без скрипта ИИ; расы мода играет ИИ мода (стоковые — стоковый ИИ)
+```
+
+Префикс движка в моде — `libVISE_` (не `libCCAI_`): мод можно держать рядом с библиотеками CAI другого мода.
+`UniversalAISwitch.SC2Mod` остаётся стендом тестов (ИИ в скрипте карты); с `ViseAI` вместе не подключать — оба заменяют `Computer.galaxy`.
+
+
+## AllRaces2 Extension (23.11.2026)
+
+`mods/AllRaces2-Extension.SC2Mod` — общий исходник без списка кастомных рас.
+Сборка атрибутов, Triggers и Galaxy для заданных рас: `node tools/build-allraces-extension.mjs`.
+Конфигурация и инструкция: [tools/extension/README.md](tools/extension/README.md).
+Готовая AllRaces-конфигурация: `dist/AllRaces2-Extension.SC2Mod`.
