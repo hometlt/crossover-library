@@ -20,7 +20,7 @@ function game(over = {}) {
     libCCAI_OptCostA: { [AT]: 100 }, libCCAI_OptCostB: { [AT]: over.gasCost ?? 50 },
     libCCAI_port_Stock: (_p, kind) => s.stock[kind], libCCAI_port_SupplyUsed: () => s.used, libCCAI_port_SupplyMax: () => 200,
     libCCAI_port_TrainBatch: () => 0, libCCAI_port_TrainBatchCost: (_b, cost) => cost, libCCAI_port_TrainBatchSupply: (_b, food) => food,
-    libCCAI_port_UnitAt: () => 0, libCCAI_port_UnitReady: () => true, libCCAI_port_TrainOpen: () => s.open, libCCAI_port_UnitType: () => FACTORY,
+    libCCAI_port_UnitAt: (_p, k) => k, libCCAI_port_UnitReady: uid => uid !== 1, libCCAI_port_TrainOpen: () => s.open, libCCAI_port_UnitType: uid => uid === 1 ? s.building : FACTORY,
     libCCAI_port_TypeIsStructure: () => true, libCCAI_port_TypeCost: (_t, kind) => [200, 0][kind], libCCAI_port_MakeTime: () => 20,
     ...over,
   }
@@ -32,7 +32,7 @@ function game(over = {}) {
     for (let now = from; now < to; now += 1) {
       const { money, gas, room = 50, paid = 0 } = state(now)
       s.stock = [money, gas]
-      watch(P, 1, 1, now, money, gas, room, paid, 0)
+      watch(P, s.building ? 2 : 1, 1, now, money, gas, room, paid, 0)
       picks += s.libCCAI_CapPick[P]
     }
     return picks
@@ -88,4 +88,18 @@ test('the army spending and the unspent flow are read over the last minute', () 
   s.run(100, 200, now => ({ money: 5 * now, gas: 300, paid: 10 }))
   assert.equal(s.libCCAI_CapSpendA[P], 10000)
   assert.equal(s.libCCAI_CapGrowthA[P], 5000)
+})
+
+test('capacity on its way stops the count, and a new minute starts once it works', () => {
+  const s = game(), rich = () => ({ money: 2000, gas: 900 })
+  s.run(99, 100, () => ({ money: 0, gas: 0 }))
+  assert.ok(s.run(100, 200, rich) > 0)
+  s.building = 8
+  assert.ok(s.run(200, 201, rich) > 0, 'a new base or another structure is no lane')
+  s.building = FACTORY
+  assert.equal(s.run(201, 260, rich), 0)
+  assert.equal(s.libCCAI_CapShort[P], 0)
+  s.building = false
+  assert.equal(s.run(260, 319, rich), 0)
+  assert.ok(s.run(319, 330, rich) > 0)
 })

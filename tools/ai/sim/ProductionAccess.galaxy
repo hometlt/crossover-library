@@ -166,5 +166,6 @@ int Sim_ProductionRead(int uid, int field) {
     if (field == 52) { return libCCAI_CapPick[1]; }
     if (field == 53) { return libCCAI_CapGrowthA[1]; }
     if (field == 54) { return libCCAI_CapGrowthB[1]; }
+    if (field == 55) { return libCCAI_CapOrders[1]; }
     return SimEco_BatchSize[uid];
 }

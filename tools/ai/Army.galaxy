@@ -327,7 +327,7 @@ int[16] libCCAI_TechMorphHoldUnit; // Producer UID + 1 for the current army step
 // The money the army leaves alone this second (supply ahead, a base being saved for): faction
 // modules that spend on their own keep off it too.
 int[16] libCCAI_ArmyKeep;
-// Capacity model observation (libCCAI_gf_CapacityWatch). Rates are per 1000 seconds.
+// Capacity model (libCCAI_gf_CapacityWatch). Rates are per 1000 seconds.
 const int libCCAI_CAP_ShortHold = 60;
 const int libCCAI_CAP_ShortFull = 90;
 const int libCCAI_CAP_Samples = 6; // One each 10 seconds: rates over the last minute.
@@ -354,6 +354,7 @@ int[16] libCCAI_CapCost;
 int[16] libCCAI_CapRuns;
 int[16] libCCAI_CapYield;
 int[16] libCCAI_CapPick;
+int[16] libCCAI_CapOrders; // Structures ordered on its word.
 bool[30] libCCAI_CapPaid;
 // Times the attack target was moved onto enemy workers seen by it (for the check map).
 int[16] libCCAI_ArmyAimWorkers;
@@ -3056,7 +3057,8 @@ int libCCAI_gf_ArmyPriorityAirMaker(int player, int at, int supply, int counters
     return libCCAI_OptAirProducer[at];
 }
 
-// Capacity model of VISE_CAPACITY_PLAN.md. Observation only: nothing in the army or the economy reads these.
+// Capacity model of VISE_CAPACITY_PLAN.md. On its pick ArmyProduce orders one more structure; the caps on the
+// number of makers still hold.
 // money, gas and room are what the dispatcher left after its orders and every reserve. If that still pays a planned
 // batch and no lane able to make it is free, the lanes are the limit; an empty gas bank or a full supply is not.
 // The candidate is one more structure of that maker, worth the batches it could pay and finish before the supply cap.
@@ -3129,8 +3131,18 @@ void libCCAI_gf_CapacityWatch(int player, int count, int n, int now, int money, 
     // A free lane left without an order was held back by a rule, not by capacity.
     for (k = 0; blocked && k < count; k += 1) {
         u = libCCAI_port_UnitAt(player, k);
-        if (!libCCAI_port_UnitReady(u) || !libCCAI_port_TrainOpen(u)) { continue; }
         type = libCCAI_port_UnitType(u);
+        if (!libCCAI_port_UnitReady(u)) {
+            // Capacity on its way: judge again once it works.
+            for (i = 0; i < n; i += 1) {
+                if (libCCAI_OptOn[player * 30 + i] && libCCAI_OptStruct[player * 30 + i] == type) {
+                    libCCAI_CapShort[player] = 0;
+                    return;
+                }
+            }
+            continue;
+        }
+        if (!libCCAI_port_TrainOpen(u)) { continue; }
         blocked = false;
         for (i = 0; i < n; i += 1) {
             if (libCCAI_CapPaid[i] && libCCAI_OptReadyMaker[player * 30 + i] == type) { libCCAI_CapPaid[i] = false; }
@@ -3954,6 +3966,22 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
     weight = libCCAI_TechWantA[player];
     total = libCCAI_TechWantB[player];
     hallSource = libCCAI_ModelType[player * 8 + libCCAI_ROLE_Hall];
+    // The capacity model saw a paid batch without a lane for a minute and this structure paying off. It does not wait
+    // for the rule below (its pause, the share of the option, the spare for two more units); its price must be there.
+    factory = libCCAI_CapCandidate[player];
+    if (libCCAI_CapPick[player] > 0 && factory != hallSource && libCCAI_gf_EcoPendingCount(player, libCCAI_ROLE_Factory) == 0 &&
+        money - weight >= libCCAI_port_TypeCost(factory, 0) && gas - total >= libCCAI_port_TypeCost(factory, 1) &&
+        libCCAI_gf_ArmyHas(player, factory, count) < libCCAI_ARMY_MaxFactories &&
+        (libCCAI_EcoHalls[player] > 1 || money > libCCAI_ARMY_Spare || libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] == 0 ||
+         !libCCAI_gf_TechEarlyStudy(player, true))) {
+        libCCAI_gf_TechDo(player, factory, -1, -1, libCCAI_ROLE_Factory, keep + weight, count, true);
+        if (libCCAI_gf_EcoPendingCount(player, libCCAI_ROLE_Factory) > 0) {
+            libCCAI_CapOrders[player] = libCCAI_CapOrders[player] + 1;
+            libCCAI_CapShort[player] = 0;
+            libCCAI_ArmyMakerAt[player] = now + 30;
+            missing = true;
+        }
+    }
     for (i = 0; i < n && now >= libCCAI_ArmyMakerAt[player]; i += 1) {
         at = player * 30 + i;
         if (!libCCAI_OptOn[at]) { continue; }

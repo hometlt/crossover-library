@@ -3475,7 +3475,7 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
         supplyWave: read(0, 33), nextFactory: read(0, 34),
         capacity: { left: [read(0, 42), read(0, 43)], spend: [read(0, 44), read(0, 45)], growth: [read(0, 53), read(0, 54)],
           short: read(0, 46), horizon: read(0, 47), candidate: read(0, 48) > 0 ? facts.types[read(0, 48)]!.id : undefined,
-          cost: read(0, 49), runs: read(0, 50), yield: read(0, 51), pick: read(0, 52), busy: bankSeconds.busy },
+          cost: read(0, 49), runs: read(0, 50), yield: read(0, 51), pick: read(0, 52), orders: read(0, 55), busy: bankSeconds.busy },
         workers: read(0, 35), queuedWorkers: read(0, 36), sharedLane: read(0, 37), workerFood: read(0, 38),
         makers: [...producers.keys()].map(uid => ({ uid, queued: read(uid, 3), rest: read(uid, 10), asked: read(uid, 11),
           product: read(uid, 3) ? facts.types[field(uid, 2)]!.id : undefined })),
