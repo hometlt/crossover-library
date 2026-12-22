@@ -153,16 +153,18 @@ int Sim_ProductionRead(int uid, int field) {
     if (field == 39) { return SimStudy_Decision; }
     if (field == 40) { return libCCAI_ArmyWhy[11]; }
     if (field == 41) { return libCCAI_ArmyWhy[16]; }
-    if (field == 42) { return libCCAI_CapBudgetA[1]; }
-    if (field == 43) { return libCCAI_CapBudgetB[1]; }
+    if (field == 42) { return libCCAI_CapLeftA[1]; }
+    if (field == 43) { return libCCAI_CapLeftB[1]; }
     if (field == 44) { return libCCAI_CapSpendA[1]; }
     if (field == 45) { return libCCAI_CapSpendB[1]; }
-    if (field == 46) { return libCCAI_CapShortSince[1]; }
+    if (field == 46) { return libCCAI_CapShort[1]; }
     if (field == 47) { return libCCAI_CapHorizon[1]; }
     if (field == 48) { return libCCAI_CapCandidate[1]; }
     if (field == 49) { return libCCAI_CapCost[1]; }
-    if (field == 50) { return libCCAI_CapGain[1]; }
+    if (field == 50) { return libCCAI_CapRuns[1]; }
     if (field == 51) { return libCCAI_CapYield[1]; }
     if (field == 52) { return libCCAI_CapPick[1]; }
+    if (field == 53) { return libCCAI_CapGrowthA[1]; }
+    if (field == 54) { return libCCAI_CapGrowthB[1]; }
     return SimEco_BatchSize[uid];
 }
