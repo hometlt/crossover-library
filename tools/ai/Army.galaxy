@@ -327,6 +327,25 @@ int[16] libCCAI_TechMorphHoldUnit; // Producer UID + 1 for the current army step
 // The money the army leaves alone this second (supply ahead, a base being saved for): faction
 // modules that spend on their own keep off it too.
 int[16] libCCAI_ArmyKeep;
+// Capacity model observation (libCCAI_gf_CapacityWatch): per player, rates per 1000 seconds.
+const int libCCAI_CAP_ShortShare = 20;
+const int libCCAI_CAP_ShortHold = 60;
+const int libCCAI_CAP_ShortGap = 20;
+int[16] libCCAI_CapBudgetA;
+int[16] libCCAI_CapBudgetB;
+int[16] libCCAI_CapSpendA;
+int[16] libCCAI_CapSpendB;
+int[16] libCCAI_CapGasSeen;
+int[16] libCCAI_CapIncomeTime;
+int[16] libCCAI_CapShortSince;
+int[16] libCCAI_CapShortSeen;
+int[16] libCCAI_CapGrowth;
+int[16] libCCAI_CapHorizon;
+int[16] libCCAI_CapCandidate;
+int[16] libCCAI_CapCost;
+int[16] libCCAI_CapGain;
+int[16] libCCAI_CapYield;
+int[16] libCCAI_CapPick;
 // Times the attack target was moved onto enemy workers seen by it (for the check map).
 int[16] libCCAI_ArmyAimWorkers;
 int[16] libCCAI_ArmyHoldUnit;
@@ -3028,6 +3047,83 @@ int libCCAI_gf_ArmyPriorityAirMaker(int player, int at, int supply, int counters
     return libCCAI_OptAirProducer[at];
 }
 
+// Capacity model, stage 3 of VISE_CAPACITY_PLAN.md. Observation only: nothing in the army or the economy reads these.
+// Rates are per 1000 seconds, like the dispatcher's supply rate. A standing shortage is a stream the lanes cannot spend
+// while minerals pile up and supply has room; the one candidate is another structure of the best planned option's maker.
+void libCCAI_gf_CapacityWatch(int player, int n, int now, int spendA, int spendB, int room) {
+    int dt;
+    int seen;
+    int shortA;
+    int shortB;
+    int used;
+    int growth;
+    int at;
+    int best;
+    int lane;
+    int gainA;
+    int gainB;
+    int cost;
+    int build;
+    int spendable;
+    libCCAI_CapBudgetA[player] = libCCAI_EcoIncome[player] * 10;
+    dt = now - libCCAI_CapIncomeTime[player];
+    if (libCCAI_CapIncomeTime[player] == 0) {
+        libCCAI_CapIncomeTime[player] = now;
+        libCCAI_CapGasSeen[player] = libCCAI_port_Gathered(player, 1);
+    }
+    else if (dt >= 10) {
+        seen = libCCAI_port_Gathered(player, 1);
+        lane = (seen - libCCAI_CapGasSeen[player]) * 1000 / dt;
+        if (libCCAI_CapBudgetB[player] == 0) { libCCAI_CapBudgetB[player] = lane; }
+        else { libCCAI_CapBudgetB[player] = (libCCAI_CapBudgetB[player] + lane) / 2; }
+        libCCAI_CapGasSeen[player] = seen;
+        libCCAI_CapIncomeTime[player] = now;
+        libCCAI_CapGrowth[player] = (libCCAI_CapGrowth[player] * 3 + libCCAI_EcoSupplyGrowth[player]) / 4;
+    }
+    libCCAI_CapSpendA[player] = spendA;
+    libCCAI_CapSpendB[player] = spendB;
+    shortA = libCCAI_CapBudgetA[player] - spendA;
+    shortB = libCCAI_CapBudgetB[player] - spendB;
+    if (room > 0 && libCCAI_port_Stock(player, 0) > libCCAI_ARMY_Spare &&
+        shortA * 100 > libCCAI_CapBudgetA[player] * libCCAI_CAP_ShortShare) {
+        if (libCCAI_CapShortSince[player] == 0) { libCCAI_CapShortSince[player] = now; }
+        libCCAI_CapShortSeen[player] = now;
+    }
+    else if (now - libCCAI_CapShortSeen[player] >= libCCAI_CAP_ShortGap) { libCCAI_CapShortSince[player] = 0; }
+    // Seconds until the supply cap at the current growth (supply growth is per 100 seconds).
+    used = libCCAI_port_SupplyUsed(player);
+    growth = libCCAI_CapGrowth[player];
+    libCCAI_CapHorizon[player] = 3600;
+    if (used >= libCCAI_port_SupplyMax(player)) { libCCAI_CapHorizon[player] = 0; }
+    else if (growth > 0) { libCCAI_CapHorizon[player] = MinI(3600, (libCCAI_port_SupplyMax(player) - used) * 100 / growth); }
+    best = -1;
+    for (at = player * 30; at < player * 30 + n; at += 1) {
+        if (!libCCAI_OptOn[at] || !libCCAI_OptReady[at] || libCCAI_OptWeight[at] <= 0 || libCCAI_OptStruct[at] <= 0 ||
+            !libCCAI_port_TypeIsStructure(libCCAI_OptStruct[at])) { continue; }
+        if (best < 0 || libCCAI_OptWeight[at] > libCCAI_OptWeight[best]) { best = at; }
+    }
+    libCCAI_CapCandidate[player] = 0;
+    libCCAI_CapCost[player] = 0;
+    libCCAI_CapGain[player] = 0;
+    libCCAI_CapYield[player] = 0;
+    libCCAI_CapPick[player] = 0;
+    if (best < 0) { return; }
+    lane = MaxI(libCCAI_port_MakeTime(libCCAI_OptMaker[best], libCCAI_OptEntry[best]), 1);
+    gainA = MinI(libCCAI_OptCostA[best] * 1000 / lane, MaxI(shortA, 0));
+    gainB = 0;
+    if (libCCAI_OptCostB[best] > 0) { gainB = MinI(libCCAI_OptCostB[best] * 1000 / lane, MaxI(shortB, 0)); }
+    cost = libCCAI_port_TypeCost(libCCAI_OptStruct[best], 0) + libCCAI_port_TypeCost(libCCAI_OptStruct[best], 1);
+    build = libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Factory];
+    libCCAI_CapCandidate[player] = libCCAI_OptStruct[best];
+    libCCAI_CapCost[player] = cost;
+    libCCAI_CapGain[player] = gainA + gainB;
+    if (cost <= 0 || libCCAI_CapHorizon[player] <= build) { return; }
+    spendable = (gainA + gainB) * (libCCAI_CapHorizon[player] - build) / 1000;
+    libCCAI_CapYield[player] = spendable * 100 / cost;
+    if (libCCAI_CapShortSince[player] > 0 && now - libCCAI_CapShortSince[player] >= libCCAI_CAP_ShortHold &&
+        libCCAI_CapYield[player] >= 100) { libCCAI_CapPick[player] = 1; }
+}
+
 // Spend the remaining budget across the available production lanes.
 void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, int gas, int room, int supply, int islandMaker, int gasKeep) {
     int refill;
@@ -3061,6 +3157,12 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
     int workerFood;
     int workerSupply;
     int recipeRate;
+    int makerCostA;
+    int makerCostB;
+    int recipeCostA;
+    int recipeCostB;
+    int costRateA;
+    int costRateB;
     int off;
     int airOption;
     int airMaker;
@@ -3185,6 +3287,8 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
     secondMemoryOrder = false;
     airBudgetChanged = false;
     rate = 0;
+    costRateA = 0;
+    costRateB = 0;
     libCCAI_EcoSupplyWave[player] = 0;
     workerFood = MaxI(1, libCCAI_ModelSupply[player * 8 + libCCAI_ROLE_Worker]);
     workerSupply = libCCAI_EcoWorkers[player] * workerFood;
@@ -3306,6 +3410,8 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
         k = -1;
         makerRate = 0;
         makerFood = 0;
+        makerCostA = 0;
+        makerCostB = 0;
         workerYield = false;
         // A newly missing batch may restore the previous off-plan share,
         // but cannot expand it or take the last minerals from the main plan.
@@ -3328,6 +3434,12 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
             k = at;
             if (!onPlan || (costB > 0 && gas < costB)) { continue; }
             recipeRate = food * 1000 / MaxI(libCCAI_port_MakeTime(type, recipe), 1);
+            recipeCostA = costA * 1000 / MaxI(libCCAI_port_MakeTime(type, recipe), 1);
+            recipeCostB = costB * 1000 / MaxI(libCCAI_port_MakeTime(type, recipe), 1);
+            if (recipeCostA + recipeCostB > makerCostA + makerCostB) {
+                makerCostA = recipeCostA;
+                makerCostB = recipeCostB;
+            }
             makerRate = MaxI(makerRate, recipeRate);
             makerFood = MaxI(makerFood, food);
             if (money >= costA) { workerYield = true; }
@@ -3348,6 +3460,8 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
         if (k < 0) { continue; }
         // The supply the army will take, for the economy's forecast: per 1000 seconds.
         if (makerRate > 0) { rate += makerRate * libCCAI_port_TrainLanes(u); }
+        costRateA += makerCostA * libCCAI_port_TrainLanes(u);
+        costRateB += makerCostB * libCCAI_port_TrainLanes(u);
         if (makerFood > 0) { libCCAI_EcoSupplyWave[player] += makerFood * libCCAI_port_TrainLanes(u); }
         // Makers the workers come from too (larvae): the army takes its turn at them while it
         // is less than a quarter of the workers in supply.
@@ -3527,6 +3641,7 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
     if (refill <= 0) { libCCAI_RefillUntil[player] = -1; }
     else if (refillTime > 0 && now > libCCAI_RefillUntil[player]) { libCCAI_RefillUntil[player] = now + refillTime; }
     libCCAI_EcoSupplyRate[player] = rate;
+    libCCAI_gf_CapacityWatch(player, n, now, costRateA, costRateB, room);
 }
 // Only permanent headroom matters here: a pending depot can lift the current cap.
 bool libCCAI_gf_ArmyDuplicateFits(int remaining, int food, bool available) {
