@@ -32,6 +32,7 @@ import { cutFacts, type CatalogFacts } from './catalog-facts.ts'
 import { catalogueRoute, completeUnitGate, morphPrice, productionMorphs } from './morph-catalog.mts'
 import { addonsPort, attachments, isAttach } from './production-addons.ts'
 import { hasLanes, lanesPort } from './production-lanes.ts'
+import { ATTACHED, localGates, localPort } from './production-local.ts'
 import { MODKIT_ROOT } from '../workspace.mjs'
 
 const MODDING = `${MODKIT_ROOT}/`
@@ -992,9 +993,9 @@ int Sim_ProductionSite(int site, int field) {
 }
 `
   }
-  // Last, over every other rewrite of the queue. Nothing changes for a faction without add-ons or parallel lanes.
+  // Last, over every other rewrite of the queue. Nothing changes for a faction without add-ons, local conditions or parallel lanes.
   if (campaign?.production) ({ source: simulatedPort, access: technologySource } =
-    lanesPort(addonsPort(simulatedPort, autonomous!, () => galaxy('sim/SimAddons.galaxy')), technologySource, autonomous!, () => galaxy('sim/SimLanes.galaxy')))
+    lanesPort(localPort(addonsPort(simulatedPort, autonomous!, () => galaxy('sim/SimAddons.galaxy')), autonomous!, () => galaxy('sim/SimBuffs.galaxy')), technologySource, autonomous!, () => galaxy('sim/SimLanes.galaxy')))
   const accessorsSource = commonAccess + strategyAccess + (campaign && !campaign.technology ? CAMPAIGN_ACCESSOR : '') +
     (campaign?.openingHallFood ? OPENING_SUPPLY_ACCESSORS : '') +
     technologySource
@@ -2120,7 +2121,10 @@ function technologyTargets(facts: CatalogFacts, product?: string, addOns = false
   const supported = (maker: number, make: TechnologyRecipe) => supportedTechnology(make) ||
     addOns && (isAttach(facts, maker, make) || !!make.technology?.atMaker)
   const needs = ({ technology }: TechnologyRecipe) => technology?.units ??
-    (addOns && technology?.atMaker ? [...technology.atMaker.units, ...technology.atMaker.attached] : [])
+    (addOns ? technology?.atMaker?.units ?? [] : [])
+  const local = (maker: number, make: TechnologyRecipe) => addOns ? (localGates(facts, maker, make) ?? []).flatMap(([type]) => type === maker ? [] : [type]) : []
+  // Shapes that recipes ask of a structure; the changes of halls are the business of the economy.
+  const shapes = addOns ? productionMorphs(facts).edges.filter(edge => !facts.types[edge.origin]!.dropOff) : []
   const starting = new Set(facts.races[0]!.start.flatMap(({ type }) => {
     const deployed = facts.types[type]?.deploy?.product
     return deployed ? [type, deployed] : [type]
@@ -2148,8 +2152,14 @@ function technologyTargets(facts: CatalogFacts, product?: string, addOns = false
         spawners.set(spawn.product, maker)
         changed = true
       }
+      for (const { origin, product: shape, requirement } of shapes) {
+        const gates = completeUnitGate(facts, requirement)!.map(gate => gate.target)
+        if (origin !== maker || reachable.has(shape) || !gates.every(type => reachable.has(type))) continue
+        reachable.set(shape, 1 + Math.max(level, ...gates.map(type => reachable.get(type)!)))
+        changed = true
+      }
       for (const make of facts.types[maker]!.makes) {
-        const need = needs(make)
+        const need = [...needs(make), ...local(maker, make)]
         if (make.kind !== 'build' || !supported(maker, make) || !need.every(type => reachable.has(type))) continue
         const depth = 1 + Math.max(level, ...need.map(type => reachable.get(type)!))
         if ((reachable.get(make.product) ?? Infinity) <= depth) continue
@@ -2160,7 +2170,7 @@ function technologyTargets(facts: CatalogFacts, product?: string, addOns = false
     }
   }
   const targets = facts.types.flatMap((type, maker) => type.makes.flatMap((make, entry) => {
-    const required = needs(make)
+    const required = [...needs(make), ...local(maker, make)]
     const unit = facts.types[make.product]
     if ((product && unit?.id !== product) || make.kind !== 'train' || !supported(maker, make) || !reachable.has(maker) ||
         !required.every(id => reachable.has(id)) || !unit?.combat?.hits || unit.combat.waterOnly ||
@@ -2540,9 +2550,14 @@ export function projectProduction(facts: CatalogFacts, production = false) {
   const warps = direct ? productionWarps(view) : []
   // An add-on the maker can order itself, and a recipe that asks its maker for such add-ons.
   const addOnRecipe = (maker: number, m: TechnologyRecipe) => production && isAttach(facts, maker, m) &&
-    m.time > 0 && m.count === 1 && !m.carrier && !m.blockedOnReadyMaker && (!m.requires || m.technology?.units !== undefined)
-  const atMaker = (maker: number, m: TechnologyRecipe) => direct && !!m.technology?.atMaker?.attached.every(addOn =>
-    facts.types[maker]!.makes.some(make => make.product === addOn && addOnRecipe(maker, make)))
+    m.time > 0 && m.count === 1 && !m.carrier && !m.blockedOnReadyMaker &&
+    (!m.requires || m.technology?.units !== undefined || m.technology?.atMaker?.attached.length === 0 && atMaker(maker, m))
+  // ... or for a shape or a behaviour that some structure of the player can be brought to give.
+  const { routes } = productionMorphs(facts)
+  const obtainable = new Set([...routes.keys(), ...facts.types.flatMap(t => t.makes.flatMap(m => m.kind === 'build' ? [m.product] : []))])
+  const atMaker = (maker: number, m: TechnologyRecipe): boolean => direct && !!m.technology?.atMaker &&
+    !!localGates(facts, maker, m)?.every(([type, kind]) => kind === ATTACHED
+      ? facts.types[maker]!.makes.some(make => make.product === type && addOnRecipe(maker, make)) : type === maker || obtainable.has(type))
   for (const [maker, type] of view.types.entries()) {
     const makes: TechnologyRecipe[] = []
     for (const [entry, m] of type.makes.entries()) {
@@ -3223,7 +3238,7 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
     const local = m.technology?.atMaker
     const needs = y?.readyAll ?? m.technology?.units ?? local?.units ?? []
     for (const unit of needs) call('Sim_EcoTechGate', BigInt(maker), BigInt(entry), BigInt(unit), 0n)
-    for (const addOn of local?.attached ?? []) call('Sim_EcoTechGate', BigInt(maker), BigInt(entry), BigInt(addOn), -1n)
+    for (const [type, kind] of localGates(facts, maker, m)!) call('Sim_EcoTechGate', BigInt(maker), BigInt(entry), BigInt(type), BigInt(kind))
     if (y?.readyAny?.length || (m.requires && !needs.length && !local && !(researchGates && m.kind === 'research'))) call('Sim_EcoTechGate', BigInt(maker), BigInt(entry),
       BigInt(y?.readyAny?.[0] ?? 0), BigInt(y?.readyAny?.[1] ?? 0))
   }
@@ -3357,6 +3372,8 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
           assert.equal(read(uid, 4), second * 16)
           m.completed = true
           changing.delete(uid)
+          // The recipes of a changed producer are those of its new shape.
+          if (producers.has(uid) && !facts.types[field(uid, 0)]!.dropOff) producers.set(uid, field(uid, 0))
         }
       }
     }
@@ -4038,7 +4055,8 @@ async function technologyCampaign(input: string, output: string, ids: string[], 
     { economySites, mineralsPerPatch, terrainSha256: hash(productionTerrain(economySites, mineralsPerPatch)) }
   writeFileSync(output, JSON.stringify({ scenario, runtimeInputs, ...siteRecord, ...(chain && { chain }),
     ...(production && { morphCatalogSha256: hash(readFileSync(join(here, 'morph-catalog.mts'))),
-      lanesSha256: hash(readFileSync(join(here, 'production-lanes.ts'))), addonsSha256: hash(readFileSync(join(here, 'production-addons.ts'))), studyPeriod, galaxyFiles: Object.keys(source) }),
+      lanesSha256: hash(readFileSync(join(here, 'production-lanes.ts'))), addonsSha256: hash(readFileSync(join(here, 'production-addons.ts'))),
+      localSha256: hash(readFileSync(join(here, 'production-local.ts'))), studyPeriod, galaxyFiles: Object.keys(source) }),
     catalogueSha256: hash(bytes), kernelSha256: hash(wasm),
     galaxySha256: hash(JSON.stringify(source)), runnerSha256, product, rows }, null, 2) + '\n', { flag: 'wx' })
   if (rows.some(row => row.status !== 'passed')) process.exitCode = 1

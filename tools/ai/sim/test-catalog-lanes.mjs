@@ -128,3 +128,46 @@ test('a recipe that asks for an add-on of its own maker says which, and stays cl
   assert.equal(recipe('Elsewhere').technology.atMaker, undefined, 'no such add-on')
   assert.equal(recipe('Lab', [entity('RequirementNode', 'CRequirementNot', 'Odd', {})]).technology.atMaker, undefined, 'an unread part closes it')
 })
+
+test('a recipe says which shape and behaviours it asks of its own maker, and a behaviour counted anywhere names its carrier', () => {
+  const structure = (id, extra) => entity('Unit', 'CUnit', id, { Attributes: [{ index: 'Structure', value: 1 }], ...extra })
+  const count = (kind, id, Link, State) => entity('RequirementNode', 'CRequirementCount' + kind, id, { Count: { Link, State } })
+  const recipe = nodes => {
+    const cut = cutFacts([
+      entity('Race', 'CRace', 'ExampleRace', { StartingUnitArray: entries({ Unit: 'Workshop', Count: 1 }) }),
+      structure('Workshop', { AbilArray: links('Queue', 'Train', 'Grow', 'AddOns') }), entity('Unit', 'CUnit', 'Tank', { BuildTime: 20 }),
+      structure('Factory'), structure('Tower', { BehaviorArray: links('Watched') }), structure('Bunker', { BehaviorArray: links('Shared') }), structure('Keep', { BehaviorArray: links('Shared') }),
+      structure('Lab', { AddedOnArray: entries({ UnitLink: 'Workshop', BehaviorLink: 'LabHere' }) }),
+      entity('Abil', 'CAbilQueue', 'Queue', { QueueCount: 1 }),
+      entity('Abil', 'CAbilMorph', 'Grow', { InfoArray: [{ index: '0', value: { Unit: 'Factory' } }] }),
+      entity('Abil', 'CAbilTrain', 'Train', { InfoArray: entries({ Time: 20, Unit: entries('Tank', 'Tower', 'Bunker', 'Keep'), Button: { Requirements: 'Need' } }) }),
+      entity('Abil', 'CAbilBuild', 'AddOns', { Type: 'AddOn', InfoArray: [{ index: 'Build1', value: { Unit: 'Lab', Time: 25 } }] }),
+      entity('Requirement', 'CRequirement', 'Need', { NodeArray: [{ index: 'Use', value: { Link: 'And' } }] }),
+      entity('RequirementNode', 'CRequirementAnd', 'And', { OperandArray: entries(...nodes.map(node => node.entityId)) }), ...nodes,
+    ], 'ExampleRace', undefined, true, undefined, true)
+    const { technology } = typeOf(cut, 'Workshop').makes.find(make => make.kind === 'train')
+    assert.equal(technology.units, undefined)
+    const need = technology.atMaker, id = at => cut.types[at].id
+    return need && { ...need, units: need.units.map(id), attached: need.attached.map(id), ...(need.shape && { shape: id(need.shape) }) }
+  }
+  const own = 'CompleteOnlyAtUnit', any = 'CompleteOnly'
+  assert.deepEqual(recipe([count('Unit', 'A', 'Factory', own), count('Behavior', 'B', 'Lit', own)]), { units: [], attached: [], shape: 'Factory', buffs: ['Lit'] })
+  assert.deepEqual(recipe([count('Unit', 'A', 'Workshop', own)]), { units: [], attached: [], shape: 'Workshop' })
+  assert.deepEqual(recipe([count('Behavior', 'A', 'LabHere', any), count('Unit', 'B', 'Lab', own)]), { units: ['Lab'], attached: ['Lab'] })
+  assert.deepEqual(recipe([count('Behavior', 'A', 'Watched', any)]), { units: ['Tower'], attached: [] })
+  assert.equal(recipe([count('Behavior', 'A', 'Shared', any)]), undefined, 'two carriers')
+  assert.equal(recipe([count('Behavior', 'A', 'Lit', 'QueuedOrBetter')]), undefined)
+  assert.equal(recipe([count('Unit', 'A', 'Tower', own)]), undefined, 'no shape of this maker')
+})
+
+test('a check on a change of shape that every way to build the structure asks too is met by its place', () => {
+  const structure = (id, extra) => entity('Unit', 'CUnit', id, { Attributes: [{ index: 'Structure', value: 1 }], ...extra })
+  const morph = (...asked) => typeOf(cutFacts([
+    entity('Race', 'CRace', 'ExampleRace', { StartingUnitArray: entries({ Unit: 'Hall', Count: 1 }) }),
+    structure('Hall', { AbilArray: links('Build', 'Drop') }), structure('Barracks', { AbilArray: links('Grow') }), structure('Fortress'),
+    ...['Build', 'Drop'].map((id, at) => entity('Abil', 'CAbilBuild', id, { InfoArray: [{ index: 'Build1', value: { Unit: 'Barracks', Time: 25, ValidatorArray: entries(...asked[at]) } }] })),
+    entity('Abil', 'CAbilMorph', 'Grow', { ValidatorArray: entries('InRange'), InfoArray: [{ index: '0', value: { Unit: 'Fortress' } }] }),
+  ], 'ExampleRace', undefined, true, undefined, true), 'Barracks').structureMorphs[0].execution
+  assert.deepEqual(morph(['InRange', 'HasVision'], ['InRange']), { validators: ['InRange'], placed: ['InRange'] })
+  assert.deepEqual(morph(['InRange'], ['HasVision']), { validators: ['InRange'] }, 'one way asks nothing')
+})

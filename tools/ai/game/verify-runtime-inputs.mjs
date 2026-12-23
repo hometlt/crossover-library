@@ -42,7 +42,7 @@ const sources = [...build, 'mods/make-ai-switch.mjs', 'mods/ViseDriver.galaxy', 
   'sim/runtime-army-mix.mts', 'sim/runtime-map.ts', 'sim/SimEconomy.galaxy', 'sim/SimYard.galaxy',
   'sim/SimTechnology.galaxy', 'sim/SimProduction.galaxy', 'sim/ProductionAccess.galaxy',
   'sim/SimBuilderCall.galaxy', 'sim/production-checkpoints.mjs', 'sim/matchup-inventory.mjs', 'sim/runtime-gas-balance.mts',
-  'sim/morph-catalog.mts', 'sim/production-addons.ts', 'sim/production-lanes.ts', 'sim/SimAddons.galaxy', 'sim/SimLanes.galaxy', 'sim/SimProductionMorph.galaxy', 'sim/SimTechMorph.galaxy', 'sim/runtime-tech-morph.mts',
+  'sim/morph-catalog.mts', 'sim/production-addons.ts', 'sim/production-lanes.ts', 'sim/production-local.ts', 'sim/SimAddons.galaxy', 'sim/SimBuffs.galaxy', 'sim/SimLanes.galaxy', 'sim/SimProductionMorph.galaxy', 'sim/SimTechMorph.galaxy', 'sim/runtime-tech-morph.mts',
   'sim/check-game-build.ts', 'game/build-tech-targets.mjs', 'game/build-opening-catalog.mjs', 'game/yard-train.mjs', 'sim/catalog-facts.ts']
 const inputHashes = Object.fromEntries(sources.map(f => [f, hash(path.join(ai, f))]))
 const stock = Object.fromEntries(['Terran','Zerg','Protoss'].map(race => [race,

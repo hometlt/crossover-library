@@ -335,7 +335,7 @@ test('roster proof checks actual Galaxy variants, common sources and the complet
   const cases = [row('A'), row('B', 'sim/SimBuilderCall.galaxy'), row('C', 'sim/SimProductionMorph.galaxy')]
   const names = ['A', 'B', 'C']
   assert.equal(Object.keys(verifyRoster(cases, names, read).sourceSets).length, 3)
-  assert.equal(Object.keys(verifyRoster([row('A'), row('D', 'sim/SimAddons.galaxy', 'sim/SimLanes.galaxy')], ['A', 'D'], read).sourceSets).length, 2)
+  assert.equal(Object.keys(verifyRoster([row('A'), row('D', 'sim/SimAddons.galaxy', 'sim/SimBuffs.galaxy', 'sim/SimLanes.galaxy')], ['A', 'D'], read).sourceSets).length, 2)
   const ranked = names.map(name => row(name, 'tactics/Upgrades.galaxy'))
   assert.equal(Object.keys(verifyRoster(ranked, names, read).sourceSets).length, 1)
   assert.throws(() => verifyRoster(names.map(name => row(name, 'tactics/Other.galaxy')), names, read))

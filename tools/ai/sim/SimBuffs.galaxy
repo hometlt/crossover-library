@@ -1,0 +1,31 @@
+// Behaviours a recipe asks its own maker to carry, put in by production-local.ts for factions with such recipes. Nothing
+// is stored: whether a structure has one is read from the givers standing now, so it ends when the giver is lost,
+// changes its shape or is out of reach.
+
+// How far a structure of this type spreads the behaviour; 0 when it does not.
+fixed SimBuff_Radius(int buff, int type) {
+// INSERT AREAS
+    return 0.0;
+}
+// Does a maker of this type get it for what it has built, while that stands.
+bool SimBuff_Built(int buff, int maker, int product) {
+// INSERT PRODUCTS
+    return false;
+}
+// Does a structure of this type carry it itself.
+bool SimBuff_Own(int buff, int type) {
+// INSERT CARRIERS
+    return false;
+}
+bool SimBuff_Has(int uid, int buff) {
+    int u;
+    fixed radius;
+    if (SimBuff_Own(buff, SimEco_Type[uid])) { return true; }
+    for (u = 0; u < SimEco_UnitTotal; u += 1) {
+        if (SimEco_Owner[u] != SimEco_Owner[uid] || !SimEco_Ready[u]) { continue; }
+        if (SimYard_TrainedBy[u] == uid + 1 && SimBuff_Built(buff, SimEco_Type[uid], SimEco_Type[u])) { return true; }
+        radius = SimBuff_Radius(buff, SimEco_Type[u]);
+        if (radius > 0.0 && libCCAI_port_Distance(SimEco_X[u], SimEco_Y[u], SimEco_X[uid], SimEco_Y[uid]) <= radius) { return true; }
+    }
+    return false;
+}

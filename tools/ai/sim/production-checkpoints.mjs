@@ -45,7 +45,8 @@ function checkMorphs(row, facts) {
     const recipes = facts.types[maker?.type]?.makes.filter(m => m.kind === 'train' &&
       facts.types[m.product].id === order.type && m.command?.ability + ',' + m.command?.slot === order.command)
     assert.ok(maker && maker.ready <= order.second && recipes?.length, 'Missing producer or command')
-    assert.ok(recipes.some(m => (m.technology?.units ?? []).every(unit => !routes.has(unit) ||
+    assert.ok(recipes.some(m => (m.technology?.atMaker?.shape ?? maker.type) === maker.type), 'Order at a maker of another shape')
+    assert.ok(recipes.some(m => (m.technology?.units ?? m.technology?.atMaker?.units ?? []).every(unit => !routes.has(unit) ||
       forms.some(form => form.type === unit && form.ready <= order.second && order.second < (form.until ?? Infinity)))),
     'Missing completed prerequisite morph')
   }
@@ -588,7 +589,7 @@ export function verifyRoster(rows, expected, read = name => readFileSync(new URL
     assert.ok(Array.isArray(galaxyFiles) && galaxyFiles.every(f =>
       /^(?:sim\/)?[A-Za-z0-9_]+\.galaxy$/u.test(f) || f === 'tactics/Upgrades.galaxy'))
     assert.deepEqual(galaxyFiles, [...new Set(galaxyFiles)].sort((a, b) => a.localeCompare(b)))
-    const core = galaxyFiles.filter(f => !['sim/SimBuilderCall.galaxy', 'sim/SimProductionMorph.galaxy', 'sim/SimLanes.galaxy', 'sim/SimAddons.galaxy'].includes(f))
+    const core = galaxyFiles.filter(f => !['sim/SimBuilderCall.galaxy', 'sim/SimProductionMorph.galaxy', 'sim/SimLanes.galaxy', 'sim/SimAddons.galaxy', 'sim/SimBuffs.galaxy'].includes(f))
     for (const f of ['Army.galaxy', 'Economy.galaxy', 'sim/SimProduction.galaxy']) assert.ok(core.includes(f), f)
     const sources = Object.fromEntries(galaxyFiles.map(f => [f, read(f).toString()]))
     assert.equal(hash(JSON.stringify(sources)), galaxySha256, 'Different Galaxy sources for ' + race)
@@ -602,6 +603,7 @@ export function verifyRoster(rows, expected, read = name => readFileSync(new URL
   assert.equal(shared.morphCatalogSha256, hash(read('sim/morph-catalog.mts')))
   if (shared.lanesSha256 !== undefined) assert.equal(shared.lanesSha256, hash(read('sim/production-lanes.ts')))
   if (shared.addonsSha256 !== undefined) assert.equal(shared.addonsSha256, hash(read('sim/production-addons.ts')))
+  if (shared.localSha256 !== undefined) assert.equal(shared.localSha256, hash(read('sim/production-local.ts')))
   return { ...shared, coreSha256, sourceSets: Object.fromEntries(groups) }
 }
 

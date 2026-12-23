@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { CatalogFacts } from './catalog-facts.ts'
+import { localGoals } from './production-local.ts'
 
 export type Morph = NonNullable<CatalogFacts['types'][number]['structureMorphs']>[number] & { origin: number }
 
@@ -54,22 +55,23 @@ export function morphPrice(facts: CatalogFacts, hop: Morph) {
     to.cost.map((amount, resource) => amount >= from.cost[resource]! ? amount - from.cost[resource]! : amount)
 }
 
-// A hall stays on the same site with the same food, worker roles and queue.
+// A structure stays on the same site with the same food, worker roles and queue.
 // An existing spawn pool can carry across forms with identical rules.
 // Exclude relocations, spatial validators and ambiguous commands.
 export function productionMorphs(facts: CatalogFacts) {
   const all = catalogueMorphs(facts)
   const roots = facts.races.flatMap(r => r.start.map(u => u.type)).filter(i => facts.types[i]?.dropOff)
   const needed = new Set(facts.types.flatMap(t => t.makes.flatMap(m => m.technology?.units ?? [])))
-  const supported = all.filter(h => {
+  const possible = all.filter(h => {
     const from = facts.types[h.origin]!, to = facts.types[h.product]!
-    return from.structure && to?.structure && from.dropOff && to.dropOff && isDeepStrictEqual(from.spawn, to.spawn) &&
+    return from.structure && to?.structure && from.dropOff === to.dropOff && isDeepStrictEqual(from.spawn, to.spawn) &&
       from.food === to.food && !roots.includes(h.product) && !!h.execution?.button && !h.execution.automatic &&
-      !h.execution.validators.length && Number.isSafeInteger(h.time) && h.time! > 0 &&
+      h.execution.validators.every(id => h.execution!.placed?.includes(id)) && Number.isSafeInteger(h.time) && h.time! > 0 &&
       all.filter(m => m.origin === h.origin && (m.ability === h.ability || m.product === h.product)).length === 1 &&
       morphPrice(facts, h).every(n => Number.isSafeInteger(n) && n >= 0) &&
       completeUnitGate(facts, h.requirement) !== undefined
   })
+  const supported = possible.filter(h => facts.types[h.origin]!.dropOff)
   const routes = new Map<number, number>()
   const used = new Set<Morph>()
   for (const target of needed) {
@@ -79,6 +81,23 @@ export function productionMorphs(facts: CatalogFacts) {
       routes.set(hop.product, paths[0]![0]!.origin)
       used.add(hop)
     }
+  }
+  // A shape that recipes ask of their own maker, or of the structure that gives the maker a behaviour: from the one shape
+  // somebody builds, with the changes between the shapes of the same structure.
+  const goals = localGoals(facts)
+  if (goals.size) {
+    const others = possible.filter(h => !facts.types[h.origin]!.dropOff)
+    const built = new Set(facts.types.flatMap(t => t.makes.flatMap(m => m.kind === 'build' ? [m.product] : [])))
+    for (const goal of goals) {
+      if (built.has(goal)) continue
+      const paths = [...built].map(from => catalogueRoute(others, from, goal)).filter(path => path.length)
+      if (paths.length !== 1) continue
+      for (const hop of paths[0]!) {
+        routes.set(hop.product, paths[0]![0]!.origin)
+        used.add(hop)
+      }
+    }
+    for (const hop of others) if (routes.has(hop.origin) && routes.get(hop.origin) === routes.get(hop.product)) used.add(hop)
   }
   return { routes, edges: [...used] }
 }

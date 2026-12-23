@@ -29,8 +29,9 @@ export interface Make {
   /** The ready maker lacks the behavior that exposes the command on its current form. */
   blockedOnReadyMaker?: true
   /** Resolved complete-unit prerequisites for the construction and training simulation. */
-  /** `atMaker`: the requirement also asks for add-ons of this very maker (`attached`); `units` are the ones to have anywhere. */
-  technology?: { requirement: string; units?: number[]; atMaker?: { units: number[]; attached: number[] }; showOnly?: { allowUnit: string; absentUpgrades: string[] } }
+  /** `atMaker`: the requirement also asks something of this very maker: add-ons (`attached`), its own shape (`shape`) or
+   *  behaviours it carries (`buffs`, CatalogFacts.local names the givers); `units` are the ones to have anywhere. */
+  technology?: { requirement: string; units?: number[]; atMaker?: { units: number[]; attached: number[]; shape?: number; buffs?: string[] }; showOnly?: { allowUnit: string; absentUpgrades: string[] } }
   command?: { ability: string; slot: string; button: 'card' | 'default' | 'unconfirmed' }
   /** The maker is gone when the product is finished. */
   consumes: boolean
@@ -83,7 +84,8 @@ export interface TypeFacts {
   deploy?: { product: number; inPlace: boolean; seconds: number; ability: string }
   /** Direct structure upgrades, exported for the combat scenarios. */
   structureMorphs?: { product: number; ability: string; requirement?: string; time?: number
-    execution?: { button?: string; automatic?: true; validators: string[]; abilityFeeOnly?: [number, number] } }[]
+    /** `placed`: the validators that every way to build this structure has asked of its place already. */
+    execution?: { button?: string; automatic?: true; validators: string[]; placed?: string[]; abilityFeeOnly?: [number, number] } }[]
   /** One timed catalog spawn rule that the quiet economy can execute. Counts are units per parent. */
   spawn?: { product: number; count: number; start: number; max: number; period: number; requirement?: string }
   /**
@@ -236,7 +238,7 @@ function showOnlyRequirement(requirement: Entity | undefined, nodes: Map<string,
 }
 
 function completeUnitRequirements(name: string, requirements: Map<string, Entity>, nodes: Map<string, Entity>,
-  unitOf: (link: string) => number | undefined, direct: Set<number>, atMaker?: (link: string) => boolean) {
+  unitOf: (link: string) => number | undefined, direct: Set<number>, atMaker?: (type: string, state: string, link: string) => boolean) {
   const use = list(requirements.get(name)?.fields.NodeArray).find(({ index }) => index === 'Use')?.value?.Link
   if (typeof use !== 'string' || !use || use === '$Null') return
   const queue = [{ id: use, ancestors: [] as string[] }]
@@ -274,8 +276,8 @@ function completeUnitRequirements(name: string, requirements: Map<string, Entity
       const unit = typeof link === 'string' && unitOf(link)
       if (!unit) return
       units.add(unit)
-    } else if (node?.typeId === 'CRequirementCountUnit' && node.fields.Count?.State === 'CompleteOnlyAtUnit' &&
-      typeof node.fields.Count.Link === 'string' && atMaker?.(node.fields.Count.Link)) continue
+    } else if (node && typeof node.fields.Count?.Link === 'string' &&
+      atMaker?.(node.typeId, String(node.fields.Count.State), node.fields.Count.Link)) continue
     else return
   }
   return [...units]
@@ -1270,17 +1272,47 @@ export function cutFacts(entities: Entity[], raceId?: string, owner?: OwnerEcono
       if (!next.length) break
       for (const m of next) direct.add(m.product)
     }
-    // A recipe that asks for an add-on of its own maker stays without `units`, so nothing takes it for an open one.
-    for (const maker of types) for (const { technology } of maker.makes) {
-      if (!technology || technology.units !== undefined) continue
-      const attached = new Set<number>()
-      const present = completeUnitRequirements(technology.requirement, requirements, requirementNodes, techUnit, direct, link => {
-        const fits = types.flatMap((type, at) => type.addOn?.parents.includes(maker.id) &&
-          (type.id === link || list(units.get(type.id)?.fields.TechAliasArray).some(({ value }) => value === link)) ? [at] : [])
-        if (fits.length === 1) attached.add(fits[0]!)
-        return fits.length === 1
-      })
-      if (present && attached.size) technology.atMaker = { units: present, attached: [...attached] }
+    for (const type of types) for (const { execution } of type.structureMorphs ?? []) {
+      if (!execution?.validators.length) continue
+      const places = [...abils.values()].flatMap(({ typeId, fields }) => typeId === 'CAbilBuild' ? list(fields.InfoArray)
+        .filter(({ value }) => list(value?.Unit).some(({ value: unit }) => unit === type.id) || value?.Unit === type.id)
+        .map(({ value }) => new Set(list(value.ValidatorArray).map(row => row.value))) : [])
+      const placed = execution.validators.filter(id => places.length && places.every(place => place.has(id)))
+      if (placed.length) execution.placed = placed
+    }
+    // A recipe that asks something of its own maker stays without `units`, so nothing takes it for an open one.
+    const named = (type: TypeFacts, link: string) => type.id === link ||
+      list(units.get(type.id)?.fields.TechAliasArray).some(({ value }) => value === link)
+    for (const maker of types) {
+      const shapes = new Set([types.indexOf(maker)])
+      for (const shape of shapes) for (const { product } of types[shape]!.structureMorphs ?? []) shapes.add(product)
+      for (const { technology } of maker.makes) {
+        if (!technology || technology.units !== undefined) continue
+        const attached = new Set<number>(), shape = new Set<number>(), buffs = new Set<string>(), carriers = new Set<number>()
+        const present = completeUnitRequirements(technology.requirement, requirements, requirementNodes, techUnit, direct, (type, state, link) => {
+          if (type === 'CRequirementCountBehavior') {
+            if (state === 'CompleteOnlyAtUnit') return !!buffs.add(link)
+            // Counted for the whole player: the one structure that carries it, or the add-on that brings it along when
+            // it is attached, has to stand somewhere.
+            const carry = state === 'CompleteOnly' ? types.flatMap((unit, at) => {
+              const fields = units.get(unit.id)?.fields
+              return unit.structure && (list(fields?.BehaviorArray).some(({ value }) => value?.Link === link) || unit.addOn &&
+                list(fields?.AddedOnArray).some(({ value }) => value?.BehaviorLink === link || value?.ParentBehaviorLink === link)) ? [at] : []
+            }) : []
+            if (carry.length === 1) carriers.add(carry[0]!)
+            return carry.length === 1
+          }
+          if (type !== 'CRequirementCountUnit' || state !== 'CompleteOnlyAtUnit') return false
+          const fits = types.flatMap((unit, at) => unit.addOn?.parents.includes(maker.id) && named(unit, link) ? [at] : [])
+          if (fits.length === 1) return !!attached.add(fits[0]!)
+          const own = fits.length ? [] : [...shapes].filter(at => named(types[at]!, link))
+          if (own.length === 1) shape.add(own[0]!)
+          return own.length === 1
+        })
+        if (present && shape.size < 2 && attached.size + shape.size + buffs.size + carriers.size)
+          technology.atMaker = { units: [...new Set([...present, ...carriers])], attached: [...attached],
+            ...(shape.size && { shape: [...shape][0]! }), ...(buffs.size && { buffs: [...buffs] }) }
+      }
     }
     const required = new Set(types.flatMap(({ structureMorphs }) => structureMorphs?.flatMap(morph => morph.requirement ? [morph.requirement] : []) ?? []))
     const links = new Set<string>()
