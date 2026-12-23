@@ -9,7 +9,7 @@ import { extraLanes, lanesPort } from './production-lanes.ts'
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 const economy = read('SimEconomy.galaxy'), access = read('SimTechnology.galaxy') + '\n' + read('ProductionAccess.galaxy')
 const [BARRACKS, SOLDIER, SCOUT] = [1, 2, 3]
-const facts = lanes => ({ types: [{ id: '' }, { id: 'Barracks', structure: true, ...(lanes && { lanes }) }, { id: 'Soldier', structure: false }, { id: 'Scout', structure: false }] })
+const facts = lanes => ({ types: [{ id: '', makes: [] }, { id: 'Barracks', structure: true, makes: [], ...(lanes && { lanes }) }, { id: 'Soldier', structure: false, makes: [] }, { id: 'Scout', structure: false, makes: [] }] })
 
 function world(lanes, { food = 40, stock = 10000, limit = 64, batch } = {}) {
   const ported = lanesPort(economy, access, facts(lanes), () => read('SimLanes.galaxy')).source

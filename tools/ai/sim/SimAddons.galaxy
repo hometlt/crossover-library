@@ -1,0 +1,128 @@
+// Add-ons of the bench, put in by production-addons.ts for factions whose structures build any.
+// An add-on is an ordinary structure of SimEconomy; a record here ties it to the structure that built it. What it opens
+// (recipes that ask for it, training lanes, the place it takes) is read from the living pair each time, so losing the
+// add-on closes all of it at once.
+const int SimAdd_Room = 64;
+int SimAdd_Total;
+int[64] SimAdd_Host;
+int[64] SimAdd_Unit;
+
+// The place (0..3) at a structure of this type where the add-on goes, or -1.
+int SimAdd_Place(int type, int addon) {
+// INSERT PLACES
+    return -1;
+}
+int libCCAI_port_AddonLanes(int type, int addon) {
+// INSERT LANES
+    return 0;
+}
+fixed libCCAI_port_AttachZone(int type, int what) {
+// INSERT ZONES
+    if (what == 16) {
+        if (libCCAI_port_TypeDropOff(type)) { return 2.5; }
+        return 1.5;
+    }
+    return 0.0;
+}
+bool SimAdd_Lives(int i) {
+    return SimAdd_Host[i] > 0 && SimEco_Owner[SimAdd_Host[i] - 1] >= 0 && SimEco_Owner[SimAdd_Unit[i]] >= 0;
+}
+// An add-on of this structure: of one type, or of any for type 0.
+bool SimAdd_Has(int uid, int type, bool ready) {
+    int i;
+    for (i = 0; i < SimAdd_Total; i += 1) {
+        if (SimAdd_Host[i] != uid + 1 || !SimAdd_Lives(i)) { continue; }
+        if (type > 0 && SimEco_Type[SimAdd_Unit[i]] != type) { continue; }
+        if (SimEco_Ready[SimAdd_Unit[i]] == ready) { return true; }
+    }
+    return false;
+}
+bool SimAdd_Taken(int uid, int place) {
+    int i;
+    for (i = 0; i < SimAdd_Total; i += 1) {
+        if (SimAdd_Host[i] == uid + 1 && SimAdd_Lives(i) &&
+            SimAdd_Place(SimEco_Type[uid], SimEco_Type[SimAdd_Unit[i]]) == place) { return true; }
+    }
+    return false;
+}
+// Training lanes its finished add-ons open.
+int SimAdd_Lanes(int uid) {
+    int i;
+    int count;
+    count = 0;
+    for (i = 0; i < SimAdd_Total; i += 1) {
+        if (SimAdd_Host[i] == uid + 1 && SimAdd_Lives(i) && SimEco_Ready[SimAdd_Unit[i]]) {
+            count += libCCAI_port_AddonLanes(SimEco_Type[uid], SimEco_Type[SimAdd_Unit[i]]);
+        }
+    }
+    return count;
+}
+bool libCCAI_port_UnitHasAddon(int uid) { return SimAdd_Has(uid, 0, true) || SimAdd_Has(uid, 0, false); }
+bool libCCAI_port_AttachPending(int uid, int type, int entry, int index) {
+    return SimAdd_Has(uid, libCCAI_port_MakeCondWhat(SimEco_Owner[uid], type, entry, index), false);
+}
+// Open ground for the two by two cells of an add-on, clear of every structure but the one it belongs to.
+bool SimAdd_Open(fixed x, fixed y, int host) {
+    int u;
+    fixed dx;
+    fixed dy;
+    fixed clear;
+    if (!libCCAI_port_Passable(x, y)) { return false; }
+    for (u = 0; u < SimEco_UnitTotal; u += 1) {
+        if (u == host || SimEco_Owner[u] < 0 || !(SimEco_DropOff[u] || SimEco_Parent[u] < 0)) { continue; }
+        clear = 2.5;
+        if (SimEco_DropOff[u]) { clear = 3.5; }
+        dx = SimEco_X[u] - x;
+        dy = SimEco_Y[u] - y;
+        if (dx < clear && dx + clear > 0.0 && dy < clear && dy + clear > 0.0) { return false; }
+    }
+    return true;
+}
+bool libCCAI_port_AttachRoom(int player, int type, fixed x, fixed y) {
+    int place;
+    for (place = 0; place < 4; place += 1) {
+        if (libCCAI_port_AttachZone(type, place * 4 + 2) <= 0.0) { continue; }
+        if (!SimAdd_Open(x + libCCAI_port_AttachZone(type, place * 4), y + libCCAI_port_AttachZone(type, place * 4 + 1), -1)) { return false; }
+    }
+    return true;
+}
+// BEGIN attach order
+// Paid at once and built by the structure itself, which does nothing else until it stands.
+bool libCCAI_port_OrderAttachRecipe(int uid, int type, int maker, int entry) {
+    int own;
+    int player;
+    int place;
+    int made;
+    int i;
+    fixed x;
+    fixed y;
+    if (uid < 0 || uid >= SimEco_UnitTotal) { return false; }
+    own = SimEco_Type[uid];
+    player = SimEco_Owner[uid];
+    if (player < 0 || !SimEco_Ready[uid] || !libCCAI_port_UnitIdle(uid)) { return false; }
+    if (entry < 0 || own != maker) { entry = libCCAI_port_MakeFind(own, type, libCCAI_MAKE_Attach); }
+    if (entry < 0 || libCCAI_port_MakeKind(own, entry) != libCCAI_MAKE_Attach || libCCAI_port_MakeProduct(own, entry) != type) { return false; }
+    place = SimAdd_Place(own, type);
+    if (place < 0 || SimAdd_Taken(uid, place) || !SimEco_RecipeUnlocked(player, uid, own, entry)) { return false; }
+    if (SimEco_Stock[player * 2] < libCCAI_port_TypeCost(type, 0) || SimEco_Stock[player * 2 + 1] < libCCAI_port_TypeCost(type, 1)) { return false; }
+    x = SimEco_X[uid] + libCCAI_port_AttachZone(own, place * 4);
+    y = SimEco_Y[uid] + libCCAI_port_AttachZone(own, place * 4 + 1);
+    if (!SimAdd_Open(x, y, uid)) { return false; }
+    for (i = 0; i < SimAdd_Total; i += 1) {
+        if (!SimAdd_Lives(i)) { break; }
+    }
+    if (i >= SimAdd_Room) { return false; }
+    made = SimEco_Spawn(player, type, x, y, false, -1);
+    if (made < 0) { return false; }
+    if (i == SimAdd_Total) { SimAdd_Total += 1; }
+    SimAdd_Host[i] = uid + 1;
+    SimAdd_Unit[i] = made;
+    SimEco_Stock[player * 2] -= libCCAI_port_TypeCost(type, 0);
+    SimEco_Stock[player * 2 + 1] -= libCCAI_port_TypeCost(type, 1);
+    SimEco_Timer[made] = libCCAI_port_MakeTime(own, entry) * SimEco_Loops;
+    SimYard_TrainedBy[made] = uid + 1;
+    SimEco_Building[uid] = made;
+    SimEco_Act[uid] = SimEco_ACT_Building;
+    return true;
+}
+// END attach order

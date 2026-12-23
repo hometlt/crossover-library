@@ -102,3 +102,29 @@ test('a requirement of another shape opens nothing', () => {
     assert.equal(typeOf(reactor(other), 'First').addOn.lanes, undefined, JSON.stringify(other))
   }
 })
+
+test('a recipe that asks for an add-on of its own maker says which, and stays closed to who does not read it', () => {
+  const structure = (id, extra) => entity('Unit', 'CUnit', id, { Attributes: [{ index: 'Structure', value: 1 }], ...extra })
+  const count = (id, Link, State) => entity('RequirementNode', 'CRequirementCountUnit', id, { Count: { Link, State } })
+  const recipe = (link, extra = []) => {
+    const cut = cutFacts([
+      entity('Race', 'CRace', 'ExampleRace', { StartingUnitArray: entries({ Unit: 'Workshop', Count: 1 }) }),
+      structure('Workshop', { AbilArray: links('Queue', 'Train', 'AddOns') }), entity('Unit', 'CUnit', 'Tank', { BuildTime: 20 }),
+      structure('Lab', { AddedOnArray: entries({ UnitLink: 'Workshop' }), TechAliasArray: entries('AnyLab') }),
+      entity('Abil', 'CAbilQueue', 'Queue', { QueueCount: 1 }),
+      entity('Abil', 'CAbilTrain', 'Train', { InfoArray: entries({ Time: 20, Unit: entries('Tank'), Button: { Requirements: 'Need' } }) }),
+      entity('Abil', 'CAbilBuild', 'AddOns', { Type: 'AddOn', InfoArray: [{ index: 'Build1', value: { Unit: 'Lab', Time: 25 } }] }),
+      entity('Requirement', 'CRequirement', 'Need', { NodeArray: [{ index: 'Use', value: { Link: 'And' } }] }),
+      entity('RequirementNode', 'CRequirementAnd', 'And', { OperandArray: entries('Attached', 'Have', ...extra.map(node => node.entityId)) }),
+      count('Attached', link, 'CompleteOnlyAtUnit'), count('Have', 'Workshop', 'CompleteOnly'), ...extra,
+    ], 'ExampleRace', undefined, true, undefined, true)
+    return { technology: typeOf(cut, 'Workshop').makes.find(make => make.kind === 'train').technology, id: at => cut.types[at].id }
+  }
+  for (const link of ['Lab', 'AnyLab']) {
+    const { technology, id } = recipe(link)
+    assert.equal(technology.units, undefined)
+    assert.deepEqual([technology.atMaker.attached.map(id), technology.atMaker.units.map(id)], [['Lab'], ['Workshop']])
+  }
+  assert.equal(recipe('Elsewhere').technology.atMaker, undefined, 'no such add-on')
+  assert.equal(recipe('Lab', [entity('RequirementNode', 'CRequirementNot', 'Odd', {})]).technology.atMaker, undefined, 'an unread part closes it')
+})

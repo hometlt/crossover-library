@@ -30,7 +30,8 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cutFacts, type CatalogFacts } from './catalog-facts.ts'
 import { catalogueRoute, completeUnitGate, morphPrice, productionMorphs } from './morph-catalog.mts'
-import { extraLanes, lanesPort } from './production-lanes.ts'
+import { addonsPort, attachments, isAttach } from './production-addons.ts'
+import { hasLanes, lanesPort } from './production-lanes.ts'
 import { MODKIT_ROOT } from '../workspace.mjs'
 
 const MODDING = `${MODKIT_ROOT}/`
@@ -369,8 +370,10 @@ function factsStandIns(facts: CatalogFacts) {
   const productBase = facts.types.length
   const timeBase = Math.max(1, ...types.flatMap(([type]) => type.makes.map(make => recipeLoops(make) + 1)))
   const rangeBase = Math.max(1, ...types.flatMap(([type]) => type.makes.map(make => (make.range ?? 0) + 1)))
+  // The free code of the packed kind stands for an add-on.
+  const attached = new Set(attachments(facts).map(({ maker, entry }) => facts.types[maker]!.makes[entry]!))
   const makeData = perMake('portMakeData', make => {
-    const flags = (make.kind === 'train' ? 1 : make.kind === 'research' ? 3 : 2) + (make.requires ? 4 : 0) + (make.consumes ? 8 : 0) + (make.keeps ? 16 : 0)
+    const flags = (make.kind === 'train' ? 1 : make.kind === 'research' ? 3 : attached.has(make) ? 0 : 2) + (make.requires ? 4 : 0) + (make.consumes ? 8 : 0) + (make.keeps ? 16 : 0)
     const packed = make.product + productBase * (recipeLoops(make) + timeBase * ((make.range ?? 0) + rangeBase * flags))
     assert.ok(Number.isSafeInteger(packed) && packed >= 0, 'Recipe facts are out of range')
     return packed
@@ -405,7 +408,7 @@ function portMakeRange(t: i64, e: i64): i64 return (portMakeData(t, e) / ${produ
 function portMakeProperties(t: i64, e: i64): i64 return portMakeData(t, e) / ${productBase * timeBase * rangeBase} end
 function portMakeKind(t: i64, e: i64): i64
   local kind: i64 = portMakeProperties(t, e) % 4
-  if kind == 3 then return 4 end
+  if kind == 3 then return 4 end${attached.size ? '\n  if kind == 0 and portMakeData(t, e) > 0 then return 5 end' : ''}
   return kind
 end
 function portMakeRequires(t: i64, e: i64): boolean return portMakeProperties(t, e) % 8 >= 4 end
@@ -989,9 +992,9 @@ int Sim_ProductionSite(int site, int field) {
 }
 `
   }
-  // Last, over every other rewrite of the queue. Nothing changes for a faction without parallel lanes.
+  // Last, over every other rewrite of the queue. Nothing changes for a faction without add-ons or parallel lanes.
   if (campaign?.production) ({ source: simulatedPort, access: technologySource } =
-    lanesPort(simulatedPort, technologySource, autonomous!, () => galaxy('sim/SimLanes.galaxy')))
+    lanesPort(addonsPort(simulatedPort, autonomous!, () => galaxy('sim/SimAddons.galaxy')), technologySource, autonomous!, () => galaxy('sim/SimLanes.galaxy')))
   const accessorsSource = commonAccess + strategyAccess + (campaign && !campaign.technology ? CAMPAIGN_ACCESSOR : '') +
     (campaign?.openingHallFood ? OPENING_SUPPLY_ACCESSORS : '') +
     technologySource
@@ -2112,7 +2115,12 @@ function supportedTechnology(make: TechnologyRecipe) {
     (!make.requires || make.technology?.units !== undefined)
 }
 
-function technologyTargets(facts: CatalogFacts, product?: string) {
+/** `addOns`: the facts are projected for production, where add-ons are ordered and their recipes counted. */
+function technologyTargets(facts: CatalogFacts, product?: string, addOns = false) {
+  const supported = (maker: number, make: TechnologyRecipe) => supportedTechnology(make) ||
+    addOns && (isAttach(facts, maker, make) || !!make.technology?.atMaker)
+  const needs = ({ technology }: TechnologyRecipe) => technology?.units ??
+    (addOns && technology?.atMaker ? [...technology.atMaker.units, ...technology.atMaker.attached] : [])
   const starting = new Set(facts.races[0]!.start.flatMap(({ type }) => {
     const deployed = facts.types[type]?.deploy?.product
     return deployed ? [type, deployed] : [type]
@@ -2141,8 +2149,8 @@ function technologyTargets(facts: CatalogFacts, product?: string) {
         changed = true
       }
       for (const make of facts.types[maker]!.makes) {
-        const need = make.technology?.units ?? []
-        if (make.kind !== 'build' || !supportedTechnology(make) || !need.every(type => reachable.has(type))) continue
+        const need = needs(make)
+        if (make.kind !== 'build' || !supported(maker, make) || !need.every(type => reachable.has(type))) continue
         const depth = 1 + Math.max(level, ...need.map(type => reachable.get(type)!))
         if ((reachable.get(make.product) ?? Infinity) <= depth) continue
         reachable.set(make.product, depth)
@@ -2152,9 +2160,9 @@ function technologyTargets(facts: CatalogFacts, product?: string) {
     }
   }
   const targets = facts.types.flatMap((type, maker) => type.makes.flatMap((make, entry) => {
-    const required = make.technology?.units ?? []
+    const required = needs(make)
     const unit = facts.types[make.product]
-    if ((product && unit?.id !== product) || make.kind !== 'train' || !supportedTechnology(make) || !reachable.has(maker) ||
+    if ((product && unit?.id !== product) || make.kind !== 'train' || !supported(maker, make) || !reachable.has(maker) ||
         !required.every(id => reachable.has(id)) || !unit?.combat?.hits || unit.combat.waterOnly ||
         unit.structure || unit.harvests || unit.speed <= 0 || starting.has(make.product)) return []
     const depth = Math.max(reachable.get(maker)!, ...required.map(id => reachable.get(id)!))
@@ -2530,11 +2538,17 @@ export function projectProduction(facts: CatalogFacts, production = false) {
     make.product = morph.product
   }
   const warps = direct ? productionWarps(view) : []
+  // An add-on the maker can order itself, and a recipe that asks its maker for such add-ons.
+  const addOnRecipe = (maker: number, m: TechnologyRecipe) => production && isAttach(facts, maker, m) &&
+    m.time > 0 && m.count === 1 && !m.carrier && !m.blockedOnReadyMaker && (!m.requires || m.technology?.units !== undefined)
+  const atMaker = (maker: number, m: TechnologyRecipe) => direct && !!m.technology?.atMaker?.attached.every(addOn =>
+    facts.types[maker]!.makes.some(make => make.product === addOn && addOnRecipe(maker, make)))
   for (const [maker, type] of view.types.entries()) {
     const makes: TechnologyRecipe[] = []
     for (const [entry, m] of type.makes.entries()) {
       if (m.kind === 'build') {
         if (direct) {
+          if (addOnRecipe(maker, m)) { makes.push(m); continue }
           // Require a confirmed ordinary ranged placement outside the original town-hall fixtures.
           if ((!type.structure || ((type.dropOff || m.placement === 'direct') && (m.range ?? 0) > 0)) &&
               supportedTechnology(m)) makes.push(m)
@@ -2563,7 +2577,7 @@ export function projectProduction(facts: CatalogFacts, production = false) {
           m.trainLoops = m.warp.materialize * 16
         }
         if (!offeredTraining(m) || m.blockedOnReadyMaker || m.carrier ||
-            (m.requires && !(production && m.technology?.units)) || m.time <= 0) continue
+            (m.requires && !(production && m.technology?.units) && !atMaker(maker, m)) || m.time <= 0) continue
         if (m.batch ? !m.batch.payUnitCost || m.batch.fee.some(Boolean) || m.batch.products.length !== m.count ||
             m.batch.products.some(t => t !== m.product) || !Number.isInteger(view.types[m.product]!.food * m.count) : m.count !== 1) continue
       }
@@ -2594,7 +2608,7 @@ function studyHiddenAfterOrder(nodes: ReadonlyMap<string, any>, requirement: str
 
 export function addStudy(facts: CatalogFacts, requirements: any[], limit = 1) {
   const nodes = new Map(requirements.map(n => [n.namespace + '/' + n.entityId, n]))
-  const direct = facts.yards!.length ? undefined : technologyTargets(facts)
+  const direct = facts.yards!.length ? undefined : technologyTargets(facts, undefined, true)
   const makers = new Set(direct ? [...direct.reachable.keys()].map(i => facts.types[i]!.id) :
     facts.yards!.map(y => facts.types[facts.types[y.maker]!.makes[y.entry]!.product]!.id))
   const opening = new Set(direct ? direct.targets.map(t => facts.types[t.product]!.id) :
@@ -3206,9 +3220,11 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
   for (const u of race.start) call('Sim_EcoUnits', p, BigInt(u.type), BigInt(u.count), toFixed(startAt[0]!), toFixed(startAt[1]!))
   for (const [maker, t] of facts.types.entries()) for (const [entry, m] of t.makes.entries()) {
     const y = facts.yards!.find(y => y.maker === maker && y.entry === entry)
-    const needs = y?.readyAll ?? m.technology?.units ?? []
+    const local = m.technology?.atMaker
+    const needs = y?.readyAll ?? m.technology?.units ?? local?.units ?? []
     for (const unit of needs) call('Sim_EcoTechGate', BigInt(maker), BigInt(entry), BigInt(unit), 0n)
-    if (y?.readyAny?.length || (m.requires && !needs.length && !(researchGates && m.kind === 'research'))) call('Sim_EcoTechGate', BigInt(maker), BigInt(entry),
+    for (const addOn of local?.attached ?? []) call('Sim_EcoTechGate', BigInt(maker), BigInt(entry), BigInt(addOn), -1n)
+    if (y?.readyAny?.length || (m.requires && !needs.length && !local && !(researchGates && m.kind === 'research'))) call('Sim_EcoTechGate', BigInt(maker), BigInt(entry),
       BigInt(y?.readyAny?.[0] ?? 0), BigInt(y?.readyAny?.[1] ?? 0))
   }
   if (researchGates) registerResearchGates(call, researchRecipes(facts), researchGates)
@@ -3577,7 +3593,7 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
   }
   for (let second = 1; second <= 600; second++) advanceSecond(second)
   for (const uid of pending) pay(facts.types[field(uid, 0)]!.cost)
-  const lanes = extraLanes(facts).length ? 64 : 0
+  const lanes = hasLanes(facts) ? 64 : 0
   for (let lane = 0; lane < lanes; lane++) if (read(lane, 57)) pay(facts.types[read(lane, 56)]!.cost, read(lane, 57))
   for (let uid = 0; uid < total; uid++) {
     const first = read(uid, 3) - (lanes ? read(uid, 58) : 0)
@@ -4022,7 +4038,7 @@ async function technologyCampaign(input: string, output: string, ids: string[], 
     { economySites, mineralsPerPatch, terrainSha256: hash(productionTerrain(economySites, mineralsPerPatch)) }
   writeFileSync(output, JSON.stringify({ scenario, runtimeInputs, ...siteRecord, ...(chain && { chain }),
     ...(production && { morphCatalogSha256: hash(readFileSync(join(here, 'morph-catalog.mts'))),
-      lanesSha256: hash(readFileSync(join(here, 'production-lanes.ts'))), studyPeriod, galaxyFiles: Object.keys(source) }),
+      lanesSha256: hash(readFileSync(join(here, 'production-lanes.ts'))), addonsSha256: hash(readFileSync(join(here, 'production-addons.ts'))), studyPeriod, galaxyFiles: Object.keys(source) }),
     catalogueSha256: hash(bytes), kernelSha256: hash(wasm),
     galaxySha256: hash(JSON.stringify(source)), runnerSha256, product, rows }, null, 2) + '\n', { flag: 'wx' })
   if (rows.some(row => row.status !== 'passed')) process.exitCode = 1

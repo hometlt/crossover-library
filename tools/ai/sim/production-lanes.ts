@@ -9,9 +9,15 @@ export function extraLanes(facts: CatalogFacts): [type: number, lanes: number][]
   return facts.types.flatMap(({ structure, lanes = 1 }, type) => structure && lanes > 1 ? [[type, Math.min(lanes, 4) - 1] as [number, number]] : [])
 }
 
+/** Lanes an add-on can open at a structure. */
+const opened = (facts: CatalogFacts) => facts.types.some((type, maker) => type.makes.some(({ kind, placement, product }) =>
+  kind === 'build' && placement === 'attach' && !!facts.types[product]?.addOn?.lanes?.[facts.types[maker]!.id]))
+/** The bench of this faction needs the records of parallel lanes. */
+export const hasLanes = (facts: CatalogFacts) => extraLanes(facts).length > 0 || opened(facts)
+
 const bodyOf = (name: string) => new RegExp(`^\\w+ ${name}\\([^\\n]*\\) \\{(?:[^\\n]*\\}$|[\\s\\S]*?^\\}$)`, 'mu')
 
-function edit(source: string, name: string, from: string | RegExp, to: string, optional = false) {
+export function edit(source: string, name: string, from: string | RegExp, to: string, optional = false) {
   const found = bodyOf(name).exec(source)
   if (!found && optional) return source
   assert.ok(found, 'Missing bench function ' + name)
@@ -19,12 +25,12 @@ function edit(source: string, name: string, from: string | RegExp, to: string, o
   assert.equal(parts.length, 2, 'The queue is read differently in ' + name)
   return source.slice(0, found.index) + parts.join(to) + source.slice(found.index + found[0].length)
 }
-function before(source: string, name: string, text: string) {
+export function before(source: string, name: string, text: string) {
   const at = bodyOf(name).exec(source)?.index
   assert.ok(at !== undefined, 'Missing bench function ' + name)
   return source.slice(0, at) + text + '\n' + source.slice(at)
 }
-const section = (source: string, name: string) => {
+export const section = (source: string, name: string) => {
   const found = new RegExp(`^// BEGIN ${name}\\n([\\s\\S]*?)^// END ${name}\\n`, 'mu').exec(source)
   assert.ok(found, 'Missing section ' + name)
   return [found[1]!, source.replace(found[0], '')] as const
@@ -32,7 +38,7 @@ const section = (source: string, name: string) => {
 
 export function lanesPort(source: string, access: string, facts: CatalogFacts, lanes: () => string) {
   const extra = extraLanes(facts)
-  if (!extra.length) return { source, access }
+  if (!hasLanes(facts)) return { source, access }
   source = source.replaceAll('\r\n', '\n')
   access = access.replaceAll('\r\n', '\n')
   const total = 'SimEco_Queue[uid] + SimLane_Busy(uid)'
@@ -71,8 +77,14 @@ export function lanesPort(source: string, access: string, facts: CatalogFacts, l
   source = before(source, 'libCCAI_port_OrderTrain', orders)
   // One order per structure and step: the measurement keeps one receipt (SimProd_Order) for each.
   const helpers = records.replace('// INSERT LANE FACTS', extra.map(([type, count]) => `    if (type == ${type}) { return ${count}; }`).join('\n'))
+    .replace('return SimLane_Own(SimEco_Type[uid]); }', opened(facts) ? `
+    int count;
+    count = SimLane_Own(SimEco_Type[uid]) + SimAdd_Lanes(uid);
+    if (count > 3) { return 3; }
+    return count;
+}` : 'return SimLane_Own(SimEco_Type[uid]); }')
     .replace('return used > 0 &&', source.includes('SimProd_Order[uid] = ') ? 'return SimProd_Order[uid] / 256 != SimEco_Loop + 1 && used > 0 &&' : 'return used > 0 &&')
-  source = before(source, 'libCCAI_port_UnitIdle', helpers)
+  source = before(source, 'libCCAI_port_UnitIdle', (opened(facts) ? 'int SimAdd_Lanes(int uid);\n' : '') + helpers)
 
   access = edit(access, 'Sim_EcoTechUnit', 'return SimEco_Parent[uid]; }', 'return SimEco_Parent[uid]; }\n    if (field == 2) { return SimLane_Making(uid); }')
   access = edit(access, 'Sim_ProductionRead', 'if (field == 3) { return SimEco_Queue[uid]; }', `if (field == 3) { return ${total}; }

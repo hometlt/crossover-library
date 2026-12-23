@@ -29,7 +29,8 @@ export interface Make {
   /** The ready maker lacks the behavior that exposes the command on its current form. */
   blockedOnReadyMaker?: true
   /** Resolved complete-unit prerequisites for the construction and training simulation. */
-  technology?: { requirement: string; units?: number[]; showOnly?: { allowUnit: string; absentUpgrades: string[] } }
+  /** `atMaker`: the requirement also asks for add-ons of this very maker (`attached`); `units` are the ones to have anywhere. */
+  technology?: { requirement: string; units?: number[]; atMaker?: { units: number[]; attached: number[] }; showOnly?: { allowUnit: string; absentUpgrades: string[] } }
   command?: { ability: string; slot: string; button: 'card' | 'default' | 'unconfirmed' }
   /** The maker is gone when the product is finished. */
   consumes: boolean
@@ -235,7 +236,7 @@ function showOnlyRequirement(requirement: Entity | undefined, nodes: Map<string,
 }
 
 function completeUnitRequirements(name: string, requirements: Map<string, Entity>, nodes: Map<string, Entity>,
-  unitOf: (link: string) => number | undefined, direct: Set<number>) {
+  unitOf: (link: string) => number | undefined, direct: Set<number>, atMaker?: (link: string) => boolean) {
   const use = list(requirements.get(name)?.fields.NodeArray).find(({ index }) => index === 'Use')?.value?.Link
   if (typeof use !== 'string' || !use || use === '$Null') return
   const queue = [{ id: use, ancestors: [] as string[] }]
@@ -273,7 +274,9 @@ function completeUnitRequirements(name: string, requirements: Map<string, Entity
       const unit = typeof link === 'string' && unitOf(link)
       if (!unit) return
       units.add(unit)
-    } else return
+    } else if (node?.typeId === 'CRequirementCountUnit' && node.fields.Count?.State === 'CompleteOnlyAtUnit' &&
+      typeof node.fields.Count.Link === 'string' && atMaker?.(node.fields.Count.Link)) continue
+    else return
   }
   return [...units]
 }
@@ -1266,6 +1269,18 @@ export function cutFacts(entities: Entity[], raceId?: string, owner?: OwnerEcono
         (!m.requires || m.technology?.units?.every(t => starting.has(t) || direct.has(t)))))
       if (!next.length) break
       for (const m of next) direct.add(m.product)
+    }
+    // A recipe that asks for an add-on of its own maker stays without `units`, so nothing takes it for an open one.
+    for (const maker of types) for (const { technology } of maker.makes) {
+      if (!technology || technology.units !== undefined) continue
+      const attached = new Set<number>()
+      const present = completeUnitRequirements(technology.requirement, requirements, requirementNodes, techUnit, direct, link => {
+        const fits = types.flatMap((type, at) => type.addOn?.parents.includes(maker.id) &&
+          (type.id === link || list(units.get(type.id)?.fields.TechAliasArray).some(({ value }) => value === link)) ? [at] : [])
+        if (fits.length === 1) attached.add(fits[0]!)
+        return fits.length === 1
+      })
+      if (present && attached.size) technology.atMaker = { units: present, attached: [...attached] }
     }
     const required = new Set(types.flatMap(({ structureMorphs }) => structureMorphs?.flatMap(morph => morph.requirement ? [morph.requirement] : []) ?? []))
     const links = new Set<string>()
