@@ -3683,7 +3683,9 @@ bool libCCAI_port_SeenFlies(int index) { return libCCAI_port_SeenFliesOf[index];
 //   COND_Have      the player has a finished unit of a type (or of a tech alias);
 //   COND_Attached  the maker itself has an add-on of a type attached (a count "at unit");
 //   COND_Upgrade   an upgrade is researched;
-//   COND_Behavior  the maker carries a behaviour (a buff a structure nearby gives).
+//   COND_Behavior  the maker carries a behaviour (a buff a structure nearby gives), counted "at unit".
+// A behaviour counted for the whole player (the Brood War add-ons: a Physics Lab attached anywhere) is kept as
+// CondCarried: the core sees COND_Have of the structure that carries it, CondMet asks the tech tree.
 // A count "at unit" can also name the shape the maker itself has to have (a Garrison changed into a SuperGarrison). It
 // is kept as CondForm: the core sees COND_Have of that shape and gets it, CondMet looks at the maker alone.
 // A new kind of condition is one more branch here (reading and CondMet) and one in the core's
@@ -3692,6 +3694,7 @@ bool libCCAI_port_SeenFlies(int index) { return libCCAI_port_SeenFliesOf[index];
 // branch can also satisfy it. Nested expressions and negation remain the engine's responsibility.
 // Counts above one are read as one. The core verifies whether issued orders actually start.
 const int libCCAI_port_CondForm = 5;
+const int libCCAI_port_CondCarried = 6;
 bool[4096] libCCAI_port_CondRead;
 int[4096] libCCAI_port_CondTotal;
 int[16384] libCCAI_port_CondKindOf;
@@ -3729,8 +3732,8 @@ int libCCAI_port_TypeByLink(string link) {
     return 0;
 }
 // Who gives a behaviour an entry asks its maker to carry (a buff from a structure next to it):
-// named by the race config (BuffGiver: behaviour, giving unit type), else a structure the maker
-// itself builds whose id begins with the behaviour's id. Of several, one the maker builds itself.
+// named by the race config (BuffGiver: behaviour, giving unit type), else read from the data (BuffGiverFor), else a
+// structure the maker itself builds whose id begins with the behaviour's id. Of several, one the maker builds itself.
 string[128] libCCAI_port_BuffName;
 string[128] libCCAI_port_BuffFrom;
 int[16] libCCAI_port_BuffTotal;
@@ -3746,6 +3749,276 @@ void libCCAI_port_BuffGiver(int player, string behavior, string giver) {
     libCCAI_port_BuffFrom[end] = giver;
     libCCAI_port_BuffTotal[player] += 1;
 }
+int libCCAI_port_MorphInfoCount(string ability);
+int libCCAI_port_StructureMorphNext(int from, int goal);
+// What the data itself says about a behaviour: the structures that give it and how far, and the one that carries it for
+// the whole player. Read when a recipe first asks for the behaviour; types met later are added then.
+const int libCCAI_PORT_Buffs = 32;
+const int libCCAI_PORT_BuffGivers = 8;
+int libCCAI_port_BuffAsked;
+string[32] libCCAI_port_BuffAskedName;
+int[32] libCCAI_port_BuffSeen;
+int[32] libCCAI_port_BuffCarrier;
+int[32] libCCAI_port_BuffGiverTotal;
+int[256] libCCAI_port_BuffGiverType;
+fixed[256] libCCAI_port_BuffGiverReach;
+string[48] libCCAI_port_BuffQueue;
+fixed[48] libCCAI_port_BuffQueueReach;
+int libCCAI_port_BuffTail;
+void libCCAI_port_BuffPush(string effect, fixed reach) {
+    int i;
+    if (effect == null || effect == "" || libCCAI_port_BuffTail >= 48 || !CatalogEntryIsValid(c_gameCatalogEffect, effect)) { return; }
+    for (i = 0; i < libCCAI_port_BuffTail; i += 1) {
+        if (libCCAI_port_BuffQueue[i] == effect && libCCAI_port_BuffQueueReach[i] >= reach) { return; }
+    }
+    libCCAI_port_BuffQueue[libCCAI_port_BuffTail] = effect;
+    libCCAI_port_BuffQueueReach[libCCAI_port_BuffTail] = reach;
+    libCCAI_port_BuffTail += 1;
+}
+void libCCAI_port_BuffPushBehavior(string behavior, fixed reach) {
+    if (behavior == null || behavior == "" || !CatalogEntryIsValid(c_gameCatalogBehavior, behavior)) { return; }
+    libCCAI_port_BuffPush(CatalogFieldValueGet(c_gameCatalogBehavior, behavior, "InitialEffect", c_playerAny), reach);
+    libCCAI_port_BuffPush(CatalogFieldValueGet(c_gameCatalogBehavior, behavior, "PeriodicEffect", c_playerAny), reach);
+}
+// Follow the pushed effects to one that applies the behaviour: how far it reaches, 0 when it goes to one unit, -1 when none does.
+fixed libCCAI_port_BuffFollow(string behavior) {
+    int head;
+    int i;
+    int f;
+    int n;
+    string effect;
+    string field;
+    string link;
+    fixed reach;
+    fixed area;
+    fixed best;
+    best = -1.0;
+    for (head = 0; head < libCCAI_port_BuffTail; head += 1) {
+        effect = libCCAI_port_BuffQueue[head];
+        reach = libCCAI_port_BuffQueueReach[head];
+        if (CatalogEntryClass(c_gameCatalogEffect, effect) == c_classIdCEffectApplyBehavior) {
+            link = CatalogFieldValueGet(c_gameCatalogEffect, effect, "Behavior", c_playerAny);
+            if (link == behavior) { best = MaxF(best, reach); }
+            else { libCCAI_port_BuffPushBehavior(link, reach); }
+            continue;
+        }
+        for (f = 0; f < 9; f += 1) {
+            field = "EffectArray";
+            if (f == 1) { field = "PeriodicEffectArray"; }
+            if (f == 2) { field = "AreaArray"; }
+            if (f == 3) { field = "CaseArray"; }
+            if (f == 4) { field = "CaseDefault"; }
+            if (f == 5) { field = "InitialEffect"; }
+            if (f == 6) { field = "FinalEffect"; }
+            if (f == 7) { field = "ExpireEffect"; }
+            if (f == 8) { field = "ImpactEffect"; }
+            if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogEffect, effect), field)) { continue; }
+            if (f >= 4) {
+                libCCAI_port_BuffPush(CatalogFieldValueGet(c_gameCatalogEffect, effect, field, c_playerAny), reach);
+                continue;
+            }
+            n = CatalogFieldValueCount(c_gameCatalogEffect, effect, field, c_playerAny);
+            for (i = 0; i < n; i += 1) {
+                link = field + "[" + IntToString(i) + "]";
+                area = reach;
+                if (f == 2) { area = MaxF(area, StringToFixed(CatalogFieldValueGet(c_gameCatalogEffect, effect, link + ".Radius", c_playerAny))); }
+                if (f >= 2) { link = link + ".Effect"; }
+                libCCAI_port_BuffPush(CatalogFieldValueGet(c_gameCatalogEffect, effect, link, c_playerAny), area);
+            }
+        }
+    }
+    return best;
+}
+// What a carried behaviour waits for: "" nothing, the power field its validators ask for, "?" something else.
+string libCCAI_port_BuffSwitch(string behavior) {
+    int f;
+    int i;
+    int n;
+    string field;
+    string check;
+    string found;
+    found = "";
+    for (f = 0; f < 2; f += 1) {
+        field = "DisableValidatorArray";
+        if (f == 1) { field = "RemoveValidatorArray"; }
+        if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogBehavior, behavior), field)) { continue; }
+        n = CatalogFieldValueCount(c_gameCatalogBehavior, behavior, field, c_playerAny);
+        for (i = 0; i < n; i += 1) {
+            check = CatalogFieldValueGet(c_gameCatalogBehavior, behavior, field + "[" + IntToString(i) + "]", c_playerAny);
+            if (check == null || check == "" || !CatalogEntryIsValid(c_gameCatalogValidator, check)) { continue; }
+            if (CatalogEntryClass(c_gameCatalogValidator, check) == c_classIdCValidatorLocationComparePower) {
+                check = CatalogFieldValueGet(c_gameCatalogValidator, check, "PowerSource", c_playerAny);
+                if (check != null && check != "") { return check; }
+            }
+            found = "?";
+        }
+    }
+    return found;
+}
+// How far a structure gives the behaviour by itself; -1 when it does not, -2 when only an ability of it does.
+fixed libCCAI_port_BuffReach(string id, string behavior, string waits) {
+    int i;
+    int n;
+    string link;
+    string abil;
+    fixed best;
+    best = -1.0;
+    n = 0;
+    if (CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, id), "BehaviorArray")) { n = CatalogFieldValueCount(c_gameCatalogUnit, id, "BehaviorArray", c_playerAny); }
+    libCCAI_port_BuffTail = 0;
+    for (i = 0; i < n; i += 1) {
+        link = CatalogFieldValueGet(c_gameCatalogUnit, id, "BehaviorArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (link == null || link == "") { continue; }
+        if (link == behavior && waits == "") { best = MaxF(best, 0.0); }
+        if (link == waits && CatalogEntryIsValid(c_gameCatalogBehavior, link)) {
+            best = MaxF(best, StringToFixed(CatalogFieldValueGet(c_gameCatalogBehavior, link, "Radius", c_playerAny)));
+        }
+        libCCAI_port_BuffPushBehavior(link, 0.0);
+    }
+    best = MaxF(best, libCCAI_port_BuffFollow(behavior));
+    if (best >= 0.0) { return best; }
+    n = 0;
+    if (CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, id), "AbilArray")) { n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny); }
+    libCCAI_port_BuffTail = 0;
+    for (i = 0; i < n; i += 1) {
+        abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+        if (abil == null || abil == "" || !CatalogEntryIsValid(c_gameCatalogAbil, abil) ||
+            !CatalogFieldExists(CatalogEntryScope(c_gameCatalogAbil, abil), "Effect")) { continue; }
+        libCCAI_port_BuffPush(CatalogFieldValueGet(c_gameCatalogAbil, abil, "Effect[0]", c_playerAny), 0.0);
+    }
+    if (libCCAI_port_BuffFollow(behavior) >= 0.0) { return -2.0; }
+    return -1.0;
+}
+// Does an add-on bring the behaviour along when it is attached, or a structure simply carry it.
+bool libCCAI_port_BuffCarried(string id, string behavior) {
+    int i;
+    int n;
+    string row;
+    if (CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, id), "BehaviorArray")) {
+        n = CatalogFieldValueCount(c_gameCatalogUnit, id, "BehaviorArray", c_playerAny);
+        for (i = 0; i < n; i += 1) {
+            if (CatalogFieldValueGet(c_gameCatalogUnit, id, "BehaviorArray[" + IntToString(i) + "].Link", c_playerAny) == behavior) { return true; }
+        }
+    }
+    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, id), "AddedOnArray")) { return false; }
+    n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AddedOnArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        row = "AddedOnArray[" + IntToString(i) + "].";
+        if (CatalogFieldValueGet(c_gameCatalogUnit, id, row + "BehaviorLink", c_playerAny) == behavior ||
+            CatalogFieldValueGet(c_gameCatalogUnit, id, row + "ParentBehaviorLink", c_playerAny) == behavior) { return true; }
+    }
+    return false;
+}
+// The slot of a behaviour with every structure met so far read into it, or -1.
+int libCCAI_port_BuffRead(string behavior) {
+    int slot;
+    int type;
+    int i;
+    int j;
+    int n;
+    int entries;
+    string id;
+    string abil;
+    string waits;
+    fixed reach;
+    if (behavior == null || behavior == "" || !CatalogEntryIsValid(c_gameCatalogBehavior, behavior)) { return -1; }
+    for (slot = 0; slot < libCCAI_port_BuffAsked; slot += 1) {
+        if (libCCAI_port_BuffAskedName[slot] == behavior) { break; }
+    }
+    if (slot >= libCCAI_PORT_Buffs) { return -1; }
+    if (slot == libCCAI_port_BuffAsked) {
+        libCCAI_port_BuffAskedName[slot] = behavior;
+        libCCAI_port_BuffAsked += 1;
+    }
+    if (libCCAI_port_BuffSeen[slot] >= libCCAI_port_TypeTotal) { return slot; }
+    waits = libCCAI_port_BuffSwitch(behavior);
+    // A structure's other shapes become known here, so the end moves while they are read.
+    for (type = libCCAI_port_BuffSeen[slot] + 1; type <= libCCAI_port_TypeTotal; type += 1) {
+        libCCAI_port_BuffSeen[slot] = type;
+        if (!libCCAI_port_TypeIsStructure(type)) { continue; }
+        id = libCCAI_port_TypeName[type];
+        if (CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, id), "AbilArray")) {
+            n = CatalogFieldValueCount(c_gameCatalogUnit, id, "AbilArray", c_playerAny);
+            for (i = 0; i < n; i += 1) {
+                abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
+                entries = libCCAI_port_MorphInfoCount(abil);
+                for (j = 0; j < entries; j += 1) { libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[" + IntToString(j) + "].Unit", c_playerAny)); }
+            }
+        }
+        if (libCCAI_port_BuffCarrier[slot] == 0 && libCCAI_port_BuffCarried(id, behavior)) { libCCAI_port_BuffCarrier[slot] = type; }
+        reach = libCCAI_port_BuffReach(id, behavior, waits);
+        if (reach < 0.0 || libCCAI_port_BuffGiverTotal[slot] >= libCCAI_PORT_BuffGivers) { continue; }
+        i = slot * libCCAI_PORT_BuffGivers + libCCAI_port_BuffGiverTotal[slot];
+        libCCAI_port_BuffGiverType[i] = type;
+        libCCAI_port_BuffGiverReach[i] = reach;
+        libCCAI_port_BuffGiverTotal[slot] += 1;
+    }
+    return slot;
+}
+int libCCAI_port_CarrierOf(string behavior) {
+    int slot;
+    slot = libCCAI_port_BuffRead(behavior);
+    if (slot < 0) { return 0; }
+    return libCCAI_port_BuffCarrier[slot];
+}
+// A structure the maker builds that gives the behaviour to its builder (the Dragon pits). The effect hangs on the whole
+// build ability: of its products, one that has to do with the behaviour itself goes first.
+int libCCAI_port_BuffBuilt(int owner, string behavior) {
+    int m;
+    int last;
+    int any;
+    int product;
+    if (!libCCAI_port_TypeKnown(owner)) { return 0; }
+    any = 0;
+    last = libCCAI_port_MakeFirst[owner] + libCCAI_port_MakeTotal[owner];
+    for (m = libCCAI_port_MakeFirst[owner]; m < last; m += 1) {
+        product = libCCAI_port_MakeProductOf[m];
+        if (libCCAI_port_MakeKindOf[m] != libCCAI_MAKE_Build || product == 0 ||
+            CatalogEntryClass(c_gameCatalogAbil, libCCAI_port_MakeAbil[m]) != c_classIdCAbilBuild) { continue; }
+        libCCAI_port_BuffTail = 0;
+        libCCAI_port_BuffPush(CatalogFieldValueGet(c_gameCatalogAbil, libCCAI_port_MakeAbil[m], "EffectArray[Finish]", c_playerAny), 0.0);
+        if (libCCAI_port_BuffFollow(behavior) < 0.0) { continue; }
+        if (libCCAI_port_BuffReach(libCCAI_port_TypeName[product], behavior, libCCAI_port_BuffSwitch(behavior)) != -1.0) { return product; }
+        if (any == 0) { any = product; }
+    }
+    return any;
+}
+// The structure to get for a behaviour at this maker: the maker itself, what it builds, else one that reaches others. Of
+// two shapes of one structure the lower one (a Command Hub of level 2 before level 3).
+int libCCAI_port_BuffGiverFor(int owner, string behavior) {
+    int slot;
+    int i;
+    int end;
+    int type;
+    int best;
+    int m;
+    bool built;
+    bool bestBuilt;
+    slot = libCCAI_port_BuffRead(behavior);
+    if (slot < 0) { return 0; }
+    end = slot * libCCAI_PORT_BuffGivers + libCCAI_port_BuffGiverTotal[slot];
+    for (i = slot * libCCAI_PORT_BuffGivers; i < end; i += 1) {
+        if (libCCAI_port_BuffGiverType[i] == owner) { return owner; }
+    }
+    best = libCCAI_port_BuffBuilt(owner, behavior);
+    if (best != 0) { return best; }
+    bestBuilt = false;
+    for (i = slot * libCCAI_PORT_BuffGivers; i < end; i += 1) {
+        type = libCCAI_port_BuffGiverType[i];
+        // One that keeps it to itself helps only when it is another shape of the maker.
+        if (libCCAI_port_BuffGiverReach[i] <= 0.0 && libCCAI_port_StructureMorphNext(owner, type) == 0) { continue; }
+        built = false;
+        for (m = 0; m < libCCAI_port_MakeUsed && !built; m += 1) {
+            built = libCCAI_port_MakeProductOf[m] == type && libCCAI_port_MakeKindOf[m] == libCCAI_MAKE_Build;
+        }
+        if (best == 0 || (built && !bestBuilt) ||
+            (built == bestBuilt && libCCAI_port_StructureMorphNext(type, best) != 0 && libCCAI_port_StructureMorphNext(best, type) == 0)) {
+            best = type;
+            bestBuilt = built;
+        }
+    }
+    return best;
+}
 int libCCAI_port_GiverOf(int player, int owner, string behavior) {
     int i;
     int m;
@@ -3760,6 +4033,8 @@ int libCCAI_port_GiverOf(int player, int owner, string behavior) {
         if (other == 0) { other = t; }
     }
     if (other != 0 || !libCCAI_port_TypeKnown(owner)) { return other; }
+    other = libCCAI_port_BuffGiverFor(owner, behavior);
+    if (other != 0) { return other; }
     last = libCCAI_port_MakeFirst[owner] + libCCAI_port_MakeTotal[owner];
     for (m = libCCAI_port_MakeFirst[owner]; m < last; m += 1) {
         if (libCCAI_port_MakeKindOf[m] != libCCAI_MAKE_Build || libCCAI_port_MakeProductOf[m] == 0) { continue; }
@@ -3945,6 +4220,8 @@ void libCCAI_port_ReadConds(int m) {
             else { what = libCCAI_port_TypeByLink(link); }
         }
         if (kind == libCCAI_COND_Upgrade) { what = libCCAI_port_UpgradeOf(link); }
+        if (kind == libCCAI_COND_Behavior &&
+            StringFind(CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.State", c_playerAny), "AtUnit", c_stringCase) <= 0) { kind = libCCAI_port_CondCarried; }
         k = m * 4 + libCCAI_port_CondTotal[m];
         libCCAI_port_CondKindOf[k] = kind;
         libCCAI_port_CondWhatOf[k] = what;
@@ -4006,9 +4283,10 @@ int libCCAI_port_MakeCondKind(int type, int entry, int index) {
     int m;
     m = libCCAI_port_MakeAt(type, entry);
     if (m < 0 || index < 0 || index >= libCCAI_port_MakeConds(type, entry)) { return 0; }
-    if (libCCAI_port_CondKindOf[m * 4 + index] == libCCAI_port_CondForm) { return libCCAI_COND_Have; }
+    if (libCCAI_port_CondKindOf[m * 4 + index] >= libCCAI_port_CondForm) { return libCCAI_COND_Have; }
     return libCCAI_port_CondKindOf[m * 4 + index];
 }
+int libCCAI_port_MakeCondForm(int type, int entry, int index);
 int libCCAI_port_MakeCondWhat(int player, int type, int entry, int index) {
     int m;
     m = libCCAI_port_MakeAt(type, entry);
@@ -4016,7 +4294,7 @@ int libCCAI_port_MakeCondWhat(int player, int type, int entry, int index) {
     // A behaviour: the structure that gives it. A unit to have: the type its shape is counted as
     // (a requirement may name the shape a structure takes when it is finished).
     if (libCCAI_port_CondKindOf[m * 4 + index] == libCCAI_COND_Behavior) { return libCCAI_port_GiverOf(player, libCCAI_port_MakeOwnerOf[m], libCCAI_port_CondNameOf[m * 4 + index]); }
-    if (libCCAI_port_MakeCondKind(type, entry, index) == libCCAI_COND_Have) { return libCCAI_port_TypeBase(libCCAI_port_CondWhatOf[m * 4 + index]); }
+    if (libCCAI_port_MakeCondKind(type, entry, index) == libCCAI_COND_Have) { return libCCAI_port_TypeBase(libCCAI_port_MakeCondForm(type, entry, index)); }
     return libCCAI_port_CondWhatOf[m * 4 + index];
 }
 // The very shape a "have a unit" condition names (MakeCondWhat gives the type it is counted as):
@@ -4026,7 +4304,27 @@ int libCCAI_port_MakeCondForm(int type, int entry, int index) {
     m = libCCAI_port_MakeAt(type, entry);
     if (m < 0 || index < 0 || index >= libCCAI_port_MakeConds(type, entry)) { return 0; }
     if (libCCAI_port_MakeCondKind(type, entry, index) != libCCAI_COND_Have) { return 0; }
+    // Its carrier may be met only after the recipe was read.
+    if (libCCAI_port_CondKindOf[m * 4 + index] == libCCAI_port_CondCarried) { return libCCAI_port_CarrierOf(libCCAI_port_CondNameOf[m * 4 + index]); }
     return libCCAI_port_CondWhatOf[m * 4 + index];
+}
+// How far from its giver a behaviour condition is met: 0 when the giver is the maker itself or what it has built.
+fixed libCCAI_port_MakeCondReach(int player, int type, int entry, int index) {
+    int slot;
+    int giver;
+    int i;
+    int end;
+    int m;
+    if (libCCAI_port_MakeCondKind(type, entry, index) != libCCAI_COND_Behavior) { return 0.0; }
+    giver = libCCAI_port_MakeCondWhat(player, type, entry, index);
+    m = libCCAI_port_MakeAt(type, entry);
+    slot = libCCAI_port_BuffRead(libCCAI_port_CondNameOf[m * 4 + index]);
+    if (giver == 0 || slot < 0 || giver == libCCAI_port_MakeOwnerOf[m] || libCCAI_port_MakeFind(libCCAI_port_MakeOwnerOf[m], giver, libCCAI_MAKE_Build) >= 0) { return 0.0; }
+    end = slot * libCCAI_PORT_BuffGivers + libCCAI_port_BuffGiverTotal[slot];
+    for (i = slot * libCCAI_PORT_BuffGivers; i < end; i += 1) {
+        if (libCCAI_port_BuffGiverType[i] == giver) { return libCCAI_port_BuffGiverReach[i]; }
+    }
+    return 0.0;
 }
 // An exact unit form from an OR branch. Zero ends the list; -1 skips an unresolved or non-unit branch.
 int libCCAI_port_MakeCondAlternativeForm(int type, int entry, int index, int alternative) {
@@ -4330,9 +4628,11 @@ bool libCCAI_port_CondLeafMet(int player, int uid, int kind, string name) {
         return TechTreeUnitAliasCount(player, name, c_techCountCompleteOnly) > 0;
     }
     if (kind == libCCAI_COND_Upgrade) { return TechTreeUpgradeCount(player, name, c_techCountCompleteOnly) > 0; }
+    if (kind == libCCAI_port_CondCarried) { return TechTreeBehaviorCount(player, name, c_techCountCompleteOnly) > 0; }
     u = libCCAI_port_UnitBy(uid);
     if (uid < 0 || u == null) { return false; }
-    if (kind == libCCAI_COND_Behavior) { return UnitHasBehavior2(u, name); }
+    // Counted as the requirement counts it: a behaviour the unit carries but that is switched off (outside a power field) is not there.
+    if (kind == libCCAI_COND_Behavior) { return UnitTechTreeBehaviorCount(u, name, c_techCountCompleteOnly) > 0; }
     for (i = 0; i <= 2; i += 1) {
         child = UnitAddOnChild(u, i);
         if (child != null && UnitIsAlive(child) && !UnitTestState(child, c_unitStateUnderConstruction) && libCCAI_port_NameIs(UnitGetType(child), name)) { return true; }

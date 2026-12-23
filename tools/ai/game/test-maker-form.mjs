@@ -20,6 +20,7 @@ function world({ owner = GARRISON, link = 'SuperGarrison', units = [], counts = 
     c_classIdCRequirementNot: 'not', c_classIdCRequirementOr: 'or', c_classIdCRequirementCountUnit: 'unit', c_classIdCRequirementCountUpgrade: 'upgrade', c_classIdCRequirementCountBehavior: 'behavior',
     libCCAI_COND_Have: 1, libCCAI_COND_Attached: 2, libCCAI_COND_Upgrade: 3, libCCAI_COND_Behavior: 4, libCCAI_MAKE_Attach: 5,
     libCCAI_port_CondForm: Number(/const int libCCAI_port_CondForm = (\d+);/u.exec(port)[1]),
+    libCCAI_port_CondCarried: Number(/const int libCCAI_port_CondCarried = (\d+);/u.exec(port)[1]),
     libCCAI_port_CondRead: list(), libCCAI_port_CondTotal: list(), libCCAI_port_CondKindOf: list(), libCCAI_port_CondWhatOf: list(), libCCAI_port_CondNameOf: list(),
     libCCAI_port_CondQueue: list(), libCCAI_port_CondQueueOr: list(), libCCAI_port_CondAltFirst: Array(8).fill(0), libCCAI_port_CondAltCount: Array(8).fill(0),
     libCCAI_port_MakeCommand: [0, 0], libCCAI_port_MakeAbil: ['Train', 'AddOns'], libCCAI_port_MakeOwnerOf: [owner, BARRACKS],

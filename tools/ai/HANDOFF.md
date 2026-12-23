@@ -1,5 +1,12 @@
 # ViseAI — передача работы
 
+## 24.12.2026 · план пристроек, шаг 5: источники баффов в игровом порте
+
+- Подробности: `VISE_ADDONS_PLAN.md`, «Ход работы». Доказательства: `.temp/Owners/crossover-library/retained/vise-addons-step5/`.
+- Меняет игру: Umojan должен начать заказывать юнитов красной лаборатории, Terran BW — Battlecruiser, Ghost и Nuclear Silo. SC2 не запускался, движок не проверен. Установленные моды не обновлялись.
+- Заглушки каталога для тестов порта: `game/port-catalog.mjs`. Тесты 294/294, проверка сборки: 0 замечаний.
+- Следующий шаг: шаг 6 — правила `UniversalAIProduction`, обработчики и руководство; первые случаи — Luxoria и Keiron.
+
 ## 24.12.2026 · план пристроек, шаг 4: местные условия стенда
 
 - Подробности: `VISE_ADDONS_PLAN.md`, «Ход работы». Доказательства и факты `facts-local.json`: `.temp/Owners/crossover-library/retained/vise-addons-step4/`.
