@@ -59,9 +59,10 @@ int[16] libCCAI_ModelOutpost;
 // the yard's list. 0: none. (The user, 17.12.2026: an extra build queue comes from the cheaper crane.)
 int[16] libCCAI_ModelQueueMaker;
 int[16] libCCAI_ModelQueueEntry;
-// Scratch: the distinct types of the player's units.
-int[16] libCCAI_ModelOwn;
-int libCCAI_ModelOwnCount;
+// The distinct types of each player's units (index player * 16 + slot). The driver waits between
+// ModelBegin and ArmyBegin, so with one shared list the last computer to start left the others its types.
+int[256] libCCAI_ModelOwn;
+int[16] libCCAI_ModelOwnCount;
 // From the race's config, per player. A role's type when named (index player * 8 + role); the
 // builder that is called in, the type that calls it and how far from itself it may drop it;
 // the types that scout early (4 per player, 0 ends the list).
@@ -279,7 +280,7 @@ bool libCCAI_gf_ModelBegin(int player) {
         libCCAI_ModelKind[player * 8 + role] = 0;
         for (k = 0; k < 4; k += 1) { libCCAI_ModelMaker[(player * 8 + role) * 4 + k] = 0; }
     }
-    libCCAI_ModelOwnCount = 0;
+    libCCAI_ModelOwnCount[player] = 0;
     worker = 0;
     hall = false;
     ownHall = 0;
@@ -287,12 +288,12 @@ bool libCCAI_gf_ModelBegin(int player) {
     for (i = 0; i < count; i += 1) {
         type = libCCAI_port_UnitType(libCCAI_port_UnitAt(player, i));
         known = false;
-        for (o = 0; o < libCCAI_ModelOwnCount; o += 1) {
-            if (libCCAI_ModelOwn[o] == type) { known = true; break; }
+        for (o = 0; o < libCCAI_ModelOwnCount[player]; o += 1) {
+            if (libCCAI_ModelOwn[player * 16 + o] == type) { known = true; break; }
         }
-        if (known || type <= 0 || libCCAI_ModelOwnCount >= 16) { continue; }
-        libCCAI_ModelOwn[libCCAI_ModelOwnCount] = type;
-        libCCAI_ModelOwnCount += 1;
+        if (known || type <= 0 || libCCAI_ModelOwnCount[player] >= 16) { continue; }
+        libCCAI_ModelOwn[player * 16 + libCCAI_ModelOwnCount[player]] = type;
+        libCCAI_ModelOwnCount[player] += 1;
         if (worker == 0 && libCCAI_port_TypeHarvests(type)) { worker = type; }
         if (libCCAI_gf_TypeClass(type) == libCCAI_CLASS_Hall) {
             hall = true;
@@ -300,53 +301,53 @@ bool libCCAI_gf_ModelBegin(int player) {
         }
     }
     // What a starting type becomes where it is put down makes things too.
-    count = libCCAI_ModelOwnCount;
+    count = libCCAI_ModelOwnCount[player];
     for (o = 0; o < count; o += 1) {
-        type = libCCAI_port_TypeDeploysInto(libCCAI_ModelOwn[o]);
+        type = libCCAI_port_TypeDeploysInto(libCCAI_ModelOwn[player * 16 + o]);
         // A worker that is put down for a hall (the Allied prospector into a command hub) is no maker's carrier: it took the slot of the
         // MCV that stands beside it and the yard was never put down (Allied, 21.11.2026).
-        if (type == 0 || libCCAI_ModelOwnCount >= 16 || libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0 || libCCAI_port_TypeHarvests(libCCAI_ModelOwn[o])) { continue; }
+        if (type == 0 || libCCAI_ModelOwnCount[player] >= 16 || libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] != 0 || libCCAI_port_TypeHarvests(libCCAI_ModelOwn[player * 16 + o])) { continue; }
         known = false;
-        for (k = 0; k < libCCAI_ModelOwnCount; k += 1) {
-            if (libCCAI_ModelOwn[k] == type) { known = true; }
+        for (k = 0; k < libCCAI_ModelOwnCount[player]; k += 1) {
+            if (libCCAI_ModelOwn[player * 16 + k] == type) { known = true; }
         }
         if (known) { continue; }
-        libCCAI_ModelOwn[libCCAI_ModelOwnCount] = type;
-        libCCAI_ModelOwnCount += 1;
+        libCCAI_ModelOwn[player * 16 + libCCAI_ModelOwnCount[player]] = type;
+        libCCAI_ModelOwnCount[player] += 1;
         libCCAI_ModelType[player * 8 + libCCAI_ROLE_Deployed] = type;
         libCCAI_ModelKind[player * 8 + libCCAI_ROLE_Deployed] = libCCAI_MAKE_Deploy;
         libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Deployed] = 4;
         libCCAI_ModelRange[player * 8 + libCCAI_ROLE_Deployed] = 0;
-        libCCAI_ModelMaker[(player * 8 + libCCAI_ROLE_Deployed) * 4] = libCCAI_ModelOwn[o];
+        libCCAI_ModelMaker[(player * 8 + libCCAI_ROLE_Deployed) * 4] = libCCAI_ModelOwn[player * 16 + o];
     }
     // A builder that is called in makes things although the player starts without one.
-    if (libCCAI_CfgCalled[player] != 0 && libCCAI_ModelOwnCount < 16) {
-        libCCAI_ModelOwn[libCCAI_ModelOwnCount] = libCCAI_CfgCalled[player];
-        libCCAI_ModelOwnCount += 1;
+    if (libCCAI_CfgCalled[player] != 0 && libCCAI_ModelOwnCount[player] < 16) {
+        libCCAI_ModelOwn[player * 16 + libCCAI_ModelOwnCount[player]] = libCCAI_CfgCalled[player];
+        libCCAI_ModelOwnCount[player] += 1;
     }
     // A starting spawner can make a producer even when none of its children has appeared yet.
-    for (o = 0; o < libCCAI_ModelOwnCount && libCCAI_ModelOwnCount < 16; o += 1) {
-        for (spawn = 0; spawn < 16 && libCCAI_ModelOwnCount < 16; spawn += 1) {
-            product = libCCAI_port_TypeSpawned(libCCAI_ModelOwn[o], spawn);
+    for (o = 0; o < libCCAI_ModelOwnCount[player] && libCCAI_ModelOwnCount[player] < 16; o += 1) {
+        for (spawn = 0; spawn < 16 && libCCAI_ModelOwnCount[player] < 16; spawn += 1) {
+            product = libCCAI_port_TypeSpawned(libCCAI_ModelOwn[player * 16 + o], spawn);
             if (product <= 0) { break; }
             if (libCCAI_port_TypeMakes(product) == 0 && libCCAI_port_TypeSpawned(product, 0) == 0) { continue; }
             known = false;
-            for (k = 0; k < libCCAI_ModelOwnCount; k += 1) {
-                if (libCCAI_ModelOwn[k] == product) { known = true; break; }
+            for (k = 0; k < libCCAI_ModelOwnCount[player]; k += 1) {
+                if (libCCAI_ModelOwn[player * 16 + k] == product) { known = true; break; }
             }
             if (known) { continue; }
-            libCCAI_ModelOwn[libCCAI_ModelOwnCount] = product;
-            libCCAI_ModelOwnCount += 1;
+            libCCAI_ModelOwn[player * 16 + libCCAI_ModelOwnCount[player]] = product;
+            libCCAI_ModelOwnCount[player] += 1;
         }
     }
     // No gatherer at the start: one the starting types can make.
-    for (o = 0; o < libCCAI_ModelOwnCount && worker == 0; o += 1) {
-        makes = libCCAI_port_TypeMakes(libCCAI_ModelOwn[o]);
+    for (o = 0; o < libCCAI_ModelOwnCount[player] && worker == 0; o += 1) {
+        makes = libCCAI_port_TypeMakes(libCCAI_ModelOwn[player * 16 + o]);
         for (entry = 0; entry < makes; entry += 1) {
             // A research's product is an upgrade, numbered apart from unit types: never a worker.
-            if (libCCAI_port_MakeKind(libCCAI_ModelOwn[o], entry) == libCCAI_MAKE_Research) { continue; }
-            product = libCCAI_port_MakeProduct(libCCAI_ModelOwn[o], entry);
-            if (!libCCAI_port_MakeRequires(libCCAI_ModelOwn[o], entry) && libCCAI_port_TypeHarvests(product)) { worker = product; break; }
+            if (libCCAI_port_MakeKind(libCCAI_ModelOwn[player * 16 + o], entry) == libCCAI_MAKE_Research) { continue; }
+            product = libCCAI_port_MakeProduct(libCCAI_ModelOwn[player * 16 + o], entry);
+            if (!libCCAI_port_MakeRequires(libCCAI_ModelOwn[player * 16 + o], entry) && libCCAI_port_TypeHarvests(product)) { worker = product; break; }
         }
     }
     if (worker == 0) { return false; }
@@ -361,31 +362,31 @@ bool libCCAI_gf_ModelBegin(int player) {
     libCCAI_ModelType[player * 8 + libCCAI_ROLE_Hall] = ownHall;
     // A builder the start lacks but a starting type trains: its structures are the race's (the Undead
     // acolyte, trained by the necropolis, is the only one that places a ziggurat; 24.11.2026).
-    count = libCCAI_ModelOwnCount;
+    count = libCCAI_ModelOwnCount[player];
     for (o = 0; o < count; o += 1) {
-        makes = libCCAI_port_TypeMakes(libCCAI_ModelOwn[o]);
-        for (entry = 0; entry < makes && libCCAI_ModelOwnCount < 16; entry += 1) {
-            if (libCCAI_port_MakeKind(libCCAI_ModelOwn[o], entry) != libCCAI_MAKE_Train || libCCAI_port_MakeRequires(libCCAI_ModelOwn[o], entry)) { continue; }
-            product = libCCAI_port_MakeProduct(libCCAI_ModelOwn[o], entry);
+        makes = libCCAI_port_TypeMakes(libCCAI_ModelOwn[player * 16 + o]);
+        for (entry = 0; entry < makes && libCCAI_ModelOwnCount[player] < 16; entry += 1) {
+            if (libCCAI_port_MakeKind(libCCAI_ModelOwn[player * 16 + o], entry) != libCCAI_MAKE_Train || libCCAI_port_MakeRequires(libCCAI_ModelOwn[player * 16 + o], entry)) { continue; }
+            product = libCCAI_port_MakeProduct(libCCAI_ModelOwn[player * 16 + o], entry);
             if (product <= 0 || product == worker || libCCAI_port_TypeIsStructure(product) || libCCAI_port_TypeHarvests(product)) { continue; }
             known = false;
             for (k = 0; k < libCCAI_port_TypeMakes(product); k += 1) {
                 if (libCCAI_port_MakeKind(product, k) == libCCAI_MAKE_Build) { known = true; break; }
             }
-            for (k = 0; k < libCCAI_ModelOwnCount && known; k += 1) {
-                if (libCCAI_ModelOwn[k] == product) { known = false; }
+            for (k = 0; k < libCCAI_ModelOwnCount[player] && known; k += 1) {
+                if (libCCAI_ModelOwn[player * 16 + k] == product) { known = false; }
             }
             if (!known) { continue; }
-            libCCAI_ModelOwn[libCCAI_ModelOwnCount] = product;
-            libCCAI_ModelOwnCount += 1;
+            libCCAI_ModelOwn[player * 16 + libCCAI_ModelOwnCount[player]] = product;
+            libCCAI_ModelOwnCount[player] += 1;
         }
     }
     // First what needs nothing; then, for a role still without a recipe, what has a requirement.
     for (pass = 0; pass < 4; pass += 1) {
         if (pass >= 2 && (libCCAI_CfgRole[player * 8 + libCCAI_ROLE_Supply] != 0 ||
             (pass == 2 && libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Supply] > 0))) { break; }
-        for (o = 0; o < libCCAI_ModelOwnCount; o += 1) {
-            type = libCCAI_ModelOwn[o];
+        for (o = 0; o < libCCAI_ModelOwnCount[player]; o += 1) {
+            type = libCCAI_ModelOwn[player * 16 + o];
             makes = libCCAI_port_TypeMakes(type);
             for (entry = 0; entry < makes; entry += 1) {
                 if (libCCAI_port_MakeRequires(type, entry) != (pass % 2 == 1)) { continue; }

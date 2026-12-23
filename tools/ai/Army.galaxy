@@ -770,8 +770,8 @@ void libCCAI_gf_TechKnow(int player) {
     int makes;
     bool seen;
     n = 0;
-    for (i = 0; i < libCCAI_ModelOwnCount && n < 64; i += 1) {
-        libCCAI_TechKnown[player * 64 + n] = libCCAI_ModelOwn[i];
+    for (i = 0; i < libCCAI_ModelOwnCount[player] && n < 64; i += 1) {
+        libCCAI_TechKnown[player * 64 + n] = libCCAI_ModelOwn[player * 16 + i];
         n += 1;
     }
     for (i = 0; i < n; i += 1) {
@@ -859,8 +859,8 @@ bool libCCAI_gf_TechGiven(int player, int type) {
     for (o = libCCAI_ROLE_Hall; o <= libCCAI_ROLE_Deployed; o += 1) {
         if (type == libCCAI_ModelType[player * 8 + o]) { return true; }
     }
-    for (o = 0; o < libCCAI_ModelOwnCount; o += 1) {
-        if (libCCAI_ModelOwn[o] == type) { return true; }
+    for (o = 0; o < libCCAI_ModelOwnCount[player]; o += 1) {
+        if (libCCAI_ModelOwn[player * 16 + o] == type) { return true; }
     }
     return false;
 }
@@ -1460,8 +1460,8 @@ void libCCAI_gf_ArmyModel(int player) {
     libCCAI_ArmyOn[player] = 0;
     libCCAI_gf_TechKnow(player);
     libCCAI_gf_TechKnowResearchForms(player);
-    for (o = 0; o < libCCAI_ModelOwnCount; o += 1) {
-        t = libCCAI_ModelOwn[o];
+    for (o = 0; o < libCCAI_ModelOwnCount[player]; o += 1) {
+        t = libCCAI_ModelOwn[player * 16 + o];
         makes = libCCAI_port_TypeMakes(t);
         for (e = 0; e < makes; e += 1) {
             p = libCCAI_port_MakeProduct(t, e);
