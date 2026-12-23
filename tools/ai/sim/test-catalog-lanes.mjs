@@ -62,8 +62,8 @@ test('an add-on that names only an unknown parent is not an add-on', () => {
 
 // The stock reactor: a behavior of the parent with one more queue asks for the add-on (by tech alias) at the unit. The
 // second add-on puts such a behavior on the parent itself.
-function reactor({ link = 'AnyReactor', state = 'CompleteOnlyAtUnit', node = 'CRequirementCountUnit', parentBehavior } = {}) {
-  const attached = (id, extra) => entity('Unit', 'CUnit', id, { Attributes: [{ index: 'Structure', value: 1 }], AbilArray: links('Building'),
+function reactor({ structure = 1, link = 'AnyReactor', state = 'CompleteOnlyAtUnit', node = 'CRequirementCountUnit', parentBehavior } = {}) {
+  const attached = (id, extra) => entity('Unit', 'CUnit', id, { Attributes: [{ index: 'Structure', value: structure }], AbilArray: links('Building'),
     AddedOnArray: entries({ UnitLink: 'Workshop', ...extra }), AddOnOffsetX: 2.5, AddOnOffsetY: -0.5 })
   const first = attached('First', {}), second = attached('Second', { ParentBehaviorLink: parentBehavior })
   first.fields.TechAliasArray = entries('AnyReactor')
@@ -86,6 +86,10 @@ test('the queues an add-on opens come from the behavior that asks for it', () =>
   assert.equal(typeOf(cut, 'Second').addOn.lanes, undefined, 'the other add-on opens none')
   assert.equal(typeOf(cut, 'Workshop').lanes, 1, 'the base queue stays apart')
   assert.deepEqual(typeOf(reactor({ link: 'Second' }), 'Second').addOn.lanes, { Workshop: 1 }, 'named by its id')
+})
+
+test('a technical object attached to a structure is no add-on', () => {
+  assert.equal(typeOf(reactor({ structure: 0 }), 'First').addOn, undefined)
 })
 
 test('a behavior the add-on puts on its parent counts too', () => {

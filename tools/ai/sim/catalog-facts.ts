@@ -134,6 +134,11 @@ export type BattleValidator =
   { id: string; filters: string; subject?: 'caster' } |
   { id: string; behavior: string; count: number }
 export interface CatalogFacts {
+  /** What recipes ask of their own maker, by requirement, and the structures that give the behaviors asked for (local-sources.mjs). */
+  local?: {
+    needs: Record<string, { kind: 'unit' | 'behavior'; link: string; any?: true }[]>
+    sources: Record<string, { unit: string; via: 'self' | 'area' | 'build' | 'ability'; radius?: number; ability?: string; products?: string[]; power?: string; conditional?: true }[]>
+  }
   missingRequirements?: { maker: string; product: string; requirement: string }[]
   yards?: { maker: number; entry: number; prepare: string; place: string; requirement: string; placeGate: string
     readyAny?: number[]; readyAll?: number[]; support?: boolean; price: number[]; seconds: number; charge: string }[]
@@ -1201,7 +1206,8 @@ export function cutFacts(entities: Entity[], raceId?: string, owner?: OwnerEcono
     const parents = type.addOn.parents.filter(parent => builders.has(parent))
     const gains = parents.map(parent => [parent, addOnLanes(units.get(parent)!, units.get(type.id)!, behaviors, requirements, requirementNodes)] as const)
       .filter(([, count]) => count > 0)
-    if (parents.length) type.addOn = { ...type.addOn, parents, ...(gains.length && { lanes: Object.fromEntries(gains) }) }
+    // A technical object attached to steer a structure (its command priority) is no structure, so no add-on to order.
+    if (parents.length && type.structure) type.addOn = { ...type.addOn, parents, ...(gains.length && { lanes: Object.fromEntries(gains) }) }
     else delete type.addOn
   }
   const unsupportedCarriers = [...carrierMakers].filter(maker => !types[index.get(maker)!]!.makes.some(make => make.carrier))

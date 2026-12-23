@@ -9,6 +9,7 @@ import { yardTrainPreparation } from './yard-train.mjs'
 import { consistentPackageIdentity, fingerprintPackage } from './package-fingerprints.mjs'
 import { openQueueCasc, cascCatalogPackage } from './queue-casc.mjs'
 import { warpSourceFacts } from './warp-source-facts.mjs'
+import { localProduction } from './local-sources.mjs'
 import { verifyCampaignQueue } from './score-match-matrix.mjs'
 import { cutFacts, cutTechTargets, unitDurability, lifeArmorEffect, hasDefaultButton, literalWeaponEffectCandidate } from '../sim/catalog-facts.ts'
 import { modkit } from '../workspace.mjs'
@@ -40,7 +41,7 @@ const battleFields = {
   ...airFields,
   Upgrade: fields.Upgrade,
   Unit: [...airFields.Unit, 'LifeMax', 'LifeArmor', 'ShieldsMax', 'ShieldArmor', 'Radius', 'TechAliasArray',
-    'GlossaryStrongArray', 'GlossaryWeakArray', 'AIEvaluateAlias'],
+    'GlossaryStrongArray', 'GlossaryWeakArray', 'AIEvaluateAlias', 'AddedOnArray', 'AddOnOffsetX', 'AddOnOffsetY'],
   Abil: [...airFields.Abil, 'ValidatorArray', 'Type'],
   Weapon: [...airFields.Weapon, 'Effect', 'Period', 'Range', 'MinimumRange', 'DamagePoint', 'LegacyOptions'],
 }
@@ -60,6 +61,7 @@ const attackValidatorFields = new Set(['Compare', 'Range', 'Pathing', 'Value', '
   'Type', 'CombineArray', 'Behavior', 'BehaviorAlignment', 'ExcludeOriginPlayer', 'ExcludeCasterUnit',
   'RequireOriginPlayer', 'RequireCasterUnit', 'Negate'])
 const behaviorModification = new Set(['Modification'])
+const queueBehavior = new Set(['Modification', 'Requirements'])
 // Preserve the scalar expression, including nested links that are not part
 // of the numeric Amount returned by parseCatalogEntity.
 function accumulation(catalog, node, depth = 0) {
@@ -432,6 +434,15 @@ function productionEntities(catalog, selection, profiles, battle = false, comple
       entities.push(validator)
     }
   }
+  // The queues an add-on opens (cutFacts: addOnLanes). Only the count is kept: other modifications have readers of their own.
+  if (battle) for (const entity of entities) {
+    if (entity.typeId !== 'CBehaviorBuff') continue
+    const { Modification, Requirements } = readEntity('Behavior', entity.entityId, queueBehavior)?.fields ?? {}
+    if (!(Number(Modification?.QueueCount) > 0)) continue
+    entity.fields.Modification = { ...entity.fields.Modification, QueueCount: Modification.QueueCount }
+    entity.fields.Requirements = Requirements
+    if (typeof Requirements === 'string' && Requirements && Requirements !== '$Null') referencedRequirements.add(Requirements)
+  }
   const nodes = new Set()
   const requirementFields = new Set(['NodeArray'])
   const nodeFields = new Set(['OperandArray', 'Count', 'Link'])
@@ -693,6 +704,8 @@ try {
           if (caps.length) targets[race].productionCaps = caps
           const yards = preparedBuildings(resolved, targets[race])
           if (yards.length) targets[race].yards = yards
+          const local = localProduction(resolved, targets[race])
+          if (local) targets[race].local = local
           if (traceRequirements) {
             const { sources, upgradeAffected } = cutTechTargets(entities, race)
             const map = new Map(entities.map(e => [e.namespace + '/' + e.entityId, e.fields]))
