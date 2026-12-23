@@ -309,7 +309,7 @@ console.log('Loading mod dependencies and Galaxy declarations')
 const openSources=()=>new mk.Sc2DesktopContentSources({installationDirectory:installation,cascOnline:false,cachedMods:[],indexCaches:{s2:{data:false}},
  catalogMaxEntities:250_000,catalogExportMaxPageBytes:32*1024**2,
  documentsDirectory:work,battleNetCacheDirectory:work,sc2MapsCacheDirectory:work,
- sources:[{type:'mods',path:path.join(root,'mods')},{type:'mods',path:path.join(root,'../all-races-pvp-2')},{type:'mods',path:path.join(root,'../crossover-allraces/mods')}],
+ sources:[{type:'mods',path:path.join(root,'mods')},{type:'mods',path:path.join(root,'../crossover-allraces/mods')}],
  cacheDirectory:path.join(work,'cache'),indexCacheDirectory:path.join(work,'index')})
 let sources=openSources()
 let context

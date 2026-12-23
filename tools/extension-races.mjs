@@ -40,12 +40,13 @@ export async function discoverRaces(context, overrides, locales) {
     return {id,fields,value,override,nameKey:typeof fields.Name==='string' ? fields.Name : `Race/Name/${id}`}
   })
 
+  // A name the game answers from another language is not this locale's: English is used instead.
   const translations = new Map()
   for (const locale of locales) {
     const keys = [...new Set(candidates.filter(race=>!race.override.names?.[locale]?.trim()).map(race=>race.nameKey))]
     if (keys.length===0) continue
     const {strings} = await context.query({kind:'data.strings',keys,locales:[locale]})
-    translations.set(locale,new Map(strings.filter(({value})=>value.trim()).map(({key,value})=>[key,value])))
+    translations.set(locale,new Map(strings.filter(({value,fallback})=>!fallback&&value.trim()).map(({key,value})=>[key,value])))
   }
   const races = []
   for (const {id,fields,value,override,nameKey} of candidates) {
