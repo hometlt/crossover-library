@@ -11,7 +11,7 @@
       "id": "Gen",
       "value": 2,
       "icon": "Assets\\icons\\genetron-color.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Genetron",
         "ruRU": "Genetron"
@@ -21,7 +21,7 @@
       "id": "Xayi",
       "value": 3,
       "icon": "Assets\\icons\\xayid-color.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Xayid",
         "ruRU": "Xayid"
@@ -31,7 +31,7 @@
       "id": "Keir",
       "value": 4,
       "icon": "Assets\\icons\\keiron-color.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Keiron",
         "ruRU": "Keiron"
@@ -41,7 +41,7 @@
       "id": "UED",
       "value": 5,
       "icon": "Assets\\Icons\\ueds.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "UED",
         "ruRU": "UED"
@@ -51,7 +51,7 @@
       "id": "ZHBR",
       "value": 6,
       "icon": "Assets\\icons\\hybrid-color.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Hybrids",
         "ruRU": "Hybrids"
@@ -61,7 +61,7 @@
       "id": "UPLL",
       "value": 7,
       "icon": "Assets\\Icons\\upl.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "UPL",
         "ruRU": "UPL"
@@ -71,7 +71,7 @@
       "id": "Synd",
       "value": 8,
       "icon": "Assets\\Icons\\Synoid.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Synoid",
         "ruRU": "Synoid"
@@ -81,7 +81,7 @@
       "id": "TerU",
       "value": 9,
       "icon": "Assets\\Textures\\decal_terran_0050_02.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Umojan",
         "ruRU": "Umojan"
@@ -91,7 +91,7 @@
       "id": "PrTD",
       "value": 10,
       "icon": "Assets\\Icons\\taldarim-color.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Tal'Darim",
         "ruRU": "Tal'Darim"
@@ -101,7 +101,7 @@
       "id": "BWTe",
       "value": 11,
       "icon": "Assets\\Textures\\icon-1v1-BWTerran.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "BWTerran",
         "ruRU": "BWTerran"
@@ -111,7 +111,7 @@
       "id": "BWZe",
       "value": 12,
       "icon": "Assets\\Textures\\icon-1v1-BWZerg.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "BWZerg",
         "ruRU": "BWZerg"
@@ -121,7 +121,7 @@
       "id": "BWPr",
       "value": 13,
       "icon": "Assets\\Textures\\icon-1v1-BWProtoss.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "BWProtoss",
         "ruRU": "BWProtoss"
@@ -131,7 +131,7 @@
       "id": "Terr",
       "value": 14,
       "icon": "Assets\\Textures\\ui_glues_help_armyicon_terran.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Terran",
         "ruRU": "Terran"
@@ -141,7 +141,7 @@
       "id": "Zerg",
       "value": 15,
       "icon": "Assets\\Textures\\ui_glues_help_armyicon_zerg.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Zerg",
         "ruRU": "Zerg"
@@ -151,7 +151,7 @@
       "id": "Prot",
       "value": 16,
       "icon": "Assets\\Textures\\ui_glues_help_armyicon_protoss.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Protoss",
         "ruRU": "Protoss"
@@ -161,7 +161,7 @@
       "id": "Dragon",
       "value": 18,
       "icon": "Assets\\UI\\lobbyrace-dragon.dds",
-      "startingWorkers": 8,
+      "startingWorkers": 12,
       "names": {
         "enUS": "Dragon",
         "ruRU": "Dragon"
@@ -171,6 +171,7 @@
       "id": "Luxoria",
       "value": 19,
       "icon": "Assets\\Icons\\Luxoria\\Lux_Icon.dds",
+      "startingWorkers": 12,
       "names": {
         "deDE": "Luxoria",
         "enGB": "Luxoria",
@@ -192,7 +193,8 @@
   "overlays": [
     {
       "file": "ued-ai.json",
-      "race": "UED"
+      "race": "UED",
+      "unless": "Base.SC2Data/TriggerLibs/Vise/Vise.galaxy"
     }
   ],
   "strings": {

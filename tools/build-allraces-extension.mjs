@@ -93,6 +93,8 @@ async function prepareExtension(){
  configureRaces(model,config.races)
  for(const overlay of config.overlays??[]){
   if(overlay.race&&!config.races.some(race=>race.id===overlay.race))continue
+  // ViseAI plays the race from its melee profile; a second controller would compete for the same units.
+  if(overlay.unless&&await context.locate(overlay.unless))continue
   const data=JSON.parse(await readFile(path.resolve(path.dirname(configPath),overlay.file),'utf8'))
   for(const [key,element]of Object.entries(data.elements)){
    assert(!model.elements[key],`Overlay would replace ${key}`)
