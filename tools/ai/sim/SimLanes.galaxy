@@ -1,0 +1,176 @@
+// Parallel training lanes of a structure, put into the bench by production-lanes.ts for factions that have any.
+// The queue of SimEconomy is the first lane and keeps its code. Every further lane is a record here holding one order in
+// production; to pay for it, advance it or finish it, the record changes places with the first lane and the same code
+// runs. A sum over the first lane and the records is therefore the same during the exchange.
+const int SimLane_Room = 64;
+int SimLane_Total;
+int[64] SimLane_At;
+int[64] SimLane_Queue;
+int[64] SimLane_Type;
+int[64] SimLane_Entry;
+int[64] SimLane_Timer;
+int[64] SimLane_Batch;
+int[64] SimLane_BatchFood;
+
+// Lanes beyond the first one.
+int SimLane_Own(int type) {
+// INSERT LANE FACTS
+    return 0;
+}
+int SimLane_Extra(int uid) { return SimLane_Own(SimEco_Type[uid]); }
+int SimLane_First(int uid) {
+    int i;
+    for (i = 0; i < SimLane_Total; i += 1) {
+        if (SimLane_At[i] == uid + 1) { return i; }
+    }
+    return -1;
+}
+int SimLane_Busy(int uid) {
+    int i;
+    int count;
+    count = 0;
+    for (i = 0; i < SimLane_Total; i += 1) {
+        if (SimLane_At[i] == uid + 1) { count += SimLane_Queue[i]; }
+    }
+    return count;
+}
+bool SimLane_Has(int uid, int type) {
+    int i;
+    for (i = 0; i < SimLane_Total; i += 1) {
+        if (SimLane_At[i] == uid + 1 && SimLane_Queue[i] > 0 && SimLane_Type[i] == type) { return true; }
+    }
+    return false;
+}
+int SimLane_Making(int uid) {
+    if (SimLane_First(uid) < 0) { return 0; }
+    return SimLane_Type[SimLane_First(uid)];
+}
+int SimLane_Remaining(int uid) {
+    if (SimLane_First(uid) < 0) { return 0; }
+    return (SimLane_Timer[SimLane_First(uid)] + SimEco_Loops - 1) / SimEco_Loops;
+}
+int SimLane_Units(int player, int type) {
+    int i;
+    int count;
+    count = 0;
+    for (i = 0; i < SimLane_Total; i += 1) {
+        if (SimLane_At[i] > 0 && SimEco_Owner[SimLane_At[i] - 1] == player && SimLane_Type[i] == type) { count += SimLane_Queue[i] * SimLane_Batch[i]; }
+    }
+    return count;
+}
+int SimLane_Food(int player) {
+    int i;
+    int food;
+    int used;
+    used = 0;
+    for (i = 0; i < SimLane_Total; i += 1) {
+        if (SimLane_At[i] == 0 || SimLane_Queue[i] == 0 || SimEco_Owner[SimLane_At[i] - 1] != player) { continue; }
+        food = libCCAI_port_TypeFood(SimLane_Type[i]);
+        if (SimLane_Batch[i] > 1) { food = SimLane_BatchFood[i]; }
+        if (food < 0) { used -= food * SimLane_Queue[i]; }
+    }
+    return used;
+}
+void SimLane_Swap(int uid, int lane) {
+    int held;
+    held = SimEco_Queue[uid];
+    SimEco_Queue[uid] = SimLane_Queue[lane];
+    SimLane_Queue[lane] = held;
+    held = SimEco_QueueType[uid];
+    SimEco_QueueType[uid] = SimLane_Type[lane];
+    SimLane_Type[lane] = held;
+    held = SimEco_QueueEntry[uid];
+    SimEco_QueueEntry[uid] = SimLane_Entry[lane];
+    SimLane_Entry[lane] = held;
+    held = SimEco_QueueTimer[uid];
+    SimEco_QueueTimer[uid] = SimLane_Timer[lane];
+    SimLane_Timer[lane] = held;
+    held = SimEco_BatchSize[uid];
+    SimEco_BatchSize[uid] = SimLane_Batch[lane];
+    SimLane_Batch[lane] = held;
+    held = SimEco_BatchFood[uid];
+    SimEco_BatchFood[uid] = SimLane_BatchFood[lane];
+    SimLane_BatchFood[lane] = held;
+}
+// An empty record for this structure, or -1. The records of a lost structure are used again.
+int SimLane_Take(int uid) {
+    int i;
+    for (i = 0; i < SimLane_Total; i += 1) {
+        if (SimLane_At[i] == 0 || SimEco_Owner[SimLane_At[i] - 1] < 0) { break; }
+    }
+    if (i >= SimLane_Room) { return -1; }
+    if (i == SimLane_Total) { SimLane_Total += 1; }
+    SimLane_At[i] = uid + 1;
+    SimLane_Queue[i] = 0;
+    SimLane_Type[i] = 0;
+    SimLane_Entry[i] = 0;
+    SimLane_Timer[i] = 0;
+    SimLane_Batch[i] = 1;
+    SimLane_BatchFood[i] = 0;
+    return i;
+}
+// At work with a lane to spare, as in EnginePortSC2: lanes are counted, not places in the waiting queue.
+bool SimLane_Open(int uid) {
+    int used;
+    used = SimEco_Queue[uid] + SimLane_Busy(uid);
+    return used > 0 && used <= SimLane_Extra(uid) && SimEco_Ready[uid] && SimEco_Act[uid] == SimEco_ACT_Idle;
+}
+// BEGIN lane orders
+// The first lane when it is free or no other one is.
+bool libCCAI_port_OrderTrainRecipe(int uid, int type, int maker, int entry) {
+    int lane;
+    bool done;
+    lane = -1;
+    if (SimEco_Queue[uid] > 0 && SimLane_Open(uid)) { lane = SimLane_Take(uid); }
+    if (lane < 0) { return SimLane_Order(uid, type, maker, entry); }
+    SimLane_Swap(uid, lane);
+    done = SimLane_Order(uid, type, maker, entry);
+    SimLane_Swap(uid, lane);
+    if (!done) { SimLane_At[lane] = 0; }
+    return done;
+}
+// END lane orders
+// BEGIN lane steps
+// One step of all lanes; false when the structure is used up or has to wait for a free unit slot.
+bool SimLane_Steps(int u, int type, int loops) {
+    int i;
+    int left;
+    bool going;
+    going = SimLane_Front(u, type, loops);
+    if (!going && SimEco_Owner[u] < 0) { return false; }
+    left = SimLane_Extra(u);
+    for (i = 0; i < SimLane_Total; i += 1) {
+        if (SimLane_At[i] != u + 1) { continue; }
+        if (left <= 0) {
+            // Its lane is gone with what opened it: the order waits for the first one.
+            if (SimEco_Queue[u] == 0) {
+                SimLane_Swap(u, i);
+                SimLane_At[i] = 0;
+            }
+            continue;
+        }
+        left -= 1;
+        SimLane_Swap(u, i);
+        if (!SimLane_Front(u, type, loops)) { going = false; }
+        SimLane_Swap(u, i);
+        if (SimLane_Queue[i] == 0) {
+            SimLane_At[i] = 0;
+            left += 1;
+        }
+    }
+    // A waiting order takes a free lane.
+    if (left > 0 && SimEco_Queue[u] > 1) {
+        i = SimLane_Take(u);
+        if (i >= 0) {
+            SimLane_Queue[i] = 1;
+            SimLane_Type[i] = SimEco_QueueType[u];
+            SimLane_Entry[i] = SimEco_QueueEntry[u];
+            SimLane_Batch[i] = SimEco_BatchSize[u];
+            SimLane_BatchFood[i] = SimEco_BatchFood[u];
+            SimLane_Timer[i] = Sim_TrainLoops(type, SimEco_QueueEntry[u]);
+            SimEco_Queue[u] = SimEco_Queue[u] - 1;
+        }
+    }
+    return going;
+}
+// END lane steps

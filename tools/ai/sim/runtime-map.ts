@@ -30,6 +30,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cutFacts, type CatalogFacts } from './catalog-facts.ts'
 import { catalogueRoute, completeUnitGate, morphPrice, productionMorphs } from './morph-catalog.mts'
+import { extraLanes, lanesPort } from './production-lanes.ts'
 import { MODKIT_ROOT } from '../workspace.mjs'
 
 const MODDING = `${MODKIT_ROOT}/`
@@ -988,6 +989,9 @@ int Sim_ProductionSite(int site, int field) {
 }
 `
   }
+  // Last, over every other rewrite of the queue. Nothing changes for a faction without parallel lanes.
+  if (campaign?.production) ({ source: simulatedPort, access: technologySource } =
+    lanesPort(simulatedPort, technologySource, autonomous!, () => galaxy('sim/SimLanes.galaxy')))
   const accessorsSource = commonAccess + strategyAccess + (campaign && !campaign.technology ? CAMPAIGN_ACCESSOR : '') +
     (campaign?.openingHallFood ? OPENING_SUPPLY_ACCESSORS : '') +
     technologySource
@@ -3093,6 +3097,8 @@ function productionMorphPort(source: string, facts: CatalogFacts) {
   assert.ok(source.indexOf('bool SimEco_QueueRecipe(') >= 0 &&
     source.indexOf(queueGuard) > source.indexOf('bool SimEco_QueueRecipe(') &&
     source.indexOf(queueGuard) < source.indexOf('bool libCCAI_port_OrderTrainRecipe('), 'Guard outside training queue')
+  // A checkout with other line ends would silently lose the step that finishes a morph.
+  assert.ok(source.includes('if (SimEco_Queue[u] > 0) {\n            SimEco_QueueTimer[u]'), 'Missing the queue step of SimEconomy (line ends?)')
   return source
     .replace('int SimEco_UnitTotal;', 'const int SimMorph_Active = 7;\nint SimEco_UnitTotal;')
     .replace('int libCCAI_port_TypeBase(int type) { return type; }', '')
@@ -3571,8 +3577,11 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
   }
   for (let second = 1; second <= 600; second++) advanceSecond(second)
   for (const uid of pending) pay(facts.types[field(uid, 0)]!.cost)
+  const lanes = extraLanes(facts).length ? 64 : 0
+  for (let lane = 0; lane < lanes; lane++) if (read(lane, 57)) pay(facts.types[read(lane, 56)]!.cost, read(lane, 57))
   for (let uid = 0; uid < total; uid++) {
-    if (read(uid, 3)) pay(facts.types[field(uid, 2)]!.cost, read(uid, 3) * read(uid, 7))
+    const first = read(uid, 3) - (lanes ? read(uid, 58) : 0)
+    if (first) pay(facts.types[field(uid, 2)]!.cost, first * read(uid, 7))
     if (read(uid, 5)) pay(facts.types[facts.types[field(uid, 0)]!.makes[read(uid, 6)]!.product]!.cost)
   }
   // A laboratory can finish its study and then morph while keeping the same uid.
@@ -4013,7 +4022,7 @@ async function technologyCampaign(input: string, output: string, ids: string[], 
     { economySites, mineralsPerPatch, terrainSha256: hash(productionTerrain(economySites, mineralsPerPatch)) }
   writeFileSync(output, JSON.stringify({ scenario, runtimeInputs, ...siteRecord, ...(chain && { chain }),
     ...(production && { morphCatalogSha256: hash(readFileSync(join(here, 'morph-catalog.mts'))),
-      studyPeriod, galaxyFiles: Object.keys(source) }),
+      lanesSha256: hash(readFileSync(join(here, 'production-lanes.ts'))), studyPeriod, galaxyFiles: Object.keys(source) }),
     catalogueSha256: hash(bytes), kernelSha256: hash(wasm),
     galaxySha256: hash(JSON.stringify(source)), runnerSha256, product, rows }, null, 2) + '\n', { flag: 'wx' })
   if (rows.some(row => row.status !== 'passed')) process.exitCode = 1

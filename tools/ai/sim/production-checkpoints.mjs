@@ -588,7 +588,7 @@ export function verifyRoster(rows, expected, read = name => readFileSync(new URL
     assert.ok(Array.isArray(galaxyFiles) && galaxyFiles.every(f =>
       /^(?:sim\/)?[A-Za-z0-9_]+\.galaxy$/u.test(f) || f === 'tactics/Upgrades.galaxy'))
     assert.deepEqual(galaxyFiles, [...new Set(galaxyFiles)].sort((a, b) => a.localeCompare(b)))
-    const core = galaxyFiles.filter(f => f !== 'sim/SimBuilderCall.galaxy' && f !== 'sim/SimProductionMorph.galaxy')
+    const core = galaxyFiles.filter(f => !['sim/SimBuilderCall.galaxy', 'sim/SimProductionMorph.galaxy', 'sim/SimLanes.galaxy'].includes(f))
     for (const f of ['Army.galaxy', 'Economy.galaxy', 'sim/SimProduction.galaxy']) assert.ok(core.includes(f), f)
     const sources = Object.fromEntries(galaxyFiles.map(f => [f, read(f).toString()]))
     assert.equal(hash(JSON.stringify(sources)), galaxySha256, 'Different Galaxy sources for ' + race)
@@ -600,6 +600,7 @@ export function verifyRoster(rows, expected, read = name => readFileSync(new URL
   const { galaxySha256: coreSha256, ...shared } = commonProductionInputs(common)
   assert.equal(shared.runnerSha256, hash(read('sim/runtime-map.ts')))
   assert.equal(shared.morphCatalogSha256, hash(read('sim/morph-catalog.mts')))
+  if (shared.lanesSha256 !== undefined) assert.equal(shared.lanesSha256, hash(read('sim/production-lanes.ts')))
   return { ...shared, coreSha256, sourceSets: Object.fromEntries(groups) }
 }
 
