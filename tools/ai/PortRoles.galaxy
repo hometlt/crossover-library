@@ -50,6 +50,7 @@ const int libCCAI_COND_Behavior = 4;
 //   bool libCCAI_port_TrainOpen(int uid)                      idle or a spare parallel training lane
 //   bool libCCAI_port_TrainStarted(int uid)                   the latest training request appears in production
 //   int  libCCAI_port_TrainLanes(int uid)                     simultaneous training lanes (at least one)
+//   int  libCCAI_port_AddonLanes(int type, int addon)       queues the add-on opens at a structure of this type, 0 when the data names none
 //   bool libCCAI_port_TrainHas(int uid, int type)           a product in any lane or deferred order
 //   bool libCCAI_port_TrainRecipeReady(int uid, int maker, int entry)   the command has charge and no cooldown
 //   bool libCCAI_port_TrainRecipeCheck(int uid, int maker, int entry, bool recordStarvation)   optionally omit charge demand

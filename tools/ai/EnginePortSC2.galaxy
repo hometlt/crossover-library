@@ -3943,6 +3943,48 @@ void libCCAI_port_ReadConds(int m) {
         libCCAI_port_CondTotal[m] += 1;
     }
 }
+// The queues an add-on opens at a structure, read from the data before it stands (PortRoles: AddonLanes): a behaviour of
+// the structure with more queues that asks for this add-on attached to it (the stock reactor), or one the add-on puts on
+// the structure. A requirement of any other shape is read as none.
+int libCCAI_port_BehaviorQueues(string behavior) {
+    if (behavior == null || behavior == "" || !CatalogEntryIsValid(c_gameCatalogBehavior, behavior) ||
+        !CatalogFieldExists(CatalogEntryScope(c_gameCatalogBehavior, behavior), "Modification")) { return 0; }
+    return MaxI(0, StringToInt(CatalogFieldValueGet(c_gameCatalogBehavior, behavior, "Modification.QueueCount", c_playerAny)));
+}
+int libCCAI_port_AddonLanes(int type, int addon) {
+    int i;
+    int n;
+    int queues;
+    int lanes;
+    string name;
+    string link;
+    string node;
+    if (!libCCAI_port_TypeKnown(type) || !libCCAI_port_TypeKnown(addon)) { return 0; }
+    lanes = 0;
+    name = libCCAI_port_TypeName[type];
+    n = CatalogFieldValueCount(c_gameCatalogUnit, name, "BehaviorArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        link = CatalogFieldValueGet(c_gameCatalogUnit, name, "BehaviorArray[" + IntToString(i) + "].Link", c_playerAny);
+        queues = libCCAI_port_BehaviorQueues(link);
+        if (queues == 0) { continue; }
+        node = CatalogFieldValueGet(c_gameCatalogBehavior, link, "Requirements", c_playerAny);
+        if (node == null || node == "" || !CatalogEntryIsValid(c_gameCatalogRequirement, node)) { continue; }
+        node = CatalogFieldValueGet(c_gameCatalogRequirement, node, "NodeArray[Use].Link", c_playerAny);
+        if (node == null || node == "" || !CatalogEntryIsValid(c_gameCatalogRequirementNode, node) ||
+            CatalogEntryClass(c_gameCatalogRequirementNode, node) != c_classIdCRequirementCountUnit ||
+            StringFind(CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.State", c_playerAny), "AtUnit", c_stringCase) <= 0) { continue; }
+        if (libCCAI_port_NameIs(libCCAI_port_TypeName[addon], CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.Link", c_playerAny))) { lanes += queues; }
+    }
+    link = libCCAI_port_TypeName[addon];
+    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, link), "AddedOnArray")) { return lanes; }
+    n = CatalogFieldValueCount(c_gameCatalogUnit, link, "AddedOnArray", c_playerAny);
+    for (i = 0; i < n; i += 1) {
+        node = "AddedOnArray[" + IntToString(i) + "].";
+        if (CatalogFieldValueGet(c_gameCatalogUnit, link, node + "UnitLink", c_playerAny) != name) { continue; }
+        lanes += libCCAI_port_BehaviorQueues(CatalogFieldValueGet(c_gameCatalogUnit, link, node + "ParentBehaviorLink", c_playerAny));
+    }
+    return lanes;
+}
 int libCCAI_port_MakeConds(int type, int entry) {
     int m;
     m = libCCAI_port_MakeAt(type, entry);

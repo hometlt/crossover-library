@@ -131,6 +131,7 @@ bool libCCAI_port_UnitIdle(int uid) { return SimEco_Parent[uid] <= 0 && SimEco_A
 int libCCAI_port_UnitQueue(int uid) { return SimEco_Queue[uid]; }
 bool libCCAI_port_TrainStarted(int uid) { return libCCAI_port_UnitQueue(uid) > 0; }
 int libCCAI_port_TrainLanes(int uid) { return 1; }
+int libCCAI_port_AddonLanes(int type, int addon) { return 0; }
 bool libCCAI_port_TrainRecipeCheck(int uid, int maker, int entry, bool recordStarvation) { return true; }
 bool libCCAI_port_TrainRecipeReady(int uid, int maker, int entry) {
     return libCCAI_port_TrainRecipeCheck(uid, maker, entry, true);

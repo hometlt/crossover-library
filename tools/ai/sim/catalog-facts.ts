@@ -87,8 +87,7 @@ export interface TypeFacts {
   spawn?: { product: number; count: number; start: number; max: number; period: number; requirement?: string }
   /**
    * Parallel production queues the unit's own queue abilities open (CAbilQueue.QueueCount, summed). Absent without one.
-   * A queue a behavior adds later (an attached add-on) is not in this number: the data of that behavior is not readable
-   * from every catalog dump, so the added count is left to the profile or to the live unit.
+   * The queues an attached add-on opens are in `addOn.lanes` of that add-on, not here.
    */
   lanes?: number
   /**
@@ -96,7 +95,8 @@ export interface TypeFacts {
    * that share one attachment point (the same footprint offset), and `role` says what the data shows it does:
    * 'technology' when it has abilities of its own (research, training), 'passive' when it has none.
    */
-  addOn?: { parents: string[]; slot: string; role: 'technology' | 'passive' }
+  // `lanes`: queues the add-on opens at a parent, by parent id (addOnLanes); absent when the data names none.
+  addOn?: { parents: string[]; slot: string; role: 'technology' | 'passive'; lanes?: Record<string, number> }
 }
 
 /**
@@ -596,6 +596,30 @@ export function literalWeaponEffectCandidate(weapon: string, effect: unknown) {
 
 // The quiet economy counts a maker's own spawned units, including a unit still training,
 // and does not apply temporary effects. Resolve only gates described by those two facts.
+/**
+ * Production queues an add-on opens at its parent. Two routes in the data: the parent carries a behavior with
+ * Modification.QueueCount whose requirement is that add-on attached to it (the stock reactor), or the add-on puts such
+ * a behavior on the parent (AddedOnArray.ParentBehaviorLink). A requirement of any other shape counts as none.
+ */
+function addOnLanes(parent: Entity, addOn: Entity, behaviors: Map<string, Entity>, requirements: Map<string, Entity>, nodes: Map<string, Entity>) {
+  const names = new Set([addOn.entityId, ...list(addOn.fields.TechAliasArray).map(({ value }) => value)])
+  const queues = (link: unknown) => {
+    const count = Number(typeof link === 'string' ? behaviors.get(link)?.fields.Modification?.QueueCount ?? 0 : 0)
+    return Number.isSafeInteger(count) && count > 0 ? count : 0
+  }
+  let lanes = 0
+  for (const { value } of list(parent.fields.BehaviorArray)) {
+    const root = list(requirements.get(behaviors.get(value?.Link)?.fields.Requirements)?.fields.NodeArray).find(entry => entry.index === 'Use')?.value?.Link
+    const node = nodes.get(root)
+    if (node?.typeId === 'CRequirementCountUnit' && String(node.fields.Count?.State).endsWith('AtUnit') &&
+        names.has(node.fields.Count?.Link)) lanes += queues(value?.Link)
+  }
+  for (const { value } of list(addOn.fields.AddedOnArray)) {
+    if (value?.UnitLink === parent.entityId) lanes += queues(value.ParentBehaviorLink)
+  }
+  return lanes
+}
+
 function quietSpawnLimit(requirement: Entity | undefined, nodes: Map<string, Entity>, product: string, owner: Entity) {
   const root = list(requirement?.fields.NodeArray).find(entry => entry.index === 'Use')?.value?.Link
   if (typeof root !== 'string' || !root) return null
@@ -1175,7 +1199,9 @@ export function cutFacts(entities: Entity[], raceId?: string, owner?: OwnerEcono
     if (!type.addOn) continue
     const builders = new Set(types.filter(maker => maker.makes.some(make => make.kind === 'build' && types[make.product] === type)).map(maker => maker.id))
     const parents = type.addOn.parents.filter(parent => builders.has(parent))
-    if (parents.length) type.addOn = { ...type.addOn, parents }
+    const gains = parents.map(parent => [parent, addOnLanes(units.get(parent)!, units.get(type.id)!, behaviors, requirements, requirementNodes)] as const)
+      .filter(([, count]) => count > 0)
+    if (parents.length) type.addOn = { ...type.addOn, parents, ...(gains.length && { lanes: Object.fromEntries(gains) }) }
     else delete type.addOn
   }
   const unsupportedCarriers = [...carrierMakers].filter(maker => !types[index.get(maker)!]!.makes.some(make => make.carrier))

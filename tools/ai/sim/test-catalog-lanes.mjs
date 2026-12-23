@@ -59,3 +59,42 @@ test('add-ons that share an attachment point are grouped, so several points mean
 test('an add-on that names only an unknown parent is not an add-on', () => {
   assert.equal(typeOf(facts({ orphan: true }), 'SideAddOn').addOn, undefined)
 })
+
+// The stock reactor: a behavior of the parent with one more queue asks for the add-on (by tech alias) at the unit. The
+// second add-on puts such a behavior on the parent itself.
+function reactor({ link = 'AnyReactor', state = 'CompleteOnlyAtUnit', node = 'CRequirementCountUnit', parentBehavior } = {}) {
+  const attached = (id, extra) => entity('Unit', 'CUnit', id, { Attributes: [{ index: 'Structure', value: 1 }], AbilArray: links('Building'),
+    AddedOnArray: entries({ UnitLink: 'Workshop', ...extra }), AddOnOffsetX: 2.5, AddOnOffsetY: -0.5 })
+  const first = attached('First', {}), second = attached('Second', { ParentBehaviorLink: parentBehavior })
+  first.fields.TechAliasArray = entries('AnyReactor')
+  return cutFacts([
+    entity('Race', 'CRace', 'ExampleRace', { StartingUnitArray: entries({ Unit: 'Workshop', Count: 1 }) }),
+    entity('Unit', 'CUnit', 'Workshop', { Attributes: [{ index: 'Structure', value: 1 }], AbilArray: links('Queue', 'AddOns'), BehaviorArray: links('Burning', 'MoreQueues') }),
+    first, second, entity('Abil', 'CAbilQueue', 'Queue', { QueueCount: 1 }),
+    entity('Behavior', 'CBehaviorBuff', 'Burning', {}),
+    entity('Behavior', 'CBehaviorBuff', 'MoreQueues', { Requirements: 'HaveReactor', Modification: { QueueCount: 1, QueueSize: 3 } }),
+    entity('Behavior', 'CBehaviorBuff', 'TwoQueues', { Modification: { QueueCount: 2 } }),
+    entity('Requirement', 'CRequirement', 'HaveReactor', { NodeArray: [{ index: 'Use', value: { Link: 'Node' } }] }),
+    entity('RequirementNode', node, 'Node', { Count: { Link: link, State: state } }),
+    entity('Abil', 'CAbilBuild', 'AddOns', { Type: 'AddOn', InfoArray: [{ index: 'Build1', value: { Unit: 'First', Time: 36 } }, { index: 'Build2', value: { Unit: 'Second', Time: 18 } }] }),
+  ], 'ExampleRace')
+}
+
+test('the queues an add-on opens come from the behavior that asks for it', () => {
+  const cut = reactor()
+  assert.deepEqual(typeOf(cut, 'First').addOn.lanes, { Workshop: 1 })
+  assert.equal(typeOf(cut, 'Second').addOn.lanes, undefined, 'the other add-on opens none')
+  assert.equal(typeOf(cut, 'Workshop').lanes, 1, 'the base queue stays apart')
+  assert.deepEqual(typeOf(reactor({ link: 'Second' }), 'Second').addOn.lanes, { Workshop: 1 }, 'named by its id')
+})
+
+test('a behavior the add-on puts on its parent counts too', () => {
+  assert.deepEqual(typeOf(reactor({ parentBehavior: 'TwoQueues' }), 'Second').addOn.lanes, { Workshop: 2 })
+  assert.equal(typeOf(reactor({ parentBehavior: 'Burning' }), 'Second').addOn.lanes, undefined)
+})
+
+test('a requirement of another shape opens nothing', () => {
+  for (const other of [{ state: 'CompleteOnly' }, { node: 'CRequirementCountUpgrade' }, { link: 'Elsewhere' }]) {
+    assert.equal(typeOf(reactor(other), 'First').addOn.lanes, undefined, JSON.stringify(other))
+  }
+})
