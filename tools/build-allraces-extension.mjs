@@ -282,6 +282,12 @@ async function embedPvp2Data(context){
   files.set('documentinfo',{path:'DocumentInfo',bytes:Buffer.from(documentWithDependencies(await read('DocumentInfo'),finalDependencies))})
   files.set('documentheader',{path:'DocumentHeader',bytes:Buffer.from(mk.replaceDocumentHeaderDependencies(extensionHeader,finalDependencies))})
   embeddedFiles=[...files.values()]
+  for(const file of extensionMembers){
+   if(!/^[a-z]{2}[A-Z]{2}\.SC2Data\/LocalizedData\/GameStrings\.txt$/iu.test(file.path))continue
+   const merged=mk.parseSc2Strings((files.get(file.path.toLowerCase())?.bytes??Buffer.alloc(0)).toString('utf8'))
+   for(const [key,value] of mk.parseSc2Strings(file.bytes.toString('utf8')))
+    if(/^Attribute\d+\//u.test(key))assert.equal(merged.get(key),value,`Lobby string lost in the merge: ${file.path} ${key}`)
+  }
   assert.deepEqual(mk.documentInfoDependencies(mk.parseDocumentInfo(files.get('documentinfo').bytes.toString('utf8'))),finalDependencies)
   assert.deepEqual(mk.parseDocumentHeader(files.get('documentheader').bytes).dependencies,finalDependencies)
 
@@ -298,11 +304,12 @@ async function embedPvp2Data(context){
  } finally {await archive.close()}
 }
 console.log('Loading mod dependencies and Galaxy declarations')
-const sources=new mk.Sc2DesktopContentSources({installationDirectory:installation,cascOnline:false,cachedMods:[],indexCaches:{s2:{data:false}},
+const openSources=()=>new mk.Sc2DesktopContentSources({installationDirectory:installation,cascOnline:false,cachedMods:[],indexCaches:{s2:{data:false}},
  catalogMaxEntities:250_000,catalogExportMaxPageBytes:32*1024**2,
  documentsDirectory:work,battleNetCacheDirectory:work,sc2MapsCacheDirectory:work,
  sources:[{type:'mods',path:path.join(root,'mods')},{type:'mods',path:path.join(root,'../all-races-pvp-2')},{type:'mods',path:path.join(root,'../crossover-allraces/mods')}],
  cacheDirectory:path.join(work,'cache'),indexCacheDirectory:path.join(work,'index')})
+let sources=openSources()
 let context
 const report={config:configPath,source,output,work,dependencies:config.dependencies}
 try{
@@ -334,6 +341,9 @@ try{
  report.layers=context.layers.map(({sourcePath,role})=>({sourcePath,role}))
  if(embedData){
   await context.dispose()
+  // The stage has changed since it was first read. Fresh sources keep stale listings and bytes out of the merge.
+  await sources.dispose()
+  sources=openSources()
   context=await sources.openModContext({schemaVersion:1,target:stage,locales:mk.SC2_LOCALES.map(({id})=>id)})
   assert.deepEqual(context.unresolved,[],'Unresolved merge dependencies')
   report.embedded=await embedPvp2Data(context)
