@@ -2185,6 +2185,8 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
             // branch of an "or"); the engine has the last word when the order is given.
             missing = true;
             if (kind == libCCAI_COND_Have) {
+                // A shape this very maker lacks and another one has: that one makes it, nothing is got for it here.
+                if (uid >= 0 && libCCAI_port_CondMet(player, -1, type, entry, i)) { return false; }
                 if (form > 0 && form != what) {
                     morph = libCCAI_gf_TechStructureMorph(player, form, keep, count);
                     if (morph < 0) { return true; }

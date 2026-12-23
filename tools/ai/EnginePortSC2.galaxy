@@ -3684,11 +3684,14 @@ bool libCCAI_port_SeenFlies(int index) { return libCCAI_port_SeenFliesOf[index];
 //   COND_Attached  the maker itself has an add-on of a type attached (a count "at unit");
 //   COND_Upgrade   an upgrade is researched;
 //   COND_Behavior  the maker carries a behaviour (a buff a structure nearby gives).
+// A count "at unit" can also name the shape the maker itself has to have (a Garrison changed into a SuperGarrison). It
+// is kept as CondForm: the core sees COND_Have of that shape and gets it, CondMet looks at the maker alone.
 // A new kind of condition is one more branch here (reading and CondMet) and one in the core's
 // TechDo (what to do about it); nothing else knows the kinds.
 // The first branch of an Or supplies the build plan. A simple completed-unit or completed-upgrade
 // branch can also satisfy it. Nested expressions and negation remain the engine's responsibility.
 // Counts above one are read as one. The core verifies whether issued orders actually start.
+const int libCCAI_port_CondForm = 5;
 bool[4096] libCCAI_port_CondRead;
 int[4096] libCCAI_port_CondTotal;
 int[16384] libCCAI_port_CondKindOf;
@@ -3931,6 +3934,13 @@ void libCCAI_port_ReadConds(int m) {
                 for (k = libCCAI_port_MakeFirst[owner]; k < last; k += 1) {
                     if (libCCAI_port_MakeKindOf[k] == libCCAI_MAKE_Attach && libCCAI_port_NameIs(libCCAI_port_TypeName[libCCAI_port_MakeProductOf[k]], link)) { what = libCCAI_port_MakeProductOf[k]; break; }
                 }
+                if (what == 0) {
+                    k = libCCAI_port_TypeByLink(link);
+                    if (k != 0 && libCCAI_port_TypeBase(k) == libCCAI_port_TypeBase(owner)) {
+                        kind = libCCAI_port_CondForm;
+                        what = k;
+                    }
+                }
             }
             else { what = libCCAI_port_TypeByLink(link); }
         }
@@ -3996,6 +4006,7 @@ int libCCAI_port_MakeCondKind(int type, int entry, int index) {
     int m;
     m = libCCAI_port_MakeAt(type, entry);
     if (m < 0 || index < 0 || index >= libCCAI_port_MakeConds(type, entry)) { return 0; }
+    if (libCCAI_port_CondKindOf[m * 4 + index] == libCCAI_port_CondForm) { return libCCAI_COND_Have; }
     return libCCAI_port_CondKindOf[m * 4 + index];
 }
 int libCCAI_port_MakeCondWhat(int player, int type, int entry, int index) {
@@ -4005,7 +4016,7 @@ int libCCAI_port_MakeCondWhat(int player, int type, int entry, int index) {
     // A behaviour: the structure that gives it. A unit to have: the type its shape is counted as
     // (a requirement may name the shape a structure takes when it is finished).
     if (libCCAI_port_CondKindOf[m * 4 + index] == libCCAI_COND_Behavior) { return libCCAI_port_GiverOf(player, libCCAI_port_MakeOwnerOf[m], libCCAI_port_CondNameOf[m * 4 + index]); }
-    if (libCCAI_port_CondKindOf[m * 4 + index] == libCCAI_COND_Have) { return libCCAI_port_TypeBase(libCCAI_port_CondWhatOf[m * 4 + index]); }
+    if (libCCAI_port_MakeCondKind(type, entry, index) == libCCAI_COND_Have) { return libCCAI_port_TypeBase(libCCAI_port_CondWhatOf[m * 4 + index]); }
     return libCCAI_port_CondWhatOf[m * 4 + index];
 }
 // The very shape a "have a unit" condition names (MakeCondWhat gives the type it is counted as):
@@ -4014,7 +4025,7 @@ int libCCAI_port_MakeCondForm(int type, int entry, int index) {
     int m;
     m = libCCAI_port_MakeAt(type, entry);
     if (m < 0 || index < 0 || index >= libCCAI_port_MakeConds(type, entry)) { return 0; }
-    if (libCCAI_port_CondKindOf[m * 4 + index] != libCCAI_COND_Have) { return 0; }
+    if (libCCAI_port_MakeCondKind(type, entry, index) != libCCAI_COND_Have) { return 0; }
     return libCCAI_port_CondWhatOf[m * 4 + index];
 }
 // An exact unit form from an OR branch. Zero ends the list; -1 skips an unresolved or non-unit branch.
@@ -4310,7 +4321,11 @@ bool libCCAI_port_CondLeafMet(int player, int uid, int kind, string name) {
     int i;
     unit u;
     unit child;
-    if (kind == libCCAI_COND_Have) {
+    if (kind == libCCAI_port_CondForm && uid >= 0) {
+        u = libCCAI_port_UnitBy(uid);
+        return u != null && libCCAI_port_NameIs(UnitGetType(u), name);
+    }
+    if (kind == libCCAI_COND_Have || kind == libCCAI_port_CondForm) {
         if (CatalogEntryIsValid(c_gameCatalogUnit, name)) { return TechTreeUnitCount(player, name, c_techCountCompleteOnly) > 0; }
         return TechTreeUnitAliasCount(player, name, c_techCountCompleteOnly) > 0;
     }
