@@ -18,6 +18,7 @@
    ```
    powershell -ExecutionPolicy Bypass -File tools/symbol-registry/measure.ps1 C:/Temp/crossover-library/x/Probe.SC2Map C:/Temp/crossover-library/x/probe.jsonl
    ```
+   Готовность — заголовок документа или окно «Messages» без видимого диалога «Activity»: «Messages» открывается ещё во время загрузки (23.12). Если редактор сперва докачивает данные игры («Preparing game data»), увеличьте третий аргумент (предел ожидания, с).
    Код 2 — редактор закрылся сам. Код 3 — модальное окно «Error», например «Dependency data could not be loaded». Текст окна можно прочитать любым перечислением окон процесса.
 4. Классификация и сравнение с другим дампом:
    ```

@@ -9,6 +9,7 @@
 //   merge    writes the selected layers merged into one mod, as tools/build-dist.mjs does, with
 //            `--links keep|clear`; `--no-triggers` drops the Triggers component (the editor crashes
 //            on large merged Triggers, see HANDOFF_SC2_GHOST_SYMBOLS_2026-11-26.md).
+//   --allow-unresolved builds a chain with dependencies missing locally (listed on stderr).
 //   ids      writes {namespace: [declared ids]} of the selected layers to --out (a .json file), for
 //            tools/symbol-registry/classify.mjs.
 // Output is an unpacked .SC2Mod folder plus <name>.report.json. `--deps` sets its dependencies (separated by |).
@@ -19,6 +20,8 @@
 //   data loaded later cannot unregister it. A cleanup mod only empties the slots.
 // - Luxoria-Data merged with --links keep / clear: Sound 20134 -> 19250, Model 13537 -> 13538.
 //   Clearing the mod's own links at build time is what lowers the count.
+// - CNC data only (23.12, chain of build-dist.mjs --cnc, --allow-unresolved for WarCoop): keep -> clear
+//   Sound 65535 (full: 4518 declared sounds missing) -> 31828, Model 47625 -> 29123.
 //
 // node tools/ghost-links-mod.mjs --mods Void.SC2Mod --select Core.SC2Mod,Liberty.SC2Mod,Swarm.SC2Mod,Void.SC2Mod \
 //   --deps 'bnet:Void (Mod)/0.0/999,file:Mods/Void.SC2Mod' --out mods/VoidGhostCleanup.SC2Mod
@@ -33,7 +36,7 @@ const args = new Map(), flags = new Set()
 for (let i = 2; i < process.argv.length; i++) {
   const key = process.argv[i]
   assert(key.startsWith('--'), 'Unexpected argument ' + key)
-  if (key === '--no-triggers') { flags.add(key); continue }
+  if (key === '--no-triggers' || key === '--allow-unresolved') { flags.add(key); continue }
   const value = process.argv[++i]
   assert(value !== undefined, 'Missing value for ' + key)
   args.set(key, args.has(key) ? [...[args.get(key)].flat(), value] : value)
@@ -81,17 +84,25 @@ const sources = new Sc2DesktopContentSources({
 let context
 try {
   context = await sources.openModContext({ schemaVersion: 1, target: library, baseMods: chain, locales: ['enUS'] })
-  assert.deepEqual(context.unresolved, [])
+  // --allow-unresolved: build without dependencies missing locally (WarCoop of Hyperwar has no local
+  // GameData; build-dist.mjs loads the CNC chain the same way).
+  if (flags.has('--allow-unresolved')) { if (context.unresolved.length) console.warn('Unresolved:', JSON.stringify(context.unresolved)) }
+  else assert.deepEqual(context.unresolved, [])
   const base = name => path.basename(name).toLowerCase()
   // `--select '*'`: every mod of the loaded chain.
   const all = select.length === 1 && select[0] === '*'
-  const selected = context.layers.filter(layer => /\.sc2mod$/i.test(layer.sourcePath ?? '') && (all || select.some(name => base(name) === base(layer.sourcePath))))
+  const candidates = context.layers.filter(layer => /\.sc2mod$/i.test(layer.sourcePath ?? '') && (all || select.some(name => base(name) === base(layer.sourcePath))))
+  // A --mods entry that is also another mod's file: dependency appears twice; take its base layer, as build-dist.mjs does.
+  const selected = candidates.filter(layer => layer.role === 'base' || !candidates.some(other => other.role === 'base' && base(other.sourcePath) === base(layer.sourcePath)))
   if (!all) assert.deepEqual(selected.map(layer => base(layer.sourcePath)).sort(), select.map(base).sort(),
     'Selected layers not in the chain: ' + context.layers.map(layer => path.basename(layer.sourcePath ?? layer.id)).join(', '))
   console.log('Exporting', selected.map(layer => path.basename(layer.sourcePath)).join(', '), `(${mode}, links ${links})`)
   // A cleanup mod holds only catalog patches: skip strings and components (and stock text the export
   // cannot decode, 22.12: a stock string file is not valid UTF-8).
-  const query = (request, signal) => mode !== 'merge' && ['locales', 'components'].includes(request.question.action)
+  // --no-triggers also skips the components export (a CNC mod lists Triggers without the file); a plain
+  // ComponentList is written instead.
+  const query = (request, signal) => (mode !== 'merge' && ['locales', 'components'].includes(request.question.action))
+    || (flags.has('--no-triggers') && request.question.action === 'components')
     ? { revision: request.question.expectedRevision, complete: true, reasons: [], items: [] }
     : context.query({ kind: 'catalog.page', ...request,
     ...(request.question.kind === 'sc2.mod.export' && request.question.action === undefined ? { maxOutputBytes: pageBytes } : {}) }, signal)
@@ -134,8 +145,13 @@ try {
     const triggers = /^(Triggers|Triggers\.version|.*\.galaxy)$/i
     written = files.filter(file => !(flags.has('--no-triggers') && triggers.test(file.path))).map(file =>
       file.path === 'DocumentInfo' ? { ...file, content: packedInfo } : file.path === 'DocumentHeader' ? { ...file, content: packedHeader }
-        : flags.has('--no-triggers') && file.path === 'ComponentList.SC2Components'
-          ? { ...file, content: String(file.content).replace(/^[^\n]*Type="trig"[^\n]*\n/gim, '') } : file)
+        : file)
+    if (flags.has('--no-triggers')) {
+      const locales = [...new Set(written.map(file => /^([a-z]{2}[A-Z]{2})\.SC2Data\//.exec(file.path)?.[1]).filter(Boolean))]
+      written = [...written.filter(file => file.path !== 'ComponentList.SC2Components'), { path: 'ComponentList.SC2Components', content:
+        '<?xml version="1.0" encoding="utf-8"?>\r\n<Components>\r\n    <DataComponent Type="gada">GameData</DataComponent>\r\n    <DataComponent Type="info">DocumentInfo</DataComponent>\r\n'
+        + locales.map(locale => '    <DataComponent Type="text" Locale="' + locale + '">GameText</DataComponent>\r\n').join('') + '</Components>\r\n' }]
+    }
   }
   await rm(out, { recursive: true, force: true })
   for (const file of written) {
