@@ -380,6 +380,8 @@ int[16] libCCAI_WaySpareAt;
 int[16] libCCAI_WayLane;    // The maker kept from training until it is free for that add-on (uid + 1), and till when.
 int[16] libCCAI_WayLaneUntil;
 int[16] libCCAI_WayOrders;  // Add-ons with lanes ordered on its word.
+int[16] libCCAI_WayShapeSpare;   // Seconds the price of a shape has been left over.
+int[16] libCCAI_WayShapeAt;
 int[64] libCCAI_WayMaker;
 int libCCAI_WayMakers;
 // What one condition of a recipe asks of its maker (libCCAI_gf_WaySource).
@@ -2874,7 +2876,13 @@ int libCCAI_gf_ArmyProbeMixOption(int player, int at, int count, int now, int mo
     return 0;
 }
 
+// Units that cost gas take about two minerals for one of it: with less, a part of the minerals waits for gas in vain.
+bool libCCAI_gf_ArmyGasShort(int minerals, int gas) {
+    return minerals > libCCAI_ARMY_Spare && gas * 2 < minerals;
+}
 bool libCCAI_gf_ArmyReplaceMix(int player, int now, int minerals, int gas, int supply, int room, int count, bool mineralsOnly) {
+    int freeKinds;
+    bool gasShort;
     int at;
     int outgoing;
     int next;
@@ -2885,9 +2893,17 @@ bool libCCAI_gf_ArmyReplaceMix(int player, int now, int minerals, int gas, int s
     outgoing = -1;
     lowest = 0;
     pending = false;
+    freeKinds = 0;
+    gasShort = libCCAI_gf_ArmyGasShort(minerals, gas);
+    for (at = player * 30; at < player * 30 + libCCAI_OptCount[player]; at += 1) {
+        if (libCCAI_OptOn[at] && libCCAI_OptReady[at] && libCCAI_OptCostB[at] == 0 && libCCAI_port_TypeAttacks(libCCAI_OptType[at])) { freeKinds += 1; }
+    }
     for (at = player * 30; at < player * 30 + libCCAI_OptCount[player]; at += 1) {
         if (!libCCAI_OptOn[at] || !libCCAI_port_TypeAttacks(libCCAI_OptType[at])) { continue; }
         if (!libCCAI_OptReady[at]) { pending = true; continue; }
+        // The last kind that costs no gas stays while minerals pile up beside empty gas (a Tal'Darim went for gas kinds alone:
+        // eight free gateways and 4300 minerals at 14:00).
+        if (gasShort && freeKinds == 1 && libCCAI_OptCostB[at] == 0) { continue; }
         score = libCCAI_gf_ArmyTurnScore(player, at);
         if (outgoing < 0 || score < lowest) { outgoing = at; lowest = score; }
     }
@@ -3741,6 +3757,49 @@ void libCCAI_gf_CapacityLanes(int player, int count, int n, int now, int money, 
     libCCAI_UnitRestUntil[best] = now + libCCAI_port_MakeTime(type, entry) + 3;
 }
 
+// Changes one more maker into the shape CapacityWays offers (the first one is got by the technology of its recipe). The price has
+// to be left over by the dispatcher beside a batch, for a while, and another maker of the kind goes on training meanwhile.
+void libCCAI_gf_CapacityShape(int player, int count, int n, int now, int money, int gas) {
+    int i;
+    int k;
+    int u;
+    int at;
+    int form;
+    int from;
+    int working;
+    int dt;
+    bool spare;
+    dt = MinI(now - libCCAI_WayShapeAt[player], 5);
+    libCCAI_WayShapeAt[player] = now;
+    k = player * 6 + libCCAI_WAY_Shape;
+    form = libCCAI_WayType[k];
+    at = -1;
+    for (i = 0; form > 0 && i < n; i += 1) {
+        if (libCCAI_OptOn[player * 30 + i] && libCCAI_OptType[player * 30 + i] == libCCAI_WayUnit[k]) { at = player * 30 + i; }
+    }
+    spare = at >= 0 && libCCAI_WayYield[k] >= 100 && libCCAI_WayYield[k] > libCCAI_WayYield[player * 6 + libCCAI_WAY_Structure] &&
+        !libCCAI_port_MorphPending(player, form);
+    working = 0;
+    from = 0;
+    for (i = 0; spare && i < count; i += 1) {
+        u = libCCAI_port_UnitAt(player, i);
+        if (libCCAI_port_UnitType(u) != libCCAI_OptMaker[at] || !libCCAI_port_UnitReady(u)) { continue; }
+        working += 1;
+        if (libCCAI_port_UnitExactType(u) != form && libCCAI_port_StructureMorphNext(libCCAI_port_UnitExactType(u), form) == form) { from = libCCAI_port_UnitExactType(u); }
+    }
+    if (working < 2 || from == 0) { spare = false; }
+    if (spare) {
+        spare = libCCAI_port_StructureMorphGate(player, from, form) == 0 &&
+            money >= libCCAI_port_MorphCost(from, form, 0) + libCCAI_OptCostA[at] && gas >= libCCAI_port_MorphCost(from, form, 1) + libCCAI_OptCostB[at];
+    }
+    if (!spare) { libCCAI_WayShapeSpare[player] = MaxI(0, libCCAI_WayShapeSpare[player] - dt); return; }
+    libCCAI_WayShapeSpare[player] = MinI(libCCAI_CAP_ShortFull, libCCAI_WayShapeSpare[player] + dt);
+    if (libCCAI_WayShapeSpare[player] < libCCAI_WAY_Stand) { return; }
+    // A busy maker is kept from its next batch and takes the order when it is free.
+    libCCAI_gf_TechStructureMorphGoalAt(player, form, libCCAI_ArmyKeep[player], count, true, -1);
+    if (libCCAI_TechMorphPendingForm[player] == form && libCCAI_TechMorphAt[player] == now + 5) { libCCAI_WayShapeSpare[player] = 0; }
+}
+
 // Spend the remaining budget across the available production lanes.
 void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, int gas, int room, int supply, int islandMaker, int gasKeep) {
     int refill;
@@ -4247,6 +4306,7 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
     libCCAI_gf_CapacityWatch(player, count, n, now, money, gas, room, paidA - money, paidB - gas);
     libCCAI_gf_CapacityWays(player, count, n, now, money, gas);
     libCCAI_gf_CapacityLanes(player, count, n, now, money, gas);
+    libCCAI_gf_CapacityShape(player, count, n, now, money, gas);
 }
 // Only permanent headroom matters here: a pending depot can lift the current cap.
 bool libCCAI_gf_ArmyDuplicateFits(int remaining, int food, bool available) {
@@ -4526,7 +4586,10 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
     // Minerals piling up while gas is short: the cheapest unit that costs no gas comes (back) into
     // use, even as a fifth kind; the minerals have nothing else to go into. One already in use
     // counts only when a free maker can train it now (a hellion's factory is busy with tanks).
-    if (money > libCCAI_ARMY_Spare && gas < 100 && libCCAI_ArmyOn[player] <= libCCAI_ARMY_MaxOn + 1 && now >= libCCAI_ArmyGrowAt[player]) {
+    // With no such kind left in the plan at all, it comes back whatever the number of kinds.
+    if (money > libCCAI_ARMY_Spare && now >= libCCAI_ArmyGrowAt[player] &&
+        ((gas < 100 && libCCAI_ArmyOn[player] <= libCCAI_ARMY_MaxOn + 1) ||
+         (libCCAI_EcoGasOnlyArmy[player] && libCCAI_gf_ArmyGasShort(money, gas)))) {
         air = false;
         best = -1;
         for (at = player * 30; at < player * 30 + n; at += 1) {

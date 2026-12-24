@@ -33,6 +33,7 @@ import { catalogueRoute, completeUnitGate, morphPrice, productionMorphs } from '
 import { addonsPort, attachments, isAttach } from './production-addons.ts'
 import { hasLanes, lanesPort } from './production-lanes.ts'
 import { ATTACHED, localGates, localPort } from './production-local.ts'
+import { labIdle, studyInTime, supplyRestored } from './acceptance.mjs'
 import { MODKIT_ROOT } from '../workspace.mjs'
 
 const MODDING = `${MODKIT_ROOT}/`
@@ -3670,16 +3671,18 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
   const late = checkpoints.filter(c => c.second >= 360)
   const sustained = late.slice(1).every((c, i) => c.fighters > late[i]!.fighters)
   const completed = lab >= 0 && finish <= 600
+  const idleLab = lab >= 0 ? labIdle({ start: race.start, events, types: facts.types, study: study!, begin, studyLab: lab }) : undefined
+  const inTime = studyInTime(idleLab)
   const balanced = delta.every(v => v === 0) && last.income.every(v => v > 0)
   const aaOrders = orders.filter(o => o.second >= 240 && (o.hits & 2))
   assert.ok(preparations.every(record => record.uid !== undefined || record.due > 600), 'Missing automatic release')
-  const result = { status: balanced && completed && sustained && builderCalls !== 0 && (!air || (aaOrders.length && aa)) ? 'passed' : 'unresolved',
+  const result = { status: balanced && inTime && sustained && builderCalls !== 0 && (!air || (aaOrders.length && aa)) ? 'passed' : 'unresolved',
     builderCalls,
     ...(edges.length && { morphs }),
     ...(warps.length && { charges }),
     studyPeriod, ...(dispatch.length && { dispatch, studyReviews }),
     ...(rankedStudies && { researchCandidates: facts.studies!, rankedStudies }),
-    start: race.start, stock: race.stock, study, begin, finish, completed, sustained, balanced, spent, delta,
+    start: race.start, stock: race.stock, study, begin, finish, completed, studyInTime: inTime, ...(idleLab !== undefined && { labIdle: idleLab }), sustained, balanced, spent, delta,
     ...(lab >= 0 && { studyLab: lab }),
     construction: yardId === undefined ? 'worker' : 'yard',
     ...(limits && { limits }),
@@ -3753,8 +3756,9 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
     firstOrder: replacements[0]?.second, firstAAOrder: replacements.find(order => order.hits & 2)?.second,
     restored: lastExtended.fighters >= losses.before.fighters,
     restoredAA: lastExtended.aa >= losses.before.aa,
-    passed: replacements.length > 0 && lastExtended.fighters >= losses.before.fighters &&
-      (!air || replacements.some(order => order.hits & 2) && lastExtended.aa >= losses.before.aa) }
+    criterion: 'supply',
+    passed: replacements.length > 0 && (!air || replacements.some(order => order.hits & 2)) &&
+      supplyRestored(checkpoints.find(c => c.second === losses!.second)!.army, lastExtended.army, facts.types, air) }
   return { ...frozen, expansion720,
     research840: { ...research840, ...middleOrders() },
     researchExtended: {

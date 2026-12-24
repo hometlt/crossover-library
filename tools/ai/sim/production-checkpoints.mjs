@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { MODKIT_ROOT } from '../workspace.mjs'
 import { join } from 'node:path'
+import { labIdle, studyInTime, supplyRestored } from './acceptance.mjs'
 import { raidWeaponStats } from './air-raid-outcome.mts'
 import { completeUnitGate, morphPrice, productionMorphs } from './morph-catalog.mts'
 
@@ -383,7 +384,12 @@ function checkRun(row, facts) {
         beneficiaries: Object.entries(end.army).reduce((sum, [id, count]) => sum + (affected(id) ? count : 0), 0) }
     }
   }
-  if (row.status === 'passed') assert.ok(row.sustained && row.balanced && row.completed)
+  // Receipts before 24.12.2026 were judged by the end of the first study, not by the idle lab.
+  if (Object.hasOwn(row, 'studyInTime')) {
+    if (facts?.types) assert.equal(row.labIdle, labIdle({ ...row, types: facts.types }), 'Lab idle')
+    assert.equal(row.studyInTime, studyInTime(row.labIdle), 'Study in time')
+  }
+  if (row.status === 'passed') assert.ok(row.sustained && row.balanced && (row.studyInTime ?? row.completed))
   // Distinguish the first observed expansion from the exact completion of a
   // building. Several halls can serve one site and the census is minute-based.
   const halls = checkpoints.map(c => c.economy?.halls)
@@ -788,7 +794,11 @@ export function checkSiteProduction(row, facts, expectedLoss) {
       if (complete || Object.hasOwn(recovery, key)) assert.equal(recovery[key], value, 'recovery.' + key)
     if (complete) {
       assert.equal(typeof row.air, 'boolean')
-      const passed = first !== undefined && !missing && (!row.air || (firstAA !== undefined && !missingAA))
+      // Receipts before 24.12.2026 were judged by the number of fighters.
+      const whole = recovery.criterion === 'supply'
+        ? supplyRestored(checkpoints.find(p => p.second === recovery.second).army, checkpoints.at(-1).army, facts.types, row.air)
+        : !missing && (!row.air || !missingAA)
+      const passed = first !== undefined && whole && (!row.air || firstAA !== undefined)
       assert.equal(recovery.passed, passed, 'recovery.passed')
       if (!passed) assert.notEqual(row.status, 'passed', 'Failed drill credited as passed')
     }
