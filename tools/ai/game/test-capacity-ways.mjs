@@ -1,4 +1,4 @@
-// Which way to more of the planned army (VISE_ADDONS_PLAN.md, step 7): the prices compared, and that nothing acts on them.
+// Which way to more of the planned army (VISE_ADDONS_PLAN.md, steps 7 and 8): the prices compared. What acts on them is in test-capacity-lanes.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm'
 import { galaxyFunction } from './galaxy-function.mjs'
 
 const army = readFileSync(new URL('../Army.galaxy', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
-const names = ['AddonDemand', 'AddonResearches', 'AddonRule', 'TechCan', 'WaySource', 'WayBatches', 'WayOffer', 'WayRate', 'WayServed', 'CapacityWays'].map(name => 'libCCAI_gf_' + name)
+const names = ['AddonDemand', 'AddonResearches', 'AddonRule', 'TechCan', 'WaySource', 'WayLeft', 'WayBatches', 'WayOffer', 'WayRate', 'WayServed', 'CapacityWays'].map(name => 'libCCAI_gf_' + name)
 // JavaScript divides without cutting, Galaxy cuts.
 const code = names.map(name => galaxyFunction(army, name)).join('\n').replace(/^(\s+(?:let )?\w+ [-+]?= |\s+return )([^;]*\/[^;]*);$/gmu, '$1Math.trunc($2);')
 const [STRUCTURE, LANES, ATTACH, SHAPE, GIVER] = [1, 2, 3, 4, 5], P = 1, AT = P * 30
@@ -14,7 +14,7 @@ const [BARRACKS, REACTOR, LAB, SUPER, FIELD, GRUNT, TANK] = [1, 2, 3, 4, 5, 6, 7
 const [HAVE, ATTACHED, UPGRADE, BUFF] = [1, 2, 3, 4]
 
 // A barracks (150) trains grunts (100, 20 s); the tank (100/100, 40 s) asks for `need` at it. Reactor 50/50, lab 50/25.
-function world({ need, makers = [{}], money = 0, gas = 0, grow = [0, 0], spend = [0, 0], horizon = 600, growth = 20, short = 90, weights = [10, 10], want = [0, 0], used = 100, reach = 8, builder = true, times = [280, 290, 300], flicker } = {}) {
+function world({ need, makers = [{}], money = 0, gas = 0, grow = [0, 0], spend = [0, 0], horizon = 600, growth = 20, short = 90, spare = short, weights = [10, 10], want = [0, 0], used = 100, reach = 8, builder = true, times = [280, 290, 300], flicker } = {}) {
   const units = makers.map((unit, uid) => ({ type: BARRACKS, x: uid * 5, y: 0, ...unit })), addon = u => units[u].addon ?? 0
   const makes = { [BARRACKS]: [[1, GRUNT, 20], [1, TANK, 40], [5, REACTOR, 36], [5, LAB, 18]], [LAB]: [[3, 0, 60]], [REACTOR]: [], 9: builder ? [[2, FIELD, 40]] : [] }
   const list = (size, value = 0) => Array(size).fill(value)
@@ -37,6 +37,7 @@ function world({ need, makers = [{}], money = 0, gas = 0, grow = [0, 0], spend =
   for (const [, name, value] of army.matchAll(/^const int (libCCAI_(?:CAP|WAY)_\w+) = (\d+);/gmu)) s[name] = Number(value)
   for (const [i, [type, a, b, food]] of [[GRUNT, 100, 0, 2], [TANK, 100, 100, 3]].entries()) Object.entries({ On: true, Type: type, Maker: BARRACKS, Struct: BARRACKS, Entry: i, CostA: a, CostB: b, Supply: food, Weight: weights[i] }).forEach(([key, value]) => { s['libCCAI_Opt' + key][AT + i] = value })
   Object.entries({ Horizon: horizon, Growth: growth, Short: short, GrowthA: grow[0], GrowthB: grow[1], SpendA: spend[0], SpendB: spend[1] }).forEach(([key, value]) => { s['libCCAI_Cap' + key][P] = value })
+  s.libCCAI_WaySpare[P] = spare
   s.libCCAI_TechWantA = [0, want[0]]; s.libCCAI_TechWantB = [0, want[1]]
   const state = () => JSON.stringify(Object.entries(s).filter(([name]) => !/^libCCAI_(?:Way|gf_)/u.test(name))), before = state()
   const judge = runInNewContext(code + '\nlibCCAI_gf_CapacityWays', s)
@@ -58,6 +59,8 @@ test('with money left over a reactor beats a barracks, and a barracks is left wh
 test('no lanes are asked for without a standing shortage or money, nor close to the supply cap', () => {
   const rich = { money: 1000, gas: 60, grow: [5000, 0] }
   assert.equal(world({ ...rich, short: 10 }).best, 0)
+  assert.equal(world({ ...rich, short: 0, spare: 20 }).best, LANES, 'money left over is enough for lanes at a maker that stands')
+  assert.equal(world({ ...rich, short: 90, spare: 0 }).best, STRUCTURE)
   assert.equal(world({}).best, 0)
   assert.equal(world({ ...rich, horizon: 40 }).best, 0)
   const near = world({ ...rich, horizon: 65 })
@@ -69,6 +72,12 @@ test('an offer has to stand for twenty seconds, and starts again after a gap', (
   const rich = { money: 1000, gas: 60, grow: [5000, 0] }, best = more => world({ ...rich, ...more }).best
   assert.deepEqual([best({ times: [280, 290] }), best({}), best({ flicker: 290 }), best({ times: [280, 290, 300, 310, 320], flicker: 300 })], [0, LANES, 0, 0])
   assert.equal(best({ times: [280, 290, 300, 310, 320, 330], flicker: 300 }), LANES)
+})
+
+test('the price of a way comes out of the bank, not out of a shrinking forecast', () => {
+  const w = gas => world({ money: 1000, gas, grow: [5000, -2000] }).ways[LANES].yield
+  assert.ok(w(60) > 100)
+  assert.equal(w(40), 0)
 })
 
 test('what research holds back is not there for more lanes', () => {

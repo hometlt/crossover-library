@@ -7,7 +7,7 @@
 //   - the add-on that serves the most production demand per existing copy;
 //   - when the plan names none, prefer a research add-on.
 // A maker the core marked as having no room for one (UnitNoAttach) is left out (StructureLift
-// moves it). Nothing is named: add-ons, their makers and what asks for them come from the catalog.
+// moves it). An add-on that opens lanes is left to the core. Nothing is named: add-ons, their makers and what asks for them come from the catalog.
 // At most one add-on order per step and player. The choice itself (AddonRule) is in Army.galaxy: the capacity model
 // compares it with its own.
 
@@ -48,7 +48,8 @@ void libCCAI_ad_Player(int p) {
         if (libCCAI_port_UnitHasAddon(u)) { libCCAI_UnitAttachAt[u] = 0; continue; }
         if (libCCAI_UnitAttachAt[u] != 0 && now - libCCAI_UnitAttachAt[u] < 3) { continue; }
         a = libCCAI_gf_AddonRule(p, t, count);
-        if (a == 0) { continue; }
+        // More lanes are the core's to weigh against one more maker (CapacityLanes).
+        if (a == 0 || libCCAI_port_AddonLanes(t, a) > 0) { continue; }
         t = libCCAI_port_UnitExactType(u);
         entry = libCCAI_ad_Recipe(p, u, t, a);
         if (entry < 0 || libCCAI_gf_ArmyMoney(p, MaxI(libCCAI_ArmyKeep[p], libCCAI_EcoReserve)) < libCCAI_port_MakeCost(t, entry, 0) ||

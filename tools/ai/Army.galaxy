@@ -375,6 +375,11 @@ int[16] libCCAI_WayAt;
 int[16] libCCAI_WayBest;
 int[16] libCCAI_WayRule; // The add-on the rule of the tactics script takes next, and for which maker.
 int[16] libCCAI_WayRuleMaker;
+int[16] libCCAI_WaySpare;   // Seconds the money of an add-on with lanes has been left over, down again while it is not.
+int[16] libCCAI_WaySpareAt;
+int[16] libCCAI_WayLane;    // The maker kept from training until it is free for that add-on (uid + 1), and till when.
+int[16] libCCAI_WayLaneUntil;
+int[16] libCCAI_WayOrders;  // Add-ons with lanes ordered on its word.
 int[64] libCCAI_WayMaker;
 int libCCAI_WayMakers;
 // What one condition of a recipe asks of its maker (libCCAI_gf_WaySource).
@@ -3296,11 +3301,11 @@ int libCCAI_gf_AddonRule(int p, int maker, int count) {
     return fallback;
 }
 
-// ---- Which way to more of the planned army (VISE_ADDONS_PLAN.md, step 7: observation only) ----
+// ---- Which way to more of the planned army (VISE_ADDONS_PLAN.md, steps 7 and 8) ----
 // One more maker, an add-on with lanes, an add-on or a shape a recipe waits for, or the giver of a behaviour are priced
 // alike: the planned units each adds until the supply cap (ten minutes at most), by their cost, in percent of its own
 // price. More lanes are worth what the unspent flow still pays after them. A recipe opened is worth the part of its share
-// in the plan that the makers able to make it cannot reach. Only the trace reads the result.
+// in the plan that the makers able to make it cannot reach. CapacityLanes acts on lanes; the other ways are only traced.
 
 // What a condition asks of the maker itself, as a way; 0 when it is asked of the player, -1 when nothing known gives it.
 int libCCAI_gf_WaySource(int player, int type, int entry, int index) {
@@ -3352,6 +3357,12 @@ int libCCAI_gf_WaySource(int player, int type, int entry, int index) {
     return libCCAI_WAY_Giver;
 }
 
+// What is left of a flow after the price of a way; the price itself is paid from the bank where that covers it: a bank
+// that shrinks now does not go on to shrink for ten minutes.
+int libCCAI_gf_WayLeft(int free, int stock, int price) {
+    if (stock >= price) { return MaxI(0, free - price); }
+    return free - price;
+}
 // Batches of an option that lanes have the time for and money and supply allow; a and b are what the way itself leaves.
 int libCCAI_gf_WayBatches(int seconds, int lanes, int time, int a, int b, int room, int costA, int costB, int food) {
     int runs;
@@ -3517,15 +3528,15 @@ void libCCAI_gf_CapacityWays(int player, int count, int n, int now, int money, i
         if (libCCAI_OptStruct[at] > 0 && libCCAI_port_TypeIsStructure(libCCAI_OptStruct[at])) {
             k = libCCAI_port_TypeCost(libCCAI_OptStruct[at], 0) + sourceA;
             e = libCCAI_port_TypeCost(libCCAI_OptStruct[at], 1) + sourceB;
-            runs = libCCAI_gf_WayBatches(look - libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Factory] - sourceTime, 1, time, freeA - k, freeB - e, room, costA, costB, food);
+            runs = libCCAI_gf_WayBatches(look - libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Factory] - sourceTime, 1, time, libCCAI_gf_WayLeft(freeA, money - libCCAI_TechWantA[player], k), libCCAI_gf_WayLeft(freeB, gas - libCCAI_TechWantB[player], e), room, costA, costB, food);
             if (k + e > 0) { libCCAI_gf_WayOffer(player, libCCAI_WAY_Structure, libCCAI_OptStruct[at], libCCAI_OptType[at], runs * (costA + costB), k + e); }
         }
         if (local == 0 || candidate < 0 || food <= 0) { continue; }
         // The makers spend on it what they spend on other units now, so all of the army's flow counts.
         lanes = libCCAI_port_TrainLanes(candidate);
         if (local == libCCAI_WAY_Giver) { lanes = lanes * libCCAI_gf_WayServed(player, type, entry, reach); }
-        runs = libCCAI_gf_WayBatches(look - sourceTime, lanes, time, freeA + libCCAI_CapSpendA[player] * look / 1000 - sourceA,
-            freeB + libCCAI_CapSpendB[player] * look / 1000 - sourceB, room, costA, costB, food);
+        runs = libCCAI_gf_WayBatches(look - sourceTime, lanes, time, libCCAI_gf_WayLeft(freeA + libCCAI_CapSpendA[player] * look / 1000, money - libCCAI_TechWantA[player], sourceA),
+            libCCAI_gf_WayLeft(freeB + libCCAI_CapSpendB[player] * look / 1000, gas - libCCAI_TechWantB[player], sourceB), room, costA, costB, food);
         runs = MinI(runs, coming * libCCAI_OptWeight[at] / MaxI(1, total) / food - have * look / MaxI(1, time));
         lost = 0;
         // Time a maker loses costs units only while there is money it would have spent.
@@ -3561,13 +3572,15 @@ void libCCAI_gf_CapacityWays(int player, int count, int n, int now, int money, i
                 batch = libCCAI_port_TrainBatch(u, libCCAI_OptType[at], type, libCCAI_OptEntry[at]);
                 costA = libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostA[at], 0);
                 costB = libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostB[at], 1);
-                runs = libCCAI_gf_WayBatches(look - sourceTime, lanes, libCCAI_port_MakeTime(type, libCCAI_OptEntry[at]), freeA - sourceA, freeB - sourceB, room,
+                runs = libCCAI_gf_WayBatches(look - sourceTime, lanes, libCCAI_port_MakeTime(type, libCCAI_OptEntry[at]),
+                    libCCAI_gf_WayLeft(freeA, money - libCCAI_TechWantA[player], sourceA), libCCAI_gf_WayLeft(freeB, gas - libCCAI_TechWantB[player], sourceB), room,
                     costA, costB, libCCAI_port_TrainBatchSupply(batch, libCCAI_OptSupply[at]));
                 libCCAI_gf_WayOffer(player, libCCAI_WAY_Lanes, source, libCCAI_OptType[at], runs * (costA + costB) - lost, sourceA + sourceB);
             }
         }
     }
-    // More lanes only against a standing shortage of them, as CapacityWatch sees it.
+    // One more maker only against a standing shortage of lanes, as CapacityWatch sees it; lanes at one that stands
+    // against money that the makers under way will not spend either (CapacityLanes).
     for (way = 1; way <= libCCAI_WAY_Giver; way += 1) {
         at = player * 6 + way;
         if (libCCAI_WayYield[at] < 100) { libCCAI_WayHeld[at] = 0; continue; }
@@ -3575,9 +3588,145 @@ void libCCAI_gf_CapacityWays(int player, int count, int n, int now, int money, i
             libCCAI_WayHeld[at] = libCCAI_WayType[at];
             libCCAI_WaySince[at] = now;
         }
-        if (now - libCCAI_WaySince[at] < libCCAI_WAY_Stand || (way <= libCCAI_WAY_Lanes && libCCAI_CapShort[player] < libCCAI_CAP_ShortHold)) { continue; }
+        if (now - libCCAI_WaySince[at] < libCCAI_WAY_Stand || (way == libCCAI_WAY_Structure && libCCAI_CapShort[player] < libCCAI_CAP_ShortHold) ||
+            (way == libCCAI_WAY_Lanes && libCCAI_WaySpare[player] < libCCAI_WAY_Stand)) { continue; }
         if (libCCAI_WayBest[player] == 0 || libCCAI_WayYield[at] > libCCAI_WayYield[player * 6 + libCCAI_WayBest[player]]) { libCCAI_WayBest[player] = way; }
     }
+}
+
+// Whether a planned recipe of this maker type waits for an add-on that none of them carries.
+bool libCCAI_gf_WayAwaits(int player, int count, int n, int type) {
+    int i;
+    int k;
+    int c;
+    int at;
+    int what;
+    int slot;
+    bool there;
+    for (i = 0; i < n; i += 1) {
+        at = player * 30 + i;
+        if (!libCCAI_OptOn[at] || libCCAI_OptWeight[at] <= 0 || libCCAI_OptMaker[at] != type) { continue; }
+        for (c = 0; c < libCCAI_port_MakeConds(type, libCCAI_OptEntry[at]); c += 1) {
+            if (libCCAI_port_MakeCondKind(type, libCCAI_OptEntry[at], c) != libCCAI_COND_Attached) { continue; }
+            what = libCCAI_port_MakeCondWhat(player, type, libCCAI_OptEntry[at], c);
+            there = false;
+            for (k = 0; k < count && !there; k += 1) {
+                if (libCCAI_port_UnitType(libCCAI_port_UnitAt(player, k)) != type) { continue; }
+                for (slot = 0; slot <= 2; slot += 1) {
+                    if (libCCAI_port_UnitAddon(libCCAI_port_UnitAt(player, k), slot) == what) { there = true; }
+                }
+            }
+            if (!there) { return true; }
+        }
+    }
+    return false;
+}
+
+// Orders the add-on with lanes CapacityWays offers. money and gas are what the dispatcher left. The add-on has to be
+// worth more than one more maker, and its price has to lie there beside a batch for the lane and for every maker under
+// way, for a while. The maker that is free first takes it after the batch it works on.
+void libCCAI_gf_CapacityLanes(int player, int count, int n, int now, int money, int gas) {
+    int i;
+    int k;
+    int u;
+    int at;
+    int type;
+    int maker;
+    int entry;
+    int addon;
+    int batch;
+    int coming;
+    int bare;
+    int best;
+    int rest;
+    int bestRest;
+    int dt;
+    bool spare;
+    dt = MinI(now - libCCAI_WaySpareAt[player], 5);
+    libCCAI_WaySpareAt[player] = now;
+    k = player * 6 + libCCAI_WAY_Lanes;
+    addon = libCCAI_WayType[k];
+    if (addon == 0 || libCCAI_WayYield[k] < 100 || libCCAI_WayYield[k] <= libCCAI_WayYield[player * 6 + libCCAI_WAY_Structure]) {
+        libCCAI_WaySpare[player] = MaxI(0, libCCAI_WaySpare[player] - dt);
+        addon = 0;
+    }
+    at = -1;
+    for (i = 0; addon > 0 && i < n; i += 1) {
+        if (libCCAI_OptOn[player * 30 + i] && libCCAI_OptType[player * 30 + i] == libCCAI_WayUnit[k]) { at = player * 30 + i; }
+    }
+    maker = 0;
+    if (at >= 0) { maker = libCCAI_OptMaker[at]; }
+    best = -1;
+    bestRest = 0;
+    coming = 0;
+    bare = 0;
+    spare = maker > 0;
+    for (i = 0; spare && i < count; i += 1) {
+        u = libCCAI_port_UnitAt(player, i);
+        type = libCCAI_port_UnitType(u);
+        if (!libCCAI_port_UnitReady(u)) {
+            for (k = 0; k < n; k += 1) {
+                if (libCCAI_OptOn[player * 30 + k] && libCCAI_OptStruct[player * 30 + k] == type) { coming += 1; break; }
+            }
+            continue;
+        }
+        if (type != maker) { continue; }
+        // A lane that stands open is taken first.
+        if (u + 1 != libCCAI_WayLane[player] && now >= libCCAI_UnitRestUntil[u] && libCCAI_port_TrainOpen(u)) { spare = false; }
+        if (libCCAI_port_UnitHasAddon(u)) { continue; }
+        if (libCCAI_UnitAttachAt[u] != 0) {
+            // Told a while ago and nothing going up: there is no room beside this one.
+            if (now - libCCAI_UnitAttachAt[u] >= 3) { libCCAI_UnitNoAttach[u] = true; }
+            continue;
+        }
+        if (libCCAI_UnitNoAttach[u]) { continue; }
+        bare += 1;
+        rest = libCCAI_port_UnitRemaining(u);
+        if (best < 0 || rest < bestRest || u + 1 == libCCAI_WayLane[player]) {
+            best = u;
+            bestRest = rest;
+            if (u + 1 == libCCAI_WayLane[player]) { bestRest = -1; }
+        }
+    }
+    if (best < 0 || (bare == 1 && libCCAI_gf_WayAwaits(player, count, n, maker))) { spare = false; }
+    if (spare) {
+        type = libCCAI_port_UnitExactType(best);
+        entry = libCCAI_port_MakeFind(type, addon, libCCAI_MAKE_Attach);
+        batch = libCCAI_port_TrainBatch(best, libCCAI_OptType[at], maker, libCCAI_OptEntry[at]);
+        spare = entry >= 0 && libCCAI_gf_TechCan(player, best, type, entry) &&
+            money >= libCCAI_port_MakeCost(type, entry, 0) + (coming + 1) * libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostA[at], 0) &&
+            gas >= libCCAI_port_MakeCost(type, entry, 1) + (coming + 1) * libCCAI_port_TrainBatchCost(batch, libCCAI_OptCostB[at], 1);
+    }
+    if (spare) { libCCAI_WaySpare[player] = MinI(libCCAI_CAP_ShortFull, libCCAI_WaySpare[player] + dt); }
+    else if (addon > 0) { libCCAI_WaySpare[player] = MaxI(0, libCCAI_WaySpare[player] - dt); }
+    if (libCCAI_WayLane[player] > 0 && (!spare || best + 1 != libCCAI_WayLane[player] || now > libCCAI_WayLaneUntil[player])) {
+        // The money went elsewhere, or it never came free.
+        u = libCCAI_WayLane[player] - 1;
+        if (libCCAI_UnitRestUntil[u] == libCCAI_WayLaneUntil[player]) { libCCAI_UnitRestUntil[u] = 0; }
+        libCCAI_WayLane[player] = 0;
+        return;
+    }
+    if (!spare || libCCAI_WaySpare[player] < libCCAI_WAY_Stand) { return; }
+    if (libCCAI_port_UnitQueue(best) > 0 || !libCCAI_port_UnitIdle(best)) {
+        if (libCCAI_WayLane[player] == 0) {
+            libCCAI_WayLane[player] = best + 1;
+            libCCAI_WayLaneUntil[player] = MaxI(libCCAI_UnitRestUntil[best], now + bestRest + 5);
+            libCCAI_UnitRestUntil[best] = libCCAI_WayLaneUntil[player];
+        }
+        return;
+    }
+    libCCAI_WayLane[player] = 0;
+    if (!libCCAI_port_OrderAttachRecipe(best, addon, type, entry)) {
+        libCCAI_UnitNoAttach[best] = true;
+        libCCAI_UnitAttachAt[best] = now;
+        libCCAI_UnitRestUntil[best] = 0;
+        return;
+    }
+    libCCAI_WayOrders[player] = libCCAI_WayOrders[player] + 1;
+    libCCAI_WaySpare[player] = 0;
+    libCCAI_TechAttached[player] = libCCAI_TechAttached[player] + 1;
+    libCCAI_UnitAttachAt[best] = now;
+    libCCAI_UnitRestUntil[best] = now + libCCAI_port_MakeTime(type, entry) + 3;
 }
 
 // Spend the remaining budget across the available production lanes.
@@ -4085,6 +4234,7 @@ void libCCAI_gf_ArmyDispatch(int player, int count, int n, int now, int money, i
     libCCAI_EcoSupplyRate[player] = rate;
     libCCAI_gf_CapacityWatch(player, count, n, now, money, gas, room, paidA - money, paidB - gas);
     libCCAI_gf_CapacityWays(player, count, n, now, money, gas);
+    libCCAI_gf_CapacityLanes(player, count, n, now, money, gas);
 }
 // Only permanent headroom matters here: a pending depot can lift the current cap.
 bool libCCAI_gf_ArmyDuplicateFits(int remaining, int food, bool available) {
