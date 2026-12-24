@@ -379,6 +379,7 @@ test('a first laboratory can retry on a busy yard or a gas shortage with a ready
   const cooldowns = []
   const scope = {
     libCCAI_ug_BuildAt: [0, 0], libCCAI_ug_Built: [0, 0],
+    libCCAI_EcoWhy: [], libCCAI_ug_Passing: why => why !== 0, libCCAI_ug_PassingAt: [0, 0],
     libCCAI_EcoHalls: [0, 1], libCCAI_ROLE_Deployed: 7, libCCAI_ModelType: {15: 9},
     libCCAI_MAKE_Build: 1, libCCAI_ROLE_Tech: 6, libCCAI_TechKnown: {64: 9}, libCCAI_ArmyKeep: [0, 0],
     libCCAI_gf_TechStudyWait: () => false, libCCAI_gf_TechPreferReadyMaker: () => 0,

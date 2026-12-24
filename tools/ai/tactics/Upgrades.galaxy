@@ -45,6 +45,7 @@ int[16] libCCAI_ug_UtilityStarted;
 int[16] libCCAI_ug_Built;
 int[16] libCCAI_ug_Chains;
 int[16] libCCAI_ug_BuildAt;
+int[16] libCCAI_ug_PassingAt;   // When a lab was first refused for a reason that passes by itself.
 int[16] libCCAI_ug_ChainAt;
 unit[16] libCCAI_ug_PendingMaker;
 int[16] libCCAI_ug_PendingRecipe;
@@ -439,6 +440,10 @@ int libCCAI_ug_BuildChoice(int p, bool uncoveredOnly, int now) {
     }
     return bestType;
 }
+// The builder at work, a full list of orders or the money gone to another order this second pass by themselves.
+bool libCCAI_ug_Passing(int why) {
+    return why == libCCAI_WHY_NoMaker || why == libCCAI_WHY_OrderRefused || why == libCCAI_WHY_NoSlot || why == libCCAI_WHY_NoMoney;
+}
 bool libCCAI_ug_TryBuild(int p, int type, int count, bool more, int now) {
     int mk;
     int maker;
@@ -462,6 +467,7 @@ bool libCCAI_ug_TryBuild(int p, int type, int count, bool more, int now) {
             }
         }
     }
+    libCCAI_EcoWhy[p * 8 + libCCAI_ROLE_Tech] = 0;
     if (!libCCAI_gf_TechDo(p, type, -1, -1, libCCAI_ROLE_Tech, libCCAI_ArmyKeep[p], count, more)) {
         // A reachable first lab short of gas can be reviewed on the next research tick.
         if (!more) {
@@ -474,6 +480,15 @@ bool libCCAI_ug_TryBuild(int p, int type, int count, bool more, int now) {
                     DataTableSetInt(true, libCCAI_ug_BuildWaitKey(p, type), now + 3);
                     return false;
                 }
+            }
+        }
+        // Makers ordered by income take the builder every few seconds: a minute away for that would lose the first lab. Tried
+        // at every review for a minute, then the branch gives way like any other.
+        if (!more && libCCAI_ug_Passing(libCCAI_EcoWhy[p * 8 + libCCAI_ROLE_Tech])) {
+            if (now - libCCAI_ug_PassingAt[p] > 120) { libCCAI_ug_PassingAt[p] = now; }
+            if (now - libCCAI_ug_PassingAt[p] < 60) {
+                libCCAI_ug_BuildAt[p] = now + 3;
+                return false;
             }
         }
         // Keep the next build window open to a different research branch.

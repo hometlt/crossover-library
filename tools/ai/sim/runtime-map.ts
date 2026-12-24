@@ -313,11 +313,12 @@ function rosterCapacity(facts: CatalogFacts, extendedResearch = false) {
   if (extendedResearch) {
     // Consumed spawned producers (larvae) keep allocating IDs: a Zerg used 431 IDs by 840 s.
     // 512 put Xayid's RankedProduction600 State 159 cells over the Runtime's 262144 (about 61
-    // cells per ID), so such factions get 480; the others stay at 384 (17.12.2026). The roster
+    // cells per ID), so such factions get 448 (480 until 24.12.2026, when the tables of the ways to more army took the rest);
+    // the others stay at 384. The roster
     // assertion stops the run if a trial ever needs more.
     const replenished = facts.types.some(t => t.spawn &&
       facts.types[t.spawn.product]?.makes.some(m => m.kind === 'train' && m.consumes))
-    return replenished ? 480 : 384
+    return replenished ? 448 : 384
   }
   return facts.types.some(t => t.spawn) ? 256 : 192
 }
@@ -3515,6 +3516,8 @@ function exerciseProduction(call: Call, facts: CatalogFacts, air: boolean, catal
         capacity: { left: [read(0, 42), read(0, 43)], spend: [read(0, 44), read(0, 45)], growth: [read(0, 53), read(0, 54)],
           short: read(0, 46), horizon: read(0, 47), candidate: read(0, 48) > 0 ? facts.types[read(0, 48)]!.id : undefined,
           cost: read(0, 49), runs: read(0, 50), yield: read(0, 51), pick: read(0, 52), orders: read(0, 55), busy: bankSeconds.busy },
+        // Minerals for every 1000 seconds: what the army may spend and what its lanes would.
+        flow: { in: read(0, 78), out: read(0, 79), gasShort: read(0, 80) },
         // What libCCAI_gf_CapacityWays would take; nothing acts on it.
         ways: { at: read(0, 77) - 10, best: read(0, 74), rule: read(0, 75) > 0 ? [facts.types[read(0, 76)]!.id, facts.types[read(0, 75)]!.id] : undefined,
           offers: [1, 2, 3, 4, 5].flatMap(way => read(way, 70) > 0 ? [{ way, type: facts.types[read(way, 70)]!.id, unit: facts.types[read(way, 71)]!.id, yield: read(way, 72), cost: read(way, 73) }] : []) },

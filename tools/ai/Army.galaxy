@@ -403,6 +403,15 @@ int[16] libCCAI_StudyWaitSince;
 int[16] libCCAI_ArmyGasAddons;
 // When the next maker may be added.
 int[16] libCCAI_ArmyMakerAt;
+// Of the player whose army is being run; only the next try is kept between steps.
+int libCCAI_FlowIn;     // Minerals the army may spend for every 1000 seconds: the income less the workers', and the bank by the supply cap.
+int libCCAI_FlowOut;    // What its lanes spend when all of them work.
+bool libCCAI_FlowGasShort;
+int[16] libCCAI_FlowAt;     // The next try of a maker by income.
+int libCCAI_FlowMore;   // The maker type being ordered by income: it may go up beside one of its kind that is not begun yet.
+int libCCAI_FlowLaneA;
+int libCCAI_FlowLaneB;
+int libCCAI_FlowLaneFree;
 int[16] libCCAI_TechWantA;
 int[16] libCCAI_TechWantB;
 int[16] libCCAI_TechBlockedGas;
@@ -1635,6 +1644,7 @@ void libCCAI_gf_ArmyBegin(int player) {
     libCCAI_StudyMoney[player] = 0;
     libCCAI_ArmyGasAddons[player] = 0;
     libCCAI_ArmyMakerAt[player] = 0;
+    libCCAI_FlowAt[player] = 0;
     libCCAI_ArmyGrowAt[player] = 0;
     libCCAI_ScoutUnit[player] = 0;
     libCCAI_ScoutTarget[player] = 0;
@@ -1824,7 +1834,9 @@ bool libCCAI_gf_ArmyStructureAt(int player, int role, int builder, int entry, in
     int product;
     int k;
     bool placed;
-    if (libCCAI_gf_EcoPendingCount(player, role) > 0) { return true; }
+    k = libCCAI_gf_EcoPendingCount(player, role);
+    if (k > 0 && (k >= 3 || libCCAI_FlowMore == 0 || libCCAI_ModelType[player * 8 + role] != libCCAI_FlowMore ||
+        libCCAI_port_MakeProduct(builder, entry) != libCCAI_FlowMore)) { return true; }
     // A structure that trains units is built at most ARMY_MakersPerHall to a hall (and 2 at least):
     // six barracks stood by five minutes on two halls whatever the other caps said (TvT seed 9,
     // run t1), and the factory came at 5:08.
@@ -4243,6 +4255,93 @@ bool libCCAI_gf_ArmyDuplicateFits(int remaining, int food, bool available) {
     return remaining >= food;
 }
 
+// ---- One more maker by income (VISE_ADDONS_PLAN.md, step 8.3) ----
+// What one lane of a maker type spends on its part of the plan for every 1000 seconds: FlowLaneA minerals with the supply
+// the units need, FlowLaneB gas, FlowLaneFree minerals when it is left to the units that cost no gas.
+void libCCAI_gf_FlowLane(int player, int n, int type) {
+    int i;
+    int at;
+    int cost;
+    int time;
+    int weight;
+    int free;
+    int supply;
+    libCCAI_FlowLaneA = 0;
+    libCCAI_FlowLaneB = 0;
+    libCCAI_FlowLaneFree = 0;
+    weight = 0;
+    free = 0;
+    supply = player * 8 + libCCAI_ROLE_Supply;
+    for (i = 0; i < n; i += 1) {
+        at = player * 30 + i;
+        if (!libCCAI_OptOn[at] || libCCAI_OptWeight[at] <= 0 || libCCAI_OptMaker[at] != type) { continue; }
+        time = MaxI(1, libCCAI_port_MakeTime(type, libCCAI_OptEntry[at]));
+        cost = libCCAI_OptCostA[at];
+        if (libCCAI_ModelProvides[supply] > 0) { cost += libCCAI_OptSupply[at] * libCCAI_ModelCostA[supply] / libCCAI_ModelProvides[supply]; }
+        cost = cost * 1000 / time * libCCAI_OptWeight[at] / 10;
+        libCCAI_FlowLaneA += cost;
+        weight += libCCAI_OptWeight[at];
+        if (libCCAI_OptCostB[at] > 0) { libCCAI_FlowLaneB += libCCAI_OptCostB[at] * 1000 / time * libCCAI_OptWeight[at] / 10; }
+        else { libCCAI_FlowLaneFree += cost; free += libCCAI_OptWeight[at]; }
+    }
+    if (weight > 0) {
+        libCCAI_FlowLaneA = libCCAI_FlowLaneA * 10 / weight;
+        libCCAI_FlowLaneB = libCCAI_FlowLaneB * 10 / weight;
+    }
+    if (free > 0) { libCCAI_FlowLaneFree = libCCAI_FlowLaneFree * 10 / free; }
+}
+// The minerals the army may spend against what its lanes spend when all of them work, those going up and those ordered counted.
+// Gas that does not feed them all leaves the rest of their time to the units that cost none.
+void libCCAI_gf_FlowMeasure(int player, int count, int n, int money, int gas) {
+    int i;
+    int k;
+    int u;
+    int type;
+    int lanes;
+    int free;
+    int needB;
+    int total;
+    bool seen;
+    k = player * 8 + libCCAI_ROLE_Worker;
+    total = libCCAI_EcoIncome[player] * 10;
+    if (libCCAI_EcoWorkers[player] + libCCAI_EcoQueued[player] < libCCAI_gf_EcoWorkerTarget(player)) {
+        total -= libCCAI_EcoMakers[player] * libCCAI_ModelCostA[k] * 1000 / MaxI(1, libCCAI_ModelTime[k]);
+    }
+    // The bank is spent by the supply cap, in ten minutes at most.
+    i = MaxI(60, MinI(600, libCCAI_CapHorizon[player]));
+    libCCAI_FlowIn = total + MaxI(0, money) * 1000 / i;
+    gas = MaxI(0, libCCAI_CapSpendB[player] + libCCAI_CapGrowthB[player]) + MaxI(0, gas) * 1000 / i;
+    total = 0;
+    free = 0;
+    needB = 0;
+    for (i = 0; i < n; i += 1) {
+        type = libCCAI_OptMaker[player * 30 + i];
+        if (!libCCAI_OptOn[player * 30 + i] || type <= 0) { continue; }
+        seen = false;
+        for (k = 0; k < i && !seen; k += 1) { seen = libCCAI_OptOn[player * 30 + k] && libCCAI_OptMaker[player * 30 + k] == type; }
+        if (seen) { continue; }
+        lanes = 0;
+        for (k = 0; k < count; k += 1) {
+            u = libCCAI_port_UnitAt(player, k);
+            if (libCCAI_port_UnitType(u) == type) { lanes += libCCAI_port_TrainLanes(u); }
+        }
+        for (k = player * 8; k < player * 8 + 8; k += 1) {
+            if (libCCAI_PendingRole[k] == libCCAI_ROLE_Factory && libCCAI_PendingType[k] == type) { lanes += 1; }
+        }
+        if (lanes == 0) { continue; }
+        libCCAI_gf_FlowLane(player, n, type);
+        total += lanes * libCCAI_FlowLaneA;
+        free += lanes * libCCAI_FlowLaneFree;
+        needB += lanes * libCCAI_FlowLaneB;
+    }
+    libCCAI_FlowGasShort = needB > gas;
+    if (needB > gas) {
+        k = gas * 100 / needB;
+        total = (total / 100) * k + (free / 100) * (100 - k);
+    }
+    libCCAI_FlowOut = total;
+}
+
 void libCCAI_gf_ArmyProduce(int player, int count) {
     int remaining;
     int coming;
@@ -4282,6 +4381,9 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
     bool missing;
     bool alternateIdle;
     bool spawnedMaker;
+    bool lacking;
+    int flow;
+    int spare;
     int factory;
     int hallSource;
     bool mineralRecipe;
@@ -4535,7 +4637,8 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
             missing = true;
         }
     }
-    for (i = 0; i < n && now >= libCCAI_ArmyMakerAt[player]; i += 1) {
+    libCCAI_gf_FlowMeasure(player, count, n, money - weight, gas - total);
+    for (i = 0; i < n; i += 1) {
         at = player * 30 + i;
         if (!libCCAI_OptOn[at]) { continue; }
         factory = libCCAI_OptStruct[at];
@@ -4552,6 +4655,17 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
             if (factory == 0) { continue; }
         }
         else if (!libCCAI_OptReady[at]) { continue; }
+        // Income that pays most of one more lane buys it whatever the pause below; where it does not, none is bought.
+        // A single base still has its technology and the next hall to pay from the same income; makers out of the hall and
+        // makers that are spent in training keep the old measure alone too.
+        flow = -1;
+        if (libCCAI_EcoHalls[player] >= 2 && factory != hallSource && factory == libCCAI_OptMaker[at]) {
+            libCCAI_gf_FlowLane(player, n, factory);
+            flow = libCCAI_FlowLaneA;
+            if (libCCAI_FlowGasShort) { flow = libCCAI_FlowLaneFree; }
+        }
+        lacking = flow > 0 && (libCCAI_FlowIn - libCCAI_FlowOut) * 2 >= flow;
+        if ((!lacking || now < libCCAI_FlowAt[player]) && now < libCCAI_ArmyMakerAt[player]) { continue; }
         // The census already found a usable recipe. Check its whole batch
         // before scanning the entire roster for another building of this kind.
         if (factory != hallSource && factory == libCCAI_OptMaker[at] && factory == libCCAI_OptReadyMaker[at] &&
@@ -4636,12 +4750,23 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
         if (money - weight < 2 * libCCAI_OptCostA[at]) { libCCAI_DbgMk[5] = libCCAI_DbgMk[5] + 1; }
         // Behind the enemy: a maker more a hall, at once.
         if (libCCAI_EcoArmyFirst[player]) { share += libCCAI_EcoHalls[player]; }
+        // Money piling up all the same (lanes that wait for supply, gas or a condition spend less than counted) is the old measure's.
+        if (makers > 0 && flow >= 0 && !lacking && money <= libCCAI_ARMY_Surplus) { continue; }
+        // The lanes that stand live on the income then: no batches are kept back for them.
+        spare = 2 * libCCAI_OptCostA[at];
+        if (lacking) { spare = 0; }
         // A maker standing idle while money lies over (it waits for an add-on, or has nothing it may train) no longer holds the next one back (TvP ob17: 700 minerals at 7:00, one barracks, one factory).
-        if ((idle > 0 && money <= libCCAI_ARMY_Spare) || (coming > 0 && money < libCCAI_ARMY_Spare) || makers >= k || makers >= share || money - weight < 2 * libCCAI_OptCostA[at]) { continue; }
+        if ((idle > 0 && money <= libCCAI_ARMY_Spare) || (coming > 0 && money < libCCAI_ARMY_Spare && !lacking) || makers >= k || makers >= share || money - weight < spare) { continue; }
         libCCAI_DbgMk[6] = libCCAI_DbgMk[6] + 1;
         libCCAI_TechWantA[player] = 0;
         libCCAI_TechWantB[player] = 0;
-        libCCAI_gf_TechDo(player, factory, -1, -1, libCCAI_ROLE_Factory, keep + weight + 2 * libCCAI_OptCostA[at], count, true);
+        if (lacking) { libCCAI_FlowMore = factory; }
+        libCCAI_gf_TechDo(player, factory, -1, -1, libCCAI_ROLE_Factory, keep + weight + spare, count, true);
+        libCCAI_FlowMore = 0;
+        if (lacking) {
+            libCCAI_FlowAt[player] = now + 5;
+            libCCAI_gf_FlowMeasure(player, count, n, money - weight - libCCAI_port_TypeCost(factory, 0), gas - total);
+        }
         // TechDo has checked the command's actual cost. Another recipe from this
         // busy producer can leave a smaller reserve for the same duplicate.
         if (makers == 1 && idle == 0 && coming == 0 && !spawnedMaker &&

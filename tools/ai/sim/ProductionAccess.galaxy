@@ -168,6 +168,9 @@ int Sim_ProductionRead(int uid, int field) {
     if (field == 54) { return libCCAI_CapGrowthB[1]; }
     if (field == 55) { return libCCAI_CapOrders[1]; }
     // uid: the way (libCCAI_WAY_*). 56 to 58 belong to the lanes (production-lanes.ts).
+    if (field == 78) { return libCCAI_FlowIn; }
+    if (field == 79) { return libCCAI_FlowOut; }
+    if (field == 80) { if (libCCAI_FlowGasShort) { return 1; } return 0; }
     if (field == 70) { return libCCAI_WayType[6 + uid]; }
     if (field == 71) { return libCCAI_WayUnit[6 + uid]; }
     if (field == 72) { return libCCAI_WayYield[6 + uid]; }
