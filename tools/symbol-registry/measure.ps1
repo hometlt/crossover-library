@@ -24,13 +24,12 @@ $install = Resolve-Path (Join-Path $PSScriptRoot '../../../..')
 $editor = Join-Path $install 'Support64/SC2Editor_x64.exe'
 $process = Start-Process -FilePath $editor -ArgumentList ('"' + (Resolve-Path $Document) + '"') -PassThru
 Write-Host "editor pid $($process.Id)"
-$started = Get-Date; $quiet = 0; $last = $null; $opened = $null
+$started = Get-Date; $opened = $null; $loaded = $false
 try {
   while (((Get-Date) - $started).TotalSeconds -lt $MaxSeconds) {
     Start-Sleep -Seconds 10
     $process.Refresh()
     if ($process.HasExited) { Write-Host "gone, exit code $($process.ExitCode)"; exit 2 }
-    $cpu = $process.TotalProcessorTime.TotalSeconds
     # A modal "Error" (missing dependency file, data errors) waits for an answer: report and stop.
     if ($process.MainWindowTitle -eq 'Error') { Write-Host 'modal Error dialog (read it with a window-text dump), stopping'; exit 3 }
     # The Messages window can open while game data is still loading (23.12): also wait until the
@@ -40,10 +39,11 @@ try {
       if ($null -eq $opened) { $opened = Get-Date }
       # Registries are filled once the data has loaded; dump soon, the editor sometimes exits after a
       # lost D3D9 device a minute or two later (22.12).
-      if (((Get-Date) - $opened).TotalSeconds -ge 20) { $last = $cpu; break }
+      if (((Get-Date) - $opened).TotalSeconds -ge 20) { $loaded = $true; break }
     }
-    $last = $cpu
   }
+  # A dump of an unfinished load looks like a small registry, not like a failure (24.12).
+  if (-not $loaded) { Write-Host "not loaded in $MaxSeconds s, title '$($process.MainWindowTitle)', no dump"; exit 4 }
   Write-Host ("dumping after {0:n0} s, title '{1}'" -f ((Get-Date) - $started).TotalSeconds, $process.MainWindowTitle)
   python (Join-Path $PSScriptRoot 'dump-registries.py') $process.Id $Out
   if ($LASTEXITCODE) { throw "dump failed: $LASTEXITCODE" }

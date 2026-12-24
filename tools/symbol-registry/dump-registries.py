@@ -57,7 +57,14 @@ def main():
     handle = kernel.OpenProcess(0x0410, False, pid)  # PROCESS_QUERY_INFORMATION | PROCESS_VM_READ
     if not handle:
         raise SystemExit(f'OpenProcess failed: {ctypes.get_last_error()}')
-    spans = sorted(regions(handle))
+    # Adjacent regions are one range: a table may lie across their border (24.12: the main Model,
+    # Effect, Actor and Unit tables did and were taken for unmapped; it depends on the run).
+    spans = []
+    for start, size in sorted(regions(handle)):
+        if spans and spans[-1][0] + spans[-1][1] == start:
+            spans[-1] = (spans[-1][0], spans[-1][1] + size)
+        else:
+            spans.append((start, size))
     starts = [start for start, _ in spans]
 
     def mapped(pointer, size=8):
@@ -80,14 +87,26 @@ def main():
 
     found = []
     chunk = 64 * 1024 * 1024
+
+    def blocks(start, size):
+        # The heap may change while it is read: a block that fails is read in halves, not skipped.
+        raw = read(handle, start, size)
+        if raw is not None:
+            yield start, raw
+        elif size > 0x10000:
+            half = size // 2 & ~0xFFF
+            yield from blocks(start, half)
+            yield from blocks(start + half, size - half)
+
+    unread = 0
     for start, size in spans:
-        for offset in range(0, size, chunk):
-            raw = read(handle, start + offset, min(chunk, size - offset))
-            if raw is None or len(raw) < 0xD0:
+        got = 0
+        for base, raw in (block for offset in range(0, size, chunk) for block in blocks(start + offset, min(chunk, size - offset))):
+            got += len(raw)
+            if len(raw) < 0xD0:
                 continue
             words = np.frombuffer(raw[: len(raw) // 8 * 8], dtype=np.uint64)
             dwords = np.frombuffer(raw[: len(raw) // 4 * 4], dtype=np.uint32)
-            base = start + offset
             n = len(words) - 26  # need +0xC8 inside the chunk
             if n <= 0:
                 continue
@@ -113,9 +132,12 @@ def main():
                         break
                 if ok:
                     found.append((address, count, pointers))
-    # A registry is reached once; equal arrays seen from two headers are one table.
+        unread += size - got
+    print(f'unread {unread} of {sum(size for _, size in spans)} bytes, {len(found)} headers')
+    # A registry is reached once. Two headers of one table share the first symbol; a stale one holds
+    # fewer names, so the largest is taken.
     seen, rows = set(), []
-    for address, count, pointers in found:
+    for address, count, pointers in sorted(found, key=lambda item: -item[1]):
         key = int(pointers[0])
         if key in seen:
             continue

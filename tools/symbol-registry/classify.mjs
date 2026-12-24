@@ -32,7 +32,9 @@ async function classify(file) {
     const ids = declared.get(best)
     const ghosts = row.names.filter(name => name && !ids.has(name) && !name.includes('##') && !/^C[A-Z]/.test(name))
     const previous = out.get(best)
-    if (previous === undefined || previous.count < row.count) out.set(best, { count: row.count, declared: overlap, ghosts: ghosts.length, examples: ghosts.slice(0, 5) })
+    // The table holding most of the catalog's declared names, not the largest one: DataCollection ids
+    // repeat Abil ids and its larger table was reported as Abil (23.12).
+    if (previous === undefined || previous.declared < overlap || (previous.declared === overlap && previous.count < row.count)) out.set(best, { count: row.count, declared: overlap, ghosts: ghosts.length, examples: ghosts.slice(0, 5) })
   }
   return out
 }
