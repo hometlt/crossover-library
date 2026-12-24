@@ -562,6 +562,10 @@ void libCCAI_port_ReadTrainBatch(int recipe, string ability, string path, int pr
     libCCAI_port_MakeBatchSupply[recipe] = CeilingI(food);
 }
 
+int libCCAI_port_MorphInfoCount(string ability);
+string libCCAI_port_MorphInfoUnit(string ability, int index);
+string libCCAI_port_MorphEffect(string ability);
+bool libCCAI_port_TypeIsStructure(int type);
 void libCCAI_port_ReadMakesPass(int type) {
     string id;
     string abil;
@@ -600,6 +604,13 @@ void libCCAI_port_ReadMakesPass(int type) {
         if (cls == c_classIdCAbilHarvest) { libCCAI_port_TypeHarvest[type] = abil; continue; }
         if (cls == c_classIdCAbilMove) { libCCAI_port_TypeMove[type] = abil; continue; }
         if (cls == c_classIdCAbilAttack) { libCCAI_port_TypeAttack[type] = abil; continue; }
+        // A structure that changes itself through an effect is counted as what it was, like one with a plain morph.
+        if (libCCAI_port_TypeIsStructure(type) && libCCAI_port_MorphEffect(abil) != "") {
+            made = type;
+            if (libCCAI_port_TypeFormOf[type] != 0) { made = libCCAI_port_TypeFormOf[type]; }
+            m = libCCAI_port_TypeOf(libCCAI_port_MorphInfoUnit(abil, 0));
+            if (libCCAI_port_TypeIsStructure(m) && m != made && libCCAI_port_TypeFormOf[m] == 0) { libCCAI_port_TypeFormOf[m] = made; }
+        }
         if (cls == c_classIdCAbilMorph) {
             if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogAbil, abil), "InfoArray")) { continue; }
             if (libCCAI_port_MorphDeploys(id, abil)) {
@@ -614,7 +625,7 @@ void libCCAI_port_ReadMakesPass(int type) {
             if (libCCAI_port_TypeFormOf[type] != 0) { made = libCCAI_port_TypeFormOf[type]; }
             infos = CatalogFieldValueCount(c_gameCatalogAbil, abil, "InfoArray", c_playerAny);
             for (k = 0; k < infos; k += 1) {
-                m = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[" + IntToString(k) + "].Unit", c_playerAny));
+                m = libCCAI_port_TypeOf(libCCAI_port_MorphInfoUnit(abil, k));
                 // What is put down to become this type is its carrier (a yard packs back into its
                 // MCV), not a shape of it: the two do different work.
                 if (m != 0 && m != made && libCCAI_port_TypeFormOf[m] == 0 && !libCCAI_port_Deploys(libCCAI_port_TypeName[m])) { libCCAI_port_TypeFormOf[m] = made; }
@@ -3755,7 +3766,6 @@ void libCCAI_port_BuffGiver(int player, string behavior, string giver) {
     libCCAI_port_BuffFrom[end] = giver;
     libCCAI_port_BuffTotal[player] += 1;
 }
-int libCCAI_port_MorphInfoCount(string ability);
 int libCCAI_port_StructureMorphNext(int from, int goal);
 // What the data itself says about a behaviour: the structures that give it and how far, and the one that carries it for
 // the whole player. Read when a recipe first asks for the behaviour; types met later are added then.
@@ -3948,7 +3958,7 @@ int libCCAI_port_BuffRead(string behavior) {
             for (i = 0; i < n; i += 1) {
                 abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
                 entries = libCCAI_port_MorphInfoCount(abil);
-                for (j = 0; j < entries; j += 1) { libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[" + IntToString(j) + "].Unit", c_playerAny)); }
+                for (j = 0; j < entries; j += 1) { libCCAI_port_TypeOf(libCCAI_port_MorphInfoUnit(abil, j)); }
             }
         }
         if (libCCAI_port_BuffCarrier[slot] == 0 && libCCAI_port_BuffCarried(id, behavior)) { libCCAI_port_BuffCarrier[slot] = type; }
@@ -4501,11 +4511,32 @@ bool libCCAI_port_MorphBegun(int player, int form) {
 bool libCCAI_port_MorphPending(int player, int form) {
     return libCCAI_port_TypeKnown(form) && TechTreeUnitCount(player, libCCAI_port_TypeName[form], c_techCountIncompleteOnly) > 0;
 }
+// The morph an instant ability casts on its owner (a citadel that charges itself): the effect, or "" when it is none.
+string libCCAI_port_MorphEffect(string ability) {
+    string effect;
+    if (CatalogEntryClass(c_gameCatalogAbil, ability) != c_classIdCAbilEffectInstant) { return ""; }
+    effect = "";
+    if (CatalogFieldExists(CatalogEntryScope(c_gameCatalogAbil, ability), "Effect")) {
+        effect = CatalogFieldValueGet(c_gameCatalogAbil, ability, "Effect[0]", c_playerAny);
+    }
+    // An ability without one of its own casts the effect of its name.
+    if (effect == null || effect == "") { effect = ability; }
+    if (!CatalogEntryIsValid(c_gameCatalogEffect, effect) || CatalogEntryClass(c_gameCatalogEffect, effect) != c_classIdCEffectMorph) { return ""; }
+    return effect;
+}
 int libCCAI_port_MorphInfoCount(string ability) {
+    if (ability != null && ability != "" && CatalogEntryIsValid(c_gameCatalogAbil, ability) && libCCAI_port_MorphEffect(ability) != "") { return 1; }
     if (ability == null || ability == "" || !CatalogEntryIsValid(c_gameCatalogAbil, ability) ||
         CatalogEntryClass(c_gameCatalogAbil, ability) != c_classIdCAbilMorph ||
         !CatalogFieldExists(CatalogEntryScope(c_gameCatalogAbil, ability), "InfoArray")) { return 0; }
     return CatalogFieldValueCount(c_gameCatalogAbil, ability, "InfoArray", c_playerAny);
+}
+// The unit a morph ability changes into, one of MorphInfoCount.
+string libCCAI_port_MorphInfoUnit(string ability, int index) {
+    string effect;
+    effect = libCCAI_port_MorphEffect(ability);
+    if (effect != "") { return CatalogFieldValueGet(c_gameCatalogEffect, effect, "MorphUnit", c_playerAny); }
+    return CatalogFieldValueGet(c_gameCatalogAbil, ability, "InfoArray[" + IntToString(index) + "].Unit", c_playerAny);
 }
 // Resolve a direct morph from the unit's actual catalog type.
 string libCCAI_port_MorphAbility(int from, int form) {
@@ -4523,7 +4554,7 @@ string libCCAI_port_MorphAbility(int from, int form) {
         abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(a) + "].Link", c_playerAny);
         infos = libCCAI_port_MorphInfoCount(abil);
         for (k = 0; k < infos; k += 1) {
-            if (CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[" + IntToString(k) + "].Unit", c_playerAny) == libCCAI_port_TypeName[form]) { return abil; }
+            if (libCCAI_port_MorphInfoUnit(abil, k) == libCCAI_port_TypeName[form]) { return abil; }
         }
     }
     return "";
@@ -4535,7 +4566,7 @@ int libCCAI_port_MorphCost(int from, int form, int kind) {
     int b;
     string ability;
     ability = libCCAI_port_MorphAbility(from, form);
-    if (ability != "" && libCCAI_port_Flag(c_gameCatalogAbil, ability, "Flags[IgnoreUnitCost]")) {
+    if (ability != "" && (libCCAI_port_MorphEffect(ability) != "" || libCCAI_port_Flag(c_gameCatalogAbil, ability, "Flags[IgnoreUnitCost]"))) {
         if (kind == 0) {
             return MaxI(0, CatalogFieldValueGetAsInt(c_gameCatalogAbil, ability, "Cost.Resource[Minerals]", c_playerAny));
         }
@@ -4559,7 +4590,8 @@ int libCCAI_port_StructureMorphTime(int from, int form) {
     count = libCCAI_port_MorphInfoCount(ability);
     for (k = 0; k < count; k += 1) {
         path = "InfoArray[" + IntToString(k) + "]";
-        if (CatalogFieldValueGet(c_gameCatalogAbil, ability, path + ".Unit", c_playerAny) != libCCAI_port_TypeName[form]) { continue; }
+        if (libCCAI_port_MorphInfoUnit(ability, k) != libCCAI_port_TypeName[form]) { continue; }
+        if (libCCAI_port_MorphEffect(ability) != "") { return 0; }
         path = path + ".SectionArray[Stats]";
         if (libCCAI_port_Flag(c_gameCatalogAbil, ability, path + ".UseBuildTimeArray[Delay]") ||
             libCCAI_port_Flag(c_gameCatalogAbil, ability, path + ".UseBuildTimeArray[Duration]")) {
@@ -4596,7 +4628,7 @@ int libCCAI_port_TypeSiegeReach(int type) {
             ability = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(a) + "].Link", c_playerAny);
             infos = libCCAI_port_MorphInfoCount(ability);
             for (k = 0; k < infos; k += 1) {
-                form = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, ability, "InfoArray[" + IntToString(k) + "].Unit", c_playerAny));
+                form = libCCAI_port_TypeOf(libCCAI_port_MorphInfoUnit(ability, k));
                 if (form <= 0 || form == type || libCCAI_port_TypeIsStructure(form) ||
                     (libCCAI_port_TypeHits(form) / 512) % 2 != plane || libCCAI_port_MorphAbility(form, type) == "") { continue; }
                 reach = MaxI(reach, libCCAI_port_TypeFight(form, 12));
@@ -4642,7 +4674,7 @@ int libCCAI_port_WalkStructureMorphs(int from, int goal) {
             abil = CatalogFieldValueGet(c_gameCatalogUnit, id, "AbilArray[" + IntToString(i) + "].Link", c_playerAny);
             entries = libCCAI_port_MorphInfoCount(abil);
             for (j = 0; j < entries; j += 1) {
-                to = libCCAI_port_TypeOf(CatalogFieldValueGet(c_gameCatalogAbil, abil, "InfoArray[" + IntToString(j) + "].Unit", c_playerAny));
+                to = libCCAI_port_TypeOf(libCCAI_port_MorphInfoUnit(abil, j));
                 if (!libCCAI_port_TypeIsStructure(to)) { continue; }
                 first = libCCAI_port_MorphFirst[head];
                 if (first == 0) { first = to; }

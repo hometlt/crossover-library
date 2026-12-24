@@ -114,7 +114,7 @@ export function portReader(catalog, { units, makes = [], world = {}, core, more 
       if (to && to !== base && !forms[to]) forms[to] = base
     }
   }
-  const parts = [...port.matchAll(/^\w+ libCCAI_port_((?:Buff\w+|CarrierOf|GiverOf|NameIs|TypeByLink|TypeBase|MorphInfoCount|WalkStructureMorphs|StructureMorphNext|ProductionInfo|MakeFind|ReadCond\w*|Rule\w+|HalfOf|BehaviorQueues|ReadAddonLanes|AddonLanes|TrainLanes|AttachPending|MakeConds|MakeCond(?:Kind|What|Form|Reach|Alternative\w+)|Cond\w+))\([^;]*\{$/gmu)].map(match => match[1])
+  const parts = [...port.matchAll(/^\w+ libCCAI_port_((?:Buff\w+|CarrierOf|GiverOf|NameIs|TypeByLink|TypeBase|MorphEffect|MorphInfoCount|MorphInfoUnit|WalkStructureMorphs|StructureMorphNext|ProductionInfo|MakeFind|ReadCond\w*|Rule\w+|HalfOf|BehaviorQueues|ReadAddonLanes|AddonLanes|TrainLanes|AttachPending|MakeConds|MakeCond(?:Kind|What|Form|Reach|Alternative\w+)|Cond\w+))\([^;]*\{$/gmu)].map(match => match[1])
   const text = source.replace(/^\w+ libCCAI_port_\w+\([^)]*\);\n/gmu, ''), load = [...rules.matchAll(/^\w+ (libCCAI_rule_\w+)\([^;]*\{$/gmu)].map(match => match[1])
   const api = runInNewContext([...load, ...parts.map(name => 'libCCAI_port_' + name)].map(name => stringFunction(text, name)).join('\n') + (core ?? '') + `\n({ ${parts.map(name => name + ': libCCAI_port_' + name)}, load: libCCAI_rule_Load })`, s)
   return { ...api, s, id: type => names[type] ?? '', type: id => known.get(id) }

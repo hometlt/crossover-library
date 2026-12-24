@@ -118,6 +118,11 @@ bool[16] libCCAI_EcoYield;
 // Give one shared producer a single dispatch opportunity after its worker.
 int[16] libCCAI_EcoArmyLane;
 int[16] libCCAI_EcoArmyLaneUntil;
+// A structure that has to stand within reach of a maker (the giver of a behaviour): its type (0 for none), where and how far.
+int libCCAI_EcoNearType;
+fixed libCCAI_EcoNearX;
+fixed libCCAI_EcoNearY;
+fixed libCCAI_EcoNearReach;
 int[16] libCCAI_EcoStudyReview;
 // Leave one busy producer free on the next economy step when a funded morph is waiting.
 int[16] libCCAI_EcoMorphMaker;
@@ -1515,6 +1520,8 @@ bool libCCAI_gf_EcoPlaceForSiteRange(int player, int role, int site, bool localA
                     // Prefer a position that can engage the raid. A sheltered site remains a fallback.
                     if (!covers && (opposite || fallback || (x - siteX) * dangerX + (y - siteY) * dangerY > 0.0)) { continue; }
                 }
+                if (libCCAI_EcoNearType > 0 && libCCAI_EcoNearType == libCCAI_ModelType[player * 8 + role] &&
+                    libCCAI_port_Distance(x, y, libCCAI_EcoNearX, libCCAI_EcoNearY) > libCCAI_EcoNearReach) { continue; }
                 if (supplyHall) {
                     for (k = 0; k < libCCAI_SiteCount; k += 1) {
                         d = libCCAI_SiteX[k] - x;

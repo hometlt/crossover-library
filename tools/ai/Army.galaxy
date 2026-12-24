@@ -1040,6 +1040,9 @@ int libCCAI_gf_TechPath(int player, int type, int entry) {
             } else { what = libCCAI_port_MakeCondWhat(player, t, e, i); }
             if (what == 0) { return -1; }
             if (kind == libCCAI_COND_Behavior) {
+                // A giver that is only a changed shape of a structure (a coloured laboratory): that structure, and its change.
+                form = what;
+                if (libCCAI_gf_TechMakerOf(player, what, libCCAI_MAKE_Build) < 0) { what = libCCAI_port_TypeBase(form); }
                 // A buff: the structure that gives it, which the maker builds itself or anyone does.
                 mk = libCCAI_gf_TechEntryOf(t, what, libCCAI_MAKE_Build);
                 if (mk >= 0) {
@@ -1077,7 +1080,7 @@ int libCCAI_gf_TechPath(int player, int type, int entry) {
             }
             // A type to have (asked for outright, or the one that does the research); a dearer
             // shape of it (a Lair of a Hatchery) is paid for on top.
-            if (kind == libCCAI_COND_Have && form != what) {
+            if ((kind == libCCAI_COND_Have || kind == libCCAI_COND_Behavior) && form != what) {
                 if (!libCCAI_gf_TechPathAddForm(what, form)) { libCCAI_TechPathLimits[player] = libCCAI_TechPathLimits[player] + 1; return -1; }
             }
             if (libCCAI_gf_TechGiven(player, maker)) { continue; }
@@ -2145,6 +2148,97 @@ void libCCAI_gf_TechObserveAttachment(int uid, int now) {
     }
 }
 
+// Is the present shape of a giver one that a planned recipe of a maker within its reach needs.
+bool libCCAI_gf_TechGiverServes(int player, int giver, int count) {
+    int i;
+    int k;
+    int c;
+    int at;
+    int u;
+    int type;
+    int form;
+    form = libCCAI_port_UnitExactType(giver);
+    for (i = 0; i < libCCAI_OptCount[player]; i += 1) {
+        at = player * 30 + i;
+        if (!libCCAI_OptOn[at]) { continue; }
+        type = libCCAI_OptMaker[at];
+        for (c = 0; c < libCCAI_port_MakeConds(type, libCCAI_OptEntry[at]); c += 1) {
+            if (libCCAI_port_MakeCondKind(type, libCCAI_OptEntry[at], c) != libCCAI_COND_Behavior ||
+                libCCAI_port_MakeCondWhat(player, type, libCCAI_OptEntry[at], c) != form) { continue; }
+            for (k = 0; k < count; k += 1) {
+                u = libCCAI_port_UnitAt(player, k);
+                if (libCCAI_port_UnitType(u) == type && libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u),
+                    libCCAI_port_UnitX(giver), libCCAI_port_UnitY(giver)) <= libCCAI_port_MakeCondReach(player, type, libCCAI_OptEntry[at], c)) { return true; }
+            }
+        }
+    }
+    return false;
+}
+// The giver of a behaviour with a reach, for a maker of the type. -1: ordered, under way or saved for; 0: there is no way;
+// a type: one of it is to be built, within reach of the maker (EcoNearType). A giver that stands in reach in another shape
+// is changed when nobody needs that shape; one that serves is left alone and another is built.
+int libCCAI_gf_TechGiver(int player, int uid, int type, int goal, fixed reach, int keep, int count) {
+    int i;
+    int k;
+    int u;
+    int maker;
+    int base;
+    int from;
+    int spare;
+    int costA;
+    int costB;
+    base = goal;
+    if (libCCAI_gf_TechMakerOf(player, goal, libCCAI_MAKE_Build) < 0) { base = libCCAI_port_TypeBase(goal); }
+    // One maker of the type in reach of a giver is enough for the recipe: a giver by any of them counts, not only by this one.
+    spare = -1;
+    for (i = 0; i < count; i += 1) {
+        maker = libCCAI_port_UnitAt(player, i);
+        if (libCCAI_port_UnitType(maker) != type || !libCCAI_port_UnitReady(maker)) { continue; }
+        if (uid < 0) { uid = maker; }
+        for (k = 0; k < count; k += 1) {
+            u = libCCAI_port_UnitAt(player, k);
+            if (libCCAI_port_TypeBase(libCCAI_port_UnitType(u)) != libCCAI_port_TypeBase(goal) ||
+                libCCAI_port_Distance(libCCAI_port_UnitX(u), libCCAI_port_UnitY(u), libCCAI_port_UnitX(maker), libCCAI_port_UnitY(maker)) > reach) { continue; }
+            if (libCCAI_port_UnitExactType(u) == goal) {
+                // Going up. One that stands and still does not give it (a corner beside the maker, a tie the data does not
+                // tell) is no reason to wait, or to buy the next one.
+                if (libCCAI_port_UnitReady(u)) { return 0; }
+                return -1;
+            }
+            if (libCCAI_gf_TechGiverServes(player, u, count) || libCCAI_port_StructureMorphNext(libCCAI_port_UnitExactType(u), goal) != goal) { continue; }
+            if (!libCCAI_port_UnitReady(u)) { return -1; }
+            spare = u;
+        }
+    }
+    // Nobody to serve yet: the maker comes first.
+    if (uid < 0) { return type; }
+    if (libCCAI_port_MorphPending(player, goal)) { return -1; }
+    if (spare < 0) {
+        libCCAI_EcoNearType = base;
+        libCCAI_EcoNearX = libCCAI_port_UnitX(uid);
+        libCCAI_EcoNearY = libCCAI_port_UnitY(uid);
+        libCCAI_EcoNearReach = reach;
+        return base;
+    }
+    from = libCCAI_port_UnitExactType(spare);
+    k = libCCAI_port_StructureMorphGate(player, from, goal);
+    if (k < 0 || k == goal) { return 0; }
+    if (k > 0) { return k; }
+    costA = libCCAI_port_MorphCost(from, goal, 0);
+    costB = libCCAI_port_MorphCost(from, goal, 1);
+    if (libCCAI_gf_TechGasUnavailable(player, costB)) { return 0; }
+    if (libCCAI_gf_ArmyMoney(player, keep) < costA || libCCAI_gf_EcoSpendableGas(player) < costB) {
+        libCCAI_TechWantA[player] = costA;
+        libCCAI_TechWantB[player] = costB;
+        return -1;
+    }
+    if (libCCAI_port_UnitBusy(spare)) { return -1; }
+    if (libCCAI_port_Time() < libCCAI_TechMorphAt[player]) { return -1; }
+    libCCAI_TechMorphAt[player] = libCCAI_port_Time() + 5;
+    if (!libCCAI_gf_TechIssueStructureMorph(player, spare, goal)) { return 0; }
+    return -1;
+}
+
 // Get on with what stands between the player and a thing. The thing is either the use of an
 // entry by a maker (entry >= 0: everything the entry asks for, for that unit), or a unit of a
 // type (entry < 0). One step a call: the first thing missing is followed down - a structure to
@@ -2172,13 +2266,14 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
     bool waiting;
     bool attach;
     bool checkRecipe;
+    libCCAI_EcoNearType = 0;
     want = 0;
     action = libCCAI_TECH_None;
     product = 0;
     if (entry < 0) { want = type; }
     for (level = 0; level < 8; level += 1) {
         if (want != 0) {
-            if (!(more && level == 0) && libCCAI_gf_ArmyHas(player, want, count) > 0) { return true; }
+            if (!(more && level == 0) && want != libCCAI_EcoNearType && libCCAI_gf_ArmyHas(player, want, count) > 0) { return true; }
             attach = false;
             mk = libCCAI_gf_TechPreferReadyMaker(player, want, libCCAI_MAKE_Build, count);
             if (mk < 0) {
@@ -2247,11 +2342,15 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
             }
             else if (kind == libCCAI_COND_Behavior) {
                 // A buff from a structure beside the maker. The maker builds it itself: one a
-                // maker, next to itself. Anyone else builds it: one is got like any structure.
-                // ponytail: a giver somebody else builds is placed by the usual rule, not beside
-                // this maker; a rule for that when a race shows up that needs it.
+                // maker, next to itself. Anyone else builds it: one that reaches over some ground
+                // is got beside this maker, any other like any structure.
                 mk = libCCAI_gf_TechEntryOf(type, what, libCCAI_MAKE_Build);
-                if (mk < 0) { want = what; }
+                if (mk < 0 && libCCAI_port_MakeCondReach(player, type, entry, i) > 0.0) {
+                    want = libCCAI_gf_TechGiver(player, uid, type, what, libCCAI_port_MakeCondReach(player, type, entry, i), keep, count);
+                    if (want < 0) { return true; }
+                    if (want == 0) { return false; }
+                }
+                else if (mk < 0) { want = what; }
                 else {
                     if (libCCAI_gf_ArmyHas(player, what, count) > 0 && !libCCAI_gf_TechHasReady(player, what, count)) { return true; }
                     if (libCCAI_gf_ArmyHas(player, what, count) >= libCCAI_gf_ArmyHas(player, type, count)) { return false; }
@@ -2880,8 +2979,46 @@ int libCCAI_gf_ArmyProbeMixOption(int player, int at, int count, int now, int mo
 bool libCCAI_gf_ArmyGasShort(int minerals, int gas) {
     return minerals > libCCAI_ARMY_Spare && gas * 2 < minerals;
 }
+// Is this the only planned kind without gas that its maker can train now.
+bool libCCAI_gf_ArmyLastFree(int player, int at) {
+    int i;
+    if (libCCAI_OptCostB[at] > 0) { return false; }
+    for (i = player * 30; i < player * 30 + libCCAI_OptCount[player]; i += 1) {
+        if (i != at && libCCAI_OptOn[i] && libCCAI_OptReady[i] && libCCAI_OptCostB[i] == 0 && libCCAI_OptMaker[i] == libCCAI_OptMaker[at]) { return false; }
+    }
+    return true;
+}
+// A kind outside the plan that costs no gas, for a maker that stands idle because none of its planned kinds can be paid in
+// gas now: its lanes and the minerals have nothing else to go into. -1 when there is none.
+int libCCAI_gf_ArmyIdleKind(int player, int count, int now, int money, int gas) {
+    int at;
+    int i;
+    int u;
+    int best;
+    bool idle;
+    bool againstAir;
+    best = -1;
+    againstAir = libCCAI_FoeAirWorth[player] > 0 && libCCAI_FoeAirWorth[player] * 2 >= libCCAI_FoeValue[player];
+    for (at = player * 30; at < player * 30 + libCCAI_OptCount[player]; at += 1) {
+        if (libCCAI_OptOn[at] || libCCAI_OptCostB[at] != 0 || libCCAI_OptFails[at] >= 3 || now < libCCAI_OptBlocked[at] || money < 2 * libCCAI_OptCostA[at] ||
+            !libCCAI_port_TypeAttacks(libCCAI_OptType[at]) || (againstAir && (libCCAI_OptHits[at] / 2) % 2 == 0) ||
+            (best >= 0 && libCCAI_OptScore[at] >= libCCAI_OptScore[best])) { continue; }
+        idle = true;
+        for (i = player * 30; i < player * 30 + libCCAI_OptCount[player] && idle; i += 1) {
+            if (libCCAI_OptOn[i] && libCCAI_OptReady[i] && libCCAI_OptMaker[i] == libCCAI_OptMaker[at] && libCCAI_OptCostB[i] <= gas) { idle = false; }
+        }
+        if (!idle) { continue; }
+        for (i = 0; i < count; i += 1) {
+            u = libCCAI_port_UnitAt(player, i);
+            if (libCCAI_port_UnitType(u) != libCCAI_OptMaker[at] || !libCCAI_port_UnitReady(u) || now < libCCAI_UnitRestUntil[u] ||
+                libCCAI_UnitAsked[u] != 0 || !libCCAI_port_TrainOpen(u) || libCCAI_gf_ArmyMatchRecipe(player, u, at, libCCAI_OptMaker[at], false) < 0) { continue; }
+            best = at;
+            break;
+        }
+    }
+    return best;
+}
 bool libCCAI_gf_ArmyReplaceMix(int player, int now, int minerals, int gas, int supply, int room, int count, bool mineralsOnly) {
-    int freeKinds;
     bool gasShort;
     int at;
     int outgoing;
@@ -2893,17 +3030,13 @@ bool libCCAI_gf_ArmyReplaceMix(int player, int now, int minerals, int gas, int s
     outgoing = -1;
     lowest = 0;
     pending = false;
-    freeKinds = 0;
     gasShort = libCCAI_gf_ArmyGasShort(minerals, gas);
-    for (at = player * 30; at < player * 30 + libCCAI_OptCount[player]; at += 1) {
-        if (libCCAI_OptOn[at] && libCCAI_OptReady[at] && libCCAI_OptCostB[at] == 0 && libCCAI_port_TypeAttacks(libCCAI_OptType[at])) { freeKinds += 1; }
-    }
     for (at = player * 30; at < player * 30 + libCCAI_OptCount[player]; at += 1) {
         if (!libCCAI_OptOn[at] || !libCCAI_port_TypeAttacks(libCCAI_OptType[at])) { continue; }
         if (!libCCAI_OptReady[at]) { pending = true; continue; }
-        // The last kind that costs no gas stays while minerals pile up beside empty gas (a Tal'Darim went for gas kinds alone:
-        // eight free gateways and 4300 minerals at 14:00).
-        if (gasShort && freeKinds == 1 && libCCAI_OptCostB[at] == 0) { continue; }
+        // The last kind of a maker that costs no gas stays while minerals pile up beside empty gas (a Tal'Darim went for gas
+        // kinds alone: eight free gateways and 4300 minerals at 14:00).
+        if (gasShort && libCCAI_gf_ArmyLastFree(player, at)) { continue; }
         score = libCCAI_gf_ArmyTurnScore(player, at);
         if (outgoing < 0 || score < lowest) { outgoing = at; lowest = score; }
     }
@@ -4586,10 +4719,14 @@ void libCCAI_gf_ArmyProduce(int player, int count) {
     // Minerals piling up while gas is short: the cheapest unit that costs no gas comes (back) into
     // use, even as a fifth kind; the minerals have nothing else to go into. One already in use
     // counts only when a free maker can train it now (a hellion's factory is busy with tanks).
-    // With no such kind left in the plan at all, it comes back whatever the number of kinds.
-    if (money > libCCAI_ARMY_Spare && now >= libCCAI_ArmyGrowAt[player] &&
-        ((gas < 100 && libCCAI_ArmyOn[player] <= libCCAI_ARMY_MaxOn + 1) ||
-         (libCCAI_EcoGasOnlyArmy[player] && libCCAI_gf_ArmyGasShort(money, gas)))) {
+    // Where a maker stands idle for it, it comes back whatever the number of kinds.
+    best = -1;
+    if (now >= libCCAI_ArmyGrowAt[player]) { best = libCCAI_gf_ArmyIdleKind(player, count, now, money, gas); }
+    if (best >= 0) {
+        libCCAI_gf_ArmyUseOption(player, best);
+        libCCAI_ArmyGrowAt[player] = now + 30;
+    }
+    else if (money > libCCAI_ARMY_Spare && gas < 100 && libCCAI_ArmyOn[player] <= libCCAI_ARMY_MaxOn + 1 && now >= libCCAI_ArmyGrowAt[player]) {
         air = false;
         best = -1;
         for (at = player * 30; at < player * 30 + n; at += 1) {
