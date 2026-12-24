@@ -1,0 +1,40 @@
+// The example of PRODUCTION_RULES.md: a handler in the trigger library of a faction. It needs nothing of ViseAI: without it
+// the entry in the table is never read. The rules that name it are in the guide.
+const string ex_Call = "libVISE_Settings/production-call/";
+trigger ex_Handler;
+
+// Turns the nearest finished globe within 6 of the maker to the element the rule is about.
+int ex_Attune(string rule, unit maker) {
+    int i;
+    unit globe;
+    unitgroup near;
+    order attune;
+    attune = Order(AbilityCommand("GlobeAttuneWaterLU", 0));
+    if (rule == "LuxoriaFire") { attune = Order(AbilityCommand("GlobeAttuneFireLU", 0)); }
+    near = UnitGroup("GlobeLU", UnitGetOwner(maker), RegionCircle(UnitGetPosition(maker), 6.0), UnitFilter(0, 0, 0, 0), 0);
+    for (i = 1; i <= UnitGroupCount(near, c_unitCountAlive); i += 1) {
+        globe = UnitGroupUnit(near, i);
+        if (UnitOrderIsValid(globe, attune) && UnitIssueOrder(globe, attune, c_orderQueueReplace)) { return 1; }
+    }
+    // Declined: the AI builds one more globe by itself.
+    return 0;
+}
+
+bool ex_Rule_Func(bool testConds, bool runActions) {
+    int question;
+    if (!DataTableValueExists(true, ex_Call + "Question")) { return true; }
+    question = DataTableGetInt(true, ex_Call + "Question");
+    // 4: get what is missing. Any other question stays without an answer, the rule decides it.
+    if (question == 4 && DataTableValueExists(true, ex_Call + "Unit")) {
+        DataTableSetInt(true, ex_Call + "Result", ex_Attune(DataTableGetString(true, ex_Call + "Rule"), DataTableGetUnit(true, ex_Call + "Unit")));
+    }
+    return true;
+}
+
+// Called from the InitLib of the faction's library.
+void ex_Rule_Init() {
+    string key;
+    key = "libVISE_Settings/capability/Luxoria/Globes";
+    ex_Handler = TriggerCreate("ex_Rule_Func");
+    if (!DataTableValueExists(true, key)) { DataTableSetTrigger(true, key, ex_Handler); }
+}

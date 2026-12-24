@@ -747,6 +747,8 @@ bool libCCAI_port_MorphPending(int player, int form) { return false; }
 bool libCCAI_port_OrderMorph(int uid, int form) { return false; }
 bool libCCAI_port_UnitHasAddon(int uid) { return false; }
 bool libCCAI_port_AttachPending(int uid, int type, int entry, int index) { return false; }
+// The production rules of a faction and their handlers are read in the game only.
+bool libCCAI_port_CondProvided(int player, int uid, int type, int entry, int index, bool now) { return false; }
 bool libCCAI_port_AttachRoom(int player, int type, fixed x, fixed y) { return true; }
 fixed libCCAI_port_AttachZone(int type, int what) { return 0.0; }
 int libCCAI_port_MakeCost(int type, int entry, int kind) { return libCCAI_port_TypeCost(libCCAI_port_MakeProduct(type, entry), kind); }

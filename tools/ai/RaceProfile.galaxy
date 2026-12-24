@@ -183,6 +183,7 @@ bool libCCAI_cfg_ApplyProfile(int player, string race) {
     int type;
     int caller;
     int reach;
+    libCCAI_rule_Load(race);
     libCCAI_port_CallCapability[player] = "";
     libCCAI_port_CallSet(player, "");
     libCCAI_port_BusyCount[player] = 0;

@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A faction that exists only here: nothing of it is known to the AI. All that its Foundry needs for its units stands in
+     the rules at the end. Used by test-production-rules.mjs and as the example of PRODUCTION_RULES.md. -->
+<Catalog>
+  <CUnit id="Foundry">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+    <AbilArray Link="FoundryUpgrade" />
+  </CUnit>
+  <CUnit id="GreatFoundry">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="Smithy">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="Shrine">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="HighShrine">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="Stable">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="Forge">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="Press">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="Pipe">
+    <Radius value="1.2" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="Temple">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="Obelisk">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="Lab">
+    <Radius value="1.81" />
+    <Attributes index="Structure" value="1" />
+  </CUnit>
+  <CUnit id="Scout" />
+  <CUnit id="Lancer" />
+  <CUnit id="Titan" />
+  <CUnit id="Mage" />
+  <CUnit id="Rider" />
+  <CUnit id="Golem" />
+  <CUnit id="Priest" />
+  <CUnit id="Wraith" />
+  <CUnit id="Ogre" />
+  <CUnit id="Veteran" />
+  <CRace id="Demo" />
+  <CBehaviorBuff id="Blessed" />
+  <CAbilMorph id="FoundryUpgrade">
+    <InfoArray Unit="GreatFoundry" />
+  </CAbilMorph>
+  <CAbilTrain id="FoundryTrain">
+    <InfoArray index="Train1">
+      <Unit value="Scout" />
+      <Button DefaultButtonFace="Scout" />
+    </InfoArray>
+    <InfoArray index="Train2">
+      <Unit value="Lancer" />
+      <Button DefaultButtonFace="Lancer" />
+    </InfoArray>
+    <InfoArray index="Train3">
+      <Unit value="Titan" />
+      <Button DefaultButtonFace="Titan" />
+    </InfoArray>
+    <InfoArray index="Train4">
+      <Unit value="Mage" />
+      <Button DefaultButtonFace="Mage" />
+    </InfoArray>
+    <InfoArray index="Train5">
+      <Unit value="Rider" />
+      <Button DefaultButtonFace="Rider" />
+    </InfoArray>
+    <InfoArray index="Train6">
+      <Unit value="Golem" />
+      <Button DefaultButtonFace="Golem" />
+    </InfoArray>
+    <InfoArray index="Train7">
+      <Unit value="Priest" />
+      <Button DefaultButtonFace="Priest" />
+    </InfoArray>
+    <InfoArray index="Train8">
+      <Unit value="Wraith" />
+      <Button DefaultButtonFace="Wraith" />
+    </InfoArray>
+    <InfoArray index="Train9">
+      <Unit value="Ogre" />
+      <Button DefaultButtonFace="Ogre" />
+    </InfoArray>
+    <InfoArray index="Train10">
+      <Unit value="Veteran" />
+      <Button DefaultButtonFace="Veteran" Requirements="NeedsLab" />
+    </InfoArray>
+  </CAbilTrain>
+  <!-- The data asks for a Lab attached to the Foundry, which nobody can build: the rule Veterans takes it away. -->
+  <CRequirement id="NeedsLab">
+    <NodeArray index="Use" Link="LabAtUnit" />
+  </CRequirement>
+  <CRequirementCountUnit id="LabAtUnit">
+    <Count Link="Lab" State="CompleteOnlyAtUnit" />
+  </CRequirementCountUnit>
+  <CUser id="UniversalAIProduction">
+    <!-- An attached structure opens a unit and one more queue. -->
+    <Instances Id="Lancers">
+      <GameLink GameLink="Demo">
+        <Field Id="Race" />
+      </GameLink>
+      <Int Int="1">
+        <Field Id="Version" />
+      </Int>
+      <Unit Unit="Foundry">
+        <Field Id="Maker" />
+      </Unit>
+      <Unit Unit="Lancer">
+        <Field Id="Product" />
+      </Unit>
+      <String String="Attached">
+        <Field Id="Relation" />
+      </String>
+      <Unit Unit="Smithy">
+        <Field Id="Source" />
+      </Unit>
+      <Int Int="1">
+        <Field Id="Queues" />
+      </Int>
+    </Instances>
+    <!-- The Foundry itself has to be upgraded. -->
+    <Instances Id="Titans">
+      <GameLink GameLink="Demo">
+        <Field Id="Race" />
+      </GameLink>
+      <Int Int="1">
+        <Field Id="Version" />
+      </Int>
+      <Unit Unit="Foundry">
+        <Field Id="Maker" />
+      </Unit>
+      <Unit Unit="Titan">
+        <Field Id="Product" />
+      </Unit>
+      <String String="Form">
+        <Field Id="Relation" />
+      </String>
+      <Unit Unit="GreatFoundry">
+        <Field Id="Source" />
+      </Unit>
+    </Instances>
+    <!-- A shrine of either level within 6, measured between the centres. -->
+    <Instances Id="Mages">
+      <GameLink GameLink="Demo">
+        <Field Id="Race" />
+      </GameLink>
+      <Int Int="1">
+        <Field Id="Version" />
+      </Int>
+      <Unit Unit="Foundry">
+        <Field Id="Maker" />
+      </Unit>
+      <Unit Unit="Mage">
+        <Field Id="Product" />
+      </Unit>
+      <String String="Aura">
+        <Field Id="Relation" />
+      </String>
+      <Unit Unit="Shrine">
+        <Field Id="Source" />
+      </Unit>
+      <Unit Unit="HighShrine">
+        <Field Id="Source" Index="1" />
+      </Unit>
+      <String String="Any">
+        <Field Id="Need" />
+      </String>
+      <Fixed Fixed="6">
+        <Field Id="Radius" />
+      </Fixed>
+    </Instances>
+    <!-- A stable standing against the Foundry. -->
+    <Instances Id="Riders">
+      <GameLink GameLink="Demo">
+        <Field Id="Race" />
+      </GameLink>
+      <Int Int="1">
+        <Field Id="Version" />
+      </Int>
+      <Unit Unit="Foundry">
+        <Field Id="Maker" />
+      </Unit>
+      <Unit Unit="Rider">
+        <Field Id="Product" />
+      </Unit>
+      <String String="Adjacent">
+        <Field Id="Relation" />
+      </String>
+      <Unit Unit="Stable">
+        <Field Id="Source" />
+      </Unit>
+    </Instances>
+    <!-- A forge and a press, both joined to the Foundry by pipes. -->
+    <Instances Id="Golems">
+      <GameLink GameLink="Demo">
+        <Field Id="Race" />
+      </GameLink>
+      <Int Int="1">
+        <Field Id="Version" />
+      </Int>
+      <Unit Unit="Foundry">
+        <Field Id="Maker" />
+      </Unit>
+      <Unit Unit="Golem">
+        <Field Id="Product" />
+      </Unit>
+      <String String="Network">
+        <Field Id="Relation" />
+      </String>
+      <Unit Unit="Forge">
+        <Field Id="Source" />
+      </Unit>
+      <Unit Unit="Press">
+        <Field Id="Source" Index="1" />
+      </Unit>
+      <Unit Unit="Pipe">
+        <Field Id="Through" />
+      </Unit>
+    </Instances>
+    <!-- A temple anywhere. -->
+    <Instances Id="Priests">
+      <GameLink GameLink="Demo">
+        <Field Id="Race" />
+      </GameLink>
+      <Int Int="1">
+        <Field Id="Version" />
+      </Int>
+      <Unit Unit="Foundry">
+        <Field Id="Maker" />
+      </Unit>
+      <Unit Unit="Priest">
+        <Field Id="Product" />
+      </Unit>
+      <String String="Player">
+        <Field Id="Relation" />
+      </String>
+      <Unit Unit="Temple">
+        <Field Id="Source" />
+      </Unit>
+    </Instances>
+    <!-- A mechanic no field describes: the handler answers and does it. -->
+    <Instances Id="Wraiths">
+      <GameLink GameLink="Demo">
+        <Field Id="Race" />
+      </GameLink>
+      <Int Int="1">
+        <Field Id="Version" />
+      </Int>
+      <Unit Unit="Foundry">
+        <Field Id="Maker" />
+      </Unit>
+      <Unit Unit="Wraith">
+        <Field Id="Product" />
+      </Unit>
+      <String String="Handler">
+        <Field Id="Relation" />
+      </String>
+      <String String="Demo/Ritual">
+        <Field Id="Handler" />
+      </String>
+      <Int Int="1">
+        <Field Id="Provides" />
+      </Int>
+    </Instances>
+    <!-- The game counts a behaviour on the Foundry: two obelisks have to give it. -->
+    <Instances Id="Ogres">
+      <GameLink GameLink="Demo">
+        <Field Id="Race" />
+      </GameLink>
+      <Int Int="1">
+        <Field Id="Version" />
+      </Int>
+      <Unit Unit="Foundry">
+        <Field Id="Maker" />
+      </Unit>
+      <Unit Unit="Ogre">
+        <Field Id="Product" />
+      </Unit>
+      <String String="Aura">
+        <Field Id="Relation" />
+      </String>
+      <Unit Unit="Obelisk">
+        <Field Id="Source" />
+      </Unit>
+      <Fixed Fixed="5">
+        <Field Id="Radius" />
+      </Fixed>
+      <Int Int="2">
+        <Field Id="Count" />
+      </Int>
+      <GameLink GameLink="Blessed">
+        <Field Id="Behavior" />
+      </GameLink>
+    </Instances>
+    <!-- What the data asks is a mistake. -->
+    <Instances Id="Veterans">
+      <GameLink GameLink="Demo">
+        <Field Id="Race" />
+      </GameLink>
+      <Int Int="1">
+        <Field Id="Version" />
+      </Int>
+      <String String="Disable">
+        <Field Id="Mode" />
+      </String>
+      <Unit Unit="Foundry">
+        <Field Id="Maker" />
+      </Unit>
+      <Unit Unit="Veteran">
+        <Field Id="Product" />
+      </Unit>
+      <Unit Unit="Lab">
+        <Field Id="Source" />
+      </Unit>
+    </Instances>
+  </CUser>
+</Catalog>

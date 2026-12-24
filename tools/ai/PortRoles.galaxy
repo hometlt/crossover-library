@@ -97,6 +97,8 @@ const int libCCAI_COND_Behavior = 4;
 //   void libCCAI_port_BuffGiver(int player, string behavior, string giver)  names a behaviour source for the player (game twin only)
 //   fixed libCCAI_port_MakeCondReach(int player, int type, int entry, int index)  how far the giver of a COND_Behavior
 //     (MakeCondWhat, in the very shape that gives it) reaches; 0 when it is the maker itself or built by it (game twin only)
+//   bool libCCAI_port_CondProvided(int player, int uid, int type, int entry, int index, bool now)  the faction gets what
+//     the condition misses by itself (a handler of its production rule): now asks it to for this maker, else only whether it does
 //   bool libCCAI_port_UnitHasAddon(int uid), bool UpgradeDone(int player, int upgrade), bool UpgradeBegun(int player, int upgrade)
 //   bool libCCAI_port_UpgradeQueued(int player, int upgrade)    queued or completed in the tech tree, independent of config skips
 //   bool libCCAI_port_OrderResearchRecipe(int uid, int type, int entry), bool OrderAttach(int uid, int type)

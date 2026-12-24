@@ -475,3 +475,11 @@ Results (seed 9): w6 L 15:04, w7 L 18:32, w8 L 13:55 (reactors), w9/w10 L 21:10,
 - Scouting: a fighter (the cheapest army unit by the rally, army of 3 or more) first; workers only before 4:00 (SCOUT_WorkerUntil) or without a job; none while another unit looks (ArmyLookUnit, the raids' lookout: ScoutExtra); a worker is never made to scout.
 - Surplus minerals (> ARMY_Surplus 1000): two more makers a kind a hall (structure cap and maker cap, 12 in all), the attack edge 110 instead of 150, one more defence structure a place and air defence without enemy air known.
 - Observer mode (run-factions --observer) is the harness to use: both bots in computer slots. Games: ob2 TvT s9 L 24:57; ob4 stopped; ob5 TvT s9 L 37:17 (trade 0.42, 11 battlecruisers); ob6 TvZ s1 L 20:50.
+
+## To check in a game: givers of behaviours, production rules (24.12.2026, plan steps 5 and 6)
+
+- `UnitTechTreeBehaviorCount` and `TechTreeBehaviorCount` answer as the requirement counts: Umojan barracks inside and outside the field, Dragon beside its pit, Terran BW with a Physics Lab.
+- The first reading of the givers and of the rules stays inside the operation limit of one trigger run.
+- A mod with `UniversalAIProduction`: the rule shows in the AI's orders; a wrong field is named in the debug output and stops nothing else.
+- A handler from a library without a dependency on ViseAI is called (`libVISE_Settings/capability/<id>`), answers at once, and `GameGetMissionTime` does not move during the call.
+- `RuleTouch`: footprints taken from the unit radius really touch for structures placed side by side.

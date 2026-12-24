@@ -706,6 +706,9 @@ try {
           if (yards.length) targets[race].yards = yards
           const local = localProduction(resolved, targets[race])
           if (local) targets[race].local = local
+          // The rules of a faction act in the game (ProductionRules.galaxy); the bench does not play them yet.
+          const rules = [...userRows(resolved, 'UniversalAIProduction')].filter(({ at }) => at('Race') === race).length
+          if (rules) console.warn(`${race}: ${rules} production rules are not in the facts`)
           if (traceRequirements) {
             const { sources, upgradeAffected } = cutTechTargets(entities, race)
             const map = new Map(entities.map(e => [e.namespace + '/' + e.entityId, e.fields]))

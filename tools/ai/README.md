@@ -601,6 +601,8 @@ ViseAI выводит радиус урона и допустимые цели �
 
 ## Подключение мода через UserData
 
+Пристройки, формы зданий, баффы и дополнительные очереди, которые ИИ не прочитал из данных сам, описываются правилами `UniversalAIProduction`: [руководство](PRODUCTION_RULES.md).
+
 Для игровой сборки ViseAI генератор `make-ai-switch.mjs --vise-data` собирает
 `ViseAIData.SC2Mod` со схемой `UniversalAI`. Мод фракции подключает эту схему
 и добавляет свой экземпляр в каталог. Команда `node game/race-config.mjs --userdata=UED,Dragon`

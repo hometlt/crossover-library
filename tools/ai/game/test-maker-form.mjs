@@ -19,8 +19,10 @@ function world({ owner = GARRISON, link = 'SuperGarrison', units = [], counts = 
     c_classIdCAbilWarpTrain: 1, c_classIdCAbilTrain: 2, c_classIdCAbilBuild: 3, c_classIdCAbilResearch: 4,
     c_classIdCRequirementNot: 'not', c_classIdCRequirementOr: 'or', c_classIdCRequirementCountUnit: 'unit', c_classIdCRequirementCountUpgrade: 'upgrade', c_classIdCRequirementCountBehavior: 'behavior',
     libCCAI_COND_Have: 1, libCCAI_COND_Attached: 2, libCCAI_COND_Upgrade: 3, libCCAI_COND_Behavior: 4, libCCAI_MAKE_Attach: 5,
+    libCCAI_port_CondRule: Number(/const int libCCAI_port_CondRule = (\d+);/u.exec(port)[1]),
     libCCAI_port_CondForm: Number(/const int libCCAI_port_CondForm = (\d+);/u.exec(port)[1]),
     libCCAI_port_CondCarried: Number(/const int libCCAI_port_CondCarried = (\d+);/u.exec(port)[1]),
+    libCCAI_port_RuleConds: () => {}, libCCAI_port_RuleDrops: () => false, libCCAI_port_CondRuleOf: list(),
     libCCAI_port_CondRead: list(), libCCAI_port_CondTotal: list(), libCCAI_port_CondKindOf: list(), libCCAI_port_CondWhatOf: list(), libCCAI_port_CondNameOf: list(),
     libCCAI_port_CondQueue: list(), libCCAI_port_CondQueueOr: list(), libCCAI_port_CondAltFirst: Array(8).fill(0), libCCAI_port_CondAltCount: Array(8).fill(0),
     libCCAI_port_MakeCommand: [0, 0], libCCAI_port_MakeAbil: ['Train', 'AddOns'], libCCAI_port_MakeOwnerOf: [owner, BARRACKS],
@@ -35,7 +37,7 @@ function world({ owner = GARRISON, link = 'SuperGarrison', units = [], counts = 
     libCCAI_port_UnitBy: uid => units[uid] ?? null, UnitGetType: unit => unit.type, UnitAddOnChild: (unit, index) => index === 0 ? unit.addon ?? null : null,
     UnitIsAlive: () => true, UnitTestState: () => false, TechTreeUnitCount: (_player, name) => counts[name] ?? 0,
   }
-  const parts = ['ReadCondAlternatives', 'ReadConds', 'MakeConds', 'MakeCondKind', 'MakeCondWhat', 'MakeCondForm', 'CondLeafMet', 'CondMet']
+  const parts = ['ReadCondAlternatives', 'CondPut', 'ReadConds', 'MakeConds', 'MakeCondKind', 'MakeCondWhat', 'MakeCondForm', 'CondLeafMet', 'CondHolds', 'CondMet']
   return runInNewContext(parts.map(name => galaxyFunction(port, 'libCCAI_port_' + name)).join('\n') +
     '\n({ conds: libCCAI_port_MakeConds, kind: libCCAI_port_MakeCondKind, what: libCCAI_port_MakeCondWhat, form: libCCAI_port_MakeCondForm, met: libCCAI_port_CondMet })', s)
 }
@@ -74,7 +76,7 @@ test('the core changes a maker into the shape once and lets the changed one work
   let has = false
   const plan = runInNewContext(galaxyFunction(army, 'libCCAI_gf_TechDo') + '\nlibCCAI_gf_TechDo', {
     libCCAI_COND_Have: 1, libCCAI_COND_Attached: 2, libCCAI_COND_Upgrade: 3, libCCAI_COND_Behavior: 4, libCCAI_TECH_None: 0, libCCAI_TECH_Build: 1,
-    libCCAI_port_MakeConds: () => 1, libCCAI_port_CondMet: (_player, uid) => has && uid !== 0, libCCAI_port_MakeCondAlternativePending: () => false,
+    libCCAI_port_MakeConds: () => 1, libCCAI_port_CondMet: (_player, uid) => has && uid !== 0, libCCAI_port_MakeCondAlternativePending: () => false, libCCAI_port_CondProvided: () => false,
     libCCAI_port_MakeCondKind: () => 1, libCCAI_gf_TechConditionForm: () => SUPER, libCCAI_port_TypeBase: () => GARRISON,
     libCCAI_gf_TechStructureMorph: (_player, form) => { morphs.push(form); return -1 }, libCCAI_gf_TechHasReady: () => true,
   })

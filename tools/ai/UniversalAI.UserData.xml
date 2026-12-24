@@ -57,4 +57,25 @@
       <GameLinkType value="Abil" />
     </Fields>
   </CUser>
+  <CUser id="UniversalAIProduction">
+    <Fields index="0" Id="Race" Type="GameLink" Count="1">
+      <GameLinkType value="Race" />
+    </Fields>
+    <Fields index="1" Id="Version" Type="Int" Count="1" />
+    <Fields index="2" Id="Mode" Type="String" Count="1" />
+    <Fields index="3" Id="Maker" Type="Unit" Count="8" />
+    <Fields index="4" Id="Product" Type="Unit" Count="16" />
+    <Fields index="5" Id="Relation" Type="String" Count="1" />
+    <Fields index="6" Id="Source" Type="Unit" Count="4" />
+    <Fields index="7" Id="Need" Type="String" Count="1" />
+    <Fields index="8" Id="Radius" Type="Fixed" Count="1" />
+    <Fields index="9" Id="Count" Type="Int" Count="1" />
+    <Fields index="10" Id="Behavior" Type="GameLink" Count="1">
+      <GameLinkType value="Behavior" />
+    </Fields>
+    <Fields index="11" Id="Through" Type="Unit" Count="4" />
+    <Fields index="12" Id="Queues" Type="Int" Count="1" />
+    <Fields index="13" Id="Handler" Type="String" Count="1" />
+    <Fields index="14" Id="Provides" Type="Int" Count="1" />
+  </CUser>
 </Catalog>

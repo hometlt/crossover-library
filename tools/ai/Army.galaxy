@@ -988,6 +988,7 @@ int libCCAI_gf_TechPath(int player, int type, int entry) {
             // needs no further prerequisite path. Per-maker conditions still need a plan.
             if (libCCAI_port_CondMet(player, -1, t, e, i)) { continue; }
             if (libCCAI_port_MakeCondAlternativePending(player, t, e, i)) { continue; }
+            if (libCCAI_port_CondProvided(player, -1, t, e, i, false)) { continue; }
             kind = libCCAI_port_MakeCondKind(t, e, i);
             form = 0;
             if (kind == libCCAI_COND_Have) {
@@ -2174,6 +2175,7 @@ bool libCCAI_gf_TechDo(int player, int type, int entry, int uid, int role, int k
         for (i = 0; i < n && !missing; i += 1) {
             if (libCCAI_port_CondMet(player, uid, type, entry, i)) { continue; }
             if (libCCAI_port_MakeCondAlternativePending(player, type, entry, i)) { waiting = true; continue; }
+            if (libCCAI_port_CondProvided(player, uid, type, entry, i, true)) { waiting = true; continue; }
             kind = libCCAI_port_MakeCondKind(type, entry, i);
             form = 0;
             if (kind == libCCAI_COND_Have) {

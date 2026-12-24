@@ -1414,11 +1414,12 @@ bool libCCAI_port_UnitIdle(int uid) {
     return u != null && !libCCAI_port_DeferredPending(uid, u) && UnitOrderCount(u) == 0 &&
         UnitQueueGetProperty(u, c_unitQueuePropertyUsed) == 0 && libCCAI_port_WarpState(u) == 0;
 }
+int libCCAI_port_RuleQueues(int uid, unit u);
 int libCCAI_port_TrainLanes(int uid) {
     unit u;
     u = libCCAI_port_UnitBy(uid);
     if (u == null) { return 1; }
-    return MaxI(1, UnitQueueGetProperty(u, c_unitQueuePropertyCount));
+    return MaxI(1, MaxI(UnitQueueGetProperty(u, c_unitQueuePropertyCount), libCCAI_port_RuleQueues(uid, u)));
 }
 bool libCCAI_port_TrainOpen(int uid) {
     unit u;
@@ -3695,6 +3696,11 @@ bool libCCAI_port_SeenFlies(int index) { return libCCAI_port_SeenFliesOf[index];
 // Counts above one are read as one. The core verifies whether issued orders actually start.
 const int libCCAI_port_CondForm = 5;
 const int libCCAI_port_CondCarried = 6;
+// A condition of a faction's rule (ProductionRules.galaxy) no other kind covers: sources near the maker, or what a
+// handler answers. The core sees COND_Behavior: a structure to get for this maker.
+const int libCCAI_port_CondRule = 7;
+// The rule a condition comes from, plus one; 0 for one read from the catalog.
+int[16384] libCCAI_port_CondRuleOf;
 bool[4096] libCCAI_port_CondRead;
 int[4096] libCCAI_port_CondTotal;
 int[16384] libCCAI_port_CondKindOf;
@@ -4141,6 +4147,98 @@ void libCCAI_port_ReadCondAlternatives(int slot, string parent) {
     }
 }
 
+// Everything asked before is read again: a rule loaded later can change it.
+void libCCAI_port_RulesChanged() {
+    int m;
+    for (m = 0; m < 4096; m += 1) { libCCAI_port_CondRead[m] = false; }
+    libCCAI_port_CondAltTotal = 0;
+}
+// Is a type one of the units a rule names. A maker is named by any of its shapes.
+bool libCCAI_port_RuleNames(int r, string field, int count, int type, bool shapes) {
+    int i;
+    string id;
+    for (i = 1; i <= count; i += 1) {
+        id = libCCAI_rule_Unit(libCCAI_rule_Id[r], field, i);
+        if (libCCAI_port_NameIs(libCCAI_port_TypeName[type], id)) { return true; }
+        if (shapes && libCCAI_port_TypeBase(libCCAI_port_TypeOf(id)) == libCCAI_port_TypeBase(type)) { return true; }
+    }
+    return false;
+}
+bool libCCAI_port_RuleFits(int r, int maker, int product) {
+    if (!libCCAI_port_RuleNames(r, "Maker", libCCAI_rule_Makers[r], maker, true)) { return false; }
+    return product == 0 || libCCAI_port_RuleNames(r, "Product", libCCAI_rule_Products[r], product, false);
+}
+// Does a rule take away what the catalog asks: Replace whatever it asks of the maker itself, Disable that too or, when it
+// names sources, only what names one of them.
+bool libCCAI_port_RuleDrops(int owner, int product, int kind, string link) {
+    int r;
+    int i;
+    bool local;
+    local = kind == libCCAI_COND_Attached || kind == libCCAI_COND_Behavior || kind == libCCAI_port_CondForm || kind == libCCAI_port_CondCarried;
+    for (r = 0; r < libCCAI_rule_Total; r += 1) {
+        if (libCCAI_rule_Mode[r] == libCCAI_RULE_Add || libCCAI_rule_Products[r] == 0 || !libCCAI_port_RuleFits(r, owner, product)) { continue; }
+        if (libCCAI_rule_Mode[r] == libCCAI_RULE_Replace || libCCAI_rule_Sources[r] == 0) {
+            if (local) { return true; }
+            continue;
+        }
+        for (i = 1; i <= libCCAI_rule_Sources[r]; i += 1) {
+            if (libCCAI_port_NameIs(libCCAI_rule_Unit(libCCAI_rule_Id[r], "Source", i), link)) { return true; }
+        }
+    }
+    return false;
+}
+void libCCAI_port_CondPut(int m, int kind, int what, string link, int rule) {
+    int k;
+    k = m * 4 + libCCAI_port_CondTotal[m];
+    libCCAI_port_CondKindOf[k] = kind;
+    libCCAI_port_CondWhatOf[k] = what;
+    libCCAI_port_CondNameOf[k] = link;
+    libCCAI_port_CondRuleOf[k] = rule;
+    libCCAI_port_CondAltCount[k] = 0;
+    libCCAI_port_CondTotal[m] += 1;
+}
+// The conditions the rules add to an entry, before those of the catalog: one a source, or one for all when any will do.
+void libCCAI_port_RuleConds(int m) {
+    int r;
+    int i;
+    int k;
+    int kind;
+    int what;
+    string id;
+    if (libCCAI_port_MakeKindOf[m] == libCCAI_MAKE_Research || libCCAI_port_MakeProductOf[m] == 0) { return; }
+    for (r = 0; r < libCCAI_rule_Total; r += 1) {
+        if (libCCAI_rule_Mode[r] == libCCAI_RULE_Disable || libCCAI_rule_Products[r] == 0 ||
+            !libCCAI_port_RuleFits(r, libCCAI_port_MakeOwnerOf[m], libCCAI_port_MakeProductOf[m])) { continue; }
+        kind = libCCAI_port_CondRule;
+        if (libCCAI_rule_Relation[r] == libCCAI_RULE_Attached) { kind = libCCAI_COND_Attached; }
+        if (libCCAI_rule_Relation[r] == libCCAI_RULE_Form) { kind = libCCAI_port_CondForm; }
+        if (libCCAI_rule_Relation[r] == libCCAI_RULE_Player) { kind = libCCAI_COND_Have; }
+        k = -1;
+        // A handler without sources still makes one condition.
+        for (i = 1; i <= MaxI(1, libCCAI_rule_Sources[r]); i += 1) {
+            id = "";
+            if (i <= libCCAI_rule_Sources[r]) { id = libCCAI_rule_Unit(libCCAI_rule_Id[r], "Source", i); }
+            if (k >= 0 && libCCAI_rule_Any[r]) {
+                if (libCCAI_port_CondAltTotal >= 4096) { break; }
+                libCCAI_port_CondAltKind[libCCAI_port_CondAltTotal] = kind;
+                libCCAI_port_CondAltName[libCCAI_port_CondAltTotal] = id;
+                libCCAI_port_CondAltTotal += 1;
+                libCCAI_port_CondAltCount[k] += 1;
+                continue;
+            }
+            if (libCCAI_port_CondTotal[m] >= 4) {
+                TriggerDebugOutput(1, StringToText("ViseAI production rule " + libCCAI_rule_Id[r] + ": more than four conditions for " + libCCAI_port_TypeName[libCCAI_port_MakeProductOf[m]]), true);
+                return;
+            }
+            what = 0;
+            if (id != "") { what = libCCAI_port_TypeOf(id); }
+            k = m * 4 + libCCAI_port_CondTotal[m];
+            libCCAI_port_CondPut(m, kind, what, id, r + 1);
+            libCCAI_port_CondAltFirst[k] = libCCAI_port_CondAltTotal;
+            if (libCCAI_rule_Relation[r] == libCCAI_RULE_Handler) { break; }
+        }
+    }
+}
 void libCCAI_port_ReadConds(int m) {
     int head;
     int tail;
@@ -4160,6 +4258,7 @@ void libCCAI_port_ReadConds(int m) {
     if (libCCAI_port_CondRead[m]) { return; }
     libCCAI_port_CondRead[m] = true;
     libCCAI_port_CondTotal[m] = 0;
+    libCCAI_port_RuleConds(m);
     info = "InfoArray[" + IntToString(libCCAI_port_MakeCommand[m]) + "]";
     cls = CatalogEntryClass(c_gameCatalogAbil, libCCAI_port_MakeAbil[m]);
     if (cls == c_classIdCAbilWarpTrain) {
@@ -4222,12 +4321,10 @@ void libCCAI_port_ReadConds(int m) {
         if (kind == libCCAI_COND_Upgrade) { what = libCCAI_port_UpgradeOf(link); }
         if (kind == libCCAI_COND_Behavior &&
             StringFind(CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.State", c_playerAny), "AtUnit", c_stringCase) <= 0) { kind = libCCAI_port_CondCarried; }
+        if (libCCAI_port_RuleDrops(owner, libCCAI_port_MakeProductOf[m], kind, link)) { continue; }
         k = m * 4 + libCCAI_port_CondTotal[m];
-        libCCAI_port_CondKindOf[k] = kind;
-        libCCAI_port_CondWhatOf[k] = what;
-        libCCAI_port_CondNameOf[k] = link;
+        libCCAI_port_CondPut(m, kind, what, link, 0);
         libCCAI_port_ReadCondAlternatives(k, parentOr);
-        libCCAI_port_CondTotal[m] += 1;
     }
 }
 // The queues an add-on opens at a structure, read from the data before it stands (PortRoles: AddonLanes): a behaviour of
@@ -4243,11 +4340,21 @@ int libCCAI_port_AddonLanes(int type, int addon) {
     int n;
     int queues;
     int lanes;
+    int r;
+    bool own;
     string name;
     string link;
     string node;
     if (!libCCAI_port_TypeKnown(type) || !libCCAI_port_TypeKnown(addon)) { return 0; }
     lanes = 0;
+    own = false;
+    for (r = 0; r < libCCAI_rule_Total; r += 1) {
+        if ((libCCAI_rule_Queues[r] == 0 && (libCCAI_rule_Mode[r] != libCCAI_RULE_Disable || libCCAI_rule_Products[r] > 0)) ||
+            !libCCAI_port_RuleNames(r, "Source", libCCAI_rule_Sources[r], addon, false) || !libCCAI_port_RuleFits(r, type, 0)) { continue; }
+        if (libCCAI_rule_Mode[r] != libCCAI_RULE_Disable) { lanes += libCCAI_rule_Queues[r]; }
+        if (libCCAI_rule_Mode[r] != libCCAI_RULE_Add) { own = true; }
+    }
+    if (own) { return lanes; }
     name = libCCAI_port_TypeName[type];
     n = CatalogFieldValueCount(c_gameCatalogUnit, name, "BehaviorArray", c_playerAny);
     for (i = 0; i < n; i += 1) {
@@ -4283,16 +4390,19 @@ int libCCAI_port_MakeCondKind(int type, int entry, int index) {
     int m;
     m = libCCAI_port_MakeAt(type, entry);
     if (m < 0 || index < 0 || index >= libCCAI_port_MakeConds(type, entry)) { return 0; }
+    if (libCCAI_port_CondKindOf[m * 4 + index] == libCCAI_port_CondRule) { return libCCAI_COND_Behavior; }
     if (libCCAI_port_CondKindOf[m * 4 + index] >= libCCAI_port_CondForm) { return libCCAI_COND_Have; }
     return libCCAI_port_CondKindOf[m * 4 + index];
 }
 int libCCAI_port_MakeCondForm(int type, int entry, int index);
+int libCCAI_port_RuleSource(int player, int k, int product);
 int libCCAI_port_MakeCondWhat(int player, int type, int entry, int index) {
     int m;
     m = libCCAI_port_MakeAt(type, entry);
     if (m < 0 || index < 0 || index >= libCCAI_port_MakeConds(type, entry)) { return 0; }
     // A behaviour: the structure that gives it. A unit to have: the type its shape is counted as
     // (a requirement may name the shape a structure takes when it is finished).
+    if (libCCAI_port_CondKindOf[m * 4 + index] == libCCAI_port_CondRule) { return libCCAI_port_RuleSource(player, m * 4 + index, libCCAI_port_MakeProductOf[m]); }
     if (libCCAI_port_CondKindOf[m * 4 + index] == libCCAI_COND_Behavior) { return libCCAI_port_GiverOf(player, libCCAI_port_MakeOwnerOf[m], libCCAI_port_CondNameOf[m * 4 + index]); }
     if (libCCAI_port_MakeCondKind(type, entry, index) == libCCAI_COND_Have) { return libCCAI_port_TypeBase(libCCAI_port_MakeCondForm(type, entry, index)); }
     return libCCAI_port_CondWhatOf[m * 4 + index];
@@ -4318,6 +4428,12 @@ fixed libCCAI_port_MakeCondReach(int player, int type, int entry, int index) {
     if (libCCAI_port_MakeCondKind(type, entry, index) != libCCAI_COND_Behavior) { return 0.0; }
     giver = libCCAI_port_MakeCondWhat(player, type, entry, index);
     m = libCCAI_port_MakeAt(type, entry);
+    if (libCCAI_port_CondKindOf[m * 4 + index] == libCCAI_port_CondRule) {
+        slot = libCCAI_port_CondRuleOf[m * 4 + index] - 1;
+        if (giver == 0 || libCCAI_rule_Relation[slot] == libCCAI_RULE_Handler) { return 0.0; }
+        if (libCCAI_rule_Relation[slot] == libCCAI_RULE_Aura) { return libCCAI_rule_Radius[slot]; }
+        return libCCAI_port_HalfOf(libCCAI_port_TypeName[type]) + libCCAI_port_HalfOf(libCCAI_port_TypeName[giver]) + libCCAI_rule_Radius[slot];
+    }
     slot = libCCAI_port_BuffRead(libCCAI_port_CondNameOf[m * 4 + index]);
     if (giver == 0 || slot < 0 || giver == libCCAI_port_MakeOwnerOf[m] || libCCAI_port_MakeFind(libCCAI_port_MakeOwnerOf[m], giver, libCCAI_MAKE_Build) >= 0) { return 0.0; }
     end = slot * libCCAI_PORT_BuffGivers + libCCAI_port_BuffGiverTotal[slot];
@@ -4358,7 +4474,9 @@ bool libCCAI_port_MakeCondAlternativePending(int player, int type, int entry, in
         link = libCCAI_port_CondAltName[i];
         if (libCCAI_port_CondAltKind[i] == libCCAI_COND_Upgrade) {
             if (TechTreeUpgradeCount(player, link, c_techCountQueuedOrBetter) > 0) { return true; }
-        } else if (CatalogEntryIsValid(c_gameCatalogUnit, link)) {
+        // One that has to be at the maker is not on its way there by standing somewhere.
+        } else if (libCCAI_port_CondAltKind[i] != libCCAI_COND_Have) { continue; }
+        else if (CatalogEntryIsValid(c_gameCatalogUnit, link)) {
             if (TechTreeUnitCount(player, link, c_techCountQueuedOrBetter) > 0) { return true; }
         } else if (TechTreeUnitAliasCount(player, link, c_techCountQueuedOrBetter) > 0) { return true; }
     }
@@ -4613,9 +4731,146 @@ int libCCAI_port_StructureMorphGate(int player, int from, int form) {
 }
 
 
+// ---- The conditions of a faction's rules ----
+// Answers are kept for a second: the core asks often, and a handler or a search costs more than reading a value.
+int[256] libCCAI_port_RuleKeptFor;
+int[256] libCCAI_port_RuleKeptBy;
+fixed[256] libCCAI_port_RuleKeptUntil;
+int[256] libCCAI_port_RuleKeptValue;
+// The slot of condition k (or -1 - rule for its queues) at a maker (or -1 - player). Kept: RuleKept says so.
+int libCCAI_port_RuleSlot(int k, int by) {
+    int slot;
+    slot = AbsI(k * 31 + by * 7) % 256;
+    if (libCCAI_port_RuleKeptFor[slot] == k && libCCAI_port_RuleKeptBy[slot] == by && GameGetMissionTime() < libCCAI_port_RuleKeptUntil[slot]) { return slot; }
+    libCCAI_port_RuleKeptUntil[slot] = 0.0;
+    libCCAI_port_RuleKeptFor[slot] = k;
+    libCCAI_port_RuleKeptBy[slot] = by;
+    return slot;
+}
+bool libCCAI_port_RuleKept(int slot) {
+    return libCCAI_port_RuleKeptUntil[slot] > 0.0;
+}
+int libCCAI_port_RuleKeep(int slot, int value) {
+    libCCAI_port_RuleKeptValue[slot] = value;
+    libCCAI_port_RuleKeptUntil[slot] = GameGetMissionTime() + 1.0;
+    return value;
+}
+// What has to be got for a rule's condition: what the handler of a Handler rule names, else its first source.
+int libCCAI_port_RuleSource(int player, int k, int product) {
+    int r;
+    int slot;
+    int type;
+    r = libCCAI_port_CondRuleOf[k] - 1;
+    if (libCCAI_rule_Relation[r] != libCCAI_RULE_Handler) { return libCCAI_port_CondWhatOf[k]; }
+    slot = libCCAI_port_RuleSlot(k, -1 - player);
+    if (libCCAI_port_RuleKept(slot)) { return libCCAI_port_RuleKeptValue[slot]; }
+    type = libCCAI_port_CondWhatOf[k];
+    if (libCCAI_rule_Ask(r, libCCAI_RULE_AskSource, player, null, libCCAI_port_TypeName[product]) == 1 &&
+        CatalogEntryIsValid(c_gameCatalogUnit, libCCAI_rule_AnswerSource())) { type = libCCAI_port_TypeOf(libCCAI_rule_AnswerSource()); }
+    return libCCAI_port_RuleKeep(slot, type);
+}
+// Do the square footprints of two structures touch along a side, or stand no more than gap apart.
+bool libCCAI_port_RuleTouch(unit a, unit b, fixed gap) {
+    fixed dx;
+    fixed dy;
+    fixed sides;
+    dx = AbsF(PointGetX(UnitGetPosition(a)) - PointGetX(UnitGetPosition(b)));
+    dy = AbsF(PointGetY(UnitGetPosition(a)) - PointGetY(UnitGetPosition(b)));
+    sides = libCCAI_port_HalfOf(UnitGetType(a)) + libCCAI_port_HalfOf(UnitGetType(b));
+    return MaxF(dx, dy) <= sides + gap + 0.1 && MinF(dx, dy) < sides;
+}
+// Is a finished source of a rule where its relation wants it: inside the radius (centres), against the maker, or joined to
+// it through a chain of the rule's sources and the structures it names in Through. At most 32 structures are followed.
+unit[32] libCCAI_port_RuleChain;
+bool libCCAI_port_RuleNear(int r, int uid, string source) {
+    int head;
+    int tail;
+    int i;
+    int j;
+    int found;
+    bool known;
+    int relation;
+    fixed reach;
+    unit u;
+    unit from;
+    unitgroup near;
+    u = libCCAI_port_UnitBy(uid);
+    if (u == null || source == "") { return false; }
+    relation = libCCAI_rule_Relation[r];
+    if (libCCAI_rule_Behavior[r] != "") { return UnitTechTreeBehaviorCount(u, libCCAI_rule_Behavior[r], c_techCountCompleteOnly) >= libCCAI_rule_Count[r]; }
+    if (relation == libCCAI_RULE_Handler) { return false; }
+    libCCAI_port_RuleChain[0] = u;
+    tail = 1;
+    found = 0;
+    for (head = 0; head < tail; head += 1) {
+        from = libCCAI_port_RuleChain[head];
+        reach = libCCAI_rule_Radius[r];
+        if (relation != libCCAI_RULE_Aura) { reach += libCCAI_port_HalfOf(UnitGetType(from)) + 8.0; }
+        near = UnitGroup(null, UnitGetOwner(u), RegionCircle(UnitGetPosition(from), reach),
+            UnitFilter(1 << c_targetFilterStructure, 0, 0, (1 << (c_targetFilterDead - 32)) | (1 << (c_targetFilterUnderConstruction - 32))), 0);
+        for (i = 1; i <= UnitGroupCount(near, c_unitCountAll); i += 1) {
+            u = UnitGroupUnit(near, i);
+            if (relation == libCCAI_RULE_Aura) {
+                if (DistanceBetweenPoints(UnitGetPosition(u), UnitGetPosition(from)) <= reach && libCCAI_port_NameIs(UnitGetType(u), source)) { found += 1; }
+                continue;
+            }
+            if (u == from || !libCCAI_port_RuleTouch(from, u, libCCAI_rule_Radius[r])) { continue; }
+            if (u != libCCAI_port_RuleChain[0] && libCCAI_port_NameIs(UnitGetType(u), source)) { return true; }
+            if (relation != libCCAI_RULE_Network || tail >= 32) { continue; }
+            known = false;
+            for (j = 0; j < tail; j += 1) { if (libCCAI_port_RuleChain[j] == u) { known = true; } }
+            if (!known && libCCAI_port_TypeKnown(libCCAI_port_TypeOf(UnitGetType(u))) &&
+                (libCCAI_port_RuleNames(r, "Through", libCCAI_rule_Links[r], libCCAI_port_TypeOf(UnitGetType(u)), false) ||
+                libCCAI_port_RuleNames(r, "Source", libCCAI_rule_Sources[r], libCCAI_port_TypeOf(UnitGetType(u)), false))) {
+                libCCAI_port_RuleChain[tail] = u;
+                tail += 1;
+            }
+        }
+    }
+    return relation == libCCAI_RULE_Aura && found >= libCCAI_rule_Count[r];
+}
+// Queues of a maker that only the handler of a rule knows about; 0 when none does.
+int libCCAI_port_RuleQueues(int uid, unit u) {
+    int r;
+    int slot;
+    for (r = 0; r < libCCAI_rule_Total; r += 1) {
+        if (libCCAI_rule_Handler[r] == "" || !libCCAI_port_RuleFits(r, libCCAI_port_TypeOf(UnitGetType(u)), 0)) { continue; }
+        slot = libCCAI_port_RuleSlot(-1 - r, uid);
+        if (!libCCAI_port_RuleKept(slot)) { libCCAI_port_RuleKeep(slot, libCCAI_rule_Ask(r, libCCAI_RULE_AskQueues, UnitGetOwner(u), u, "")); }
+        if (libCCAI_port_RuleKeptValue[slot] > 0) { return libCCAI_port_RuleKeptValue[slot]; }
+    }
+    return 0;
+}
+// Does the faction get what a condition misses by itself (PortRoles: CondProvided). A handler that declines is asked
+// again after ten seconds, after three refusals in a row the recipe counts as closed for a minute.
+int[1024] libCCAI_port_ProvideRefused;
+fixed[1024] libCCAI_port_ProvideAfter;
+bool libCCAI_port_CondProvided(int player, int uid, int type, int entry, int index, bool now) {
+    int m;
+    int r;
+    int at;
+    int answer;
+    m = libCCAI_port_MakeAt(type, entry);
+    if (m < 0 || index < 0 || index >= libCCAI_port_MakeConds(type, entry) || player < 1 || player > 15) { return false; }
+    r = libCCAI_port_CondRuleOf[m * 4 + index] - 1;
+    if (r < 0 || !libCCAI_rule_Provides[r] || libCCAI_gf_CapabilityHandler(libCCAI_rule_Handler[r]) == null) { return false; }
+    at = r * 16 + player;
+    if (!now) { return libCCAI_port_ProvideRefused[at] < 3 || GameGetMissionTime() >= libCCAI_port_ProvideAfter[at]; }
+    if (uid < 0 || GameGetMissionTime() < libCCAI_port_ProvideAfter[at]) { return false; }
+    answer = libCCAI_rule_Ask(r, libCCAI_RULE_AskProvide, player, libCCAI_port_UnitBy(uid), libCCAI_port_TypeName[libCCAI_port_MakeProductOf[m]]);
+    if (answer == libCCAI_CAP_Accepted || answer == libCCAI_CAP_Blocked) {
+        libCCAI_port_ProvideRefused[at] = 0;
+        return true;
+    }
+    libCCAI_port_ProvideRefused[at] += 1;
+    libCCAI_port_ProvideAfter[at] = GameGetMissionTime() + 10.0;
+    if (libCCAI_port_ProvideRefused[at] >= 3) { libCCAI_port_ProvideAfter[at] = GameGetMissionTime() + 60.0; }
+    return false;
+}
+
 // Is a condition of an entry met, for the player and for this maker (uid; -1 when there is no
 // maker yet: a condition on the maker itself is then not met).
-bool libCCAI_port_CondLeafMet(int player, int uid, int kind, string name) {
+bool libCCAI_port_CondLeafMet(int player, int uid, int kind, string name, int rule) {
     int i;
     unit u;
     unit child;
@@ -4629,6 +4884,7 @@ bool libCCAI_port_CondLeafMet(int player, int uid, int kind, string name) {
     }
     if (kind == libCCAI_COND_Upgrade) { return TechTreeUpgradeCount(player, name, c_techCountCompleteOnly) > 0; }
     if (kind == libCCAI_port_CondCarried) { return TechTreeBehaviorCount(player, name, c_techCountCompleteOnly) > 0; }
+    if (kind == libCCAI_port_CondRule) { return uid >= 0 && libCCAI_port_RuleNear(rule - 1, uid, name); }
     u = libCCAI_port_UnitBy(uid);
     if (uid < 0 || u == null) { return false; }
     // Counted as the requirement counts it: a behaviour the unit carries but that is switched off (outside a power field) is not there.
@@ -4640,20 +4896,34 @@ bool libCCAI_port_CondLeafMet(int player, int uid, int kind, string name) {
     return false;
 }
 
+bool libCCAI_port_CondHolds(int player, int uid, int k) {
+    int i;
+    int end;
+    if (libCCAI_port_CondLeafMet(player, uid, libCCAI_port_CondKindOf[k], libCCAI_port_CondNameOf[k], libCCAI_port_CondRuleOf[k])) { return true; }
+    end = libCCAI_port_CondAltFirst[k] + libCCAI_port_CondAltCount[k];
+    for (i = libCCAI_port_CondAltFirst[k]; i < end; i += 1) {
+        if (libCCAI_port_CondLeafMet(player, uid, libCCAI_port_CondAltKind[i], libCCAI_port_CondAltName[i], libCCAI_port_CondRuleOf[k])) { return true; }
+    }
+    return false;
+}
 bool libCCAI_port_CondMet(int player, int uid, int type, int entry, int index) {
     int m;
     int k;
-    int i;
-    int end;
+    int slot;
+    int answer;
     m = libCCAI_port_MakeAt(type, entry);
     if (m < 0 || index < 0 || index >= libCCAI_port_MakeConds(type, entry)) { return true; }
     k = m * 4 + index;
-    if (libCCAI_port_CondLeafMet(player, uid, libCCAI_port_CondKindOf[k], libCCAI_port_CondNameOf[k])) { return true; }
-    end = libCCAI_port_CondAltFirst[k] + libCCAI_port_CondAltCount[k];
-    for (i = libCCAI_port_CondAltFirst[k]; i < end; i += 1) {
-        if (libCCAI_port_CondLeafMet(player, uid, libCCAI_port_CondAltKind[i], libCCAI_port_CondAltName[i])) { return true; }
+    if (libCCAI_port_CondRuleOf[k] == 0 || uid < 0) { return libCCAI_port_CondHolds(player, uid, k); }
+    // A condition of a rule at a maker: its handler goes first.
+    slot = libCCAI_port_RuleSlot(k, uid);
+    if (libCCAI_port_RuleKept(slot)) { return libCCAI_port_RuleKeptValue[slot] == 1; }
+    answer = libCCAI_rule_Ask(libCCAI_port_CondRuleOf[k] - 1, libCCAI_RULE_AskOpen, player, libCCAI_port_UnitBy(uid), libCCAI_port_TypeName[libCCAI_port_MakeProductOf[m]]);
+    if (answer < 0) {
+        answer = 0;
+        if (libCCAI_port_CondHolds(player, uid, k)) { answer = 1; }
     }
-    return false;
+    return libCCAI_port_RuleKeep(slot, answer) == 1;
 }
 // Does a unit have an add-on, finished or not.
 bool libCCAI_port_UnitHasAddon(int uid) {

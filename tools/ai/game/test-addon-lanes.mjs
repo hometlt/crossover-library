@@ -24,7 +24,7 @@ function lanes(change = () => {}, type = 1, addon = 2) {
   const s = {
     MaxI: Math.max, IntToString: String, StringToInt: text => Number.parseInt(text, 10) || 0, StringFind: (text, part) => text.indexOf(part) + 1, c_stringCase: true, c_playerAny: -1,
     c_gameCatalogUnit: 'unit', c_gameCatalogBehavior: 'behavior', c_gameCatalogRequirement: 'requirement', c_gameCatalogRequirementNode: 'node', c_classIdCRequirementCountUnit: 'units',
-    libCCAI_port_TypeName: names, libCCAI_port_TypeKnown: t => t > 0 && t < names.length,
+    libCCAI_rule_Total: 0, libCCAI_port_TypeName: names, libCCAI_port_TypeKnown: t => t > 0 && t < names.length,
     CatalogEntryIsValid: (kind, id) => at(kind, id) !== undefined, CatalogEntryClass: (kind, id) => at(kind, id).cls, CatalogEntryScope: (kind, id) => [kind, id],
     CatalogFieldExists: ([kind, id], field) => field === 'Modification' ? at(kind, id).queues !== undefined : at(kind, id)[field] !== undefined,
     CatalogFieldValueCount: (kind, id, field) => at(kind, id)[field]?.length ?? 0,
