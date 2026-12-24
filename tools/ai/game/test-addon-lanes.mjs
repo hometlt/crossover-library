@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm'
 import { galaxyFunction } from './galaxy-function.mjs'
 
 const port = readFileSync(new URL('../EnginePortSC2.galaxy', import.meta.url), 'utf8')
-const code = ['NameIs', 'BehaviorQueues', 'AddonLanes'].map(name => galaxyFunction(port, 'libCCAI_port_' + name)).join('\n')
+const code = ['NameIs', 'BehaviorQueues', 'ReadAddonLanes'].map(name => galaxyFunction(port, 'libCCAI_port_' + name)).join('\n')
 const stock = () => ({
   unit: {
     Barracks: { 'BehaviorArray': ['TerranBuildingBurnDown', 'ReactorQueue'] },
@@ -36,7 +36,7 @@ function lanes(change = () => {}, type = 1, addon = 2) {
       return row[field.replace('Count.', '')] ?? ''
     },
   }
-  return runInNewContext(`${code}\nlibCCAI_port_AddonLanes(${type}, ${addon})`, s)
+  return runInNewContext(`${code}\nlibCCAI_port_ReadAddonLanes(${type}, ${addon})`, s)
 }
 
 test('the stock reactor opens one more queue and the lab none', () => {

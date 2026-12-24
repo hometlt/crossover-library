@@ -4147,10 +4147,15 @@ void libCCAI_port_ReadCondAlternatives(int slot, string parent) {
     }
 }
 
+// The lanes of an add-on kept by its recipe, plus one: what the catalog says does not change in a game.
+int[4096] libCCAI_port_AddonLanesKept;
 // Everything asked before is read again: a rule loaded later can change it.
 void libCCAI_port_RulesChanged() {
     int m;
-    for (m = 0; m < 4096; m += 1) { libCCAI_port_CondRead[m] = false; }
+    for (m = 0; m < 4096; m += 1) {
+        libCCAI_port_CondRead[m] = false;
+        libCCAI_port_AddonLanesKept[m] = 0;
+    }
     libCCAI_port_CondAltTotal = 0;
 }
 // Is a type one of the units a rule names. A maker is named by any of its shapes.
@@ -4335,7 +4340,7 @@ int libCCAI_port_BehaviorQueues(string behavior) {
         !CatalogFieldExists(CatalogEntryScope(c_gameCatalogBehavior, behavior), "Modification")) { return 0; }
     return MaxI(0, StringToInt(CatalogFieldValueGet(c_gameCatalogBehavior, behavior, "Modification.QueueCount", c_playerAny)));
 }
-int libCCAI_port_AddonLanes(int type, int addon) {
+int libCCAI_port_ReadAddonLanes(int type, int addon) {
     int i;
     int n;
     int queues;
@@ -4378,6 +4383,13 @@ int libCCAI_port_AddonLanes(int type, int addon) {
         lanes += libCCAI_port_BehaviorQueues(CatalogFieldValueGet(c_gameCatalogUnit, link, node + "ParentBehaviorLink", c_playerAny));
     }
     return lanes;
+}
+int libCCAI_port_AddonLanes(int type, int addon) {
+    int m;
+    m = libCCAI_port_MakeAt(type, libCCAI_port_MakeFind(type, addon, libCCAI_MAKE_Attach));
+    if (m < 0) { return libCCAI_port_ReadAddonLanes(type, addon); }
+    if (libCCAI_port_AddonLanesKept[m] == 0) { libCCAI_port_AddonLanesKept[m] = libCCAI_port_ReadAddonLanes(type, addon) + 1; }
+    return libCCAI_port_AddonLanesKept[m] - 1;
 }
 int libCCAI_port_MakeConds(int type, int entry) {
     int m;
@@ -4937,6 +4949,16 @@ bool libCCAI_port_UnitHasAddon(int uid) {
         if (child != null && UnitIsAlive(child)) { return true; }
     }
     return false;
+}
+// The type of the add-on in a place (0 to 2) of a unit, finished or not; 0 none.
+int libCCAI_port_UnitAddon(int uid, int slot) {
+    unit u;
+    unit child;
+    u = libCCAI_port_UnitBy(uid);
+    if (u == null) { return 0; }
+    child = UnitAddOnChild(u, slot);
+    if (child == null) { return 0; }
+    return libCCAI_port_TypeOf(UnitGetType(child));
 }
 bool libCCAI_port_AttachPending(int uid, int type, int entry, int index) {
     int i;

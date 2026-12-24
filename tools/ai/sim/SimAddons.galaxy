@@ -58,6 +58,15 @@ int SimAdd_Lanes(int uid) {
     return count;
 }
 bool libCCAI_port_UnitHasAddon(int uid) { return SimAdd_Has(uid, 0, true) || SimAdd_Has(uid, 0, false); }
+int libCCAI_port_UnitAddon(int uid, int slot) {
+    int i;
+    for (i = 0; i < SimAdd_Total; i += 1) {
+        if (SimAdd_Host[i] != uid + 1 || !SimAdd_Lives(i)) { continue; }
+        if (slot == 0) { return SimEco_Type[SimAdd_Unit[i]]; }
+        slot -= 1;
+    }
+    return 0;
+}
 bool libCCAI_port_AttachPending(int uid, int type, int entry, int index) {
     return SimAdd_Has(uid, libCCAI_port_MakeCondWhat(SimEco_Owner[uid], type, entry, index), false);
 }

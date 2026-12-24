@@ -64,6 +64,9 @@ export function localPort(source: string, facts: CatalogFacts, buffText: () => s
   if (!buffs.length) return source
   source = edit(source, 'libCCAI_port_CondMet', line, `    if (other <= ${BUFF}) { return uid >= 0 && SimBuff_Has(uid, 0 - ${-BUFF} - other); }\n` + line)
   source = edit(source, 'libCCAI_port_MakeCondKind', kind, `if (SimEco_TechForm(type, entry, index, true) <= ${BUFF}) { return libCCAI_COND_Behavior; } ` + kind)
+  source = edit(source, 'libCCAI_port_MakeCondReach', 'return 0.0;',
+    `if (SimEco_TechForm(type, entry, index, true) > ${BUFF}) { return 0.0; } return SimBuff_Radius(0 - ${-BUFF} - SimEco_TechForm(type, entry, index, true), libCCAI_port_MakeCondForm(type, entry, index));`)
+  source = before(source, 'libCCAI_port_MakeCondReach', 'fixed SimBuff_Radius(int buff, int type);\n')
   const rows = buffs.map(buff => buffGivers(facts, buff))
   const lines: Record<string, string[]> = {
     AREAS: rows.flatMap(({ areas }, at) => areas.map(({ type, radius }) => `if (buff == ${at} && type == ${type}) { return ${radius.toFixed(4)}; }`)),

@@ -8,7 +8,8 @@
 //   - when the plan names none, prefer a research add-on.
 // A maker the core marked as having no room for one (UnitNoAttach) is left out (StructureLift
 // moves it). Nothing is named: add-ons, their makers and what asks for them come from the catalog.
-// At most one add-on order per step and player.
+// At most one add-on order per step and player. The choice itself (AddonRule) is in Army.galaxy: the capacity model
+// compares it with its own.
 
 const int libCCAI_ad_From = 150;
 trigger libCCAI_ad_Tick;
@@ -18,136 +19,6 @@ int[16] libCCAI_ad_Ordered;
 int[16] libCCAI_ad_Held;
 int[16] libCCAI_ad_HeldUntil;
 const int libCCAI_ad_HoldTime = 25;
-int[4096] libCCAI_ad_QueueBonus;
-
-// A maker's queue bonus can be gated on a completed add-on by its unit id or tech alias.
-bool libCCAI_ad_Parallel(int maker, int entry, int addon) {
-    int recipe;
-    int i;
-    int count;
-    string unitName;
-    string behavior;
-    string requirement;
-    string node;
-    string link;
-    string scope;
-    recipe = libCCAI_port_MakeAt(maker, entry);
-    if (recipe < 0) { return false; }
-    if (libCCAI_ad_QueueBonus[recipe] != 0) { return libCCAI_ad_QueueBonus[recipe] == 2; }
-    libCCAI_ad_QueueBonus[recipe] = 1;
-    unitName = libCCAI_port_TypeName[maker];
-    if (!CatalogFieldExists(CatalogEntryScope(c_gameCatalogUnit, unitName), "BehaviorArray")) { return false; }
-    count = CatalogFieldValueCount(c_gameCatalogUnit, unitName, "BehaviorArray", c_playerAny);
-    for (i = 0; i < count; i += 1) {
-        behavior = CatalogFieldValueGet(c_gameCatalogUnit, unitName, "BehaviorArray[" + IntToString(i) + "].Link", c_playerAny);
-        if (behavior == null || behavior == "" || !CatalogEntryIsValid(c_gameCatalogBehavior, behavior)) { continue; }
-        scope = CatalogEntryScope(c_gameCatalogBehavior, behavior);
-        if (!CatalogFieldExists(scope, "Modification.QueueCount") ||
-            CatalogFieldValueGetAsInt(c_gameCatalogBehavior, behavior, "Modification.QueueCount", c_playerAny) <= 0) { continue; }
-        requirement = CatalogFieldValueGet(c_gameCatalogBehavior, behavior, "Requirements", c_playerAny);
-        if (requirement == null || requirement == "" || !CatalogEntryIsValid(c_gameCatalogRequirement, requirement)) { continue; }
-        node = CatalogFieldValueGet(c_gameCatalogRequirement, requirement, "NodeArray[Use].Link", c_playerAny);
-        if (node == null || node == "" || !CatalogEntryIsValid(c_gameCatalogRequirementNode, node) ||
-            CatalogEntryClass(c_gameCatalogRequirementNode, node) != c_classIdCRequirementCountUnit ||
-            StringFind(CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.State", c_playerAny), "AtUnit", c_stringCase) <= 0) { continue; }
-        link = CatalogFieldValueGet(c_gameCatalogRequirementNode, node, "Count.Link", c_playerAny);
-        if (link == null || link == "" || !libCCAI_port_NameIs(libCCAI_port_TypeName[addon], link)) { continue; }
-        libCCAI_ad_QueueBonus[recipe] = 2;
-        return true;
-    }
-    return false;
-}
-
-// With extra lanes, recipes that need no attachment also benefit from this add-on.
-int libCCAI_ad_Demand(int p, int maker, int addon, bool parallel) {
-    int at;
-    int c;
-    int n;
-    int demand;
-    bool attached;
-    bool matches;
-    demand = 0;
-    for (at = p * 30; at < p * 30 + libCCAI_OptCount[p]; at += 1) {
-        if (!libCCAI_OptOn[at] || libCCAI_OptMaker[at] != maker) { continue; }
-        attached = false;
-        matches = true;
-        n = libCCAI_port_MakeConds(maker, libCCAI_OptEntry[at]);
-        for (c = 0; c < n; c += 1) {
-            if (libCCAI_port_MakeCondKind(maker, libCCAI_OptEntry[at], c) != libCCAI_COND_Attached) { continue; }
-            attached = true;
-            if (libCCAI_port_MakeCondWhat(p, maker, libCCAI_OptEntry[at], c) != addon) { matches = false; break; }
-        }
-        if (matches && (attached || parallel)) { demand += libCCAI_OptWeight[at]; }
-    }
-    return demand;
-}
-// Whether a type researches something (a tech lab does; a reactor does not).
-bool libCCAI_ad_Researches(int type) {
-    int e;
-    int makes;
-    makes = libCCAI_port_TypeMakes(type);
-    for (e = 0; e < makes; e += 1) {
-        if (libCCAI_port_MakeKind(type, e) == libCCAI_MAKE_Research) { return true; }
-    }
-    return false;
-}
-int libCCAI_ad_Select(int p, int maker, int count) {
-    int i;
-    int e;
-    int slot;
-    int uid;
-    int addon;
-    int makes;
-    int demand;
-    int required;
-    int copies;
-    int best;
-    int bestDemand;
-    int bestCopies;
-    int fallback;
-    unit parent;
-    unit child;
-    bool missing;
-    bool bestMissing;
-    best = 0;
-    bestDemand = 0;
-    bestCopies = 1;
-    bestMissing = false;
-    fallback = 0;
-    makes = libCCAI_port_TypeMakes(maker);
-    for (e = 0; e < makes; e += 1) {
-        if (libCCAI_port_MakeKind(maker, e) != libCCAI_MAKE_Attach) { continue; }
-        addon = libCCAI_port_MakeProduct(maker, e);
-        if (addon <= 0) { continue; }
-        if (fallback == 0 || (!libCCAI_ad_Researches(fallback) && libCCAI_ad_Researches(addon))) { fallback = addon; }
-        required = libCCAI_ad_Demand(p, maker, addon, false);
-        demand = required;
-        if (libCCAI_ad_Parallel(maker, e, addon)) { demand = libCCAI_ad_Demand(p, maker, addon, true); }
-        if (demand <= 0) { continue; }
-        copies = 1;
-        for (i = 0; i < count; i += 1) {
-            uid = libCCAI_port_UnitAt(p, i);
-            if (libCCAI_port_UnitType(uid) != maker) { continue; }
-            parent = libCCAI_port_UnitBy(uid);
-            if (parent == null) { continue; }
-            for (slot = 0; slot <= 2; slot += 1) {
-                child = UnitAddOnChild(parent, slot);
-                if (child != null && UnitGetType(child) == libCCAI_port_TypeName[addon]) { copies += 1; }
-            }
-        }
-        missing = required > 0 && copies == 1;
-        if ((missing && !bestMissing) ||
-            (missing == bestMissing && demand * bestCopies > bestDemand * copies)) {
-            best = addon;
-            bestDemand = demand;
-            bestCopies = copies;
-            bestMissing = missing;
-        }
-    }
-    if (best > 0) { return best; }
-    return fallback;
-}
-
 int libCCAI_ad_Recipe(int p, int uid, int maker, int addon) {
     int e;
     int makes;
@@ -176,7 +47,7 @@ void libCCAI_ad_Player(int p) {
         if (u < 0 || u >= 4096 || t <= 0 || !libCCAI_port_UnitReady(u) || libCCAI_UnitNoAttach[u]) { continue; }
         if (libCCAI_port_UnitHasAddon(u)) { libCCAI_UnitAttachAt[u] = 0; continue; }
         if (libCCAI_UnitAttachAt[u] != 0 && now - libCCAI_UnitAttachAt[u] < 3) { continue; }
-        a = libCCAI_ad_Select(p, t, count);
+        a = libCCAI_gf_AddonRule(p, t, count);
         if (a == 0) { continue; }
         t = libCCAI_port_UnitExactType(u);
         entry = libCCAI_ad_Recipe(p, u, t, a);

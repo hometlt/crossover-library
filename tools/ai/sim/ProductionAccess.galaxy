@@ -167,5 +167,14 @@ int Sim_ProductionRead(int uid, int field) {
     if (field == 53) { return libCCAI_CapGrowthA[1]; }
     if (field == 54) { return libCCAI_CapGrowthB[1]; }
     if (field == 55) { return libCCAI_CapOrders[1]; }
+    // uid: the way (libCCAI_WAY_*). 56 to 58 belong to the lanes (production-lanes.ts).
+    if (field == 70) { return libCCAI_WayType[6 + uid]; }
+    if (field == 71) { return libCCAI_WayUnit[6 + uid]; }
+    if (field == 72) { return libCCAI_WayYield[6 + uid]; }
+    if (field == 73) { return libCCAI_WayCost[6 + uid]; }
+    if (field == 74) { return libCCAI_WayBest[1]; }
+    if (field == 75) { return libCCAI_WayRule[1]; }
+    if (field == 76) { return libCCAI_WayRuleMaker[1]; }
+    if (field == 77) { return libCCAI_WayAt[1]; }
     return SimEco_BatchSize[uid];
 }

@@ -50,6 +50,7 @@ const int libCCAI_COND_Behavior = 4;
 //   bool libCCAI_port_TrainOpen(int uid)                      idle or a spare parallel training lane
 //   bool libCCAI_port_TrainStarted(int uid)                   the latest training request appears in production
 //   int  libCCAI_port_TrainLanes(int uid)                     simultaneous training lanes (at least one)
+//   int  libCCAI_port_UnitAddon(int uid, int slot)           type of the add-on in place 0 to 2, finished or not; 0 none
 //   int  libCCAI_port_AddonLanes(int type, int addon)       queues the add-on opens at a structure of this type, 0 when the data names none
 //   bool libCCAI_port_TrainHas(int uid, int type)           a product in any lane or deferred order
 //   bool libCCAI_port_TrainRecipeReady(int uid, int maker, int entry)   the command has charge and no cooldown
@@ -96,7 +97,7 @@ const int libCCAI_COND_Behavior = 4;
 //     zone), zones 0..3; what 16: the half size of the type's own footprint. 0 when unknown.
 //   void libCCAI_port_BuffGiver(int player, string behavior, string giver)  names a behaviour source for the player (game twin only)
 //   fixed libCCAI_port_MakeCondReach(int player, int type, int entry, int index)  how far the giver of a COND_Behavior
-//     (MakeCondWhat, in the very shape that gives it) reaches; 0 when it is the maker itself or built by it (game twin only)
+//     (MakeCondWhat, in the very shape that gives it) reaches; 0 when it is the maker itself or built by it
 //   bool libCCAI_port_CondProvided(int player, int uid, int type, int entry, int index, bool now)  the faction gets what
 //     the condition misses by itself (a handler of its production rule): now asks it to for this maker, else only whether it does
 //   bool libCCAI_port_UnitHasAddon(int uid), bool UpgradeDone(int player, int upgrade), bool UpgradeBegun(int player, int upgrade)

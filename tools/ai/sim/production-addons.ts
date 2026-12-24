@@ -44,6 +44,7 @@ export function addonsPort(source: string, facts: CatalogFacts, addons: () => st
 
   for (const [name, parameters, body] of [['int libCCAI_port_AddonLanes', 'int type, int addon', 'return 0;'],
     ['bool libCCAI_port_UnitHasAddon', 'int uid', 'return false;'],
+    ['int libCCAI_port_UnitAddon', 'int uid, int slot', 'return 0;'],
     ['bool libCCAI_port_AttachPending', 'int uid, int type, int entry, int index', 'return false;'],
     ['bool libCCAI_port_AttachRoom', 'int player, int type, fixed x, fixed y', 'return true;'],
     ['fixed libCCAI_port_AttachZone', 'int type, int what', 'return 0.0;']]) {

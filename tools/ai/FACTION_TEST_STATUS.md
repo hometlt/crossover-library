@@ -1,5 +1,9 @@
 # Статус игровых тестов ViseAI по фракциям
 
+## 24.12.2026 · план пристроек, шаг 7
+
+Стенд, RankedProduction600, не реальный SC2. Nod, ZHBR, Dragon, Synoid, Terran BW и Orc — 2/2 passed, совпали с контролем. На расширенных фактах Terran BW, Synoid, Umojan и Dragon — 2/2 passed, совпали с шагом 4. Terran — проверка механизма, не оценка фракции. Статусы фракций прежние. Баллов против Hard нет.
+
 ## 24.12.2026 · план пристроек, шаг 6
 
 Стенд, RankedProduction600: Nod, ZHBR, Dragon, Synoid, Terran BW и Orc — 2/2 passed, совпали с контролем. Статусы фракций прежние. SC2 не запускался, баллов против Hard нет.

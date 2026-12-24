@@ -103,7 +103,7 @@ export function portReader(catalog, { units, makes = [], world = {}, core, more 
   const source = port + rules
   Object.assign(s, more)
   for (const [, type, name, value] of source.matchAll(/^const (int|fixed|string) (libCCAI_(?:port|PORT|RULE)_\w+) = ([^;]+);/gmu)) s[name] ??= type === 'string' ? JSON.parse(value) : Number(value)
-  for (const [, type, name] of source.matchAll(/^(\w+)\[\d+\] (libCCAI_(?:port_(?:Buff|Cond|Morph|Rule|Provide)|rule_)\w+);/gmu)) s[name] ??= new Proxy([], { get: (list, key) => key in list ? list[key] : typeof key === 'string' && /^\d+$/u.test(key) ? type === 'string' ? '' : type === 'bool' ? false : 0 : undefined })
+  for (const [, type, name] of source.matchAll(/^(\w+)\[\d+\] (libCCAI_(?:port_(?:Buff|Cond|Morph|Rule|Provide|AddonLanes)|rule_)\w+);/gmu)) s[name] ??= new Proxy([], { get: (list, key) => key in list ? list[key] : typeof key === 'string' && /^\d+$/u.test(key) ? type === 'string' ? '' : type === 'bool' ? false : 0 : undefined })
   for (const [, type, name] of source.matchAll(/^(int|bool|string) (libCCAI_(?:port_(?:Buff|Cond)|rule_)\w+);/gmu)) s[name] ??= type === 'string' ? null : type === 'bool' ? false : 0
   // As ReadMakes registers the shapes of a structure: the one met first is what the others are counted as.
   for (let type = 1; type < names.length; type += 1) for (const row of children(catalog.resolve('Unit', names[type])?.element, 'AbilArray')) {
@@ -114,7 +114,7 @@ export function portReader(catalog, { units, makes = [], world = {}, core, more 
       if (to && to !== base && !forms[to]) forms[to] = base
     }
   }
-  const parts = [...port.matchAll(/^\w+ libCCAI_port_((?:Buff\w+|CarrierOf|GiverOf|NameIs|TypeByLink|TypeBase|MorphInfoCount|WalkStructureMorphs|StructureMorphNext|ProductionInfo|MakeFind|ReadCond\w*|Rule\w+|HalfOf|BehaviorQueues|AddonLanes|TrainLanes|AttachPending|MakeConds|MakeCond(?:Kind|What|Form|Reach|Alternative\w+)|Cond\w+))\([^;]*\{$/gmu)].map(match => match[1])
+  const parts = [...port.matchAll(/^\w+ libCCAI_port_((?:Buff\w+|CarrierOf|GiverOf|NameIs|TypeByLink|TypeBase|MorphInfoCount|WalkStructureMorphs|StructureMorphNext|ProductionInfo|MakeFind|ReadCond\w*|Rule\w+|HalfOf|BehaviorQueues|ReadAddonLanes|AddonLanes|TrainLanes|AttachPending|MakeConds|MakeCond(?:Kind|What|Form|Reach|Alternative\w+)|Cond\w+))\([^;]*\{$/gmu)].map(match => match[1])
   const text = source.replace(/^\w+ libCCAI_port_\w+\([^)]*\);\n/gmu, ''), load = [...rules.matchAll(/^\w+ (libCCAI_rule_\w+)\([^;]*\{$/gmu)].map(match => match[1])
   const api = runInNewContext([...load, ...parts.map(name => 'libCCAI_port_' + name)].map(name => stringFunction(text, name)).join('\n') + (core ?? '') + `\n({ ${parts.map(name => name + ': libCCAI_port_' + name)}, load: libCCAI_rule_Load })`, s)
   return { ...api, s, id: type => names[type] ?? '', type: id => known.get(id) }
