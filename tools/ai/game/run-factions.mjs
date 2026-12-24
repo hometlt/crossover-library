@@ -71,6 +71,8 @@ const toEnd = process.argv.includes('--to-end')
 // Save a partial replay for a diagnostic that ends at telemetry publication.
 const replay = toEnd || process.argv.includes('--save-replay')
 const render = option('render', '')
+// --locale=ruRU: the language installed, when the game's own settings ask for another one (it then waits for a download
+// and never opens its port).
 // --watch=N: one game to be looked at: the game's own interface in a large window (no render
 // interface, which replaces the view with the rendered picture), played at N times real time.
 const watch = Number(option('watch', '0'))
@@ -384,7 +386,7 @@ async function play(name, slot) {
     }
     const monitor = macroProfile && !macroReset ? createMacroLiveMonitor(macroProfile) : undefined
     if (hide) startHideWatcher(report.port)
-    api = await Sc2Api.launch({ port: report.port, width: WINDOW.width, height: WINDOW.height, tempDir: path.join(directory, 'client'), triggerDebug: true, startupTimeoutMs: 300_000 })
+    api = await Sc2Api.launch({ port: report.port, width: WINDOW.width, height: WINDOW.height, tempDir: path.join(directory, 'client'), triggerDebug: true, startupTimeoutMs: 300_000, locale: option('locale') })
     report.launch = api.log.find(entry => entry.launched)
     if (report.packageEvidence || expectedBaseBuild !== undefined) {
       try {
