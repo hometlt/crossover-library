@@ -180,6 +180,25 @@ void ck_AnnounceRaces() {
         }
     }
 }
+// Who is who, on screen: the lobby's name for the second computer slot is not taken on these maps.
+void ck_AnnounceSides() {
+    string level;
+    int d;
+    int label;
+    if (!ck_Observer || ck_OppDifficulty <= 0) { return; }
+    level = "Computer " + IntToString(ck_OppDifficulty);
+    if (ck_OppDifficulty == 4) { level = "HardAI"; }
+    if (ck_OppDifficulty == 5) { level = "HarderAI"; }
+    if (ck_OppDifficulty == 6) { level = "VeryHardAI"; }
+    if (ck_OppDifficulty == 7) { level = "ExpertAI"; }
+    // A label that stays at the top of the screen: the game keeps its own name for the second computer.
+    d = DialogCreate(620, 44, c_anchorTop, 0, 4, false);
+    label = DialogControlCreate(d, c_triggerControlTypeLabel);
+    DialogControlSetSize(label, PlayerGroupAll(), 600, 36);
+    DialogControlSetPosition(label, PlayerGroupAll(), c_anchorTopLeft, 10, 4);
+    DialogControlSetPropertyAsText(label, c_triggerControlPropertyText, PlayerGroupAll(), StringToText("Player 1: ViseAI      Player 2: " + level));
+    DialogSetVisible(d, PlayerGroupAll(), true);
+}
 // Probe: the SCV's TacticalAIThink of players 1 and 2 counts the calls of the engine by owner.
 int[16] ck_ProbeCalls;
 int ck_ProbeScript;
@@ -310,6 +329,7 @@ bool ck_Melee_Func(bool testConds, bool runActions) {
     libCCAI_rd_SurpriseOff[1] = (ck_DisabledTactics / 4) % 2 == 1;
     libCCAI_dr_Disabled[1] = (ck_DisabledTactics / 8) % 2 == 1;
     ck_AnnounceRaces();
+    ck_AnnounceSides();
     MeleeInitResources();
     MeleeInitUnits();
     // A test topology (Scenarios.galaxy), before the AI reads the map.

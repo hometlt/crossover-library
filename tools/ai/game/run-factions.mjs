@@ -412,7 +412,9 @@ async function play(name, slot) {
     // Who is who in the window, the score screen and the replay: without names the two players read as "Computer 1" and "Player 2".
     {
       const send = api.request.bind(api)
-      const names = ['ViseAI', `${opponentAi === 'native' ? 'Blizzard' : 'Opponent'}_${difficulty}`]
+      // The game's own names of the levels, not the API's: 'Hard' there is 'Harder' in game, 7 is the campaign's Brutal.
+      const LEVELS = ['', 'VeryEasy', 'Easy', 'Medium', 'Hard', 'Harder', 'VeryHard', 'Expert', 'CheatVision', 'CheatMoney', 'CheatInsane']
+      const names = ['ViseAI', `${LEVELS[DIFFICULTIES.indexOf(difficulty)]}AI`]
       api.request = request => {
         if (request?.createGame?.playerSetup) return send({ ...request, createGame: { ...request.createGame,
           playerSetup: request.createGame.playerSetup.map((player, index) => player.type === 'Computer' ? { ...player, playerName: names[index] } : player) } })
