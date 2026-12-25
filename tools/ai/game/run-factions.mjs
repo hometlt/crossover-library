@@ -409,6 +409,17 @@ async function play(name, slot) {
         return reply.joinGame?.error ? send(request) : reply
       }
     }
+    // Who is who in the window, the score screen and the replay: without names the two players read as "Computer 1" and "Player 2".
+    {
+      const send = api.request.bind(api)
+      const names = ['ViseAI', `${opponentAi === 'native' ? 'Blizzard' : 'Opponent'} ${difficulty}`]
+      api.request = request => {
+        if (request?.createGame?.playerSetup) return send({ ...request, createGame: { ...request.createGame,
+          playerSetup: request.createGame.playerSetup.map((player, index) => player.type === 'Computer' ? { ...player, playerName: names[index] } : player) } })
+        if (request?.joinGame && !observer) return send({ ...request, joinGame: { ...request.joinGame, playerName: names[0] } })
+        return send(request)
+      }
+    }
     await api.start(map, { race: report.race, opponentRace, difficulty, width: WINDOW.width, height: WINDOW.height, randomSeed: seedOf(name), disableFog: false, render: watch === 0,
       ...(observer ? { computerPlayers: [{ race: report.race, difficulty }, { race: opponentRace, difficulty }], observedPlayerId: 1 } : {}) })
     report.window = hide ? await hideWindow(report.launch.pid) : watch > 0 ? await frontWindow(report.launch.pid) : await placeWindow(report.launch.pid, slot)

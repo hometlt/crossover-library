@@ -704,6 +704,7 @@ bool libCCAI_port_TypeAttacks(int type) { return false; }
 bool libCCAI_port_TypeCombatThreat(int type) { return libCCAI_port_TypeAttacks(type); }
 bool libCCAI_port_UnitAlive(int uid) { return libCCAI_port_UnitType(uid) != 0; }
 // In the sim a builder whose site is taken stands idle; none goes back to gathering by itself.
+bool libCCAI_port_UnitAimsAt(int uid, int target) { return false; }
 bool libCCAI_port_UnitGathering(int uid) { return false; }
 bool libCCAI_port_OrderMove(int uid, fixed x, fixed y) { return false; }
 bool libCCAI_port_KeepMove(int uid, fixed x, fixed y) { return libCCAI_port_OrderMove(uid, x, y); }

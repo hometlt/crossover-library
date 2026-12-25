@@ -6965,6 +6965,11 @@ void libCCAI_gf_ArmyCommand(int player, int count, int seen) {
         // (Allied, 3175 of army against 200 by the front, 25.11.2026); the rest coming up is waited for, not given up.
         else if (foes >= libCCAI_ARMY_Worth && libCCAI_gf_PowerVs(player, libCCAI_PW_OwnNear, libCCAI_PW_FoeLocal) * libCCAI_ARMY_RetreatEdge < 10000
             && libCCAI_gf_PowerVs(player, libCCAI_PW_OwnAll, libCCAI_PW_FoeLocal) * libCCAI_ARMY_RetreatEdge < 10000) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Outmatched; }
+        // The whole army is weaker than the whole enemy seen: home, before its front is met (the launch asks ARMY_Edge
+        // on what was known then; a Terran went on for 88 s at 69 of 100 and lost 19 supply for 4). At the supply cap
+        // or with a bank of 3000 there is nothing to wait for, as at the launch.
+        else if (libCCAI_FoeValue[player] >= libCCAI_ARMY_Worth && libCCAI_ArmyPowerKnown[player] < 100 &&
+            libCCAI_port_SupplyUsed(player) < 170 && libCCAI_port_Stock(player, 0) <= 3000) { libCCAI_ArmyWhyNot[player] = libCCAI_WAIT_Outmatched; }
         if (libCCAI_ArmyWhyNot[player] == libCCAI_WAIT_Lost || libCCAI_ArmyWhyNot[player] == libCCAI_WAIT_Outmatched) {
             libCCAI_ArmyPlan[player] = libCCAI_ARMY_Gather;
             libCCAI_ArmyRetreats[player] = libCCAI_ArmyRetreats[player] + 1;

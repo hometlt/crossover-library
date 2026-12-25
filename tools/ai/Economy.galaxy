@@ -783,6 +783,16 @@ bool libCCAI_gf_EcoGasRoomAt(int player, int site) {
     }
     return false;
 }
+// Is this worker on its way to one of the gas structures?
+bool libCCAI_gf_EcoAimsAtGas(int player, int uid) {
+    int k;
+    int node;
+    for (k = 0; k < libCCAI_EcoNodeCount; k += 1) {
+        node = libCCAI_EcoNode[k];
+        if (libCCAI_SiteResourceGas[node] && libCCAI_NodeStructure[node] > 0 && libCCAI_port_UnitAimsAt(uid, libCCAI_NodeStructure[node] - 1)) { return true; }
+    }
+    return false;
+}
 // Step 2: every worker has a node; nobody is moved without a reason.
 void libCCAI_gf_EcoAssign(int player) {
     int count;
@@ -864,7 +874,12 @@ void libCCAI_gf_EcoAssign(int player) {
                 libCCAI_NodeWorkers[node] = libCCAI_NodeWorkers[node] - 1;
                 libCCAI_UnitJob[u] = libCCAI_JOB_None;
             }
-            else { continue; }
+            else {
+                // Counted on minerals but still on gas: the order given while it was inside the structure was lost
+                // (a Terran had six on gas with 1700 of it lying and the node count at zero), so it is given again.
+                if (gasWorker == 0 && !libCCAI_SiteResourceGas[node] && libCCAI_gf_EcoAimsAtGas(player, u)) { libCCAI_port_OrderGather(u, node); }
+                continue;
+            }
         }
         node = next;
         if (node < 0) { node = libCCAI_gf_EcoPick(player, u, spareGas); }
@@ -2986,6 +3001,15 @@ void libCCAI_gf_EcoExpand(int player) {
     recovering = libCCAI_EcoHalls[player] == 0;
     dry = libCCAI_EcoMineralCapacity[player] == 0 && libCCAI_EcoWorkers[player] > 0;
     if (!recovering && libCCAI_port_Time() < libCCAI_EcoRushUntil[player]) { return; }
+    // Behind the enemy seen, money goes to the army and its production, not to one more base, full mineral lines
+    // or not (a Terran built its third hall at 5:26 with 3 supply of army against 12). A hall that replaces an
+    // exhausted one, and money already lying unspent, are not held.
+    if (!recovering && !dry && libCCAI_EcoArmyFirst[player] && libCCAI_port_Stock(player, 0) <= 900) {
+        for (k = 0; k < libCCAI_SiteCount; k += 1) {
+            if (libCCAI_SiteOwner[k] == player + 1 && libCCAI_SiteHallReady[k] && !libCCAI_gf_EcoSiteHasMinerals(player, k)) { break; }
+        }
+        if (k >= libCCAI_SiteCount) { return; }
+    }
     if (!recovering && !dry) {
         if (libCCAI_EcoCapacity[player] >= libCCAI_ECO_MaxWorkers || libCCAI_ModelTime[player * 8 + libCCAI_ROLE_Worker] <= 0) { return; }
         // Replace a known exhausted line while the others can still pay for

@@ -1115,8 +1115,9 @@ test('staffing a dedicated extractor leaves mineral gathering orders in place', 
     libCCAI_gf_EcoGasWorker: () => 5, libCCAI_gf_EcoNodeRoom: () => 2,
     libCCAI_gf_EcoPick: (_p, worker) => worker === 0 ? 0 : 1,
     libCCAI_port_OrderGather: (worker, node) => { orders.push([worker, node]); return true },
+    libCCAI_port_UnitAimsAt: () => false,
   }
-  const funcs = ['EcoGasRoomAt', 'EcoAssign'].map(name => galaxyFunction(economy, 'libCCAI_gf_' + name))
+  const funcs = ['EcoGasRoomAt', 'EcoAimsAtGas', 'EcoAssign'].map(name => galaxyFunction(economy, 'libCCAI_gf_' + name))
   const assign = () => runInNewContext([...funcs, 'libCCAI_gf_EcoAssign'].join('\n'), scope)(1)
   assign()
   assert.deepEqual(orders, [[1, 1]])
@@ -1132,6 +1133,15 @@ test('staffing a dedicated extractor leaves mineral gathering orders in place', 
   scope.libCCAI_gf_EcoPick = () => 1
   assign()
   assert.deepEqual(orders, [[0, 1]], 'a shared worker can still transfer from minerals to gas')
+  // Counted on minerals, still going to the gas structure (unit 3 - 1): the mineral order is given again.
+  orders.length = 0
+  scope.libCCAI_UnitNode[0] = 1
+  scope.libCCAI_NodeWorkers = [1, 0]
+  scope.libCCAI_gf_EcoNodeRoom = (_p, node) => node === 0 ? 2 : 0
+  scope.libCCAI_port_UnitAimsAt = (worker, target) => worker === 0 && target === 2
+  assign()
+  assert.deepEqual(orders, [[0, 0]])
+  assert.equal(scope.libCCAI_UnitNode[0], 1)
 })
 
 function scenario({
@@ -1161,7 +1171,7 @@ function scenario({
     libCCAI_EcoBaseLimit: [0, 1], libCCAI_EcoCapacity: [0, 0],
     libCCAI_EcoMineralCapacity: [0, readyHalls > 0 ? 8 : 0],
     libCCAI_EcoWorkers: [0, units.length], libCCAI_EcoReserve: 100,
-    libCCAI_EcoArmyWant: [0, 150], libCCAI_EcoRushUntil: [0, 900],
+    libCCAI_EcoArmyWant: [0, 150], libCCAI_EcoRushUntil: [0, 900], libCCAI_EcoArmyFirst: [false, false],
     libCCAI_EcoSaving: [...zeros], libCCAI_EcoSavingSince: [...zeros], libCCAI_EcoSavingSeen: [...zeros],
     libCCAI_EcoLookUnit: [...zeros], libCCAI_EcoLookUntil: [...zeros],
     libCCAI_EcoExpandSite: [...zeros], libCCAI_EcoExpandRetry: [...zeros],
@@ -1448,6 +1458,11 @@ test('an exhausted base can fund and order a new hall from a reachable free work
   const gas = prepare({ gasWorker: true })
   gas.step()
   assert.deepEqual(gas.orders, dry.orders)
+  // A dry economy takes its hall even behind the enemy.
+  const behind = prepare()
+  behind.scope.libCCAI_EcoArmyFirst[1] = true
+  behind.step()
+  assert.deepEqual(behind.orders, dry.orders)
   const live = prepare({ activeMineralSlots: 1 })
   live.step()
   assert.deepEqual(live.orders, [])
@@ -1492,6 +1507,21 @@ test('a saturated economy replaces only confirmed depleted lines before the last
   dryLine.step()
   assert.deepEqual(dryLine.orders, [['build', 1, 2, 49, 0, -1]])
   assert.equal(dryLine.scope.libCCAI_EcoBaseLimit[1], 2)
+  // Behind the enemy seen: the exhausted line is still replaced, one more base is not built.
+  const replacing = prepare()
+  replacing.scope.libCCAI_EcoArmyFirst[1] = true
+  replacing.step()
+  replacing.step()
+  assert.deepEqual(replacing.orders, dryLine.orders)
+  for (const behind of [false, true]) {
+    const another = prepare({ left: 500 })
+    another.scope.libCCAI_EcoBaseLimit[1] = 3
+    another.scope.libCCAI_EcoWorkers[1] = 2
+    another.scope.libCCAI_EcoArmyFirst[1] = behind
+    another.step()
+    another.step()
+    assert.equal(another.orders.length, behind ? 0 : 1, `behind ${behind}`)
+  }
   const saving = prepare({ minerals: 649 })
   saving.step()
   assert.deepEqual(saving.orders, [])

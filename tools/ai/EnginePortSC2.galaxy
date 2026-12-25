@@ -2787,6 +2787,14 @@ bool libCCAI_port_TypeIsStructure(int type) {
     return libCCAI_port_TypeKnown(type) && UnitTypeTestAttribute(libCCAI_port_TypeName[type], c_unitAttributeStructure);
 }
 // Is it gathering: its order is its own harvest ability.
+// Its current order is aimed at that unit (a gather order names the resource it is on its way to or at).
+bool libCCAI_port_UnitAimsAt(int uid, int target) {
+    unit u;
+    unit at;
+    u = libCCAI_port_UnitBy(uid);
+    at = libCCAI_port_UnitBy(target);
+    return u != null && at != null && UnitOrderCount(u) > 0 && OrderGetTargetUnit(UnitOrder(u, 0)) == at;
+}
 bool libCCAI_port_UnitGathering(int uid) {
     unit u;
     int type;

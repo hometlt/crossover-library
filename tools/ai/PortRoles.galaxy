@@ -112,6 +112,7 @@ const int libCCAI_COND_Behavior = 4;
 //   bool libCCAI_port_TypeIsStructure(int type)
 //   bool libCCAI_port_UnitAlive(int uid)
 //   bool libCCAI_port_UnitGathering(int uid)                 its order is to gather
+//   bool libCCAI_port_UnitAimsAt(int uid, int target)        its current order is aimed at that unit
 //   bool libCCAI_port_OrderMove(int uid, fixed x, fixed y)
 //   bool libCCAI_port_KeepMove(int uid, fixed x, fixed y)   keep or issue the move after any front tactical order
 //   bool libCCAI_port_OrderAttackTo(int uid, fixed x, fixed y)   go there fighting what is met
