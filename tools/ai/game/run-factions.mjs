@@ -412,7 +412,7 @@ async function play(name, slot) {
     // Who is who in the window, the score screen and the replay: without names the two players read as "Computer 1" and "Player 2".
     {
       const send = api.request.bind(api)
-      const names = ['ViseAI', `${opponentAi === 'native' ? 'Blizzard' : 'Opponent'} ${difficulty}`]
+      const names = ['ViseAI', `${opponentAi === 'native' ? 'Blizzard' : 'Opponent'}_${difficulty}`]
       api.request = request => {
         if (request?.createGame?.playerSetup) return send({ ...request, createGame: { ...request.createGame,
           playerSetup: request.createGame.playerSetup.map((player, index) => player.type === 'Computer' ? { ...player, playerName: names[index] } : player) } })
