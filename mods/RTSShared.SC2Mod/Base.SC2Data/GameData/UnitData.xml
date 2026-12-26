@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
+    <CUnit id="RTSGeneratorDummy" parent="Dummy">
+        <FlagArray index="NoDraw" value="1"/>
+        <FlagArray index="Invulnerable" value="1"/>
+        <FlagArray index="NoScore" value="1"/>
+        <FlagArray index="KillCredit" value="0"/>
+        <FlagArray index="Movable" value="0"/>
+        <EditorFlags index="BlockStructures" value="0"/>
+        <Mover value="Fly"/>
+        <BehaviorArray Link="DummyUnit"/>
+        <EditorCategories value="ObjectType:Other,ObjectFamily:Melee"/>
+    </CUnit>
     <CUnit default="1" id="CoopGlobalCaster">
         <Race value="Neut"/>
     </CUnit>

@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
+    <CUnit id="RTSGeneratorDummy">
+        <BehaviorArray Link="RTSPowerGeneration015"/>
+        <BehaviorArray Link="RTSPowerCapacity100"/>
+    </CUnit>
     <!-- Power parts of RTSShared base records: this mod adds them to the base entries of the same id. -->
     <CRequirementCountBehavior parent="CBU" id="RTSPowerShutdown" behavior="RTSPowerShutdown"/>
     <CRequirementNot id="NotRTSPowerShutdown"><OperandArray index="0" value="RTSPowerShutdown"/></CRequirementNot>
