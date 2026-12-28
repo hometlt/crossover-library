@@ -470,7 +470,7 @@ bool libCCAI_port_OnCard(string card, string abil, string cmd) {
     return false;
 }
 bool libCCAI_port_ResearchOnCard(string card, string abil, string cmd, string info) {
-    if (CatalogFieldValueGet(c_gameCatalogAbil, abil, info + ".Button.State", c_playerAny) == "Restricted") { return false; }
+    // Stock multiplayer research such as Metabolic Boost can be usable with a Restricted catalog state.
     if (StringFind(card, "|" + abil + "," + cmd + "|", c_stringNoCase) > 0) { return true; }
     return CatalogFieldValueGet(c_gameCatalogAbil, abil, info + ".Button.DefaultButtonFace", c_playerAny) != "" &&
         libCCAI_port_Flag(c_gameCatalogAbil, abil, info + ".Button.Flags[CreateDefaultButton]");
