@@ -469,6 +469,12 @@ bool libCCAI_port_OnCard(string card, string abil, string cmd) {
     libCCAI_port_ButtonsHidden += 1;
     return false;
 }
+bool libCCAI_port_ResearchOnCard(string card, string abil, string cmd, string info) {
+    if (CatalogFieldValueGet(c_gameCatalogAbil, abil, info + ".Button.State", c_playerAny) == "Restricted") { return false; }
+    if (StringFind(card, "|" + abil + "," + cmd + "|", c_stringNoCase) > 0) { return true; }
+    return CatalogFieldValueGet(c_gameCatalogAbil, abil, info + ".Button.DefaultButtonFace", c_playerAny) != "" &&
+        libCCAI_port_Flag(c_gameCatalogAbil, abil, info + ".Button.Flags[CreateDefaultButton]");
+}
 // An ability the AI casts or toggles itself must have a button on the type's card (a type with no card keeps all).
 bool libCCAI_port_AbilOnCard(string unitId, string abil) {
     string card;
@@ -671,7 +677,9 @@ void libCCAI_port_ReadMakesPass(int type) {
             if (cls == c_classIdCAbilBuild) { cmdName = "Build" + IntToString(k + 1); }
             else if (cls == c_classIdCAbilResearch) { cmdName = "Research" + IntToString(k + 1); }
             else { cmdName = "Train" + IntToString(k + 1); }
-            if (!libCCAI_port_OnCard(card, abil, cmdName)) { continue; }
+            if (cls == c_classIdCAbilResearch) {
+                if (!libCCAI_port_ResearchOnCard(card, abil, cmdName, path)) { continue; }
+            } else if (!libCCAI_port_OnCard(card, abil, cmdName)) { continue; }
             m = libCCAI_port_MakeUsed;
             libCCAI_port_MakeUsed += 1;
             libCCAI_port_MakeTotal[type] += 1;
