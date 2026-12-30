@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Catalog>
-    <CUnit id="RTSGeneratorDummy" parent="Dummy">
+    <CUnit id="RTSGeneratorDummy">
         <FlagArray index="NoDraw" value="1"/>
         <FlagArray index="Invulnerable" value="1"/>
         <FlagArray index="NoScore" value="1"/>
