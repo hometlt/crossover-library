@@ -36,10 +36,11 @@
     <CUnit id="RTSRepairDrone"  default="1">
         <BehaviorArray Link="RTSRepairDrone@PowerShutdown"/>
     </CUnit>
-    <CUnit id="RTSRepairDroneAir" parent="RTSRepairDrone" default="1">
+    <!-- No parent here: a second declaration with a parent replaces the RTSShared unit and drops its repair ability. -->
+    <CUnit id="RTSRepairDroneAir" default="1">
         <BehaviorArray Link="RTSRepairDrone@PowerShutdown"/>
     </CUnit>
-    <CUnit id="RTSRepairDroneGround" parent="RTSRepairDrone" default="1">
+    <CUnit id="RTSRepairDroneGround" default="1">
         <BehaviorArray Link="RTSRepairDrone@PowerShutdown"/>
     </CUnit>
     <CBehaviorBuff id="RTSRepairDrone@PowerShutdown">

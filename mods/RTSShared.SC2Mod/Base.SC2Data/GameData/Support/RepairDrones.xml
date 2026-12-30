@@ -142,7 +142,7 @@
         <ValidatorArray value="NotThorWreckage"/>
         <ValidatorArray value="NotOdinWreckage"/>
         <ValidatorArray value="NotVortexd"/>
-        <ValidatorArray value="NodRepairDroneDistanceToStructureCheck"/>
+        <ValidatorArray value="RTSRepairDroneDistanceToStructureCheck"/>
         <ValidatorArray value="NoSOATimeFreeze"/>
         <InitialEffect value="RTSMaintenanceDroneRepair@Set"/>
         <FinalEffect value="RTSMaintenanceDroneRepair@FinalSet"/>

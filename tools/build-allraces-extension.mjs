@@ -11,7 +11,7 @@ import {packCompressedMpq} from '../../crossover-allraces/tools/pack-mpq.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const installation=path.resolve(root,'../..')
-const {values}=parseArgs({options:{config:{type:'string'},data:{type:'string'},output:{type:'string'},source:{type:'string'},'embed-data':{type:'boolean'}}})
+const {values}=parseArgs({options:{config:{type:'string'},data:{type:'string'},output:{type:'string'},source:{type:'string'},'embed-data':{type:'boolean'},'asset-output':{type:'string'}}})
 const configPath=path.resolve(values.config??path.join(root,'tools/extension/allraces.json'))
 const config=JSON.parse(await readFile(configPath,'utf8'))
 assert.equal(config.schemaVersion,1)
@@ -238,12 +238,13 @@ async function embedPvp2Data(context){
   assert.deepEqual(mk.parseDocumentHeader(nativeAssetHeader).dependencies,dependencies)
   const isAsset=member=>/^(?:[^/]+\.SC2Assets|Assets)\//iu.test(member)
   const dataAssets=archive.entries.filter(entry=>!entry.hidden&&isAsset(entry.path))
-  assert(dataAssets.length>0,'Data has no shared asset members to split')
-  const assetOutput=path.join(root,'dist/RTSShared-PvP2-Assets.SC2Mod')
+  // Data built with separate asset packs has no asset members: nothing to split, no extra dependency.
+  const split=dataAssets.length>0
+  const assetOutput=path.resolve(values['asset-output']??path.join(root,'dist/RTSShared-PvP2-Assets.SC2Mod'))
   assert.notEqual(assetOutput.toLowerCase(),output.toLowerCase(),'Asset and extension output must differ')
   const assetRef='file:'+path.relative(installation,assetOutput).replaceAll('\\','/')
-  assert(!dependencies.includes(assetRef),'Data already depends on the shared asset output')
-  const finalDependencies=[...new Set([...dependencies,assetRef])]
+  assert(!split||!dependencies.includes(assetRef),'Data already depends on the shared asset output')
+  const finalDependencies=[...new Set(split?[...dependencies,assetRef]:dependencies)]
 
   console.log('Embedding PvP 2 catalogs, libraries and strings')
   const components=[]
@@ -293,10 +294,13 @@ async function embedPvp2Data(context){
   assert.deepEqual(mk.documentInfoDependencies(mk.parseDocumentInfo(files.get('documentinfo').bytes.toString('utf8'))),finalDependencies)
   assert.deepEqual(mk.parseDocumentHeader(files.get('documentheader').bytes).dependencies,finalDependencies)
 
+  if(!split) return {input:dataPath,dependencies:finalDependencies,assets:0}
   const assetStage=path.join(work,'RTSShared-PvP2-Assets.packed.SC2Mod')
   console.log('Packing',dataAssets.length,'shared asset members')
-  const assetFiles=mk.exportMergedComponents([],[],new Map(),nativeAssetHeader)
-   .map(file=>({path:file.path,bytes:Buffer.from(file.content)}))
+  const assetFiles=[]
+  // The metadata derived from the data mod does not load in the Editor (24.12: no *.version members).
+  // Take the whole document set of a plain asset pack instead.
+  for(const file of await members(path.join(root,'assets/common-assets.SC2Mod'))) if(!isAsset(file.path)&&file.path!=='PreloadAssetDB.txt') assetFiles.push(file)
   for(const {path:member} of dataAssets) assetFiles.push({path:member,bytes:await dataRead(member)})
   const assetBytes=await packCompressedMpq({work,stage:assetStage,files:assetFiles,openMpqArchiveLayer:mk.openMpqArchiveLayer})
   assert(assetBytes<300_000_000,'Shared assets exceed 300 MB')
