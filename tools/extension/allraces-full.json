@@ -8,6 +8,42 @@
   ],
   "raceOverrides": [
     {
+      "id": "HXW_ZerW",
+      "value": 187
+    },
+    {
+      "id": "HXP_ProP",
+      "value": 577
+    },
+    {
+      "id": "HXM_Moebius",
+      "value": 1976
+    },
+    {
+      "id": "HXD_ProD",
+      "value": 3729
+    },
+    {
+      "id": "HXU_TerU",
+      "value": 3917
+    },
+    {
+      "id": "HXI_IhanRii",
+      "value": 4521
+    },
+    {
+      "id": "HXC_TerC",
+      "value": 4766
+    },
+    {
+      "id": "HXH_HTXL",
+      "value": 6020
+    },
+    {
+      "id": "HXG_ProG",
+      "value": 8474
+    },
+    {
       "id": "Gen",
       "value": 2,
       "icon": "Assets\\icons\\genetron-color.dds",
