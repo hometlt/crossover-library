@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Catalog>
+    <!-- TacAI shared validators for data tactics (CTacticalOrder Validator / CTargetFind TargetValidator).
+         TacEnemyNear{R}N{C}: at least C visible enemies (not workers) within R of the caster.
+         TacNoEnemyNear{R}: no such enemy within R. TacDeploy{R}: not ordered to move and an enemy within R.
+         TacTargetHurt: target below 75% life. TacTargetInCombat: target is in combat (AI view).
+         TacRetreat: caster below 50% life with an enemy within 8. Parents are stock (liberty/core). -->
+    <CValidatorLocationEnumArea id="TacEnemyNear2N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="2"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear2N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="2"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear2N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="2"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear2N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="2"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear3N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="3"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear3N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="3"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear3N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="3"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear3N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="3"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear4N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="4"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear4N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="4"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear4N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="4"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear4N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="4"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear5N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="5"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear5N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="5"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear5N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="5"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear5N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="5"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear6N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="6"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear6N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="6"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear6N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="6"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear6N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="6"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear8N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="8"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear8N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="8"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear8N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="8"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear8N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="8"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear10N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="10"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear10N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="10"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear10N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="10"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear10N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="10"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear12N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="12"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear12N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="12"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear12N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="12"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear12N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="12"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear14N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="14"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear14N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="14"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear14N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="14"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear14N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="14"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear16N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="16"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear16N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="16"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear16N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="16"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear16N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="16"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear18N1" parent="HostileSearch">
+        <Count value="1"/>
+        <AreaArray Radius="18"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear18N2" parent="HostileSearch">
+        <Count value="2"/>
+        <AreaArray Radius="18"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear18N3" parent="HostileSearch">
+        <Count value="3"/>
+        <AreaArray Radius="18"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacEnemyNear18N4" parent="HostileSearch">
+        <Count value="4"/>
+        <AreaArray Radius="18"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear2" parent="HostileSearchEmpty">
+        <AreaArray Radius="2"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear3" parent="HostileSearchEmpty">
+        <AreaArray Radius="3"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear4" parent="HostileSearchEmpty">
+        <AreaArray Radius="4"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear5" parent="HostileSearchEmpty">
+        <AreaArray Radius="5"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear6" parent="HostileSearchEmpty">
+        <AreaArray Radius="6"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear8" parent="HostileSearchEmpty">
+        <AreaArray Radius="8"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear10" parent="HostileSearchEmpty">
+        <AreaArray Radius="10"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear12" parent="HostileSearchEmpty">
+        <AreaArray Radius="12"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear14" parent="HostileSearchEmpty">
+        <AreaArray Radius="14"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear16" parent="HostileSearchEmpty">
+        <AreaArray Radius="16"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorLocationEnumArea id="TacNoEnemyNear18" parent="HostileSearchEmpty">
+        <AreaArray Radius="18"/>
+    </CValidatorLocationEnumArea>
+    <CValidatorCombine id="TacDeploy2">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear2N1"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="TacDeploy3">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear3N1"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="TacDeploy4">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear4N1"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="TacDeploy5">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear5N1"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="TacDeploy6">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear6N1"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="TacDeploy8">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear8N1"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="TacDeploy10">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear10N1"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="TacDeploy12">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear12N1"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="TacDeploy14">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear14N1"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="TacDeploy16">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear16N1"/>
+    </CValidatorCombine>
+    <CValidatorCombine id="TacDeploy18">
+        <Type value="And"/>
+        <CombineArray value="CasterNotForcedToMove"/>
+        <CombineArray value="TacEnemyNear18N1"/>
+    </CValidatorCombine>
+    <CValidatorUnitCompareVital id="TacTargetHurt">
+        <WhichUnit Value="Target"/>
+        <Type value="Fraction"/>
+        <Compare value="LT"/>
+        <Value value="0.75"/>
+    </CValidatorUnitCompareVital>
+    <CValidatorUnitCombatAI id="TacTargetInCombat">
+        <WhichUnit Value="Target"/>
+    </CValidatorUnitCombatAI>
+    <CValidatorCombine id="TacRetreat">
+        <Type value="And"/>
+        <CombineArray value="CasterLifeLT50Percent"/>
+        <CombineArray value="TacEnemyNear8N1"/>
+    </CValidatorCombine>
+</Catalog>
