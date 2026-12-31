@@ -1,40 +1,40 @@
 //--------------------------------------------------------------------------------------------------
-//  XTacAI: shared tactical AI rules for the crossover mods (crossover-library/mods/XTacAI.SC2Mod).
+//  TacAI: shared tactical AI rules for the crossover mods (crossover-library/mods/TacAI.SC2Mod).
 //
-//  Moved unchanged from crossover-tiberium TactCncAI.galaxy (CNCT_* -> XTac_*, 31.12.2026):
+//  Moved unchanged from crossover-tiberium TactCncAI.galaxy (CNCT_* -> Tac_*, 31.12.2026):
 //  generic target rules for unit abilities, called from a mod's own TacticalAIThink function.
-//    XTac_Single    single target: the enemy in reach with the most life that the ability accepts
-//    XTac_Area      area: the enemy with the most matching enemies round it, few of ours there
-//    XTac_Instant   no target: enough matching enemies round the caster
-//    XTac_Heal      heal / repair: the most damaged ally in reach
-//    XTac_Super     superweapon: the densest visible enemy cluster on the map, none of ours there
-//    XTac_BuffArmy  ally buff: the ally army cluster with enemies close to it
+//    Tac_Single    single target: the enemy in reach with the most life that the ability accepts
+//    Tac_Area      area: the enemy with the most matching enemies round it, few of ours there
+//    Tac_Instant   no target: enough matching enemies round the caster
+//    Tac_Heal      heal / repair: the most damaged ally in reach
+//    Tac_Super     superweapon: the densest visible enemy cluster on the map, none of ours there
+//    Tac_BuffArmy  ally buff: the ally army cluster with enemies close to it
 //  Every order goes through UnitOrderIsValid, so filters, energy, cooldown and requirements of the
 //  catalog are respected. Defence structures are read from the isDefense validator (RTSShared).
 //
 //  Natives only. Do not include the stock TriggerLibs/Tactical/TacticalAI here (duplicate symbols,
-//  see TactCncAI). Include this file by its path: include "TriggerLibs/xtac/XTacCore".
-//  xtac_scriptedOrder: Battle Studio sets it so that casts are issued as plain orders (the studio
+//  see TactCncAI). Include this file by its path: include "TriggerLibs/tac/TacCore".
+//  tac_scriptedOrder: Battle Studio sets it so that casts are issued as plain orders (the studio
 //  participant slot gets no tactical AI from the engine).
 //--------------------------------------------------------------------------------------------------
 
-const string c_xtac_FGround = "Ground,Visible;Missile,Stasis,Dead,Hidden,Invulnerable";
-const string c_xtac_FGroundUnit = "Ground,Visible;Structure,Missile,Stasis,Dead,Hidden,Invulnerable";
-const string c_xtac_FStruct = "Ground,Structure,Visible;Missile,Stasis,Dead,Hidden,Invulnerable";
-const string c_xtac_FEMP = "Ground,Mechanical,Visible;Structure,Missile,Stasis,Stunned,Dead,Hidden,Invulnerable";
-const string c_xtac_FMech = "Ground,Mechanical,Visible;Missile,Stasis,Dead,Hidden,Invulnerable";
-const string c_xtac_FAir = "Air,Visible;Missile,Stasis,Dead,Hidden,Invulnerable";
-const string c_xtac_FAlly = "Visible;Missile,Stasis,Dead,Hidden";
-const string c_xtac_FAllyMech = "Mechanical,Visible;Missile,Stasis,Dead,Hidden";
-const string c_xtac_FArmy = "Ground,Visible;Structure,Worker,Missile,Stasis,Dead,Hidden,Invulnerable";
+const string c_tac_FGround = "Ground,Visible;Missile,Stasis,Dead,Hidden,Invulnerable";
+const string c_tac_FGroundUnit = "Ground,Visible;Structure,Missile,Stasis,Dead,Hidden,Invulnerable";
+const string c_tac_FStruct = "Ground,Structure,Visible;Missile,Stasis,Dead,Hidden,Invulnerable";
+const string c_tac_FEMP = "Ground,Mechanical,Visible;Structure,Missile,Stasis,Stunned,Dead,Hidden,Invulnerable";
+const string c_tac_FMech = "Ground,Mechanical,Visible;Missile,Stasis,Dead,Hidden,Invulnerable";
+const string c_tac_FAir = "Air,Visible;Missile,Stasis,Dead,Hidden,Invulnerable";
+const string c_tac_FAlly = "Visible;Missile,Stasis,Dead,Hidden";
+const string c_tac_FAllyMech = "Mechanical,Visible;Missile,Stasis,Dead,Hidden";
+const string c_tac_FArmy = "Ground,Visible;Structure,Worker,Missile,Stasis,Dead,Hidden,Invulnerable";
 
 // Defence structure types, read once from the isDefense validator (two levels: faction -> type).
-string[512] xtac_defenseTypes;
-int xtac_defenseCount = 0;
-bool xtac_defenseReady = false;
+string[512] tac_defenseTypes;
+int tac_defenseCount = 0;
+bool tac_defenseReady = false;
 
 //--------------------------------------------------------------------------------------------------
-void XTac_LoadDefenseTypes () {
+void Tac_LoadDefenseTypes () {
     int i;
     int j;
     int n;
@@ -42,10 +42,10 @@ void XTac_LoadDefenseTypes () {
     string faction;
     string t;
 
-    if (xtac_defenseReady) {
+    if (tac_defenseReady) {
         return;
     }
-    xtac_defenseReady = true;
+    tac_defenseReady = true;
 
     n = CatalogFieldValueCount(c_gameCatalogValidator, "isDefense", "CombineArray", c_playerAny);
     for (i = 0; i < n; i += 1) {
@@ -56,24 +56,24 @@ void XTac_LoadDefenseTypes () {
         m = CatalogFieldValueCount(c_gameCatalogValidator, faction, "CombineArray", c_playerAny);
         for (j = 0; j < m; j += 1) {
             t = CatalogFieldValueGet(c_gameCatalogValidator, faction, "CombineArray[" + IntToString(j) + "]", c_playerAny);
-            if (t == null || t == "" || xtac_defenseCount >= 512) {
+            if (t == null || t == "" || tac_defenseCount >= 512) {
                 continue;
             }
-            xtac_defenseTypes[xtac_defenseCount] = t;
-            xtac_defenseCount += 1;
+            tac_defenseTypes[tac_defenseCount] = t;
+            tac_defenseCount += 1;
         }
     }
 }
 
 //--------------------------------------------------------------------------------------------------
-bool XTac_IsDefense (unit u) {
+bool Tac_IsDefense (unit u) {
     int i;
     string t;
 
-    XTac_LoadDefenseTypes();
+    Tac_LoadDefenseTypes();
     t = UnitGetType(u);
-    for (i = 0; i < xtac_defenseCount; i += 1) {
-        if (StringEqual(xtac_defenseTypes[i], t, false)) {
+    for (i = 0; i < tac_defenseCount; i += 1) {
+        if (StringEqual(tac_defenseTypes[i], t, false)) {
             return true;
         }
     }
@@ -81,7 +81,7 @@ bool XTac_IsDefense (unit u) {
 }
 
 //--------------------------------------------------------------------------------------------------
-order XTac_MakeOrder (int player, string abil, unit tu, point tp) {
+order Tac_MakeOrder (int player, string abil, unit tu, point tp) {
     abilcmd cmd;
     order o;
 
@@ -104,18 +104,18 @@ order XTac_MakeOrder (int player, string abil, unit tu, point tp) {
 //--------------------------------------------------------------------------------------------------
 // Scripted skirmishes also have a participant slot, for which the engine does
 // not schedule tactical AI. Only the map's explicit tactical tick sets this.
-bool xtac_scriptedOrder = false;
-bool XTac_TryCast (int player, unit u, string abil, unit tu, point tp) {
+bool tac_scriptedOrder = false;
+bool Tac_TryCast (int player, unit u, string abil, unit tu, point tp) {
     order o;
 
-    o = XTac_MakeOrder(player, abil, tu, tp);
+    o = Tac_MakeOrder(player, abil, tu, tp);
     if (o == null) {
         return false;
     }
     if (!UnitOrderIsValid(u, o)) {
         return false;
     }
-    if (xtac_scriptedOrder) {
+    if (tac_scriptedOrder) {
         if (UnitOrderHasAbil(u, abil)) { return false; }
         return UnitIssueOrder(u, o, c_orderQueueAddToFront);
     } else {
@@ -125,7 +125,7 @@ bool XTac_TryCast (int player, unit u, string abil, unit tu, point tp) {
 }
 
 //--------------------------------------------------------------------------------------------------
-bool XTac_LifeFractionLE (unit u, fixed maxFrac) {
+bool Tac_LifeFractionLE (unit u, fixed maxFrac) {
     fixed cur;
     fixed mx;
 
@@ -142,7 +142,7 @@ bool XTac_LifeFractionLE (unit u, fixed maxFrac) {
 //  leaves out defence structures (spies, mind control); minFriends wants that many own army
 //  units round the target (engineers capture only with an army behind them).
 //--------------------------------------------------------------------------------------------------
-bool XTac_Single (int player, unit u, unitgroup enemies, string abil, string filt, fixed maxDist, bool skipDefense, int minFriends) {
+bool Tac_Single (int player, unit u, unitgroup enemies, string abil, string filt, fixed maxDist, bool skipDefense, int minFriends) {
     unitfilter f;
     unitfilter armyF;
     int i;
@@ -156,7 +156,7 @@ bool XTac_Single (int player, unit u, unitgroup enemies, string abil, string fil
     order o;
 
     f = UnitFilterStr(filt);
-    armyF = UnitFilterStr(c_xtac_FArmy);
+    armyF = UnitFilterStr(c_tac_FArmy);
     n = UnitGroupCount(enemies, c_unitCountAlive);
     if (n > 48) {
         n = 48;
@@ -177,7 +177,7 @@ bool XTac_Single (int player, unit u, unitgroup enemies, string abil, string fil
         if (DistanceBetweenPoints(up, tp) > maxDist) {
             continue;
         }
-        if (skipDefense && XTac_IsDefense(t)) {
+        if (skipDefense && Tac_IsDefense(t)) {
             continue;
         }
         w = UnitGetPropertyFixed(t, c_unitPropLife, c_unitPropCurrent);
@@ -189,7 +189,7 @@ bool XTac_Single (int player, unit u, unitgroup enemies, string abil, string fil
                 continue;
             }
         }
-        o = XTac_MakeOrder(player, abil, t, null);
+        o = Tac_MakeOrder(player, abil, t, null);
         if (o == null) {
             return false;
         }
@@ -203,14 +203,14 @@ bool XTac_Single (int player, unit u, unitgroup enemies, string abil, string fil
     if (best == null) {
         return false;
     }
-    return XTac_TryCast(player, u, abil, best, null);
+    return Tac_TryCast(player, u, abil, best, null);
 }
 
 //--------------------------------------------------------------------------------------------------
 //  Area: the enemy with the most matching enemies round it (at least minCount) and at most maxOwn
 //  of ours there. A point order first, a unit order when the ability wants a unit.
 //--------------------------------------------------------------------------------------------------
-bool XTac_Area (int player, unit u, unitgroup enemies, string abil, string filt, fixed radius, int minCount, int maxOwn, fixed maxDist) {
+bool Tac_Area (int player, unit u, unitgroup enemies, string abil, string filt, fixed radius, int minCount, int maxOwn, fixed maxDist) {
     unitfilter f;
     unitfilter ownFilter;
     int i;
@@ -233,7 +233,7 @@ bool XTac_Area (int player, unit u, unitgroup enemies, string abil, string filt,
     bestPt = null;
     bestCnt = minCount - 1;
     ownFilter = f;
-    if (filt == c_xtac_FEMP) { ownFilter = UnitFilterStr(c_xtac_FMech); }
+    if (filt == c_tac_FEMP) { ownFilter = UnitFilterStr(c_tac_FMech); }
 
     for (i = 1; i <= n; i += 1) {
         t = UnitGroupUnit(enemies, i);
@@ -262,26 +262,26 @@ bool XTac_Area (int player, unit u, unitgroup enemies, string abil, string filt,
     if (best == null) {
         return false;
     }
-    if (XTac_TryCast(player, u, abil, null, bestPt)) {
+    if (Tac_TryCast(player, u, abil, null, bestPt)) {
         return true;
     }
-    return XTac_TryCast(player, u, abil, best, null);
+    return Tac_TryCast(player, u, abil, best, null);
 }
 
 //--------------------------------------------------------------------------------------------------
 //  No target: at least minCount matching enemies within radius of the caster.
 //--------------------------------------------------------------------------------------------------
-bool XTac_Instant (int player, unit u, string abil, string filt, fixed radius, int minCount) {
+bool Tac_Instant (int player, unit u, string abil, string filt, fixed radius, int minCount) {
     if (UnitCountAlliance(player, c_unitAllianceEnemy, RegionCircle(UnitGetPosition(u), radius), UnitFilterStr(filt), c_noMaxCount) < minCount) {
         return false;
     }
-    return XTac_TryCast(player, u, abil, null, null);
+    return Tac_TryCast(player, u, abil, null, null);
 }
 
 //--------------------------------------------------------------------------------------------------
 //  Heal / repair: the most damaged ally (life fraction at most maxFrac) in reach.
 //--------------------------------------------------------------------------------------------------
-bool XTac_Heal (int player, unit u, string abil, string filt, fixed maxDist, fixed maxFrac) {
+bool Tac_Heal (int player, unit u, string abil, string filt, fixed maxDist, fixed maxFrac) {
     unitgroup allies;
     int i;
     int n;
@@ -312,7 +312,7 @@ bool XTac_Heal (int player, unit u, string abil, string filt, fixed maxDist, fix
         if (fr >= bestFr) {
             continue;
         }
-        o = XTac_MakeOrder(player, abil, t, null);
+        o = Tac_MakeOrder(player, abil, t, null);
         if (o == null) {
             return false;
         }
@@ -326,14 +326,14 @@ bool XTac_Heal (int player, unit u, string abil, string filt, fixed maxDist, fix
     if (best == null) {
         return false;
     }
-    return XTac_TryCast(player, u, abil, best, null);
+    return Tac_TryCast(player, u, abil, best, null);
 }
 
 //--------------------------------------------------------------------------------------------------
 //  Superweapon: the densest visible cluster of enemies matching filt anywhere on the map
 //  (at least minCount within radius), none of ours there. Only what the player sees counts.
 //--------------------------------------------------------------------------------------------------
-bool XTac_Super (int player, unit u, string abil, string filt, fixed radius, int minCount) {
+bool Tac_Super (int player, unit u, string abil, string filt, fixed radius, int minCount) {
     unitfilter f;
     unitgroup grp;
     int i;
@@ -368,7 +368,7 @@ bool XTac_Super (int player, unit u, string abil, string filt, fixed radius, int
         if (cnt <= bestCnt) {
             continue;
         }
-        if (UnitCountAlliance(player, c_unitAllianceAlly, RegionCircle(tp, radius + 2.0), UnitFilterStr(c_xtac_FGround), c_noMaxCount) > 0) {
+        if (UnitCountAlliance(player, c_unitAllianceAlly, RegionCircle(tp, radius + 2.0), UnitFilterStr(c_tac_FGround), c_noMaxCount) > 0) {
             continue;
         }
         best = t;
@@ -379,16 +379,16 @@ bool XTac_Super (int player, unit u, string abil, string filt, fixed radius, int
     if (best == null) {
         return false;
     }
-    if (XTac_TryCast(player, u, abil, null, bestPt)) {
+    if (Tac_TryCast(player, u, abil, null, bestPt)) {
         return true;
     }
-    return XTac_TryCast(player, u, abil, best, null);
+    return Tac_TryCast(player, u, abil, best, null);
 }
 
 //--------------------------------------------------------------------------------------------------
 //  Ally buff (iron curtain): the ally army cluster (at least minAlly) with enemies close to it.
 //--------------------------------------------------------------------------------------------------
-bool XTac_BuffArmy (int player, unit u, string abil, fixed radius, int minAlly) {
+bool Tac_BuffArmy (int player, unit u, string abil, fixed radius, int minAlly) {
     unitfilter f;
     unitgroup grp;
     int i;
@@ -400,7 +400,7 @@ bool XTac_BuffArmy (int player, unit u, string abil, fixed radius, int minAlly) 
     point tp;
     point bestPt;
 
-    f = UnitFilterStr(c_xtac_FArmy);
+    f = UnitFilterStr(c_tac_FArmy);
     grp = UnitGroupAlliance(player, c_unitAllianceAlly, RegionEntireMap(), f, 96);
     n = UnitGroupCount(grp, c_unitCountAlive);
     if (n < minAlly) {
@@ -419,7 +419,7 @@ bool XTac_BuffArmy (int player, unit u, string abil, fixed radius, int minAlly) 
             continue;
         }
         tp = UnitGetPosition(t);
-        if (UnitCountAlliance(player, c_unitAllianceEnemy, RegionCircle(tp, 12.0), UnitFilterStr(c_xtac_FGround), 6) < 3) {
+        if (UnitCountAlliance(player, c_unitAllianceEnemy, RegionCircle(tp, 12.0), UnitFilterStr(c_tac_FGround), 6) < 3) {
             continue;
         }
         cnt = UnitCountAlliance(player, c_unitAllianceAlly, RegionCircle(tp, radius), f, c_noMaxCount);
@@ -434,10 +434,10 @@ bool XTac_BuffArmy (int player, unit u, string abil, fixed radius, int minAlly) 
     if (best == null) {
         return false;
     }
-    if (XTac_TryCast(player, u, abil, null, bestPt)) {
+    if (Tac_TryCast(player, u, abil, null, bestPt)) {
         return true;
     }
-    return XTac_TryCast(player, u, abil, best, null);
+    return Tac_TryCast(player, u, abil, best, null);
 }
 
 
@@ -446,7 +446,7 @@ bool XTac_BuffArmy (int player, unit u, string abil, fixed radius, int minAlly) 
 //  the unit id) when TacticalAIThink is empty. A unit that needs a Galaxy threshold as well names
 //  its own think function and calls this first, like the stock AIThinkHighTemplar.
 //--------------------------------------------------------------------------------------------------
-bool XTac_Data (unit aiUnit) {
+bool Tac_Data (unit aiUnit) {
     if (!UnitIsAlive(aiUnit)) {
         return true;
     }

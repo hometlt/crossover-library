@@ -358,7 +358,7 @@ node tools/ai/game/vise-smoke.mjs <ABS_OUT> Terran Protoss --dep=file:Mods/cross
 Конфигурация и инструкция: [tools/extension/README.md](tools/extension/README.md).
 Готовая AllRaces-конфигурация: `dist/AllRaces2-Extension.SC2Mod`.
 
-## Тактический ИИ: XTacAI (31.12.2026)
+## Тактический ИИ: TacAI (31.12.2026)
 
-`mods/XTacAI.SC2Mod` — общие правила тактического ИИ способностей (перенесены из Tiberium `TactCncAI`).
-Описание и порядок подключения: [docs/XTACAI.md](docs/XTACAI.md).
+`mods/TacAI.SC2Mod` — общие правила тактического ИИ способностей (перенесены из Tiberium `TactCncAI`).
+Описание и порядок подключения: [docs/TACAI.md](docs/TACAI.md).
