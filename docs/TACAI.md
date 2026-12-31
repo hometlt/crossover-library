@@ -12,6 +12,31 @@
 
 Только нативы; стоковый `TriggerLibs/Tactical/TacticalAI` не подключается (дубли символов, см. TactCncAI).
 
+## Общие валидаторы (этап 2, 31.12.2026)
+
+`Base.SC2Data/GameData/TacValidatorData.xml`, родители стоковые (`HostileSearch`, `HostileSearchEmpty`
+из liberty, `CasterNotForcedToMove`, `CasterLifeLT50Percent` из core):
+
+| ID | Истина, когда |
+| --- | --- |
+| `TacEnemyNear{R}N{C}` | не меньше C видимых врагов (не рабочих) в радиусе R от юнита; R = 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18; C = 1–4 |
+| `TacNoEnemyNear{R}` | в радиусе R таких врагов нет |
+| `TacDeploy{R}` | юниту не приказано двигаться и враг ближе R |
+| `TacTargetHurt` | у цели меньше 75% жизни (для `TargetValidator` лечения) |
+| `TacTargetInCombat` | цель в бою по оценке ИИ (для усиления союзника) |
+| `TacRetreat` | у юнита меньше 50% жизни и враг ближе 8 |
+
+## Генератор данных
+
+`tools/tac/tacgen.py` читает данные мода, `crossover-library` и стоковые данные Blizzard
+([Talv/sc2-data](https://github.com/Talv/sc2-data)) и для каждой способности боевого юнита без тактики
+выбирает правило по классу способности и её эффектам: цель-враг (`CTargetFindEnumArea` по `Abil`),
+площадь (`CTargetFindBestPoint` по `CursorEffect`), лечение, усиление союзника, мгновенная в бою или по
+числу врагов, переключатель, невидимость, развёртывание и свёртывание, закапывание. Перемещения в точку,
+превращения между землёй и воздухом, стойки, два режима оружия и служебные способности он не трогает и
+пишет причину в `plan.json`. `tools/tac/tacapply.py` вносит правки юнитов, `tools/tac/tacreport.py`
+делает сводку для отчёта. Повторный прогон после правок должен дать 0 новых способностей.
+
 ## Как подключить
 
 1. По умолчанию — данными, без Galaxy: `CTacticalOrder`/`CTacticalSet` с `Abil`, `TargetFind`
@@ -26,6 +51,7 @@
 ## Кто использует
 
 - `crossover-tiberium` `tib-data.SC2Mod`: `TactCncAI.galaxy` включает `TacCore`; правила фракций (`CNCT_Think*`) и диспетчер `AIThinkCNCTactical` остались в Tiberium.
-- `crossover-allraces`: юниты Synoid, UED, Tal'Darim, Umojan, Hybrids со стоковыми обработчиками Blizzard переведены на данные (без зависимости от TacAI), см. `crossover-allraces/reports/TAC_TACTICAL_2026-12-31.md`.
+- `crossover-tiberium` `tib-data.SC2Mod`: `GameData/TacTacticalData.xml` (данные из генератора), отчёт `reports/TAC_TACTICAL_2026-12-31.md`.
+- `crossover-allraces`: девять мод-данных зависят от TacAI, у каждого `GameData/TacTacticalData.xml`; юниты со стоковыми обработчиками Blizzard переведены на данные. Отчёт `reports/TAC_TACTICAL_2026-12-31.md`.
 
 План по всем модам: Claude Doc «Тактический ИИ способностей для crossover-модов».

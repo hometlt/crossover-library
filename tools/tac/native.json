@@ -1,0 +1,376 @@
+{
+ "AIThinkSentry": {
+  "abils": [
+   "ForceField",
+   "GuardianShield",
+   "HallucinationArchon",
+   "HallucinationColossus",
+   "HallucinationImmortal",
+   "HallucinationStalker",
+   "HallucinationVoidRay",
+   "attack"
+  ],
+  "data": false
+ },
+ "AIThinkMothershipCore": {
+  "abils": [
+   "MothershipCoreMassRecall",
+   "MothershipCorePurifyNexus",
+   "MothershipMassRecall",
+   "TemporalField",
+   "move"
+  ],
+  "data": false
+ },
+ "AIThinkMothership": {
+  "abils": [
+   "MothershipCoreMassRecall",
+   "MothershipCorePurifyNexus",
+   "MothershipMassRecall",
+   "TemporalField",
+   "Vortex",
+   "move"
+  ],
+  "data": false
+ },
+ "AIThinkHighTemplar": {
+  "abils": [
+   "ArchonWarp",
+   "Feedback",
+   "PsiStorm"
+  ],
+  "data": true
+ },
+ "AIThinkGateway": {
+  "abils": [
+   "UpgradeToWarpGate"
+  ],
+  "data": true
+ },
+ "AIThinkWarpPrism": {
+  "abils": [
+   "PhasingMode"
+  ],
+  "data": false
+ },
+ "AIThinkWarpPrismPhasing": {
+  "abils": [
+   "TransportMode"
+  ],
+  "data": false
+ },
+ "AIThinkNexus": {
+  "abils": [
+   "ChronoBoostEnergyCost",
+   "TimeWarp"
+  ],
+  "data": true
+ },
+ "AIThinkOracle": {
+  "abils": [
+   "LightofAiur",
+   "OracleRevelation",
+   "OracleWeapon"
+  ],
+  "data": false
+ },
+ "AIThinkReplicant": {
+  "abils": [
+   "Clone"
+  ],
+  "data": false
+ },
+ "AIThinkAdept": {
+  "abils": [
+   "AdeptPhaseShift",
+   "move"
+  ],
+  "data": false
+ },
+ "AIThinkTempest": {
+  "abils": [
+   "LightningBomb"
+  ],
+  "data": false
+ },
+ "AIThinkCarrier": {
+  "abils": [
+   "ReleaseInterceptors"
+  ],
+  "data": true
+ },
+ "AIThinkImmortal": {
+  "abils": [
+   "ImmortalOverload"
+  ],
+  "data": true
+ },
+ "AIThinkVoidRay": {
+  "abils": [
+   "VoidRaySwarmDamageBoost",
+   "attack"
+  ],
+  "data": false
+ },
+ "AIThinkDisruptor": {
+  "abils": [
+   "PurificationNovaTargeted"
+  ],
+  "data": false
+ },
+ "AIThinkDisruptorPhased": {
+  "abils": [
+   "move"
+  ],
+  "data": false
+ },
+ "AIThinkThor": {
+  "abils": [
+   "250mmStrikeCannons"
+  ],
+  "data": false
+ },
+ "AIThinkMPOdin": {
+  "abils": [
+   "Bombardment",
+   "attack"
+  ],
+  "data": false
+ },
+ "AIThinkGhost": {
+  "abils": [
+   "ChannelSnipe",
+   "Snipe"
+  ],
+  "data": true
+ },
+ "AIThinkReaper": {
+  "abils": [
+   "KD8Charge"
+  ],
+  "data": true
+ },
+ "AIThinkBattleCruiser": {
+  "abils": [
+   "Hyperjump",
+   "Yamato",
+   "attack",
+   "move"
+  ],
+  "data": true
+ },
+ "AIThinkVikingAssault": {
+  "abils": [
+   "FighterMode"
+  ],
+  "data": false
+ },
+ "AIThinkVikingFighter": {
+  "abils": [
+   "AssaultMode"
+  ],
+  "data": false
+ },
+ "AIThinkCommandCenter": {
+  "abils": [
+   "BunkerTransport",
+   "CommandCenterTransport",
+   "attack"
+  ],
+  "data": true
+ },
+ "AIThinkOrbitalCommand": {
+  "abils": [
+   "BunkerTransport",
+   "CalldownMULE",
+   "CommandCenterTransport",
+   "ScannerSweep",
+   "attack"
+  ],
+  "data": true
+ },
+ "AIThinkBunker": {
+  "abils": [
+   "BunkerTransport",
+   "CommandCenterTransport",
+   "SalvageShared",
+   "attack"
+  ],
+  "data": false
+ },
+ "AIThinkD8Charge": {
+  "abils": [],
+  "data": false
+ },
+ "AIThinkKD8Charge": {
+  "abils": [],
+  "data": false
+ },
+ "AIThinkRaven": {
+  "abils": [
+   "BuildAutoTurret",
+   "PlacePointDefenseDrone",
+   "SeekerMissile"
+  ],
+  "data": false
+ },
+ "AIThinkHellion": {
+  "abils": [
+   "MorphToHellionTank"
+  ],
+  "data": false
+ },
+ "AIThinkHellionTank": {
+  "abils": [
+   "MorphToHellion"
+  ],
+  "data": false
+ },
+ "AIThinkWidowMine": {
+  "abils": [
+   "WidowMineBurrow",
+   "attack"
+  ],
+  "data": false
+ },
+ "AIThinkWidowMineBurrowed": {
+  "abils": [
+   "WidowMineUnburrow"
+  ],
+  "data": false
+ },
+ "AIThinkMedivac": {
+  "abils": [
+   "MedivacSpeedBoost"
+  ],
+  "data": false
+ },
+ "AIThinkCyclone": {
+  "abils": [
+   "LockOn"
+  ],
+  "data": false
+ },
+ "AIThinkLiberatorAG": {
+  "abils": [
+   "LiberatorAATarget",
+   "attack"
+  ],
+  "data": false
+ },
+ "AIThinkLiberator": {
+  "abils": [
+   "LiberatorAGTarget"
+  ],
+  "data": false
+ },
+ "AIThinkQueen": {
+  "abils": [
+   "QueenBuild",
+   "SpawnLarva",
+   "Transfusion"
+  ],
+  "data": true
+ },
+ "AIThinkCreepTumor": {
+  "abils": [
+   "CreepTumorBuild"
+  ],
+  "data": false
+ },
+ "AIThinkViper": {
+  "abils": [
+   "BlindingCloud",
+   "ParasiticBomb",
+   "Yoink"
+  ],
+  "data": false
+ },
+ "AIThinkUltralisk": {
+  "abils": [
+   "BurrowChargeMP",
+   "attack"
+  ],
+  "data": true
+ },
+ "AIThinkInfestor": {
+  "abils": [
+   "FungalGrowth",
+   "InfestedTerrans",
+   "NeuralParasite"
+  ],
+  "data": true
+ },
+ "AIThinkBaneling": {
+  "abils": [
+   "VolatileBurstBuilding"
+  ],
+  "data": true
+ },
+ "AIThinkOverseer": {
+  "abils": [
+   "Contaminate",
+   "SpawnChangeling"
+  ],
+  "data": false
+ },
+ "AIThinkCorruptor": {
+  "abils": [
+   "CausticSpray",
+   "Corruption",
+   "LeechResources"
+  ],
+  "data": false
+ },
+ "AIThinkCrawler": {
+  "abils": [
+   "SpineCrawlerUproot",
+   "SporeCrawlerUproot"
+  ],
+  "data": false
+ },
+ "AIThinkCrawlerUprooted": {
+  "abils": [
+   "SpineCrawlerRoot",
+   "SporeCrawlerRoot",
+   "move"
+  ],
+  "data": false
+ },
+ "AIThinkChangelingUnit": {
+  "abils": [
+   "move"
+  ],
+  "data": false
+ },
+ "AIThinkChangelingZergling": {
+  "abils": [
+   "move"
+  ],
+  "data": false
+ },
+ "AIThinkChangelingMarine": {
+  "abils": [
+   "move"
+  ],
+  "data": false
+ },
+ "AIThinkChangelingZealot": {
+  "abils": [
+   "move"
+  ],
+  "data": false
+ },
+ "AIThinkRavager": {
+  "abils": [
+   "RavagerCorrosiveBile"
+  ],
+  "data": true
+ },
+ "AIThinkSwarmHostMP": {
+  "abils": [
+   "SpawnLocustsTargeted"
+  ],
+  "data": true
+ }
+}
