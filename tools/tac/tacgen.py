@@ -310,6 +310,10 @@ def unit_weapon_range(C, u):
     return best
 
 
+def has_weapon(C, u):
+    return any(c.tag == 'WeaponArray' and c.get('Link') for e in C.chain(u, f="CUnit") for c in e)
+
+
 def is_structure(C, u):
     return C.field(u, 'Attributes', 'Structure', f="CUnit") == '1'
 
@@ -380,7 +384,8 @@ def classify(C, u, a, ctx):
             if r >= 1.0:
                 creq, cexc = split_filter(C.field(cursor, 'SearchFilters', f='CEffect') or '')
                 allyarea = 'Enemy' in cexc or (('Player' in creq or 'Ally' in creq) and 'Enemy' not in creq)
-                return {'kind': 'area', 'abil': a, 'effect': cursor, 'radius': r, 'min': 3 if r >= 2.5 else 2, 'ally': allyarea}, ('ally ' if allyarea else '') + 'area with cursor search %.1f' % r
+                return {'kind': 'area', 'abil': a, 'effect': cursor, 'radius': r, 'min': 3 if r >= 2.5 else 2, 'ally': allyarea,
+                        'far': join_filter(creq, cexc) if float(C.field(a, 'Range', f='CAbil') or 0) > 250 else None}, ('ally ' if allyarea else '') + 'area with cursor search %.1f' % r
         areas = [x for x in info['areas'] if x[1] >= 1.5]
         if areas and info['enemy_area'] and not cursor:
             # no cursor effect: aim at the enemy unit with most life, still a hit on a group.
@@ -472,6 +477,8 @@ def orders_for(rule):
     a, k = rule['abil'], rule['kind']
     O, T = [], []
     def order(oid, cmd=0, tf=None, val=None, extra=None):
+        if val == 'AICasterInCombat' and rule.get('unarmed'):   # the AI never counts a unit without weapons as fighting
+            val = 'TacEnemyNear12N1' if tf else 'TacEnemyNear8N1'
         L = ['    <CTacticalOrder id="%s">' % oid, '        <Abil value="%s"/>' % a]
         if cmd:
             L.append('        <AbilCmdIndex value="%d"/>' % cmd)
@@ -502,10 +509,25 @@ def orders_for(rule):
     elif k == 'ally_buff':
         enum(tid, rule['filters'], 'TSDistance', 'TacTargetInCombat')
         order(tid, tf=tid)
+    elif k == 'area' and rule.get('far'):
+        # The best-point search never fires with an ability range above ~250: pick a unit that has a crowd around it
+        T.append((tid + 'Cluster', ['    <CValidatorLocationEnumArea id="%sCluster" parent="HostileSearch">' % tid,
+                                    '        <WhichLocation Value="TargetUnit"/>', '        <Count value="%d"/>' % rule['min'],
+                                    '        <AreaArray Radius="%g"/>' % min(rule['radius'], 8),
+                                    '        <SearchFilters value="%s"/>' % esc(rule['far']), '    </CValidatorLocationEnumArea>']))
+        enum(tid, rule['far'], 'TSDistance', tid + 'Cluster')
+        order(tid, tf=tid, val='AICasterInCombat' if rule.get('ally') else None)
     elif k == 'area':
-        T.append((tid, ['    <CTargetFindBestPoint id="%s">' % tid, '        <Flags index="EvaluateCmd" value="1"/>',
-                        '        <MinCount value="%d"/>' % rule['min'], '        <MinScore value="1"/>',
-                        '        <Effect value="%s"/>' % rule['effect'], '    </CTargetFindBestPoint>']))
+        # stock EMP / PsiStorm: the search finds candidates, the best point scores them; a best point alone never fires
+        T.append((tid + 'Search', ['    <CTargetFindEffect id="%sSearch">' % tid, '        <Effect value="%s"/>' % rule['effect'],
+                                   '    </CTargetFindEffect>']))
+        T.append((tid + 'Best', ['    <CTargetFindBestPoint id="%sBest">' % tid, '        <DamageBase value="20"/>',
+                                 '        <Flags index="EvaluateCmd" value="1"/>',
+                                 '        <MinCount value="%d"/>' % rule['min'], '        <MinScore value="1"/>',
+                                 '        <Effect value="%s"/>' % rule['effect'], '    </CTargetFindBestPoint>']))
+        T.append((tid, ['    <CTargetFindSet id="%s">' % tid, '        <Type value="Sequential"/>',
+                        '        <Array value="%sSearch"/>' % tid, '        <Array value="%sBest"/>' % tid,
+                        '    </CTargetFindSet>']))
         order(tid, tf=tid, val='AICasterInCombat' if rule.get('ally') else None)
     elif k == 'instant_enemies':
         order(tid, val='TacEnemyNear%dN%d' % (rule['radius'], rule['min']))
@@ -668,6 +690,11 @@ def main():
                 c[(x['status'], x['why'].split(' (')[0][:40])] += 1
     for k, v in sorted(c.items(), key=lambda kv: -kv[1]):
         print(v, k)
+    armed = {x['abil'] for e in plan if has_weapon(C, e['unit']) for x in e['abils']}
+    for e in plan:
+        for x in e['abils']:
+            if x.get('rule') and x['abil'] not in armed:
+                x['rule']['unarmed'] = True
     out, edits = build(repo, plan, C, NAT)
     # units whose stock think handles none of their abilities (foreign handler): point them at the repo's think
     NAT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'native.json')))
